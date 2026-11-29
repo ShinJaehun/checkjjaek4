@@ -139,7 +139,11 @@ RSpec.describe "Books", type: :request do
       expect(edit_activity.text.strip).to eq(I18n.t("books.show.edit_reading_record"))
       expect(edit_activity["aria-label"]).to eq(I18n.t("books.show.edit_reading_record_label"))
       expect(shelf.at_css("#book-reading-shelf-title").text).to eq(I18n.t("books.show.current_bookshelf"))
-      expect(shelf.at_css("a[href='#{user_library_path(user, bookshelf_id: entry.bookshelf_id)}']").text).to eq(entry.bookshelf.name)
+      shelf_link = shelf.at_css("a[href='#{user_library_path(user, bookshelf_id: entry.bookshelf_id)}']")
+      expect(shelf_link.text).to eq(entry.bookshelf.name)
+      expect(shelf_link["class"].split).to include(
+        "border", "border-stone-200", "bg-stone-50", "font-semibold", "underline", "focus-visible:outline-2", "wrap-anywhere"
+      )
       expect(shelf.at_css("button[aria-controls='book-move-dialog']").text.strip).to eq(I18n.t("books.show.manage_bookshelf"))
       expect(page.at_css("#book-sharing[hidden]")).to be_present
       state = page.at_css("#book-reading-dialog form[action='#{bookshelf_entry_path(entry)}']")
@@ -591,7 +595,7 @@ RSpec.describe "Books", type: :request do
       expect(book_list).to be_present
       expect(page.at_css("#book-friend-activities").text).not_to include(jjaek.content)
       expect(book_list.text).to include("Card friend님의 짹", jjaek.content)
-      expect(book_list.at_css("a[href='#{jjaek_requotes_path(jjaek)}']").text.strip).to eq(I18n.t("jjaeks.meta.requotes", count: 1))
+      expect(book_list.at_css("a[href='#{jjaek_requotes_path(jjaek, return_to: book_path(book))}']").text.strip).to eq(I18n.t("jjaeks.meta.requotes", count: 1))
       expect(book_list.css("a").map { |link| link.text.strip }).to include(I18n.t("jjaeks.actions.view"))
       ids = [ book_list["id"], *book_list.css("[id]").map { |node| node["id"] } ]
       expect(ids.uniq.size).to eq(ids.size)

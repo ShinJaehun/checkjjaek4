@@ -10,6 +10,7 @@ ko:
     body: "본문"
     untitled: "제목 없는 노트"
     empty: "아직 작성한 독서 노트가 없습니다."
+    no_bookshelf: "현재 책장에 없는 책입니다"
     created_at: "작성"
     updated_at: "수정"
     save: "저장"

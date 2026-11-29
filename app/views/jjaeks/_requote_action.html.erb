@@ -5,11 +5,17 @@
   can_requote = jjaek_policy.create_requote?(already_requoted: @personal_requote_status_by_source_id&.[](jjaek.id))
   can_share_to_group = show_group_share_action?(jjaek)
   can_quote_in_group = jjaek_policy.quote_in_group?
+  can_write = can_requote || can_share_to_group || can_quote_in_group
 
   items = []
-  items << { label: t("requotes.actions.view_count", count:), path: jjaek_requotes_path(jjaek) } if can_view
-  if can_requote || can_share_to_group || can_quote_in_group
-    requote_params = jjaek_navigation_params.merge(quoted_jjaek_id: jjaek.id)
+  origin = current_jjaek_return_path || jjaek_navigation_params[:return_to] if can_view || can_write
+  if can_view
+    list_origin = origin unless origin == jjaek_path(jjaek)
+    items << { label: t("requotes.actions.view_count", count:), path: jjaek_requotes_path(jjaek, return_to: list_origin) }
+  end
+  if can_write
+    write_origin = origin == jjaek_path(jjaek) ? jjaek_navigation_params[:return_to] : origin
+    requote_params = { quoted_jjaek_id: jjaek.id, return_to: write_origin }.compact
     if can_requote
       items << { label: t("jjaeks.actions.requote_to_feed"), path: new_jjaek_path(requote_params), write: true }
     end

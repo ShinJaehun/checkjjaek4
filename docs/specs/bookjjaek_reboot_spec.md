@@ -476,6 +476,7 @@ ReJjaek은 새 Jjaek이지만,
 - 짹·책짹 상세, 숨김·삭제 상세와 관련 작성·수정 화면은 돌아가기 링크를 제공한다.
 - 목록 → 상세 → 작성·수정 흐름은 단일 `return_to`에 원래 내부 경로를 담아 전달한다. 개인 게시·수정 성공 후 상세 화면과 검증 실패 화면에서도 검증된 경로를 유지한다.
 - 허용 목적지는 홈, 발견, 알림 목록, 사용자 프로필·접근 가능한 서재, 책 검색 결과, 책 상세(기존 `group_id` 문맥 포함), 동아리 목록·상세, 관리자 User/Group 콘텐츠 목록, 동아리 콘텐츠 관리 목록, 접근 가능한 다시짹 목록과 삭제되지 않은 짹 상세다. 서재의 `bookshelf_id`, `sort`와 검색 결과의 `query`, `page`, `group_id`를 보존하며 책장과 동아리 접근 권한을 재검사한다.
+- 피드로 복귀할 때 유효한 `cursor`를 보존한다. 다시짹 목록은 카드의 진입 화면으로, 목록에서 연 짹 상세는 해당 목록의 `page`로 돌아간다.
 - 관리자 User 콘텐츠 목록의 `content`, `q`, `location`, `status`, `sort`, `all_page`를 보존한다. Group 콘텐츠 목록의 `content`, `content_q`, `content_status`, `content_sort`, `all_page`와 관리자 Group 목록의 `q`, `group_type`, `status`, `operation_status`, `sort`, `page`를 보존한다.
 - GET route allowlist로 경로를 정규화하고 목적지의 현재 Pundit 접근 권한을 확인한다. 외부 URL, protocol-relative URL, 제어 문자·역슬래시, 미허용 경로, 존재하지 않는 대상과 접근 불가능한 경로는 거부한다.
 - 알 수 없는 query key와 중첩 `return_to`는 전파하지 않으며, `request.referer`를 복귀 기준으로 사용하지 않는다. 유효한 복귀 경로가 없으면 기존 게시 문맥의 접근 가능한 기본 화면 또는 홈으로 돌아간다.

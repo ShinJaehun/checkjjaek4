@@ -20,6 +20,15 @@ module BookshelfEntriesHelper
     [ prompt, t("bookshelf_entries.confirmations.reading_record_preserved") ].join("\n\n")
   end
 
+  def bookshelf_location_link(bookshelf, user:)
+    classes = class_names(
+      "inline-block max-w-full wrap-anywhere rounded-lg border px-3 py-2 align-middle font-semibold underline decoration-current underline-offset-4",
+      bookshelf_tab_class(bookshelf, selected: false),
+      "transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900"
+    )
+    link_to bookshelf.name, user_library_path(user, bookshelf_id: bookshelf.id), class: classes
+  end
+
   def reading_state_icon(key)
     tag.svg(viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
             "stroke-width": 1.7, "stroke-linecap": "round", "stroke-linejoin": "round",

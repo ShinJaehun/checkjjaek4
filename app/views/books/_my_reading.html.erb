@@ -26,9 +26,7 @@
       <%= render "books/bookshelf_panel", bookshelf_entry: entry, bookshelves: @bookshelves, group_id: @group&.id %>
     </div>
     <p class="text-sm leading-6">
-      <%= link_to entry.bookshelf.name,
-                  user_library_path(current_user, bookshelf_id: entry.bookshelf_id),
-                  class: "inline-block max-w-full break-words rounded-lg border px-3 py-2 align-middle font-semibold underline decoration-current underline-offset-4 #{bookshelf_tab_class(entry.bookshelf, selected: false)} transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900" %>
+      <%= bookshelf_location_link(entry.bookshelf, user: current_user) %>
     </p>
   </section>
 </div>

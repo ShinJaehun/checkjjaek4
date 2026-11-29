@@ -9,6 +9,7 @@ en:
     title: "Title (optional)"
     body: "Body"
     untitled: "Untitled note"
+    no_bookshelf: "This book is currently off the shelf"
     empty: "You haven’t written any reading notes yet."
     created_at: "Created"
     updated_at: "Updated"

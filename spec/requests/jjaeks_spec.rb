@@ -115,7 +115,7 @@ RSpec.describe "Jjaeks", type: :request do
       normal_page = Nokogiri::HTML(response.body)
       expect(normal_page.css("article[id^='jjaek_']").map { |article| article["id"] }).to eq([ "jjaek_#{visible_requote.id}", "jjaek_#{source.id}" ])
       expect(normal_page.text).to include(activity.book.title)
-      requote_link = %(a[href="#{jjaek_requotes_path(source)}"])
+      requote_link = %(a[href="#{jjaek_requotes_path(source, return_to: root_path)}"])
       expect(normal_page.at_css(requote_link).text.strip).to eq(I18n.t("jjaeks.meta.requotes", count: 1))
 
       expect {

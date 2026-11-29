@@ -42,14 +42,15 @@ RSpec.describe "Requotes", type: :request do
         expect(menu.css("a").map { |link| link.text.strip }).to eq([
           I18n.t("requotes.actions.view_count", count: 7), I18n.t("jjaeks.actions.requote_to_feed")
         ])
-        expect(menu.at_css("a")["href"]).to eq(jjaek_requotes_path(source))
-        expect(card.css("a[href='#{jjaek_requotes_path(source)}']").size).to eq(1)
+        list_path = jjaek_requotes_path(source, return_to: (path unless path == jjaek_path(source)))
+        expect(menu.at_css("a")["href"]).to eq(list_path)
+        expect(card.css("a[href='#{list_path}']").size).to eq(1)
         if path == root_path
-          other_link = page.at_css("article#jjaek_#{other_source.id} a[href='#{jjaek_requotes_path(other_source)}']")
+          other_link = page.at_css("article#jjaek_#{other_source.id} a[href='#{jjaek_requotes_path(other_source, return_to: root_path)}']")
           expect(other_link.text.strip).to eq(I18n.t("requotes.actions.view_count", count: 1))
           expect(other_link.ancestors("details").first.at_css("summary").text.strip).to eq(I18n.t("jjaeks.meta.requotes", count: 1))
           empty_card = page.at_css("article#jjaek_#{empty_source.id}")
-          expect(empty_card.at_css("a[href='#{jjaek_requotes_path(empty_source)}']")).to be_nil
+          expect(empty_card.at_css("a[href^='#{jjaek_requotes_path(empty_source)}']")).to be_nil
         end
       end
     end
@@ -259,13 +260,14 @@ RSpec.describe "Requotes", type: :request do
       get group_path(group)
       source_card = Nokogiri::HTML(response.body).at_css("article#jjaek_#{group_jjaek.id}")
       expect(source_card.text).to include(I18n.t("jjaeks.meta.requotes", count: 2))
-      link = source_card.at_css("a[href='#{jjaek_requotes_path(group_jjaek)}']")
+      link = source_card.at_css("a[href='#{jjaek_requotes_path(group_jjaek, return_to: group_path(group))}']")
       expect(link.text.strip).to eq(I18n.t("requotes.actions.view_count", count: 2))
       expect(link.at_css("img")).to be_nil
 
-      get jjaek_requotes_path(group_jjaek)
+      get link["href"]
 
       expect(response).to have_http_status(:ok)
+      expect(Nokogiri::HTML(response.body).at_css("a[data-back-link]")["href"]).to eq(group_path(group))
       expect(response.body).to include(group_jjaek.content, personal_requote.content, group_requote.content)
 
       group.update!(lifecycle_status: :inactive, closure_reason: "Closed", closed_at: Time.current)

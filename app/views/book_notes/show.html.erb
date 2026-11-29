@@ -7,21 +7,31 @@
   <article class="book-note-paper space-y-5 sm:space-y-6">
     <header class="space-y-5">
       <div class="book-note-meta">
-        <% book_details = [ @book.authors_text, @book.publisher ].compact_blank.join(" · ") %>
-        <%= link_to book_path(@book, tab: "reading"),
-                    class: "flex min-w-0 items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-600" do %>
-          <% if @book.thumbnail.present? %>
-            <div class="flex h-20 w-14 shrink-0 items-center justify-center">
-              <%= render "books/thumbnail", title: @book.title, thumbnail: @book.thumbnail, url: nil, size: :small %>
+        <div class="min-w-0 space-y-2">
+          <% book_details = [ @book.authors_text, @book.publisher ].compact_blank.join(" · ") %>
+          <%= link_to book_path(@book, tab: "reading"),
+                      class: "flex min-w-0 items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-600" do %>
+            <% if @book.thumbnail.present? %>
+              <div class="flex h-20 w-14 shrink-0 items-center justify-center">
+                <%= render "books/thumbnail", title: @book.title, thumbnail: @book.thumbnail, url: nil, size: :small %>
+              </div>
+            <% end %>
+            <div class="min-w-0 space-y-1">
+              <p class="wrap-anywhere font-semibold underline underline-offset-2"><%= @book.title %></p>
+              <% if book_details.present? %>
+                <p class="wrap-anywhere text-sm text-stone-600"><%= book_details %></p>
+              <% end %>
             </div>
           <% end %>
-          <div class="min-w-0 space-y-1">
-            <p class="wrap-anywhere font-semibold underline underline-offset-2"><%= @book.title %></p>
-            <% if book_details.present? %>
-              <p class="wrap-anywhere text-sm text-stone-600"><%= book_details %></p>
-            <% end %>
-          </div>
-        <% end %>
+          <% if @note_bookshelf %>
+            <p class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-6">
+              <span class="font-semibold"><%= t("books.show.current_bookshelf") %></span>
+              <%= bookshelf_location_link(@note_bookshelf, user: current_user) %>
+            </p>
+          <% else %>
+            <p class="wrap-anywhere text-sm text-stone-600"><%= t("book_notes.no_bookshelf") %></p>
+          <% end %>
+        </div>
         <time class="book-note-date" datetime="<%= @book_note.created_at.iso8601 %>"><%= l(@book_note.created_at.to_date, format: :book_note) %></time>
       </div>
       <h1 class="book-note-title wrap-anywhere text-2xl font-semibold sm:text-3xl"><%= @book_note.title.presence || t("book_notes.untitled") %></h1>

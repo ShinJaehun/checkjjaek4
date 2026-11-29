@@ -63,6 +63,26 @@ RSpec.describe "Requote pagination", type: :request do
     expect(displayed_cards).to eq(expected.last(2))
   end
 
+  it "keeps the list's origin across pagination and returns a card detail to its list page" do
+    cards
+    sign_in author
+    origin = user_path(author)
+    get jjaek_requotes_path(source, return_to: origin)
+
+    second_page = Nokogiri::HTML(response.body).at_css("nav a[href*='page=2']")
+    expect(second_page["href"]).to eq(jjaek_requotes_path(source, page: 2, return_to: origin))
+    get second_page["href"]
+
+    list = Nokogiri::HTML(response.body)
+    expect(list.at_css("a[data-back-link]")["href"]).to eq(origin)
+    readable = cards.last.first
+    list_page = jjaek_requotes_path(source, page: 2)
+    detail = list.at_css("#jjaek_#{readable.id} a[href='#{jjaek_path(readable, return_to: list_page)}']")
+    expect(detail).to be_present
+    get detail["href"]
+    expect(Nokogiri::HTML(response.body).at_css("a[data-back-link]")["href"]).to eq(list_page)
+  end
+
   it "does not expose restricted cards when another reader requests a later page" do
     cards
     reader = User.create!(name: "Reader", email: "paged-other-reader@example.com", password: "password123!")

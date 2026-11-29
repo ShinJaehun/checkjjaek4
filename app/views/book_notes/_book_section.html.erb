@@ -5,11 +5,13 @@
   </h2>
 
   <% if page.total_count.positive? %>
-    <% return_path = book_path(book, tab: "reading", notes_page: page.page) if page.page > 1 %>
+    <% if page.page > 1 || params[:cursor].present? %>
+      <% return_path = book_path(book, tab: "reading", notes_page: (page.page if page.page > 1), cursor: params[:cursor]) %>
+    <% end %>
     <ul class="space-y-3">
       <% page.records.each do |note| %>
         <li>
-          <%= render "book_notes/card", note:, book:, return_to: return_path, show_book_details: false %>
+          <%= render "book_notes/card", note:, book:, return_to: return_path, book_return_to: @book_note_return_path, show_book_details: false %>
         </li>
       <% end %>
     </ul>

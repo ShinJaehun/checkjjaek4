@@ -165,6 +165,7 @@ user_avatar_image(user, size:, **options)
 ## 표시 위치
 
 MVP에서는 아래 위치에 우선 적용한다.
+업로드 사진과 기본 사용자 아바타는 모두 원형으로 표시한다.
 
 ### 1. Profile header
 
