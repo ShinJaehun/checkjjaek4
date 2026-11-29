@@ -35,6 +35,24 @@ RSpec.describe "Jjaek navigation", type: :request do
     expect(card.at_css("a[href='#{edit_jjaek_path(jjaek, return_to: root_path)}']")).to be_present
   end
 
+  it "returns from a post to the same cursor page in the home and club feeds" do
+    club_post = reader.jjaeks.create!(group:, content: "CLUB_RETURN_SOURCE")
+    cursor = Rails.application.message_verifier("feed-pagination").generate([ 1.minute.from_now.iso8601(6), 1, club_post.id ])
+    sign_in reader
+
+    [ [ root_path(cursor:), jjaek ], [ group_path(group, cursor:), club_post ] ].each do |origin, post|
+      get origin
+      detail_path = jjaek_path(post, return_to: origin)
+      card = Nokogiri::HTML(response.body).at_css("#jjaek_#{post.id}")
+      expect(card.at_css("a[href='#{detail_path}']")).to be_present
+      get detail_path
+      expect(back_link["href"]).to eq(origin)
+    end
+
+    get jjaek_path(club_post, return_to: group_path(group, cursor: "invalid"))
+    expect(back_link["href"]).to eq(group_path(group))
+  end
+
   it "preserves the origin on edit validation failure and successful update" do
     sign_in reader
     origin = user_path(reader)
@@ -81,6 +99,16 @@ RSpec.describe "Jjaek navigation", type: :request do
     post jjaeks_path, params: { return_to: user_path(other), jjaek: { quoted_jjaek_id: source.id, content: "" } }
     expect(response).to have_http_status(:unprocessable_content)
     expect(back_link["href"]).to eq(user_path(other))
+  end
+
+  it "returns a directly opened requote form to its readable source" do
+    sign_in reader
+
+    get new_jjaek_path(quoted_jjaek_id: jjaek.id, return_to: "https://example.invalid")
+
+    expect(response).to have_http_status(:ok)
+    expect(back_link["href"]).to eq(jjaek_path(jjaek))
+    expect(Nokogiri::HTML(response.body).at_css("input[name='return_to']")["value"]).to eq(jjaek_path(jjaek))
   end
 
   it "preserves the book origin after creating a book post" do

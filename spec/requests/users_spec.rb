@@ -243,6 +243,7 @@ RSpec.describe "Users", type: :request do
       get user_path(viewer)
 
       profile_header = Nokogiri::HTML(response.body).at_css("#profile-header")
+      expect(profile_header.at_css("img.h-24.w-24.rounded-full")["alt"]).to eq(viewer.name)
       expect(profile_header.at_css(%(a[href="#{account_relationships_path}"]))).to be_present
       expect(profile_header.at_css(%(a[href="#{account_settings_path}"]))).to be_present
       expect(response.body).to include("내 책")
@@ -991,7 +992,7 @@ RSpec.describe "Users", type: :request do
       expect(normal_page.text).to include(profile_jjaek.content, profile_friend_jjaek.content, visible_requote.content, activity_book.title)
       expect(normal_page.at_css("[data-profile-books-summary] [data-reading-sticker]")["aria-label"]).to eq(profile_shelf_sticker.name)
       expect(normal_page.css("[data-bookshelf-entry-id]").map { |entry| entry["data-bookshelf-entry-id"] }).to contain_exactly(profile_entry.id.to_s, friend_entry.id.to_s)
-      requote_link = %(a[href="#{jjaek_requotes_path(profile_jjaek)}"])
+      requote_link = %(a[href="#{jjaek_requotes_path(profile_jjaek, return_to: user_path(profile_user))}"])
       expect(normal_page.at_css(requote_link).text.strip).to eq(I18n.t("requotes.actions.view_count", count: 1))
 
       expect {

@@ -1,5 +1,6 @@
 <section class="mx-auto w-full max-w-3xl space-y-6">
-  <%= render "shared/back_link", jjaek_back: true, path: jjaek_back_path(default_path: root_path) %>
+  <% default_back_path = @quoted_jjaek ? jjaek_path(@quoted_jjaek) : root_path %>
+  <%= render "shared/back_link", jjaek_back: true, path: jjaek_back_path(default_path: default_back_path) %>
   <section class="space-y-4 rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
     <% if @quoted_jjaek && policy(@jjaek).view_quoted_source? %>
       <%= render "jjaeks/quoted_jjaek", quoted_jjaek: @quoted_jjaek %>

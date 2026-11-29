@@ -41,7 +41,7 @@ class BookNotesController < ApplicationController
     end
 
     if saved
-      redirect_to book_book_note_path(@book, @book_note, return_to: safe_return_path), status: :see_other
+      redirect_to note_path, status: :see_other
     else
       @book_note_draft = @book_note
       set_book_note
@@ -76,12 +76,19 @@ class BookNotesController < ApplicationController
 
   def prepare_note_view
     @can_change_book_note = policy(@book_note).update?
+    @note_bookshelf = current_user.bookshelf_entries.find_by(user_book_id: @book_note.user_book_id)&.bookshelf
     @note_back_path = note_back_path
-    @note_path = book_book_note_path(@book, @book_note, return_to: safe_return_path)
+    @note_path = note_path
+  end
+
+  def note_path
+    book_book_note_path(@book, @book_note, return_to: safe_return_path, book_return_to: safe_book_return_path)
   end
 
   def note_back_path
-    return book_path(@book, tab: "reading", anchor: "book-notes") unless safe_return_path
+    unless safe_return_path
+      return book_path(@book, return_to: safe_book_return_path, tab: "reading", anchor: "book-notes")
+    end
 
     uri = URI.parse(safe_return_path)
     options = Rack::Utils.parse_query(uri.query)
@@ -89,7 +96,7 @@ class BookNotesController < ApplicationController
     when user_library_path(current_user)
       user_library_path(current_user, options.merge("library_tab" => "notes", anchor: "book-notes"))
     when book_path(@book)
-      book_path(@book, options.merge("tab" => "reading", anchor: "book-notes"))
+      book_path(@book, options.merge("tab" => "reading", return_to: safe_book_return_path, anchor: "book-notes"))
     else
       safe_return_path
     end
@@ -97,6 +104,13 @@ class BookNotesController < ApplicationController
 
   def safe_return_path
     @safe_return_path ||= view_context.validated_jjaek_return_path(params[:return_to])
+  end
+
+  def safe_book_return_path
+    return if safe_return_path && URI.parse(safe_return_path).path != book_path(@book)
+
+    path = view_context.validated_jjaek_return_path(params[:book_return_to])
+    path if path && URI.parse(path).path != book_path(@book)
   end
 
   def book_note_params

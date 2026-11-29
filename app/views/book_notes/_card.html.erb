@@ -1,5 +1,5 @@
 <% preview = note.body.to_plain_text.squish %>
-<%= link_to book_book_note_path(book, note, return_to:),
+<%= link_to book_book_note_path(book, note, return_to:, book_return_to: local_assigns[:book_return_to]),
             class: "book-note-paper book-note-card flex h-full min-w-0 flex-col gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-600" do %>
   <div class="space-y-1">
     <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

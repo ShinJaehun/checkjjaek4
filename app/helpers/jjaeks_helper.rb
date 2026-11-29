@@ -177,6 +177,7 @@ module JjaeksHelper
 
     allowed_keys = filter_keys.flat_map { |key| key.is_a?(Hash) ? key.keys : key }
     filters = query.slice(*allowed_keys).permit(*filter_keys).to_h
+    filters.delete("cursor") if filters.key?("cursor") && !valid_feed_return_cursor?(filters["cursor"])
     if path == book_search_path && include_search_origin
       origin = validated_jjaek_return_path(query[:search_origin], include_search_origin: false)
       filters["search_origin"] = origin if origin
@@ -186,9 +187,16 @@ module JjaeksHelper
     nil
   end
 
+  def current_jjaek_return_path
+    return @current_jjaek_return_path if defined?(@current_jjaek_return_path)
+
+    @current_jjaek_return_path = validated_jjaek_return_path(request.fullpath)
+  end
+
   def jjaek_navigation_params
     @jjaek_navigation_params ||= begin
-      path = validated_jjaek_return_path(params[:return_to]) || validated_jjaek_return_path(request.fullpath)
+      path = current_jjaek_return_path if controller_path == "requotes" && action_name == "index"
+      path ||= validated_jjaek_return_path(params[:return_to]) || current_jjaek_return_path
       default_path = @quoted_jjaek.present? ? jjaek_path(@quoted_jjaek) : jjaek_default_return_path(@jjaek)
       path ||= validated_jjaek_return_path(default_path)
       path ? { return_to: path } : {}
@@ -306,10 +314,17 @@ module JjaeksHelper
 
   private
 
+  def valid_feed_return_cursor?(cursor)
+    FeedPage.decode_cursor(cursor)
+    true
+  rescue FeedPage::InvalidCursor
+    false
+  end
+
   def jjaek_return_destination(route, query)
     case [ route[:controller], route[:action] ]
     when [ "homes", "show" ]
-      [ root_path, [] ]
+      [ root_path, %i[cursor] ]
     when [ "discoveries", "show" ]
       [ discovery_path, [] ] if policy(:discovery).show?
     when [ "searches", "show" ]
@@ -339,7 +354,7 @@ module JjaeksHelper
       [ user_library_path(user), %i[bookshelf_id sort notes_page library_tab] ]
     when [ "users", "show" ]
       user = User.find_by_public_param!(route[:id])
-      [ user_path(user), [] ] if policy(user).show?
+      [ user_path(user), %i[cursor] ] if policy(user).show?
     when [ "books", "show" ]
       book = Book.find(route[:id])
       return unless policy(book).show?
@@ -350,13 +365,13 @@ module JjaeksHelper
       end
       [ book_path(book), %i[group_id tab notes_page cursor] ]
     when [ "groups", "index" ]
-      [ groups_path, [] ] if policy(Group).index?
+      [ groups_path, %i[cursor] ] if policy(Group).index?
     when [ "groups", "show" ], [ "groups/contents", "index" ]
       group = Group.find(route[:id])
       if route[:controller] == "groups/contents"
         [ content_group_path(group), GroupContentReturnContext::FILTER_KEYS ] if policy(group).view_content_inventory?
       elsif policy(group).show?
-        [ group_path(group), [] ]
+        [ group_path(group), %i[cursor] ]
       end
     when [ "admin/users", "content" ]
       user = User.find_by_public_param!(route[:id])
@@ -369,7 +384,7 @@ module JjaeksHelper
       [ content_admin_group_path(group), keys ] if policy(group).view_admin_details?
     when [ "requotes", "index" ]
       source = Jjaek.find(route[:jjaek_id])
-      [ jjaek_requotes_path(source), [] ] if !source.deleted? && policy(source).view_requotes?
+      [ jjaek_requotes_path(source), %i[page] ] if !source.deleted? && policy(source).view_requotes?
     when [ "jjaeks", "show" ]
       jjaek = Jjaek.find(route[:id])
       [ jjaek_path(jjaek), [] ] if !jjaek.deleted? && policy(jjaek).show?

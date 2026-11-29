@@ -135,8 +135,13 @@ RSpec.describe "Personal reading notes", type: :request do
     expect(response.body).to include(saved_note.title)
     expect(response.body).not_to include(t("book_notes.new"))
     expect(Nokogiri::HTML(response.body).at_css("#book-notes a[href='#{book_book_note_path(book, saved_note)}']")).to be_present
-    get book_book_note_path(book, saved_note)
+    get book_book_note_path(book, saved_note, book_return_to: "https://example.invalid")
     expect(response.body).to include("Private observation")
+    document = Nokogiri::HTML(response.body)
+    note_meta = document.at_css(".book-note-meta")
+    expect(note_meta.text).to include(t("book_notes.no_bookshelf"))
+    expect(note_meta.css("a").map { |link| link["href"] }).to eq([ book_path(book, tab: "reading") ])
+    expect(document.at_css("a[data-back-link]")["href"]).to eq(book_path(book, tab: "reading", anchor: "book-notes"))
     expect(response.body).not_to include(t("book_notes.edit"), t("book_notes.delete"))
     expect(Nokogiri::HTML(response.body).at_css("article footer")).to be_nil
 
@@ -167,6 +172,8 @@ RSpec.describe "Personal reading notes", type: :request do
     oldest_note.update!(body: "<strong>Private observation</strong> <em>#{'긴' * 140}</em> END_OF_NOTE")
     user_book = entry.user_book
     30.times { user_book.book_notes.create!(body: "Later entry") }
+    shelf = owner.bookshelves.create!(name: "Notes shelf", visibility: :private, color_key: "blue")
+    entry.move_to_bookshelf!(shelf)
     sign_in owner
 
     library_options = { bookshelf_id: entry.bookshelf_id, sort: "title", library_tab: "notes" }
@@ -217,6 +224,13 @@ RSpec.describe "Personal reading notes", type: :request do
     expect(book_link.at_css("img")["src"]).to eq(book.thumbnail)
     expect(book_link.css("p").map(&:text)).to eq([ book.title, "#{book.authors_text} · #{book.publisher}" ])
     expect(book_link.css("a, button, form")).to be_empty
+    shelf_row = book_link.next_element
+    expect(shelf_row.at_css("span").text).to eq(t("books.show.current_bookshelf"))
+    shelf_link = shelf_row.at_css("a[href='#{user_library_path(owner, bookshelf_id: shelf.id)}']")
+    expect(shelf_link.text).to eq(shelf.name)
+    expect(shelf_link["class"].split).to include(
+      "border", "border-blue-200", "bg-blue-50", "font-semibold", "underline", "focus-visible:outline-2", "wrap-anywhere"
+    )
     expect(detail_card.text.scan(book.title).size).to eq(1)
     expect(detail_card.text).not_to include(book.description, book.isbn)
     expect(note_body.at_css(".trix-content strong").text).to eq("Private observation")
@@ -242,7 +256,8 @@ RSpec.describe "Personal reading notes", type: :request do
     get back_link["href"]
     expect(Nokogiri::HTML(response.body).at_css('[data-library-notes-link][aria-current="page"]')).to be_present
 
-    get book_path(book, tab: "reading")
+    origin = user_library_path(owner, bookshelf_id: entry.bookshelf_id, sort: "title")
+    get book_path(book, tab: "reading", return_to: origin)
     document = Nokogiri::HTML(response.body)
     expect(document.at_css("#book-notes").text).not_to include(oldest_note.title)
     next_page = document.at_css("#book-notes nav a")
@@ -267,7 +282,10 @@ RSpec.describe "Personal reading notes", type: :request do
     expect(book_card.css("strong, em, action-text-attachment, [data-trix-attachment]")).to be_empty
     expect(URI.parse(book_card["href"]).path).to eq(book_book_note_path(book, oldest_note))
     get book_card["href"]
-    expect(Nokogiri::HTML(response.body).at_css("a[data-back-link]")["href"]).to eq(book_path(book, tab: "reading", notes_page: 2, anchor: "book-notes"))
+    back_link = Nokogiri::HTML(response.body).at_css("a[data-back-link]")
+    expect(back_link["href"]).to eq(book_path(book, tab: "reading", notes_page: 2, return_to: origin, anchor: "book-notes"))
+    get back_link["href"]
+    expect(Nokogiri::HTML(response.body).at_css("a[data-back-link]")["href"]).to eq(origin)
   end
 
   def expect_editor_actions_below_paper(dialog)

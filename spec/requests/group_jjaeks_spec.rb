@@ -87,7 +87,7 @@ RSpec.describe "Group Jjaeks", type: :request do
     )
     expect(normal_page.at_css("#jjaek_#{hidden.id}")).to be_present
     expect(normal_page.text).not_to include(hidden.content)
-    requote_link = %(a[href="#{jjaek_requotes_path(source)}"])
+    requote_link = %(a[href="#{jjaek_requotes_path(source, return_to: group_path(group))}"])
     expect(normal_page.at_css(requote_link).text.strip).to eq(I18n.t("jjaeks.meta.requotes", count: 1))
 
     expect {

@@ -43,7 +43,7 @@ RSpec.describe "Requote menu", type: :system do
       "insideViewport" => true, "linksReachable" => true, "overlapsNextCard" => false, "opensAbove" => true
     )
 
-    view_link = find_link(view_label, href: jjaek_requotes_path(source))
+    view_link = find_link(view_label, href: jjaek_requotes_path(source, return_to: group_path(group)))
     trigger.send_keys(:tab)
     expect(page.evaluate_script("document.activeElement === arguments[0]", view_link)).to be(true)
     view_link.send_keys(:escape)
