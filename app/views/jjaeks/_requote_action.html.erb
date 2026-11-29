@@ -2,7 +2,7 @@
   count = visible_requote_count_for(jjaek)
   jjaek_policy = policy(jjaek)
   can_view = count.positive? && jjaek_policy.view_requotes?
-  can_requote = jjaek_policy.create_requote?
+  can_requote = jjaek_policy.create_requote?(already_requoted: @personal_requote_status_by_source_id&.[](jjaek.id))
   can_share_to_group = show_group_share_action?(jjaek)
   can_quote_in_group = jjaek_policy.quote_in_group?
 
@@ -30,7 +30,7 @@
     <%= link_to action, items.first.fetch(:path), class: action_classes %>
   <% else %>
     <details class="group relative" data-controller="requote-menu"
-             data-action="toggle->requote-menu#updatePositioning keydown.esc->requote-menu#closeFromKeyboard click@document->requote-menu#closeFromOutside">
+             data-action="toggle->requote-menu#updatePositioning keydown.esc->requote-menu#closeFromKeyboard focusout->requote-menu#closeOnFocusOut click@document->requote-menu#closeFromOutside">
       <summary class="<%= action_classes %> cursor-pointer list-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900 [&::-webkit-details-marker]:hidden">
         <%= action %>
         <span class="ml-0.5 size-1.5 shrink-0 rotate-45 border-b border-r group-open:rotate-[225deg]" aria-hidden="true"></span>

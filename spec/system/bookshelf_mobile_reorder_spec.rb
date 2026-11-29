@@ -278,6 +278,52 @@ RSpec.describe "Mobile bookshelf ordering", type: :system do
     expect([ left, bottom ]).to eq([ 0, 0 ])
   end
 
+  %i[missing broken].each do |thumbnail|
+    it "limits the mobile hold and outline to the title cover with a #{thumbnail} thumbnail" do
+      page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 1)
+      first_entry.book.update_columns(thumbnail: "#{page.server.base_url}/robots.txt") if thumbnail == :broken
+      visit user_library_path(owner, sort: "manual")
+      cover = cover_for(first_entry)
+      page.execute_script("arguments[0].scrollIntoView({ block: 'center', behavior: 'instant' })", cover)
+      placeholder = cover.find(".bookshelf-cover-placeholder", text: first_entry.book.title)
+      blank, ratio, expected_insets = page.evaluate_script(<<~JS, cover, placeholder)
+        (() => {
+          const slot = arguments[0].getBoundingClientRect()
+          const cover = arguments[1].getBoundingClientRect()
+          return [[Math.round(slot.left + slot.width / 2), Math.ceil(slot.top) + 5], cover.width / cover.height,
+            [cover.top - slot.top, slot.right - cover.right, slot.bottom - cover.bottom, cover.left - slot.left]]
+        })()
+      JS
+      expect(ratio).to be_within(0.01).of(2.0 / 3)
+      expect(expected_insets.first).to be > 5
+      expect(expected_insets[2]).to be_within(0.5).of(0)
+
+      begin
+        dispatch_touch("touchStart", blank)
+        page.evaluate_async_script("setTimeout(arguments[0], 450)")
+        expect(page).to have_no_css("[data-reorder-selected], [data-bookshelf-entries-sort-target='controls']")
+      ensure
+        dispatch_touch("touchCancel")
+      end
+
+      touch(cover_center(placeholder), hold: 0.45)
+      expect(page).to have_css("[data-bookshelf-entry-id='#{first_entry.id}'][data-reorder-selected]")
+      expect(page).to have_no_css("dialog[open]")
+      outline_style, actual_insets = page.evaluate_script(<<~JS, cover)
+        (() => {
+          const outline = getComputedStyle(arguments[0], "::after")
+          return [outline.outlineStyle, [outline.top, outline.right, outline.bottom, outline.left].map(Number.parseFloat)]
+        })()
+      JS
+      expect(outline_style).to eq("solid")
+      actual_insets.zip(expected_insets).each { |actual, expected| expect(actual).to be_within(0.5).of(expected) }
+
+      click_button I18n.t("users.profile.bookshelf_sort.move_down", title: first_entry.book.title), enable_aria_label: true
+      expect(page).to have_button(I18n.t("users.profile.bookshelf_sort.move_up", title: first_entry.book.title), enable_aria_label: true)
+      expect(saved_entry_ids).to eq([ second_entry.id, first_entry.id, third_entry.id ])
+    end
+  end
+
   it "restores the preceding order before reporting failed saves and reloads the actual server order" do
     page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 1)
     %w[http network lost_response].each do |failure|

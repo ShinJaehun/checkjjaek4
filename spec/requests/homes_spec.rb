@@ -181,6 +181,33 @@ RSpec.describe "Homes", type: :request do
       expect(view_link.parent.at_css(%(form[action="#{view_link['href']}"] input[name="_method"][value="delete"]))).to be_present
     end
 
+    it "looks up the viewer's existing personal requotes once for the feed cards" do
+      already_requoted = viewer.jjaeks.create!(content: "Already requoted")
+      available = viewer.jjaeks.create!(content: "Available to requote")
+      viewer.jjaeks.create!(quoted_jjaek: already_requoted, content: "My requote")
+      followee.jjaeks.create!(quoted_jjaek: available, content: "Someone else's requote")
+      sign_in viewer
+
+      duplicate_queries = []
+      capture = ->(_name, _start, _finish, _id, payload) do
+        sql = payload[:sql]
+        if payload[:name].in?([ "Jjaek Pluck", "Jjaek Exists?" ]) && sql.include?('"jjaeks"."quoted_jjaek_id"')
+          duplicate_queries << sql
+        end
+      end
+      ActiveSupport::Notifications.subscribed(capture, "sql.active_record") { get root_path }
+
+      expect(response).to have_http_status(:ok)
+      expect(duplicate_queries.size).to eq(1)
+      expect(duplicate_queries.first).to start_with('SELECT "jjaeks"."quoted_jjaek_id"')
+      page = Nokogiri::HTML(response.body)
+      [ already_requoted, available ].each do |source|
+        path = new_jjaek_path(quoted_jjaek_id: source.id, return_to: root_path)
+        link = page.at_css(%(article#jjaek_#{source.id} a[href="#{path}"]))
+        expect(link.present?).to eq(source == available)
+      end
+    end
+
     it "shows the view link for a followed user's card without edit or delete" do
       viewer.active_follows.create!(followee:)
       jjaek = followee.jjaeks.create!(content: "Followed reader's Jjaek", visibility: :public_jjaek)

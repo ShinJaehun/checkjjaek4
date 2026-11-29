@@ -275,16 +275,21 @@ RSpec.describe "Group sharing and quotes", type: :request do
 
     expect {
       post jjaeks_path(quoted_jjaek_id: source.id, share_to_group: 1), params: {
-        jjaek: { group_id: available.id, quoted_jjaek_id: source.id, content: "x" * 201 }
+        jjaek: { group_id: private_group.id, quoted_jjaek_id: source.id, content: "x" * 201 }
       }
     }.not_to change(Jjaek, :count)
     expect(response).to have_http_status(:unprocessable_content)
-    failed_form = Nokogiri::HTML(response.body).at_css("#jjaek-publish-form")
-    expect(failed_form.at_css("input[type='radio'][name='jjaek[group_id]'][checked]")["value"]).to eq(available.id.to_s)
+    failed_page = Nokogiri::HTML(response.body)
+    failed_form = failed_page.at_css("#jjaek-publish-form")
+    expect(failed_form.at_css("input[type='radio'][name='jjaek[group_id]'][checked]")["value"]).to eq(private_group.id.to_s)
     expect(failed_form.at_css("textarea").text.strip).to eq("x" * 201)
+    expect(failed_page.at_css("main").text).not_to include(I18n.t("jjaeks.form.selected_group", group_name: private_group.name))
+    expect(failed_form.css("p").map { |paragraph| paragraph.text.strip }).not_to include(I18n.t("jjaeks.form.group_sharing.members"))
+    public_choice = failed_form.at_css("input[name='jjaek[group_id]'][value='#{available.id}']").ancestors("label").first
+    expect(public_choice.text).to include(available.name, I18n.t("jjaeks.form.group_sharing.public"))
 
     expect {
-      post jjaeks_path(quoted_jjaek_id: source.id, share_to_group: 1), params: { jjaek: { group_id: available.id, quoted_jjaek_id: source.id, content: "MY_GROUP_OPINION", visibility: :private_jjaek } }
+      post failed_form["action"], params: { jjaek: { group_id: available.id, quoted_jjaek_id: source.id, content: "MY_GROUP_OPINION", visibility: :private_jjaek } }
     }.to change(Jjaek, :count).by(1).and change(Notification, :count).by(1)
 
     share = Jjaek.last
@@ -439,7 +444,11 @@ RSpec.describe "Group sharing and quotes", type: :request do
       }
     }.not_to change(Jjaek, :count)
     expect(response).to have_http_status(:unprocessable_content)
-    expect(response.body).to include(first_group.name)
+    expect(response.body).to include("PUBLIC_SOURCE", second_group.name)
+    destination_ids = Nokogiri::HTML(response.body)
+      .css('input[type="radio"][name="jjaek[group_id]"]')
+      .map { |input| input["value"] }
+    expect(destination_ids).to contain_exactly(second_group.id.to_s)
     expect(response.body).to include(I18n.t("errors.messages.taken"), "Duplicate opinion")
     expect(Notification.count).to eq(notifications_before_duplicate)
 

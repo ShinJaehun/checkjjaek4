@@ -59,4 +59,8 @@ export default class extends Controller {
   closeFromOutside(event) {
     if (this.element.open && !this.element.contains(event.target)) this.element.open = false
   }
+
+  closeOnFocusOut(event) {
+    if (this.element.open && event.relatedTarget && !this.element.contains(event.relatedTarget)) this.element.open = false
+  }
 }

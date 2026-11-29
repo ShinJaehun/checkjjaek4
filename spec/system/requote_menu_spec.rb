@@ -49,6 +49,13 @@ RSpec.describe "Requote menu", type: :system do
     view_link.send_keys(:escape)
     expect(page).to have_no_css("#{menu}[open]")
     expect(page.evaluate_script("document.activeElement === arguments[0]", trigger)).to be(true)
+
+    trigger.send_keys(:enter)
+    last_item = all("#{menu}[open] a").last
+    next_focus = find("#jjaek_#{next_card.id} a", match: :first)
+    last_item.send_keys(:tab)
+    expect(page).to have_no_css("#{menu}[open]")
+    expect(page.evaluate_script("document.activeElement === arguments[0]", next_focus)).to be(true)
   ensure
     browser&.execute_cdp("Emulation.clearDeviceMetricsOverride")
   end
