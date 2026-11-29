@@ -103,6 +103,7 @@ class ApplicationController < ActionController::Base
     prepare_attached_books_for(jjaeks)
     prepare_jjaek_comment_counts_for(jjaeks)
     prepare_jjaek_like_summaries_for(jjaeks)
+    prepare_personal_requote_statuses_for(jjaeks)
   end
 
   def prepare_attached_books_for(jjaeks)
@@ -134,6 +135,15 @@ class ApplicationController < ActionController::Base
       like.jjaek = records_by_id.fetch(like.jjaek_id)
       @current_user_likes_by_jjaek_id[like.jjaek_id] = like
     end
+  end
+
+  def prepare_personal_requote_statuses_for(jjaeks)
+    source_ids = Array(jjaeks).reject(&:requote?).filter_map(&:id).uniq
+    @personal_requote_status_by_source_id = source_ids.index_with(false)
+    return if source_ids.empty? || !current_user
+
+    Jjaek.where(user_id: current_user.id, group_id: nil, quoted_jjaek_id: source_ids)
+      .pluck(:quoted_jjaek_id).each { |id| @personal_requote_status_by_source_id[id] = true }
   end
 
   def prepare_group_share_destinations_for(jjaeks)

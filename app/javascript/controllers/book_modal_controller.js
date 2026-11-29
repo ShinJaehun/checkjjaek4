@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = ["dialog"]
+  static targets = ["dialog", "coverImage", "coverPlaceholder"]
   static values = { autoOpen: Boolean }
 
   connect() {
@@ -10,6 +10,15 @@ export default class extends Controller {
 
   disconnect() {
     this.restore()
+  }
+
+  coverImageTargetConnected(image) {
+    if (image.complete && !image.naturalWidth) this.showCoverPlaceholder()
+  }
+
+  showCoverPlaceholder() {
+    this.coverPlaceholderTarget.hidden = false
+    this.coverImageTarget.remove()
   }
 
   open(event) {

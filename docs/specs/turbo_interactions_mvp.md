@@ -135,14 +135,10 @@ Requotes 화면의 inline comments panel은 아직 구현하지 않는다.
 
 ## 3차 대상: ReJjaek 목록
 
-상태: 부분 완료 - detail page 기준 구현 완료 / feed 확장 보류
+상태: 완료
 
-- 공통 카드의 `다시짹 N개`와 아바타 미리보기, 상세의 `다시짹 보기`는 모두 독립 목록 `GET /jjaeks/:jjaek_id/requotes`로 이동한다.
+- 피드와 상세의 공통 카드에서 통합 다시짹 동작을 사용한다. 조회만 가능하면 `다시짹 N개` 링크가, 작성도 가능하면 메뉴의 `다시짹 N개 보기` 항목이 독립 HTML 목록 `GET /jjaeks/:jjaek_id/requotes`를 연다.
 - RequotesController#index는 원문 읽기 권한을 검사한다. 일반 카드와 원문 작성자 전용 제한 카드의 범위 및 번호형 페이지 기준은 `requotes_mvp.md`를 따른다.
-- Stimulus 기반 open/close toggle
-- modal 기반 ReJjaek UI
-- 실시간 broadcast
-- 같은 화면에 동일 Jjaek이 여러 번 렌더된 경우의 동시 갱신
 
 ---
 
@@ -310,7 +306,7 @@ Turbo 1차 완료 기준:
 - 좋아요 클릭 시 전체 페이지 reload 없이 count/button이 갱신된다.
 - 권한/visibility 정책 변경이 없다.
 - 댓글 작성/삭제는 상세 페이지와 home/profile/book inline comments panel에서 panel과 count/action 영역을 갱신한다.
-- 상세 페이지의 다시짹 보기와 카드의 다시짹 수 링크는 독립 목록을 연다.
+- 피드와 상세의 통합 다시짹 동작은 독립 HTML 목록으로 연결된다.
 - flash는 stable wrapper 기반으로 일부 Turbo 성공 응답에서 update된다.
 - notification badge는 stable wrapper foundation을 갖추었고, 이후 알림 기능에서 수신자 전용 실시간 갱신이 구현되었다.
 - relationships hub의 핵심 관계 action은 탭 건수와 선택 목록의 panel replace 구조를 갖는다.

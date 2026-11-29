@@ -77,7 +77,7 @@
         </div>
       </fieldset>
     <% end %>
-    <% if posting_group.present? %>
+    <% if posting_group.present? && !destination_groups %>
       <p class="text-sm text-stone-600"><%= t("jjaeks.form.group_sharing.#{posting_group.public_group? ? 'public' : 'members'}") %></p>
     <% end %>
     <% photo_errors = jjaek.requote? ? [] : jjaek_photo_errors(jjaek) %>

@@ -38,10 +38,13 @@
           data-action="<%= 'bookshelf-entries-sort#handleCoverClick contextmenu->bookshelf-entries-sort#preventCoverContextMenu keydown.shift+enter->bookshelf-entries-sort#selectWithKeyboard keydown.esc->bookshelf-entries-sort#clearSelection ' if mobile_reorder %><%= 'bookshelf-transfer#selectFromCover ' if transfer_selection %>book-modal#open"
           aria-haspopup="dialog" aria-controls="<%= dialog_id %>" aria-label="<%= book.title %>">
     <% if book.thumbnail.present? %>
+      <% image_actions = "error->book-modal#showCoverPlaceholder" %>
+      <% image_actions += " load->bookshelf-entries-sort#updateCoverOutline" if mobile_reorder %>
       <%= image_tag book.thumbnail, alt: "", loading: "lazy", draggable: false,
-                    data: (mobile_reorder ? { action: "load->bookshelf-entries-sort#updateCoverOutline" } : nil) %>
-    <% else %>
-      <span class="bookshelf-cover-placeholder"><span class="line-clamp-4 break-words"><%= book.title %></span></span>
+                    data: { book_modal_target: "coverImage", action: image_actions } %>
+    <% end %>
+    <%= tag.span class: "bookshelf-cover-placeholder", hidden: book.thumbnail.present?, data: { book_modal_target: "coverPlaceholder" } do %>
+      <span class="bookshelf-cover-placeholder-title"><%= book.title %></span>
     <% end %>
   </button>
 

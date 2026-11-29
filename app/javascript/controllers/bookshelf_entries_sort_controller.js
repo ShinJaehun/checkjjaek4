@@ -96,20 +96,33 @@ export default class extends Controller {
     if (!insets) return false
 
     const { clientX, clientY } = event.touches[0]
-    return clientX >= slot.left + insets.side && clientX <= slot.right - insets.side &&
-      clientY >= slot.top + insets.top && clientY <= slot.bottom
+    return clientX >= slot.left + insets.left && clientX <= slot.right - insets.right &&
+      clientY >= slot.top + insets.top && clientY <= slot.bottom - insets.bottom
   }
 
-  coverInsets(cover, { width, height }) {
+  coverInsets(cover, slot) {
+    const placeholder = cover.querySelector(".bookshelf-cover-placeholder:not([hidden])")
+    if (placeholder) {
+      const bounds = placeholder.getBoundingClientRect()
+      return {
+        top: bounds.top - slot.top,
+        right: slot.right - bounds.right,
+        bottom: slot.bottom - bounds.bottom,
+        left: bounds.left - slot.left
+      }
+    }
+
     const image = cover.querySelector("img")
-    if (!image) return { top: 0, side: 0 } // Text-only covers fill the button.
-    if (!image.naturalWidth || !image.naturalHeight) return null
+    if (!image?.naturalWidth || !image.naturalHeight) return null
 
     // Match .bookshelf-cover img: object-fit: contain with object-position: center bottom.
-    const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight)
+    const scale = Math.min(slot.width / image.naturalWidth, slot.height / image.naturalHeight)
+    const side = Math.max(0, slot.width - image.naturalWidth * scale) / 2
     return {
-      top: Math.max(0, height - image.naturalHeight * scale),
-      side: Math.max(0, width - image.naturalWidth * scale) / 2
+      top: Math.max(0, slot.height - image.naturalHeight * scale),
+      right: side,
+      bottom: 0,
+      left: side
     }
   }
 
@@ -118,7 +131,10 @@ export default class extends Controller {
     if (!cover) return
 
     const insets = this.coverInsets(cover, cover.getBoundingClientRect())
-    if (insets) cover.style.setProperty("--cover-outline-inset", `${insets.top}px ${insets.side}px 0`)
+    if (insets) {
+      const { top, right, bottom, left } = insets
+      cover.style.setProperty("--cover-outline-inset", `${top}px ${right}px ${bottom}px ${left}px`)
+    }
   }
 
   destroySortable() {
@@ -163,7 +179,9 @@ export default class extends Controller {
       this.updateCoverOutline()
       entry.setAttribute("data-reorder-selected", "")
       this.coverResizeObserver ??= new ResizeObserver(() => this.updateCoverOutline())
-      this.coverResizeObserver.observe(entry.querySelector("[data-bookshelf-cover]"))
+      const cover = entry.querySelector("[data-bookshelf-cover]")
+      this.coverResizeObserver.observe(cover)
+      this.coverResizeObserver.observe(cover.querySelector(".bookshelf-cover-placeholder"))
     }
     this.syncControls()
   }

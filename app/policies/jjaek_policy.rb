@@ -128,8 +128,10 @@ class JjaekPolicy < ApplicationPolicy
       UserPolicy.new(user, requote.user).show?
   end
 
-  def create_requote?
-    requote? && !already_requoted?
+  def create_requote?(already_requoted: nil)
+    return false unless requote?
+
+    already_requoted.nil? ? !already_requoted? : !already_requoted
   end
 
   def self.group_share_destinations_for(user, records)
