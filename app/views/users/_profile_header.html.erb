@@ -11,6 +11,8 @@
 
     <% if user == current_user %>
       <div class="flex flex-wrap items-center gap-2">
+        <%= link_to t("my_content_history.title"), account_content_history_path,
+                    class: "ui-button ui-button-secondary" %>
         <%= link_to t("relationships.nav"), account_relationships_path,
                     class: "ui-button ui-button-secondary" %>
         <%= link_to t("settings.nav"), account_settings_path,

@@ -293,6 +293,22 @@ class JjaekPolicy < ApplicationPolicy
     end
   end
 
+  class MyContentHistoryScope < Scope
+    def resolve
+      return scope.none unless user.present?
+
+      readable = visible_records(scope)
+      hidden = readable.where.not(hidden_at: nil)
+      readable_posts = readable.where(hidden_at: nil)
+        .or(hidden.where(user_id: user.id))
+        .or(hidden.where.not(deleted_at: nil))
+        .or(hidden.where(id: current_hidden_target_ids(authority: "platform")))
+        .or(hidden.where.not(group_id: nil).where(id: current_hidden_target_ids(authority: "group")))
+
+      with_visible_quoted_jjaeks(readable_posts, Jjaek.visible)
+    end
+  end
+
   class BookScope < Scope
     def resolve
       return scope.none unless user.present?

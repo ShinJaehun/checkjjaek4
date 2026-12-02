@@ -17,7 +17,8 @@ RSpec.describe "Admin content photo summaries", type: :request do
     it "shows current photo counts and original bytes only in the #{context} content inventory" do
       posting_group = context == :group ? group : nil
       book = Book.create!(title: "Inventory book")
-      source = create_jjaek_with_books(user: reader, group: posting_group, books: [ book ], content: "Original")
+      additional_book = Book.create!(title: "Additional inventory book")
+      source = create_jjaek_with_books(user: reader, group: posting_group, books: [ book, additional_book ], content: "Original")
       first = attach_photo(source, 512)
       attach_photo(source, 1536)
       large = reader.jjaeks.create!(group: posting_group, content: "Large")
@@ -54,7 +55,8 @@ RSpec.describe "Admin content photo summaries", type: :request do
       document = Nokogiri::HTML(response.body)
       prefix = context == :user ? "timeline" : "group_timeline"
       source_row = document.at_css("##{prefix}_jjaek_#{source.id}")
-      expect(source_row.at_css("[data-field='metadata']").text).to include(book.title, "사진 2장 · 합계 2KB")
+      labels = source_row.at_css("[data-field='metadata']").element_children.map { |label| label.text.strip }
+      expect(labels).to eq([ "#{book.title} 외 1권", "사진 2장 · 합계 2KB" ])
       expect(document.at_css("##{prefix}_jjaek_#{large.id} [data-field='metadata']").text).to include("사진 1장 · 합계 2MB")
       expect(document.at_css("##{prefix}_jjaek_#{legacy_quote.id} [data-field='metadata']").text).to include("사진 1장 · 합계 0.5KB")
       [ plain, removed, quote ].each do |record|

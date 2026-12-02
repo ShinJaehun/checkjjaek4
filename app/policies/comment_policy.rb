@@ -5,6 +5,15 @@ class CommentPolicy < ApplicationPolicy
     end
   end
 
+  class MyContentHistoryScope < Scope
+    def resolve
+      return scope.none unless user.present?
+
+      readable_parents = JjaekPolicy::MyContentHistoryScope.new(user, Jjaek).resolve
+      scope.where(user: user, jjaek_id: readable_parents.select(:id))
+    end
+  end
+
   class GroupCleanupScope < ApplicationPolicy::Scope
     def resolve
       return scope.none unless user.present?

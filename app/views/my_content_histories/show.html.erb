@@ -1,0 +1,86 @@
+<% title = t(@group ? "my_content_history.group_title" : "my_content_history.title") %>
+<% route_params = @group ? @filters.merge(group_id: @group.to_param) : @filters %>
+<% content_for :title, title %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+
+<section class="w-full min-w-0 space-y-5 lg:relative lg:left-1/2 lg:w-[95vw] lg:-translate-x-1/2">
+  <div class="mx-auto max-w-5xl">
+    <%= render "shared/back_link", path: @group ? group_path(@group) : user_path(current_user) %>
+  </div>
+  <header class="mx-auto max-w-5xl rounded-3xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
+    <% if @group %>
+      <p class="wrap-anywhere text-sm font-medium text-stone-500"><%= @group.name %></p>
+    <% end %>
+    <h1 id="my-content-history-title" class="text-2xl font-semibold text-stone-900"><%= title %></h1>
+  </header>
+
+  <section class="mx-auto max-w-5xl space-y-4 rounded-3xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
+    <div class="flex min-w-0 items-start gap-2 sm:items-center">
+      <span class="w-8 shrink-0 py-2 text-sm font-semibold text-stone-600"><%= t("admin.user_content.navigation_label") %></span>
+      <nav class="inline-flex flex-wrap gap-1 rounded-xl bg-stone-100 p-1" aria-label="<%= t("my_content_history.kind") %>">
+        <% %w[all jjaeks requote comments].each do |kind| %>
+          <% selected = @filters[:content] == kind %>
+          <% classes = selected ? "bg-white text-stone-900 shadow-sm" : "text-stone-600 hover:bg-white/70" %>
+          <%= link_to t("my_content_history.kinds.#{kind}"),
+                      url_for(route_params.except(:page).merge(content: kind)),
+                      class: "rounded-lg px-3 py-1.5 text-sm font-medium #{classes}",
+                      aria: { current: ("page" if selected) } %>
+        <% end %>
+      </nav>
+    </div>
+
+    <%= form_with url: @history_path, method: :get,
+                  class: "flex flex-wrap items-center gap-3 border-t border-stone-200 pt-4" do |form| %>
+      <%= form.hidden_field :content, value: @filters[:content] %>
+      <%= form.label :q, t("admin.user_content.filters.search"), class: "sr-only" %>
+      <%= form.search_field :q, value: @filters[:q], placeholder: t("admin.user_content.filters.search"),
+                            class: "w-full min-w-0 rounded-xl border border-stone-200 px-3 py-2 lg:w-auto lg:flex-1 lg:basis-40" %>
+      <%= form.label :status, t("admin.user_content.fields.status"), class: "sr-only" %>
+      <%= form.select :status,
+                      options_for_select([
+                        [t("admin.user_content.filters.all"), ""],
+                        [content_status_label(:hidden), "hidden"],
+                        [content_status_label(:deleted), "deleted"]
+                      ], @filters[:status]),
+                      {}, class: "rounded-xl border border-stone-200 px-3 py-2" %>
+      <%= form.label :sort, t("my_content_history.sort"), class: "sr-only" %>
+      <%= form.select :sort, options_for_select(%w[recent oldest].map { |sort| [t("admin.user_content.sorts.#{sort}"), sort] }, @filters[:sort]),
+                      {}, class: "rounded-xl border border-stone-200 px-3 py-2" %>
+      <%= render "admin/shared/page_size", form: form, page: @history.page %>
+      <%= form.submit t("admin.user_content.filters.apply"), class: "ui-button ui-button-primary whitespace-nowrap" %>
+      <%= link_to t("admin.user_content.filters.reset"), @history_path,
+                  class: "whitespace-nowrap px-2 py-2 text-sm font-medium text-stone-600 hover:text-stone-900 hover:underline" %>
+    <% end %>
+  </section>
+
+  <% if @history.records.any? %>
+    <% navigation_params = jjaek_navigation_params %>
+    <div class="overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm"
+         role="region" aria-labelledby="my-content-history-title" tabindex="0">
+      <table class="w-full min-w-[48rem] table-fixed text-sm">
+        <thead class="bg-stone-50 text-xs font-semibold text-stone-500">
+          <tr class="border-b border-stone-200 text-left">
+            <th scope="col" class="w-24 px-3 py-3 lg:px-4"><%= t("admin.user_content.fields.kind") %></th>
+            <th scope="col" class="px-3 py-3 lg:px-4"><%= t("admin.user_content.fields.body") %></th>
+            <th scope="col" class="w-20 px-3 py-3 lg:px-4"><%= t("admin.user_content.fields.status") %></th>
+            <th scope="col" class="w-36 px-3 py-3 lg:px-4"><%= t("admin.user_content.fields.created") %></th>
+            <th scope="col" class="sticky right-0 w-28 bg-stone-50 px-3 py-3 lg:static lg:px-4"><%= t("admin.user_content.fields.actions") %></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @history.records.each do |record| %>
+            <%= render "my_content_histories/record", record:, navigation_params:,
+                       source: @history.source_for(record), photo_summary: @history.photo_summaries[record.id] %>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <%= render "shared/pagination", page: @history.page, query_params: route_params %>
+  <% else %>
+    <p class="rounded-3xl border border-stone-200 bg-white p-6 text-center text-sm text-stone-600">
+      <%= t("my_content_history.empty") %>
+    </p>
+  <% end %>
+</section>

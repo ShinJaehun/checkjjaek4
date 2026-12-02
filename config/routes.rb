@@ -18,6 +18,7 @@ Rails.application.routes.draw do
     end
   end
   get "/account/relationships", to: "relationships#index", as: :account_relationships
+  get "/account/content_history", to: "my_content_histories#show", as: :account_content_history
   resources :notifications, only: :index
   namespace :admin do
     resources :registration_invitations, only: %i[index create destroy] do
@@ -53,6 +54,7 @@ Rails.application.routes.draw do
   end
   resources :groups, only: %i[index show new create edit update] do
     resources :images, only: :show, controller: "group_images"
+    resource :my_content_history, only: :show
     get :content, on: :member, to: "groups/contents#index"
     resources :members, only: :index, controller: "group_members"
     resources :closures, only: %i[new create], module: :groups

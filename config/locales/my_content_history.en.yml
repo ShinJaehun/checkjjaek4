@@ -1,0 +1,12 @@
+en:
+  my_content_history:
+    title: "My posts and comments"
+    group_title: "My club posts and comments"
+    kind: "Content type"
+    kinds:
+      all: "All"
+      jjaeks: "Jjaeks"
+      requote: "ReJjaeks"
+      comments: "Comments"
+    sort: "Sort"
+    empty: "No matching posts or comments."
