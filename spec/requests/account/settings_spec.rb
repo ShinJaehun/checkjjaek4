@@ -11,15 +11,14 @@ RSpec.describe "Settings", type: :request do
   end
 
   [
-    [ Account::SettingsController, :settings_params, :account_settings_path ],
-    [ Users::RegistrationsController, :account_update_params, :user_registration_path ]
-  ].each do |controller, params_method, path_helper|
+    [ Account::SettingsController, :with_settings_lock, :account_settings_path ],
+    [ Users::RegistrationsController, :with_active_user_lock, :user_registration_path ]
+  ].each do |controller, lock_method, path_helper|
     it "preserves the anonymous name if withdrawal finishes during #{controller.name} update" do
       sign_in user
-      allow_any_instance_of(controller).to receive(params_method).and_wrap_original do |original|
-        original.call.tap do
-          Users::WithdrawAccount.new(User.find(user.id), current_password: "password123!").call!
-        end
+      allow_any_instance_of(controller).to receive(lock_method).and_wrap_original do |original, &action|
+        Users::WithdrawAccount.new(User.find(user.id), current_password: "password123!").call!
+        original.call(&action)
       end
 
       patch public_send(path_helper), params: { user: { name: "Former identity", current_password: "password123!" } }

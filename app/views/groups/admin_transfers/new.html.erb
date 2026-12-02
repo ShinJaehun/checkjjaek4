@@ -30,7 +30,6 @@
               <%= user_avatar_image(candidate, size: 128, alt: candidate.name, class: "h-10 w-10 shrink-0 rounded-full object-cover") %>
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-sm font-medium text-stone-900"><%= candidate.name %></span>
-                <span class="block truncate text-xs text-stone-500"><%= candidate.email %></span>
                 <span class="mt-1.5 flex flex-wrap gap-1.5">
                   <span class="rounded-full px-2 py-1 text-xs font-medium <%= group_membership_role_badge_classes(:member) %>" data-membership-role="member"><%= group_membership_role_label(:member) %></span>
                   <span class="rounded-full px-2 py-1 text-xs font-medium <%= group_membership_status_badge_classes(:active) %>" data-membership-status="active"><%= group_membership_status_label(:active) %></span>

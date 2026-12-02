@@ -33,7 +33,9 @@ class JjaekPolicy < ApplicationPolicy
   end
 
   def view_deleted_tombstone?
-    user.present? && record.hidden? && record.deleted? && context_visible_to_user?
+    return false unless user.present? && record.hidden? && record.deleted? && context_visible_to_user?
+
+    view_hidden_content? || quoted_jjaek_visible_to_user?
   end
 
   def view_group_hidden_placeholder?
@@ -42,7 +44,7 @@ class JjaekPolicy < ApplicationPolicy
     return false unless record.current_hide_action&.group_authority?
     return false unless record.group.present?
 
-    GroupPolicy.new(user, record.group).read_jjaeks?
+    context_visible_to_user? && quoted_jjaek_visible_to_user?
   end
 
   def view_hidden_placeholder?
@@ -311,7 +313,7 @@ class JjaekPolicy < ApplicationPolicy
     end
   end
 
-  class GroupContentScope < MembershipAwareScope
+  class GroupContentScope < Scope
     def resolve
       return scope.none unless user.present?
       return scope.all if user.global_admin?
@@ -336,8 +338,10 @@ class JjaekPolicy < ApplicationPolicy
       hidden_records = current_hidden_records(authority: "group")
 
       public_group_ids = Group.active.public_group.select(:id)
-      hidden_records.where(group_id: public_group_ids)
+      readable_records = hidden_records.where(group_id: public_group_ids)
         .or(hidden_records.where(group_id: readable_member_group_ids))
+
+      with_visible_quoted_jjaeks(readable_records, Jjaek.visible)
     end
   end
 

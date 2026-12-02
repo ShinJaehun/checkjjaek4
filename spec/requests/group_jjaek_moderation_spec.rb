@@ -147,6 +147,39 @@ RSpec.describe "Group Jjaek moderation", type: :request do
     expect(detail.at_css(%(form[action="#{jjaek_like_path(target)}"]))).to be_nil
   end
 
+  it "withholds a hidden group requote and its comments while the surviving source is unreadable" do
+    member = User.create!(name: "Member", email: "hidden-group-requote-member@example.com", password: "password123!")
+    group.group_memberships.create!(user: member, status: :active)
+    source = group_admin.jjaeks.create!(content: "Original post", visibility: :public_jjaek)
+    requote = author.jjaeks.create!(group:, quoted_jjaek: source, content: "Group opinion")
+    comment = requote.comments.create!(user: author, content: "Existing group discussion")
+    Jjaeks::Hide.new(requote, actor: group_admin, public_reason: "other").call!
+    source.update!(visibility: :private_jjaek)
+    sign_in member
+
+    get group_path(group)
+    expect(response).to have_http_status(:ok)
+    expect(Nokogiri::HTML(response.body).at_css("#jjaek_#{requote.id}")).to be_nil
+
+    get jjaek_path(requote)
+    expect(response).to have_http_status(:not_found)
+    expect(response.body).not_to include(comment.content)
+
+    get jjaek_comments_path(requote, comments_context: :group), headers: { "Accept" => "text/vnd.turbo-stream.html" }
+    expect(response).to have_http_status(:not_found)
+    expect(response.body).not_to include(comment.content)
+
+    source.destroy_or_tombstone!
+
+    get jjaek_path(requote)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(comment.content)
+
+    get jjaek_comments_path(requote, comments_context: :group), headers: { "Accept" => "text/vnd.turbo-stream.html" }
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(comment.content)
+  end
+
   it "shows a hidden deleted group tombstone only while Group read access remains valid" do
     member = User.create!(name: "Member", email: "hidden-deleted-group-member@example.com", password: "password123!")
     membership = group.group_memberships.create!(user: member, status: :active)

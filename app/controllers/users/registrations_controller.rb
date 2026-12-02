@@ -46,19 +46,21 @@ module Users
       end
     end
 
+    def edit
+      redirect_to account_settings_path
+    end
+
+    def update
+      with_active_user_lock do
+        redirect_to account_settings_path, status: :see_other
+      end
+    end
+
     def destroy
       redirect_to account_withdrawal_path, alert: t("account_withdrawals.errors.use_confirmation"), status: :see_other
     end
 
     protected
-
-    def update_resource(resource, params)
-      resource.with_lock do
-        raise Pundit::NotAuthorizedError unless resource.active_account? && !resource.suspended?
-
-        super
-      end
-    end
 
     def build_resource(hash = nil)
       super.tap { |user| user.handle_required_for_registration = true }
