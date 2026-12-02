@@ -366,6 +366,16 @@ module JjaeksHelper
       [ book_path(book), %i[group_id tab notes_page cursor] ]
     when [ "groups", "index" ]
       [ groups_path, %i[cursor] ] if policy(Group).index?
+    when [ "my_content_histories", "show" ]
+      return unless current_user
+
+      keys = %i[q content status sort per_page page]
+      if route[:group_id]
+        group = Group.find(route[:group_id])
+        [ group_my_content_history_path(group), keys ] if policy(group).read_public_or_member_jjaeks?
+      else
+        [ account_content_history_path, keys ]
+      end
     when [ "groups", "show" ], [ "groups/contents", "index" ]
       group = Group.find(route[:id])
       if route[:controller] == "groups/contents"

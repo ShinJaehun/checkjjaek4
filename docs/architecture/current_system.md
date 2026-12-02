@@ -54,7 +54,7 @@
 - 로그인 화면의 `로그인 상태 유지`는 기본 체크 해제이며 기존 Devise rememberable로 최대 30일 동안 인증을 복원함. 로그아웃 시 유지 토큰을 무효화하고 탈퇴 계정 인증 제한·쿠키 보안과 일반 세션 정책은 유지함 (`docs/specs/remember_me.md`)
 - 업로드 아바타는 서버에서 JPEG·PNG·WebP와 원본 5MB 제한을 검증하고 128px·512px 정사각형 variant로 표시함. 기본 32종 아바타는 업로드가 없을 때 유지됨. 개발·테스트는 Disk, 운영은 비공개 `checkjjaek-avatars` 버킷(`oci_avatars`)을 사용함. A17 코드부터 기본 Active Storage 공개 경로 대신 로그인된 아바타 중계 경로를 사용함
 - A17 코드는 통합 짹 사진 0~4장과 편집·삭제, 640/1600px Variant 카드/갤러리, 부모 policy 기반 파일 중계, 베타 한도를 추가함. `JjaekPhotoChanges`가 검증·OCI 저장·transaction과 성공 업로드 이력을 관리하고 `PurgeJjaekPhotoJob`/`CleanupJjaekPhotosJob`이 원본·Variant를 회수함. 운영의 비공개 `checkjjaek-photos` 버킷(`oci_photos`)은 짹 사진과 독서 노트 이미지를 저장함. [명세](../specs/jjaek_photos_a17.md)·[운영](../ops/jjaek_photos.md) 참고. 해당 작업의 migration·RSpec·브라우저·운영 검증은 아직 실행하지 않음
-- `/users/:id`는 사용자 프로필 surface로 유지하고, `/account/...`는 자기 계정 관리용 self-only 경로로 확장할 수 있으며 현재는 settings만 구현됨
+- `/users/:id`는 사용자 프로필 화면으로 유지하며, `/account/...`에는 자기 계정의 설정·관계·작성 기록 경로가 있음
 
 ---
 
@@ -133,6 +133,7 @@
 - 관계에 따라 다른 데이터 노출
 - 프로필은 항상 공개 요약 화면으로 해석한다
 - navbar의 현재 사용자 avatar·이름은 자기 프로필로 연결되고, 자기 프로필 상단에서 책친구·설정 화면으로 이동한다. 타인 프로필 상단에는 이 계정 action을 표시하지 않는다
+- 내 글 모아보기는 현재 읽을 수 있는 자기 짹·다시짹·댓글을 조회한다. 자기 프로필에서는 개인 공간, 동아리 상세에서는 해당 동아리의 기록을 표시한다 ([내 글 모아보기](../specs/my_content_history.md)).
 - accepted 책친구의 타인 프로필에서만 profile-context Jjaek을 작성할 수 있고, 자기 프로필의 일반 Jjaek 작성은 홈(`/`)에서 시작함
 - 타인 프로필 짹은 저장 visibility와 무관하게 작성자·대상자만 읽고 현재 책친구·Follow 관계가 없어도 과거 대화에 접근함.
   두 당사자의 프로필에는 보낸 짹·받은 짹을 함께 표시하며 작성·수정 폼에는 공개 범위 선택 대신 두 사람 전용 안내를 표시함

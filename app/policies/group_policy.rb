@@ -87,9 +87,13 @@ class GroupPolicy < ApplicationPolicy
   alias_method :edit?, :update?
 
   def read_jjaeks?
+    return false unless user.present? && !record.application_ended?
+
+    operational_investigator? || read_public_or_member_jjaeks?
+  end
+
+  def read_public_or_member_jjaeks?
     return false unless user.present?
-    return false if record.application_ended?
-    return true if operational_investigator?
     return record.active_member?(user) if record.inactive?
 
     record.active? && (record.public_group? || record.active_member?(user))

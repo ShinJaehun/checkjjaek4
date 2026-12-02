@@ -1,0 +1,12 @@
+ko:
+  my_content_history:
+    title: "내 글 모아보기"
+    group_title: "내가 쓴 글 모아보기"
+    kind: "글 종류"
+    kinds:
+      all: "전체"
+      jjaeks: "짹"
+      requote: "다시짹"
+      comments: "댓글"
+    sort: "정렬"
+    empty: "조건에 맞는 글이 없습니다."

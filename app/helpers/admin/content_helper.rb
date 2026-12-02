@@ -2,34 +2,11 @@ module Admin
   module ContentHelper
     include ContentPresentationHelper
 
-    CONTENT_BADGE_CLASSES = {
-      "general" => "bg-sky-100 text-sky-800",
-      "group_general" => "bg-emerald-100 text-emerald-800",
-      "requote" => "bg-violet-100 text-violet-800",
-      "comments" => "bg-amber-100 text-amber-900"
-    }.freeze
-
-    def admin_content_kind_key(kind, context: nil)
-      return "comments" if kind.is_a?(Comment)
-      if kind.is_a?(Jjaek)
-        return "requote" if kind.requote?
-
-        return kind.group_id.present? ? "group_general" : "general"
-      end
-      return "comments" if kind.to_s == "comments"
-      return "requote" if kind.to_s == "requote"
-      return "group_general" if context == :group || kind.to_s.in?(%w[group group_general])
-
-      "general"
-    end
+    alias_method :admin_content_kind_key, :timeline_content_kind_key
+    alias_method :admin_content_badge, :timeline_content_badge
 
     def admin_content_kind_label(kind, context: nil)
       admin_content_badge(kind, context:).fetch(:label)
-    end
-
-    def admin_content_badge(kind, context: nil)
-      key = admin_content_kind_key(kind, context:)
-      { kind: key, label: t("admin.user_content.kinds.#{key}"), classes: CONTENT_BADGE_CLASSES.fetch(key) }
     end
 
     def admin_content_sources(records)
@@ -62,23 +39,14 @@ module Admin
 
       metadata = []
       if record.is_a?(Jjaek)
-        books = record.attached_books.to_a
-        if books.one?
-          metadata << books.first.title
-        elsif books.many?
-          metadata << t("admin.user_content.metadata.multiple_books", title: books.first.title, count: books.size - 1)
-        end
-        if (photos = photo_summaries[record.id])
-          unit = photos[:bytes] >= 1.megabyte ? "MB" : "KB"
-          divisor = unit == "MB" ? 1.megabyte : 1.kilobyte
-          size = number_with_precision(photos[:bytes].to_f / divisor, precision: 2, strip_insignificant_zeros: true)
-          metadata << t("jjaek_photos.admin_summary", count: photos[:count], size: "#{size}#{unit}")
-        end
+        book_summary = timeline_book_summary(record.attached_books.to_a)
+        metadata << book_summary if book_summary
+        photos = photo_summaries[record.id]
+        metadata << timeline_photo_summary(**photos) if photos
       end
       source_id = record.is_a?(Comment) ? record.jjaek_id : record.quoted_jjaek_id
       if (source = sources[source_id])
-        excerpt = truncate(source.content.to_s.squish, length: 140, omission: " [...]").presence || "-"
-        metadata << t("admin.user_content.metadata.source", author: source.user.name, content: excerpt)
+        metadata << timeline_source_summary(author: source.user.name, content: source.content)
       end
       metadata
     end

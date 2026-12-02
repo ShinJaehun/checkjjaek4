@@ -1,0 +1,40 @@
+<% comment = record.is_a?(Comment) %>
+<% destination = comment ? record.jjaek_id : record %>
+<% link_params = comment ? navigation_params.merge(anchor: dom_id(record)) : navigation_params %>
+<% deleted = !comment && record.deleted? %>
+<% metadata = my_content_history_metadata(record, source:, photo_summary:) %>
+<%
+  status = if deleted
+    :deleted
+  elsif record.hidden?
+    :hidden
+  else
+    :active
+  end
+%>
+<tr id="<%= dom_id(record, :history) %>" class="group border-b border-stone-100 last:border-b-0 hover:bg-stone-50">
+  <td class="px-3 py-3.5 align-middle lg:px-4">
+    <%= render "shared/content_timeline_badge", badge: timeline_content_badge(record) %>
+  </td>
+  <td class="wrap-anywhere px-3 py-3.5 align-middle leading-6 text-stone-800 lg:px-4">
+    <p class="whitespace-pre-wrap"><%= deleted ? "-" : record.content %></p>
+    <% if metadata.any? %>
+      <div class="mt-1 space-y-1 text-xs leading-5 text-stone-500" data-field="metadata">
+        <% metadata.each do |label| %>
+          <p><%= label %></p>
+        <% end %>
+      </div>
+    <% end %>
+  </td>
+  <td class="whitespace-nowrap px-3 py-3.5 align-middle lg:px-4">
+    <%= content_status_badge(status) %>
+  </td>
+  <td class="whitespace-nowrap px-3 py-3.5 align-middle lg:px-4">
+    <time datetime="<%= record.created_at.iso8601 %>"><%= l(record.created_at, format: :short) %></time>
+  </td>
+  <td class="sticky right-0 bg-white px-3 py-3.5 align-middle group-hover:bg-stone-50 lg:static lg:bg-transparent lg:px-4">
+    <%# The history scope checks read access for every destination, including deleted rows. %>
+    <%= link_to t("admin.user_content.actions.direct"), jjaek_path(destination, link_params),
+                class: "ui-button ui-button-secondary whitespace-nowrap px-2 lg:px-3" %>
+  </td>
+</tr>
