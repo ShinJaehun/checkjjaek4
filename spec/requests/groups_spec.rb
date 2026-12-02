@@ -1644,6 +1644,8 @@ RSpec.describe "Groups", type: :request do
       expect(candidate).to be_present
       candidate_row = candidate.ancestors("label").first
       expect(candidate_row.at_css(%(img[alt="#{new_admin.name}"]))).to be_present
+      expect(candidate_row.text).to include(new_admin.name)
+      expect(response.body).not_to include(new_admin.email)
       expect(candidate_row.at_css("[data-membership-role='member']").text.strip).to eq("회원")
       expect(candidate_row.at_css("[data-membership-status='active']").text.strip).to eq("참여 중")
 

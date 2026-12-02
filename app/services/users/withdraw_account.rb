@@ -82,10 +82,16 @@ module Users
     end
 
     def anonymize_registration_invitations!
-      invitations = RegistrationInvitation.where(user_id: user.id)
-        .or(RegistrationInvitation.where(email: user.email, user_id: nil))
+      linked_invitations = RegistrationInvitation.where(user_id: user.id)
+      unlinked_invitations = RegistrationInvitation.where(email: user.email, user_id: nil)
+      if linked_invitations.where.not(consumed_at: nil).where.not(email: user.email).exists?
+        # A legacy email change can make a pending invitation match the wrong account.
+        unlinked_invitations = unlinked_invitations.where.not(canceled_at: nil)
+          .or(unlinked_invitations.where.not(consumed_at: nil))
+          .or(unlinked_invitations.where(expires_at: ..Time.current))
+      end
 
-      invitations.find_each do |invitation|
+      linked_invitations.or(unlinked_invitations).find_each do |invitation|
         attributes = { email: invitation.anonymized_email, user: nil }
         attributes[:canceled_at] = Time.current if invitation.active?
         invitation.update!(attributes)

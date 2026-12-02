@@ -318,6 +318,22 @@ RSpec.describe "Authentication", type: :request do
     end
   end
 
+  %i[patch put].each do |method|
+    it "redirects the legacy #{method.to_s.upcase} account update without changing account settings" do
+      user = User.create!(name: "Reader", email: "legacy-update-reader@example.com", password: "password123!")
+      original_password_digest = user.encrypted_password
+      sign_in user
+
+      public_send(method, user_registration_path, params: {
+        user: { name: "Changed", email: "other-address@example.com", current_password: "password123!", password: "newpassword123!" }
+      })
+
+      expect(response).to have_http_status(:see_other)
+      expect(response).to redirect_to(account_settings_path)
+      expect(user.reload).to have_attributes(name: "Reader", email: "legacy-update-reader@example.com", encrypted_password: original_password_digest)
+    end
+  end
+
   describe "DELETE /users/sign_out" do
     it "signs out and redirects to the sign-in page" do
       user = User.create!(

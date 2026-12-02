@@ -61,6 +61,32 @@ RSpec.describe JjaekPolicy, "Group Jjaek" do
     expect(described_class::GroupContentScope.new(non_member, group.jjaeks).resolve).not_to include(jjaek)
   end
 
+  it "requires a readable source for ordinary members viewing a hidden group requote tombstone" do
+    group = Group.create!(lifecycle_status: :active, group_admin:, name: "Private", group_type: :private_group)
+    group.group_memberships.create!(user: member, status: :active)
+    group.group_memberships.create!(user: non_member, status: :active)
+    source = pending_user.jjaeks.create!(content: "Original post", visibility: :public_jjaek)
+    requote = non_member.jjaeks.create!(group:, quoted_jjaek: source, content: "Group discussion")
+    requote.comments.create!(user: non_member, content: "Existing comment")
+    Jjaeks::Hide.new(requote, actor: group_admin, public_reason: "other").call!
+    requote.destroy_or_tombstone!
+
+    expect(described_class.new(member, requote).view_deleted_tombstone?).to be(true)
+    expect(described_class::GroupContentScope.new(member, group.jjaeks).resolve).to include(requote)
+
+    platform_admin = User.create!(name: "Platform admin", email: "group-quote-policy-platform@example.com", password: "password123!", global_admin: true)
+    Jjaeks::Hide.new(source, actor: platform_admin, public_reason: "other").call!
+    requote.reload
+
+    expect(described_class.new(member, requote).view_deleted_tombstone?).to be(false)
+    expect(described_class.new(member, requote).show?).to be(false)
+    expect(described_class::GroupContentScope.new(member, group.jjaeks).resolve).not_to include(requote)
+    [ non_member, group_admin, platform_admin ].each do |viewer|
+      expect(described_class.new(viewer, requote).show?).to be(true)
+      expect(described_class::GroupContentScope.new(viewer, group.jjaeks).resolve).to include(requote)
+    end
+  end
+
   it "scopes group jjaeks by public or active membership access" do
     public_group = Group.create!(lifecycle_status: :active, group_admin: group_admin, name: "Public", group_type: :public_group)
     approval_group = Group.create!(lifecycle_status: :active, group_admin: group_admin, name: "Approval", group_type: :approval_group)

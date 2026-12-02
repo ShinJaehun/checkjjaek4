@@ -50,15 +50,10 @@ class CommentsController < ApplicationController
   end
 
   def update
-    authorize @comment
-
     updated = if @jjaek.group
-      @jjaek.group.with_lock do
-        authorize @comment
-        @comment.update(comment_params)
-      end
+      @jjaek.group.with_lock { update_locked_comment }
     else
-      @comment.update(comment_params)
+      update_locked_comment
     end
 
     if updated
@@ -108,6 +103,15 @@ class CommentsController < ApplicationController
   end
 
   private
+
+  def update_locked_comment
+    @comment.with_lock do
+      @comment.jjaek = @jjaek.reload
+      authorize @jjaek, :show?
+      authorize @comment
+      @comment.update(comment_params)
+    end
+  end
 
   def prepare_jjaek_detail_context
     prepare_jjaek_like_summaries_for([ @jjaek ])

@@ -184,6 +184,25 @@ RSpec.describe Users::WithdrawAccount do
     expect(invitation).not_to be_active
   end
 
+  it "preserves an unlinked pending invitation at a legacy account's changed email address" do
+    signup_email = "leaving@example.com"
+    signup_invitation = RegistrationInvitation.new(email: signup_email, invited_by: other)
+    signup_invitation.issue_token!
+    signup_invitation.save!
+    signup_invitation.update!(consumed_at: Time.current, user: user)
+
+    pending_invitation = RegistrationInvitation.new(email: "pending-reader@example.com", invited_by: other)
+    pending_invitation.issue_token!
+    pending_invitation.save!
+    user.update!(email: pending_invitation.email)
+
+    described_class.new(user, current_password: password).call!
+
+    expect(signup_invitation.reload).to have_attributes(email: signup_invitation.anonymized_email, user_id: nil)
+    expect(pending_invitation.reload).to be_active
+    expect(pending_invitation.email).to eq("pending-reader@example.com")
+  end
+
   it "keeps a handle private and unavailable for reuse after withdrawal" do
     user.update!(handle: "leaving_reader")
     old_handle = user.handle

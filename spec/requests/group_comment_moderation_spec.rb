@@ -32,6 +32,23 @@ RSpec.describe "Group Comment moderation", type: :request do
     )
   end
 
+  it "rejects a comment edit that reaches the write lock after the comment was hidden" do
+    group.group_memberships.create!(user: author, status: :active)
+    sign_in author
+    original_content = comment.content
+    allow_any_instance_of(Group).to receive(:with_lock).and_wrap_original do |original, &write|
+      Comments::Hide.new(Comment.find(comment.id), actor: group_admin, public_reason: "other").call!
+      original.call(&write)
+    end
+
+    patch jjaek_comment_path(jjaek, comment), params: { comment: { content: "Late edit" } }
+
+    expect(response).to redirect_to(root_path)
+    expect(comment.reload).to be_hidden
+    expect(comment.content).to eq(original_content)
+    expect(comment.current_hide_action).to be_group_authority
+  end
+
   it "rejects own, personal, other Group, and current global admin comments" do
     own = jjaek.comments.create!(user: group_admin, content: "Own")
     personal_jjaek = author.jjaeks.create!(content: "Personal")

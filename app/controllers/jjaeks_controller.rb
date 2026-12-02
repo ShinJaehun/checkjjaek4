@@ -82,20 +82,15 @@ class JjaeksController < ApplicationController
 
     attempts = 0
     saved = begin
-      if @group
-        @group.with_lock do
-          authorize @group, :create_jjaek?
-          if @quoted_jjaek && Jjaek.exists?(user: current_user, group: @group, quoted_jjaek: @quoted_jjaek)
-            @jjaek.errors.add(:quoted_jjaek_id, :taken)
-            false
-          else
-            authorize @jjaek, :create?
-            save_new_jjaek_with_photos
-          end
+      with_create_context_lock do
+        authorize @group, :create_jjaek? if @group
+        if @group && @quoted_jjaek && Jjaek.exists?(user: current_user, group: @group, quoted_jjaek: @quoted_jjaek)
+          @jjaek.errors.add(:quoted_jjaek_id, :taken)
+          false
+        else
+          authorize @jjaek, :create?
+          save_new_jjaek_with_photos
         end
-      else
-        authorize @jjaek, :create?
-        save_new_jjaek_with_photos
       end
     rescue ActiveRecord::RecordNotUnique => error
       if params.key?(:selected_books) && attempts.zero? && error.message.match?(/index_books_on_(canonical_isbn|external_url)_unique/)
@@ -181,6 +176,24 @@ class JjaeksController < ApplicationController
       remove_ids: params.dig(:jjaek, :remove_photo_ids) || []
     )
     @photo_changes.prepare(@jjaek)
+  end
+
+  def with_create_context_lock(&block)
+    unless @quoted_jjaek
+      return @group.with_lock(&block) if @group
+
+      return yield
+    end
+
+    # Acquire User references before Group and the source so the insert's FK checks cannot reverse that order.
+    with_active_user_lock do
+      target_user&.lock!("FOR KEY SHARE")
+      if @group
+        @group.with_lock { @quoted_jjaek.with_lock(&block) }
+      else
+        @quoted_jjaek.with_reaction_lock(&block)
+      end
+    end
   end
 
   def save_new_jjaek_with_photos

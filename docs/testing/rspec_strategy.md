@@ -9,6 +9,9 @@
 초기 재구축 순서는 역사적 참고이며, 현재 구현된 BookActivity, 여러 책장, Group과 moderation도
 각 기능의 domain·policy·request 경계를 우선 검증한다.
 
+GitHub Actions의 JavaScript 검사 job과 로컬 `bin/ci`는 각각
+`node --test spec/javascript/*_test.mjs`를 실행한다. Node.js 버전은 `.tool-versions`를 따른다.
+
 ---
 
 ## 목적

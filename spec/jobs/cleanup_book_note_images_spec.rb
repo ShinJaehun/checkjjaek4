@@ -67,6 +67,33 @@ RSpec.describe CleanupBookNoteImagesJob, type: :job do
     expect(blob.service.exist?(blob.key)).to be(false)
   end
 
+  it "releases the shared processing lock before deleting the original and its variant" do
+    image = create_image(expires_at: 1.minute.ago)
+    blob = image.blob
+    variant = blob.variant(resize_to_limit: [ 800, 800 ], format: :webp,
+      saver: { strip: true, quality: 85 }).processed.image.blob
+    processing_locked = false
+    expect(ImageProcessingLock).to receive(:synchronize).and_wrap_original do |lock, &operation|
+      lock.call do
+        processing_locked = true
+        operation.call
+      ensure
+        processing_locked = false
+      end
+    end
+    [ variant, blob ].each do |object|
+      expect(object.service).to receive(:delete).with(object.key).and_wrap_original do |delete, key|
+        expect(processing_locked).to be(false)
+        expect(BookNoteImage.exists?(image.id)).to be(true)
+        delete.call(key)
+      end
+    end
+
+    PurgeBookNoteImageJob.perform_now(image.id)
+
+    expect(BookNoteImage.exists?(image.id)).to be(false)
+  end
+
   it "enforces the note limit and scopes removal to the actual note and its successful save" do
     note = user_book.book_notes.create!(body: "Private note")
     other_note = user_book.book_notes.create!(body: "Different note")
