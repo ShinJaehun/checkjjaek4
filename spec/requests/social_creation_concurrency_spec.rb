@@ -10,14 +10,13 @@ RSpec.describe "Concurrent like and follow creation", type: :request do
       password = "password123!"
       reader = User.create!(name: "Reader", email: "social-reader-#{suffix}@example.com", password:)
       author = User.create!(name: "Author", email: "social-author-#{suffix}@example.com", password:)
+      lock_record = reader
       if action == :like
         jjaek = author.jjaeks.create!(content: "Public post")
-        lock_record = jjaek
         path = jjaek_like_path(jjaek)
         destination = root_path
         records = jjaek.likes.where(user: reader)
       else
-        lock_record = reader
         path = user_follow_path(author)
         destination = user_path(author)
         records = reader.active_follows.where(followee: author)

@@ -4,10 +4,12 @@ class LikesController < ApplicationController
              with: :like_rate_limit_exceeded, only: %i[create destroy]
 
   def create
-    saved = @jjaek.with_reaction_lock do
-      @like = @jjaek.likes.find_or_initialize_by(user: current_user)
-      authorize @like
-      @like.persisted? || @like.save
+    saved = with_active_user_lock do
+      @jjaek.with_reaction_lock do
+        @like = @jjaek.likes.find_or_initialize_by(user: current_user)
+        authorize @like
+        @like.persisted? || @like.save
+      end
     end
 
     if saved

@@ -12,15 +12,17 @@ class GroupMembershipsController < ApplicationController
              with: :invitation_rate_limit_exceeded, only: :invite
 
   def create
-    saved = @group.with_lock do
-      authorize @membership
-      next false unless @membership.save
+    saved = with_active_user_lock do
+      @group.with_lock do
+        authorize @membership
+        next false unless @membership.save
 
-      event = record_membership_event!(@membership.active? ? :joined : :requested_to_join)
-      if event.requested_to_join?
-        Notifications::GroupMembershipNotifier.schedule(event:, recipient_ids: [ @group.group_admin_id ])
+        event = record_membership_event!(@membership.active? ? :joined : :requested_to_join)
+        if event.requested_to_join?
+          Notifications::GroupMembershipNotifier.schedule(event:, recipient_ids: [ @group.group_admin_id ])
+        end
+        true
       end
-      true
     end
 
     if saved

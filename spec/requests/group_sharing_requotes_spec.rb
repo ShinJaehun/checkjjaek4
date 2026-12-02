@@ -80,6 +80,31 @@ RSpec.describe "Group sharing and quotes", type: :request do
     expect(response).to redirect_to(root_path)
   end
 
+  %i[personal group_share same_group].each do |route|
+    it "rejects a #{route} requote when the source is tombstoned during submission" do
+      group = Group.create!(lifecycle_status: :active, group_admin: source_author, name: "Readers", group_type: :public_group)
+      group.group_memberships.create!(user: writer, status: :active)
+      source_group = group unless route == :group_share
+      source = source_author.jjaeks.create!(group: source_group, content: "Original post")
+      source.comments.create!(user: writer, content: "Preserved original comment")
+      path = route == :same_group ? group_jjaeks_path(group) : jjaeks_path
+      attributes = { quoted_jjaek_id: source.id, content: "Late opinion" }
+      attributes[:group_id] = group.id if route == :group_share
+      sign_in writer
+
+      allow_any_instance_of(JjaeksController).to receive(:prepare_photo_changes).and_wrap_original do |original|
+        original.call.tap { source.destroy_or_tombstone! }
+      end
+
+      expect {
+        post path, params: { jjaek: attributes }
+      }.to change(Jjaek, :count).by(0).and change(Notification, :count).by(0)
+      expect(response).to redirect_to(root_path)
+      expect(source.reload).to be_deleted
+      expect(source.requotes).to be_empty
+    end
+  end
+
   it "keeps A and C independent in either creation order for a public group original" do
     sign_in writer
 
