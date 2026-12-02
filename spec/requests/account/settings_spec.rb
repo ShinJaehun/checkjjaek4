@@ -244,6 +244,40 @@ RSpec.describe "Settings", type: :request do
     expect(ActiveStorage::Blob.exists?(first_blob.id)).to be(false)
   end
 
+  %i[withdrawal replacement removal].each do |change|
+    it "withholds a processed avatar after #{change} during the request" do
+      sign_in user
+      patch avatar_account_settings_path, params: { user: { avatar: png_upload } }
+      expect(response).to redirect_to(account_settings_path)
+      path = user_avatar_image_path(user, size: 128)
+      viewer = User.create!(name: "Viewer", email: "avatar-revalidation-viewer@example.com", password: "password123!")
+      sign_in viewer
+
+      allow(ImageProcessingLock).to receive(:synchronize).and_wrap_original do |lock, &process|
+        lock.call(&process).tap do
+          case change
+          when :withdrawal
+            # Leave the attachment in place so the account state is the reason for denial.
+            User.where(id: user.id).update_all(withdrawn_at: Time.current)
+          when :replacement
+            replacement = File.open(Rails.root.join("app/assets/images/avatars/user_profile_02_128.png")) do |file|
+              ActiveStorage::Blob.create_and_upload!(io: file, filename: "replacement.png", content_type: "image/png")
+            end
+            expect(user.reload.save_validated_avatar(replacement)).to be(true)
+          when :removal
+            user.reload.avatar_attachment.destroy!
+          end
+        end
+      end
+
+      get path
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).to be_empty
+      expect(response.headers["Cache-Control"]).to include("private", "no-store")
+    end
+  end
+
   it "keeps the existing image when an SVG replacement is rejected" do
     sign_in user
     patch avatar_account_settings_path, params: { user: { avatar: png_upload } }
