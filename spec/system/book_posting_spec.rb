@@ -56,9 +56,9 @@ RSpec.describe "Book context composition", type: :system do
       expect(page).to have_text(other_book.authors_text)
     end
     within("#book-jjaek-form") { click_button I18n.t("jjaeks.actions.publish_short") }
+    expect(page).to have_no_css("#book-jjaek-form", visible: :visible)
     expect(page).to have_text(I18n.t("jjaeks.notices.created"))
     expect(page).to have_current_path(book_path(book), ignore_query: true)
-    expect(page).to have_no_css("#book-jjaek-form", visible: :visible)
     open_book_composer
     expect(page).to have_field("jjaek[content]", with: "")
     expect(page).to have_checked_field(I18n.t("jjaeks.visibility.public_jjaek"), visible: :all)
