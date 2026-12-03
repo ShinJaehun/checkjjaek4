@@ -1,0 +1,10 @@
+<article class="relative overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+  <% if announcement.group %>
+    <%= render "groups/color_stripe", group: announcement.group %>
+  <% end %>
+  <%= link_to path, class: "block space-y-2 rounded-2xl px-5 py-4 hover:bg-stone-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stone-700" do %>
+    <%= render "announcements/sender", announcement: %>
+    <h3 class="break-words text-lg font-semibold text-stone-900"><%= announcement.title %></h3>
+    <time datetime="<%= announcement.published_at.iso8601 %>" class="block text-xs text-stone-600"><%= l(announcement.published_at, format: :short) %></time>
+  <% end %>
+</article>

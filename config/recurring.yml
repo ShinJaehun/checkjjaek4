@@ -10,6 +10,9 @@
 #     schedule: at 5am every day
 
 production:
+  deliver_pending_announcements:
+    class: AnnouncementNotificationJob
+    schedule: every minute
   cleanup_group_images:
     class: CleanupGroupImagesJob
     schedule: every hour at minute 45

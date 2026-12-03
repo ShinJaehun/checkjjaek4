@@ -19,7 +19,7 @@ class NotificationsController < ApplicationController
     @notification_policy_results = {}
     notifiables = @notifications.filter_map(&:notifiable)
     events = notifiables.grep(GroupLifecycleEvent) + notifiables.grep(GroupMembershipEvent)
-    preload_notification_associations(events, :group)
+    preload_notification_associations(events + notifiables.grep(Announcement), :group)
 
     actions = notifiables.grep(ModerationAction)
     targeted_actions = actions.select { |action| action.target_type.in?(%w[Group Jjaek Comment]) }

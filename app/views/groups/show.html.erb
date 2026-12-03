@@ -20,6 +20,10 @@
                         class: "ui-button ui-button-secondary" %>
           <% end %>
 
+          <% if @can_manage_group_announcements %>
+            <%= link_to t("announcements.management.link"), group_managed_announcements_path(@group), class: "ui-button ui-button-secondary" %>
+          <% end %>
+
           <% if policy(@group).view_members? && @group.group_admin?(current_user) %>
             <div class="flex items-center gap-2">
               <%= link_to t("groups.members.management_title"), group_members_path(@group), class: "ui-button ui-button-secondary" %>
@@ -62,6 +66,19 @@
       <% end %>
     </div>
   </section>
+
+  <% if @can_read_group_announcements %>
+    <section class="space-y-3" aria-labelledby="group-announcements-title">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="group-announcements-title" class="text-xl font-semibold text-stone-900"><%= t("announcements.latest_group") %></h2>
+        <%= link_to t("announcements.view_all"), group_announcements_path(@group), class: "ui-button ui-button-secondary" %>
+      </div>
+      <% if @latest_group_announcement %>
+        <%= render "announcements/card", announcement: @latest_group_announcement,
+                   path: group_announcement_path(@group, @latest_group_announcement) %>
+      <% end %>
+    </section>
+  <% end %>
 
   <% unless @group.active? %>
     <section class="rounded-3xl border border-amber-200 bg-amber-50/60 p-5 text-sm text-amber-900">

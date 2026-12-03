@@ -46,17 +46,38 @@ class GroupPolicy < ApplicationPolicy
     membership.removable_from_list?
   end
 
-  class ReadableContentScope < ApplicationPolicy::Scope
+  class PublicOrMemberContentScope < ApplicationPolicy::Scope
     def resolve
       return scope.none unless user.present?
 
-      groups = scope.where.not(lifecycle_status: %i[rejected cancelled])
-      return groups if user.global_admin?
-
       membership_group_ids = GroupMembership.active.where(user:).select(:group_id)
-      groups.where(lifecycle_status: %i[active inactive], id: membership_group_ids)
-        .or(groups.active.public_group)
+      scope.where(lifecycle_status: %i[active inactive], id: membership_group_ids)
+        .or(scope.active.public_group)
     end
+  end
+
+  class ReadableContentScope < ApplicationPolicy::Scope
+    def resolve
+      return scope.none unless user.present?
+      return scope.where.not(lifecycle_status: %i[rejected cancelled]) if user.global_admin?
+
+      PublicOrMemberContentScope.new(user, scope).resolve
+    end
+  end
+
+  class AnnouncementScope < PublicOrMemberContentScope
+    def resolve
+      banned_group_ids = GroupMemberBan.where(user:).select(:group_id)
+      super.where.not(id: banned_group_ids)
+    end
+  end
+
+  def read_announcements?
+    AnnouncementScope.new(user, Group).resolve.exists?(record.id)
+  end
+
+  def manage_announcements?
+    record.active? && update?
   end
 
   def index?

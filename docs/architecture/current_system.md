@@ -441,6 +441,9 @@
 - 비공개 동아리 초대·수락·거절·취소 Notification은 사건 시점의 invitee 또는 Group admin을 수신자로 확정하고 실제 actor를 표시함. 취소의 내부 event type은 `invitation_revoked`이며, 초대·취소는 `/groups`, 수락·거절은 현재 회원 관리 권한에 따라 회원 관리 또는 안전한 Group 목록으로 연결
 - unread count를 navbar에 서버 렌더링으로 표시하고, Notification 생성 commit 및 실제 읽음 상태 변경 뒤 수신자 전용 ActionCable + Turbo Streams로 배지만 갱신
 - `/notifications` 진입 시 현재 사용자의 unread 알림을 read 처리
+- 알림 상단에서 `/announcements`로 이동한다. 통합 목록과 동아리별 공지 목록·상세는 `AnnouncementPolicy`의 현재 권한 범위를 적용한다.
+- 시스템 관리와 동아리 관리에서 공지를 작성·게시·철회한다. 동아리 상세 상단의 최신 공지와 공지 목록은 현재 동아리 브랜딩을 사용한다.
+- 최초 게시 트랜잭션에서 `AnnouncementDelivery`에 대상 ID를 저장한다. `AnnouncementNotificationJob`은 게시 commit 후와 운영 정기 실행에서 이를 배치 처리하고 `announcement_published` 알림과 배지를 갱신한다. 세부 정책은 [공지사항 명세](../specs/announcements.md)를 따름.
 - 책친구 요청 알림은 `/account/relationships?tab=received_book_friend_requests#received-book-friend-requests`로 연결
 - 책친구 신청 수락 알림은 원래 신청자에게 전달하고, 수락한 사용자의 이름·avatar와 프로필 링크를 표시함
 - profile-context Jjaek 알림은 관련 Jjaek 상세로 연결함. 댓글·ReJjaek 알림은 현재 해당 글을 읽을 수 있을 때 상세로 연결하고, 권한이 사라지면 원문·동아리 정보를 표시하지 않는 안내와 안전한 경로를 사용함

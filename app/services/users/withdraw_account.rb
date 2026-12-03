@@ -104,7 +104,7 @@ module Users
 
     def clean_social_data!
       user.received_notifications.destroy_all
-      user.sent_notifications.destroy_all
+      user.sent_notifications.where.not(action: :announcement_published).destroy_all
       user.active_follows.destroy_all
       user.passive_follows.destroy_all
       user.requested_book_friendships.destroy_all

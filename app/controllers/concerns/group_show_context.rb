@@ -15,6 +15,9 @@ module GroupShowContext
     )
     @can_create_membership = policy(joining_membership).create?
     @can_destroy_membership = @membership.present? && policy(@membership).destroy?
+    @can_read_group_announcements = policy(@group).read_announcements?
+    @latest_group_announcement = @group.announcements.published.recently_published.first if @can_read_group_announcements
+    @can_manage_group_announcements = policy(Announcement.new(group: @group)).manage?
     prepare_group_jjaek_context
   end
 

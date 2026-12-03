@@ -1,0 +1,43 @@
+en:
+  activerecord:
+    attributes:
+      announcement:
+        title: "Title"
+        body: "Body"
+  announcements:
+    title: "Announcements"
+    group_title: "%{name} announcements"
+    latest_group: "Club announcements"
+    view_all: "View all announcements"
+    system_sender: "Bookjjaek team"
+    filter_label: "Announcement type"
+    filters:
+      all: "All"
+      system: "System announcements"
+      group: "Club announcements"
+    empty: "There are no announcements to display."
+    statuses:
+      draft: "Draft"
+      published: "Published"
+      withdrawn: "Withdrawn"
+    management:
+      link: "Manage announcements"
+      system_title: "Manage system announcements"
+      group_title: "Manage announcements for %{name}"
+      status: "Status"
+      published_at: "Published at"
+      actions: "Actions"
+      new: "New announcement"
+      edit: "Edit announcement"
+      save: "Save"
+      publish: "Publish"
+      withdraw: "Withdraw"
+      confirm_withdrawal: "Withdraw this announcement? A withdrawn announcement cannot be published again."
+      created: "Announcement created."
+      updated: "Announcement updated."
+      published: "Announcement published."
+      withdrawn: "Announcement withdrawn."
+      invalid_transition: "This action is unavailable in the current state."
+    notification:
+      published: "%{sender} announcement · %{title}"
+      unavailable: "This announcement is unavailable."

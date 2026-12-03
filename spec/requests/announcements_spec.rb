@@ -1,0 +1,215 @@
+require "rails_helper"
+
+RSpec.describe "Announcements", type: :request do
+  include ActiveJob::TestHelper
+
+  let(:operator) { User.create!(name: "Operator", email: "announcements-operator@example.com", password: "password123!", global_admin: true) }
+  let(:club_admin) { User.create!(name: "Club admin", email: "announcements-club-admin@example.com", password: "password123!") }
+  let(:reader) { User.create!(name: "Reader", email: "announcements-reader@example.com", password: "password123!") }
+  let(:club) { Group.create!(name: "Secret readers", group_admin: club_admin, group_type: :private_group, lifecycle_status: :active) }
+
+  def publish(title, author:, group: nil)
+    Announcement.create!(title:, body: "Details for #{title}", author:, group:).tap(&:publish!)
+  end
+
+  def listed_titles
+    Nokogiri::HTML(response.body).css("article h3").map(&:text)
+  end
+
+  it "limits the system management paths to system administrators" do
+    sign_in club_admin
+    get admin_managed_announcements_path, params: { group_id: club.id }
+    expect(response).to redirect_to(root_path)
+    post admin_managed_announcements_path, params: { group_id: club.id, announcement: { title: "Forged", body: "Content" } }
+    expect(response).to redirect_to(root_path)
+    expect(Announcement.count).to eq(0)
+
+    sign_in operator
+    get new_admin_managed_announcement_path
+    expect(response).to have_http_status(:ok)
+    post admin_managed_announcements_path, params: { announcement: { title: "Maintenance", body: "Content", group_id: club.id } }
+    announcement = Announcement.sole
+    expect(announcement).to have_attributes(group_id: nil, author: operator, status: :draft)
+    expect(response).to redirect_to(admin_managed_announcements_path)
+
+    sign_in reader
+    patch publish_admin_managed_announcement_path(announcement)
+    expect(response).to redirect_to(root_path)
+    expect(announcement.reload).to be_draft
+
+    sign_in operator
+    patch publish_admin_managed_announcement_path(announcement), headers: { "Accept" => "text/vnd.turbo-stream.html" }
+    expect(response).to have_http_status(:see_other)
+    get edit_admin_managed_announcement_path(announcement)
+    expect(response).to have_http_status(:ok)
+    patch admin_managed_announcement_path(announcement), params: { announcement: { title: "Updated maintenance", body: "Content" } }
+    expect(announcement.reload).to have_attributes(title: "Updated maintenance", status: :published)
+    patch withdraw_admin_managed_announcement_path(announcement)
+    patch publish_admin_managed_announcement_path(announcement)
+    expect(announcement.reload).to be_withdrawn
+  end
+
+  it "limits club management to the current administrator of the operating club" do
+    sign_in club_admin
+    post group_managed_announcements_path(club), params: { announcement: { title: "Meeting update", body: "Content" } }
+    expect(response).to redirect_to(group_managed_announcements_path(club))
+    announcement = Announcement.sole
+    expect(announcement).to have_attributes(group: club, author: club_admin, status: :draft)
+    patch publish_group_managed_announcement_path(club, announcement)
+    get group_managed_announcements_path(club)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(withdraw_group_managed_announcement_path(club, announcement))
+
+    other_club = Group.create!(name: "Other club", group_admin: reader, lifecycle_status: :active)
+    sign_in reader
+    post group_managed_announcements_path(club), params: { announcement: { title: "Forged", body: "Content" } }
+    expect(response).to redirect_to(root_path)
+    patch group_managed_announcement_path(club, announcement), params: { announcement: { title: "Forged", body: "Content" } }
+    expect(response).to redirect_to(root_path)
+    patch withdraw_group_managed_announcement_path(other_club, announcement)
+    expect(response).to have_http_status(:not_found)
+    expect(announcement.reload).to have_attributes(title: "Meeting update", status: :published)
+
+    sign_in operator
+    get group_managed_announcements_path(club)
+    expect(response).to redirect_to(root_path)
+    club.update!(operation_suspended_at: Time.current)
+    sign_in club_admin
+    patch withdraw_group_managed_announcement_path(club, announcement)
+    expect(response).to redirect_to(root_path)
+    expect(announcement.reload).to be_published
+  end
+
+  it "applies the same current visibility to lists, club highlights and direct URLs" do
+    membership = club.group_memberships.create!(user: reader, status: :active)
+    system = publish("Public maintenance", author: operator)
+    previous = publish("Previous meeting", author: club_admin, group: club)
+    current = publish("Latest private meeting", author: club_admin, group: club)
+    withdrawn = publish("Withdrawn meeting", author: club_admin, group: club)
+    withdrawn.withdraw!
+    draft = Announcement.create!(title: "Draft meeting", body: "Hidden", author: club_admin, group: club)
+
+    sign_in reader
+    get announcements_path
+    expect(listed_titles).to eq([current.title, previous.title, system.title])
+    get announcements_path(filter: "system")
+    expect(listed_titles).to eq([system.title])
+    get announcements_path(filter: "group")
+    expect(listed_titles).to eq([current.title, previous.title])
+    get group_announcements_path(club)
+    expect(listed_titles).to eq([current.title, previous.title])
+    get group_path(club)
+    expect(listed_titles).to include(current.title)
+    expect(listed_titles).not_to include(previous.title, withdrawn.title, draft.title)
+    expect(response.body).to include(group_announcements_path(club))
+
+    get group_announcement_path(club, current)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(current.body)
+    [withdrawn, draft].each do |hidden|
+      get announcement_path(hidden)
+      expect(response).to have_http_status(:not_found)
+    end
+
+    membership.destroy!
+    get announcements_path
+    expect(listed_titles).to eq([system.title])
+    get group_announcements_path(club)
+    expect(response).to redirect_to(root_path)
+    get announcement_path(current)
+    expect(response).to have_http_status(:not_found)
+    get group_announcement_path(club, current)
+    expect(response).to have_http_status(:not_found)
+  end
+
+  it "uses the existing public, member and moderation boundaries for reading" do
+    system = publish("System maintenance", author: operator)
+    public_club = Group.create!(name: "Public club", group_admin: club_admin, lifecycle_status: :active)
+    approval_club = Group.create!(name: "Approval club", group_admin: club_admin, lifecycle_status: :active, group_type: :approval_group)
+    approval_club.group_memberships.create!(user: reader, status: :pending)
+    public_announcement = publish("Public meeting", author: club_admin, group: public_club)
+    approval_announcement = publish("Members' meeting", author: club_admin, group: approval_club)
+
+    get announcements_path
+    expect(response).to redirect_to(new_user_session_path)
+    get announcement_path(system)
+    expect(response).to redirect_to(new_user_session_path)
+
+    sign_in reader
+    get announcements_path
+    expect(listed_titles).to eq([public_announcement.title, system.title])
+    get announcement_path(approval_announcement)
+    expect(response).to have_http_status(:not_found)
+
+    public_club.update!(operation_suspended_at: Time.current)
+    get announcement_path(public_announcement)
+    expect(response).to have_http_status(:ok)
+  end
+
+  it "keeps the active filter on subsequent pages" do
+    older = publish("First system notice", author: operator)
+    20.times { |index| publish("System notice #{index}", author: operator) }
+    publish("Private club notice", author: club_admin, group: club)
+    sign_in reader
+
+    get announcements_path(filter: "system")
+    expect(listed_titles.size).to eq(20)
+    expect(listed_titles).not_to include(older.title)
+    next_page = Nokogiri::HTML(response.body).css("a").find { |link| link.text.strip == I18n.t("pagination.next") }
+    expect(Rack::Utils.parse_query(URI.parse(next_page["href"]).query)).to include("filter" => "system", "page" => "2")
+    get next_page["href"]
+    expect(listed_titles).to eq([older.title])
+  end
+
+  it "opens announcements from the inbox and uses the existing read state" do
+    membership = club.group_memberships.create!(user: reader, status: :active)
+    announcement = publish("Member-only notice", author: club_admin, group: club)
+    AnnouncementNotificationJob.perform_now(announcement.id)
+    notification = reader.received_notifications.find_by!(notifiable: announcement)
+    expect(notification).to be_unread
+
+    sign_in reader
+    get notifications_path
+    page = Nokogiri::HTML(response.body)
+    expect(page.at_css("a[href='#{announcements_path}']")).to be_present
+    expect(page.at_css("article a[href='#{announcement_path(announcement)}']").text).to include(announcement.title)
+    expect(notification.reload).not_to be_unread
+    get announcement_path(announcement)
+    expect(response.body).to include(announcement.body)
+
+    membership.destroy!
+    get notifications_path
+    expect(response.body).not_to include(announcement.title, club.name)
+    expect(Nokogiri::HTML(response.body).at_css("article a[href='#{announcements_path}']")).to be_present
+  end
+
+  it "shows the current club branding and the system sender in the same list" do
+    club.group_memberships.create!(user: reader, status: :active)
+    club.update!(brand_color: "blue")
+    announcement = publish("Club notice", author: club_admin, group: club)
+    system = publish("System notice", author: operator)
+    sign_in reader
+    get announcements_path
+    page = Nokogiri::HTML(response.body)
+    expect(page.at_css("article a[href='#{announcement_path(system)}'] img")["src"]).to include("logo_black_mini")
+    card = page.at_css("article a[href='#{announcement_path(announcement)}']").parent
+    expect(card.at_css("[data-group-color='blue']")["style"]).to include(club.brand_color_hex)
+    expect(card.at_css("[data-icon='users-round']")).to be_present
+
+    sign_in club_admin
+    file = Rails.root.join("app/assets/images/avatars/user_profile_01_128.png")
+    patch group_path(club), params: { group: {
+      brand_color: "red", profile_image_file: Rack::Test::UploadedFile.new(file, "image/png"), profile_image_attachment_id: ""
+    } }
+    expect(response).to redirect_to(group_path(club))
+    club.reload
+
+    sign_in reader
+    get announcements_path
+    card = Nokogiri::HTML(response.body).at_css("article a[href='#{announcement_path(announcement)}']").parent
+    expect(card.at_css("img")["src"]).to eq(group_image_path(club, club.profile_image_attachment, size: :card))
+    expect(card.at_css("[data-group-color='red']")["style"]).to include(club.brand_color_hex)
+  ensure
+    club.profile_image.blob.delete if club.profile_image.attached?
+  end
+end
