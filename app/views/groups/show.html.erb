@@ -15,25 +15,12 @@
                    active_member_count: @active_member_count %>
 
         <div class="flex flex-wrap items-center gap-2">
-          <% if policy(@group).read_public_or_member_jjaeks? %>
-            <%= link_to t("my_content_history.group_title"), group_my_content_history_path(@group),
-                        class: "ui-button ui-button-secondary" %>
+          <% if @can_read_group_announcements %>
+            <%= link_to t("announcements.title"), group_announcements_path(@group), class: "ui-button ui-button-secondary" %>
           <% end %>
 
-          <% if @can_manage_group_announcements %>
-            <%= link_to t("announcements.management.link"), group_managed_announcements_path(@group), class: "ui-button ui-button-secondary" %>
-          <% end %>
-
-          <% if policy(@group).view_members? && @group.group_admin?(current_user) %>
-            <div class="flex items-center gap-2">
-              <%= link_to t("groups.members.management_title"), group_members_path(@group), class: "ui-button ui-button-secondary" %>
-              <% if policy(@group).view_content_inventory? %>
-                <%= link_to t("groups.actions.manage_content"), content_group_path(@group), class: "ui-button ui-button-secondary" %>
-              <% end %>
-              <% if policy(@group).edit? %>
-                <%= link_to t("groups.actions.edit"), edit_group_path(@group), class: "ui-button ui-button-secondary" %>
-              <% end %>
-            </div>
+          <% if policy(@group).manage? %>
+            <%= link_to t("groups.management.title"), manage_group_path(@group), class: "ui-button ui-button-secondary" %>
           <% elsif @group_member_ban.present? %>
             <span class="rounded-full bg-red-50 px-4 py-2 text-sm font-medium text-red-700"><%= t("group_member_bans.status") %></span>
           <% elsif @membership&.active? %>
@@ -41,7 +28,7 @@
               <%= button_to t("group_memberships.actions.leave"),
                             group_group_membership_path(@group, @membership),
                             method: :delete,
-                            class: "ui-button ui-button-secondary" %>
+                            class: "ui-button border-red-200 bg-white text-red-700 hover:bg-red-50 active:bg-red-100 focus-visible:outline-red-700" %>
             <% end %>
           <% elsif @membership&.pending? %>
             <div class="flex items-center gap-3">
@@ -66,19 +53,6 @@
       <% end %>
     </div>
   </section>
-
-  <% if @can_read_group_announcements %>
-    <section class="space-y-3" aria-labelledby="group-announcements-title">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="group-announcements-title" class="text-xl font-semibold text-stone-900"><%= t("announcements.latest_group") %></h2>
-        <%= link_to t("announcements.view_all"), group_announcements_path(@group), class: "ui-button ui-button-secondary" %>
-      </div>
-      <% if @latest_group_announcement %>
-        <%= render "announcements/card", announcement: @latest_group_announcement,
-                   path: group_announcement_path(@group, @latest_group_announcement) %>
-      <% end %>
-    </section>
-  <% end %>
 
   <% unless @group.active? %>
     <section class="rounded-3xl border border-amber-200 bg-amber-50/60 p-5 text-sm text-amber-900">
@@ -128,7 +102,13 @@
 
   <% if @can_read_group_jjaeks %>
     <section class="mx-auto w-full max-w-3xl space-y-4">
-      <h2 class="text-2xl font-semibold tracking-tight text-stone-900"><%= t("groups.jjaeks.title") %></h2>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-2xl font-semibold tracking-tight text-stone-900"><%= t("groups.jjaeks.title") %></h2>
+        <% if policy(@group).read_public_or_member_jjaeks? %>
+          <%= link_to t("my_content_history.group_title"), group_my_content_history_path(@group),
+                      class: "ui-button ui-button-secondary" %>
+        <% end %>
+      </div>
       <%= render "feeds/list", page: @feed_page, context: :group,
                  next_url: @feed_next_url,
                  empty_text: t("groups.jjaeks.empty") %>

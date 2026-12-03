@@ -117,7 +117,7 @@ RSpec.describe "Responsive navigation", type: :system do
     expect(page).to have_css("a[href='#{new_user_session_path}']", visible: true)
   end
 
-  it "keeps the desktop links and global admin links visible without opening a menu" do
+  it "keeps the desktop links and administration home visible without opening a menu" do
     driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ]
     page.driver.browser.manage.window.resize_to(1280, 900)
     admin = User.create!(name: "Global admin", email: "mobile-nav-admin@example.com", password: "password123!", global_admin: true)
@@ -126,8 +126,8 @@ RSpec.describe "Responsive navigation", type: :system do
     visit root_path
 
     expect(page).to have_no_css("header button[data-mobile-navigation-target='button']", visible: true)
-    expect(page).to have_css("#mobile-navigation-links a[href='#{admin_users_path}']", visible: true)
-    expect(page).to have_css("#mobile-navigation-links a[href='#{admin_groups_path}']", visible: true)
+    expect(page).to have_css("#mobile-navigation-links a[href='#{admin_root_path}']", visible: true)
+    expect(page).to have_no_css("#mobile-navigation-links a[href='#{admin_users_path}'], #mobile-navigation-links a[href='#{admin_groups_path}']")
     expect(page).to have_css("#mobile-navigation-links button[aria-controls='global-book-search-dialog']", text: I18n.t("book_search.nav"), visible: true)
     expect(page).to have_css("header a[href='#{notifications_path}']", visible: true)
     expect(page).to have_css("header a[href='#{user_path(admin)}']", text: admin.name, visible: true)

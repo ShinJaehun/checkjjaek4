@@ -1,33 +1,16 @@
-<section id="group_content_inventory" class="relative left-1/2 w-[95vw] max-w-none -translate-x-1/2 space-y-5">
-  <div class="mx-auto max-w-5xl"><%= render "shared/back_link", path: group_path(@group) %></div>
-  <section class="mx-auto max-w-5xl rounded-[2rem] border border-stone-200 bg-white p-6 shadow-sm">
-    <div class="flex flex-wrap items-start justify-between gap-5">
-      <div>
-        <p class="text-xs font-semibold uppercase tracking-wider text-amber-700"><%= t("groups.actions.manage_content") %></p>
-        <h1 class="mt-2 text-3xl font-semibold tracking-tight text-stone-900"><%= @group.name %></h1>
-        <div class="mt-3 flex flex-wrap gap-2">
-          <span class="rounded-full px-3 py-1 text-xs font-medium <%= group_type_badge_classes(@group) %>" data-group-type="<%= @group.group_type %>"><%= group_type_label(@group) %></span>
-          <span class="rounded-full px-3 py-1 text-xs font-medium <%= group_status_badge_classes(@group) %>" data-field="current-status">
-            <%= group_current_status_label(@group) %>
-          </span>
-        </div>
-      </div>
-    </div>
-  </section>
+<section id="group_content_inventory" class="mx-auto w-full max-w-5xl space-y-5">
+  <%= render "groups/management_header", group: @group, section: :content %>
 
   <section class="mx-auto max-w-5xl space-y-5 rounded-3xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h2 class="text-2xl font-semibold text-stone-900"><%= t("groups.content_inventory.title") %></h2>
-        <p class="mt-1 text-sm text-stone-500"><%= t("groups.content_inventory.description") %></p>
-      </div>
-      <span class="text-sm font-medium text-stone-500"><%= t("groups.content_inventory.total_count", count: @thread_page.total_count) %></span>
+    <header class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="text-xl font-semibold text-stone-900"><%= t("groups.content_inventory.title") %></h2>
+      <span class="whitespace-nowrap text-sm font-medium text-stone-500"><%= t("groups.content_inventory.total_count", count: @thread_page.total_count) %></span>
     </header>
 
     <div class="flex flex-wrap items-center gap-3">
-      <span class="w-16 text-sm font-semibold text-stone-600"><%= t("groups.content_inventory.navigation_label") %></span>
+      <span class="w-8 shrink-0 text-sm font-semibold text-stone-600"><%= t("groups.content_inventory.navigation_label") %></span>
       <nav class="inline-flex flex-wrap gap-1 rounded-xl bg-stone-100 p-1" aria-label="<%= t('groups.content_inventory.navigation_label') %>">
-        <% %w[all group comments].each do |section| %>
+        <% %w[all group requote comments].each do |section| %>
           <% selected = @content_section == section %>
           <%
             classes = if selected
@@ -83,10 +66,10 @@
   </section>
 
   <section id="group_content_timeline" class="space-y-5">
-    <div class="overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm">
+    <div class="overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm lg:ml-[calc(50%_-_47.5vw)] lg:w-[95vw]">
       <table class="min-w-full text-sm">
         <thead class="bg-stone-50/80 text-xs font-semibold text-stone-500">
-          <tr class="border-b border-stone-200 text-left">
+          <tr class="border-b border-stone-200 text-left whitespace-nowrap">
             <th class="px-4 py-3"><%= t("groups.content_inventory.fields.kind") %></th>
             <th class="min-w-36 px-4 py-3"><%= t("groups.content_inventory.fields.author") %></th>
             <th class="min-w-80 px-4 py-3"><%= t("groups.content_inventory.fields.body") %></th>
@@ -105,6 +88,7 @@
             <% end %>
             <%= render "groups/contents/timeline_row", record: thread.root, root: thread.root,
                        direct_linkable: @direct_linkable_roots[thread.root.id],
+                       source: @requote_sources[thread.root.quoted_jjaek_id],
                        moderation_return_params: @moderation_return_params %>
           </tbody>
         <% end %>

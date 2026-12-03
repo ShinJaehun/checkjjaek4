@@ -1,12 +1,14 @@
 <section class="mx-auto flex w-full max-w-4xl flex-col gap-5">
-  <%= render "shared/back_link", path: @group ? group_path(@group) : notifications_path %>
+  <%= render "shared/back_link", path: @group ? groups_path : notifications_path %>
   <header class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
     <h1 class="text-3xl font-semibold tracking-tight text-stone-900">
       <%= @group ? t("announcements.group_title", name: @group.name) : t("announcements.title") %>
     </h1>
   </header>
 
-  <% unless @group %>
+  <% if @group %>
+    <%= render "groups/content_navigation", group: @group, current: :announcements %>
+  <% else %>
     <nav class="flex flex-wrap gap-2" aria-label="<%= t("announcements.filter_label") %>">
       <% %w[all system group].each do |filter| %>
         <%= link_to t("announcements.filters.#{filter}"), announcements_path(filter: (filter unless filter == "all")),

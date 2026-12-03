@@ -7,8 +7,6 @@ ko:
   announcements:
     title: "공지사항"
     group_title: "%{name} 공지사항"
-    latest_group: "동아리 공지"
-    view_all: "전체 공지 보기"
     system_sender: "책짹 운영자"
     filter_label: "공지 유형"
     filters:

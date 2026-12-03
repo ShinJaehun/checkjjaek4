@@ -4,10 +4,8 @@ class ManagedAnnouncementsController < ApplicationController
   helper_method :management_context
 
   def index
-    @announcement_page = Admin::InventoryPage.new(
-      announcements.order(created_at: :desc, id: :desc), page: params[:page]
-    )
-    @announcements = @announcement_page.records
+    @announcement = announcements.build
+    load_announcements
   end
 
   def new
@@ -19,7 +17,8 @@ class ManagedAnnouncementsController < ApplicationController
     if with_management_lock { @announcement.save }
       redirect_to_management(:created)
     else
-      render :new, formats: :html, status: :unprocessable_content
+      load_announcements
+      render :index, formats: :html, status: :unprocessable_content
     end
   end
 
@@ -68,6 +67,13 @@ class ManagedAnnouncementsController < ApplicationController
 
   def set_announcement
     @announcement = announcements.find(params[:id])
+  end
+
+  def load_announcements
+    @announcement_page = Admin::InventoryPage.new(
+      announcements.order(created_at: :desc, id: :desc), page: params[:page]
+    )
+    @announcements = @announcement_page.records
   end
 
   def announcements

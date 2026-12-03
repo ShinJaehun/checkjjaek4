@@ -48,6 +48,12 @@ module NotificationsHelper
     end
   end
 
+  def system_announcement_logo_visible?(notification)
+    notification.announcement_published? &&
+      readable_announcement_notification?(notification) &&
+      notification.notifiable.group_id.nil?
+  end
+
   def notification_actor_visible?(notification)
     return false unless notification.actor.present? && notification.show_actor_avatar?
     return readable_requote_notification?(notification) if notification.requote_created?

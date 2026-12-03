@@ -19,10 +19,7 @@
           <%= link_to t("groups.nav"), groups_path, class: "font-medium" %>
           <% if current_user.global_admin? %>
             <span aria-hidden="true" class="w-full shrink-0 border-t border-stone-200 lg:h-5 lg:w-px lg:border-t-0 lg:border-l"></span>
-            <%= link_to t("admin.users.nav"), admin_users_path, class: "font-medium" %>
-            <%= link_to t("admin.groups.nav"), admin_groups_path, class: "font-medium" %>
-            <%= link_to t("announcements.management.system_title"), admin_managed_announcements_path, class: "font-medium" %>
-            <%= link_to t("registration_invitations.nav"), admin_registration_invitations_path, class: "font-medium" %>
+            <%= link_to t("admin.home.title"), admin_root_path, class: "font-medium" %>
           <% end %>
         <% else %>
           <%= link_to t("auth.actions.sign_in"), new_user_session_path, class: "ui-button ui-button-secondary" %>

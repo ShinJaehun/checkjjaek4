@@ -445,8 +445,17 @@ RSpec.describe "Group memberships", type: :request do
     membership = group.group_memberships.create!(user: member, status: :active)
     sign_in member
 
+    get group_path(group)
+    page = Nokogiri::HTML(response.body)
+    path = group_group_membership_path(group, membership)
+    form = page.at_css("form[action='#{path}']")
+    button = form.at_css("button")
+    expect(button.text.strip).to eq(I18n.t("group_memberships.actions.leave"))
+    expect(button["class"].split).to include("border-red-200", "text-red-700")
+    expect(form.at_css("input[name='_method']")["value"]).to eq("delete")
+
     expect {
-      delete group_group_membership_path(group, membership)
+      delete path
     }.to change(GroupMembership, :count).by(-1)
   end
 

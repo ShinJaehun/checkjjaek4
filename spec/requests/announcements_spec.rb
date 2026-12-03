@@ -80,7 +80,46 @@ RSpec.describe "Announcements", type: :request do
     expect(announcement.reload).to be_published
   end
 
-  it "applies the same current visibility to lists, club highlights and direct URLs" do
+  %i[system club].each do |scope|
+    it "creates a #{scope} draft from the list and preserves the form and list on validation errors" do
+      group = club if scope == :club
+      author = group ? club_admin : operator
+      path = group ? group_managed_announcements_path(group) : admin_managed_announcements_path
+      new_path = group ? new_group_managed_announcement_path(group) : new_admin_managed_announcement_path
+      previous = Announcement.create!(author:, group:, title: "Previous announcement", body: "Earlier details")
+      sign_in author
+
+      get new_path
+      expect(response).to have_http_status(:ok)
+      expect(Nokogiri::HTML(response.body).at_css("form[action='#{path}']")).to be_present
+
+      get path
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("form[action='#{path}'] input[name='announcement[title]']")).to be_present
+      expect(page.at_css("main a[href='#{new_path}']")).to be_nil
+
+      too_long_title = "x" * 201
+      body = "Details to keep"
+      expect do
+        post path, params: { announcement: { title: too_long_title, body: } },
+             headers: { "Accept" => "text/vnd.turbo-stream.html" }
+      end.not_to change(Announcement, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      errored_page = Nokogiri::HTML(response.body)
+      form = errored_page.at_css("form[action='#{path}']")
+      expect(form.at_css("input[name='announcement[title]']")["value"]).to eq(too_long_title)
+      expect(form.at_css("textarea[name='announcement[body]']").text.strip).to eq(body)
+      expect(form.parent.text).to include(I18n.t("errors.messages.too_long", count: 200))
+      expect(errored_page.at_css("tbody").text).to include(previous.title)
+
+      post path, params: { announcement: { title: "New announcement", body: } }
+      expect(response).to redirect_to(path)
+      expect(flash[:notice]).to eq(I18n.t("announcements.management.created"))
+      expect(Announcement.find_by!(title: "New announcement")).to have_attributes(author:, group:, body:, status: :draft)
+    end
+  end
+
+  it "separates the default club feed from announcements while preserving direct URL visibility" do
     membership = club.group_memberships.create!(user: reader, status: :active)
     system = publish("Public maintenance", author: operator)
     previous = publish("Previous meeting", author: club_admin, group: club)
@@ -88,6 +127,7 @@ RSpec.describe "Announcements", type: :request do
     withdrawn = publish("Withdrawn meeting", author: club_admin, group: club)
     withdrawn.withdraw!
     draft = Announcement.create!(title: "Draft meeting", body: "Hidden", author: club_admin, group: club)
+    post = club_admin.jjaeks.create!(group: club, content: "A separate club feed post")
 
     sign_in reader
     get announcements_path
@@ -96,12 +136,22 @@ RSpec.describe "Announcements", type: :request do
     expect(listed_titles).to eq([system.title])
     get announcements_path(filter: "group")
     expect(listed_titles).to eq([current.title, previous.title])
+    get group_path(club)
+    expect(response.body).to include(post.content)
+    expect(response.body).not_to include(current.title, previous.title, withdrawn.title, draft.title)
+    page = Nokogiri::HTML(response.body)
+    title_card = page.at_css("h1").ancestors("section").first
+    announcement_link = title_card.at_css("a[href='#{group_announcements_path(club)}']")
+    expect(announcement_link.text.strip).to eq(I18n.t("announcements.title"))
+    expect(announcement_link["class"]).to include("ui-button-secondary")
+    expect(page.at_css("nav[aria-label='동아리 콘텐츠']")).to be_nil
+
     get group_announcements_path(club)
     expect(listed_titles).to eq([current.title, previous.title])
-    get group_path(club)
-    expect(listed_titles).to include(current.title)
-    expect(listed_titles).not_to include(previous.title, withdrawn.title, draft.title)
-    expect(response.body).to include(group_announcements_path(club))
+    expect(response.body).not_to include(post.content)
+    tabs = Nokogiri::HTML(response.body).at_css("nav[aria-label='동아리 콘텐츠']")
+    expect(tabs.at_css("a[aria-current='page']")["href"]).to eq(group_announcements_path(club))
+    expect(tabs.at_css("a[href='#{group_path(club)}']")).to be_present
 
     get group_announcement_path(club, current)
     expect(response).to have_http_status(:ok)
@@ -138,6 +188,10 @@ RSpec.describe "Announcements", type: :request do
     sign_in reader
     get announcements_path
     expect(listed_titles).to eq([public_announcement.title, system.title])
+    get group_path(approval_club)
+    expect(response).to have_http_status(:ok)
+    page = Nokogiri::HTML(response.body)
+    expect(page.at_css("a[href='#{group_announcements_path(approval_club)}']")).to be_nil
     get announcement_path(approval_announcement)
     expect(response).to have_http_status(:not_found)
 
@@ -181,6 +235,31 @@ RSpec.describe "Announcements", type: :request do
     get notifications_path
     expect(response.body).not_to include(announcement.title, club.name)
     expect(Nokogiri::HTML(response.body).at_css("article a[href='#{announcements_path}']")).to be_present
+  end
+
+  it "shows the same system sender and logo in the list, detail and inbox" do
+    sign_in reader
+    announcement = publish("System branding notice", author: operator)
+    AnnouncementNotificationJob.perform_now(announcement.id)
+
+    detail_path = announcement_path(announcement)
+    {
+      announcements_path => "article a[href='#{detail_path}']",
+      detail_path => "article header",
+      notifications_path => "article a[href='#{detail_path}']"
+    }.each do |path, selector|
+      get path
+      display = Nokogiri::HTML(response.body).at_css(selector)
+      expect(display.text).to include("책짹 운영자")
+      expect(display.text).not_to include(operator.name)
+      expect(display.css("img").map { |image| image["src"] }).to contain_exactly(a_string_including("logo_black_mini"))
+    end
+
+    announcement.withdraw!
+    get notifications_path
+    inbox_item = Nokogiri::HTML(response.body).at_css("article a[href='#{announcements_path}']")
+    expect(inbox_item.text).to include(I18n.t("announcements.notification.unavailable"))
+    expect(inbox_item.at_css("img")).to be_nil
   end
 
   it "shows the current club branding and the system sender in the same list" do

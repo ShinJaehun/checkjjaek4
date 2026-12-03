@@ -7,9 +7,7 @@ en:
   announcements:
     title: "Announcements"
     group_title: "%{name} announcements"
-    latest_group: "Club announcements"
-    view_all: "View all announcements"
-    system_sender: "Bookjjaek team"
+    system_sender: "Bookjjaek operator"
     filter_label: "Announcement type"
     filters:
       all: "All"

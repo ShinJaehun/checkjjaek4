@@ -3,7 +3,7 @@
     <%= render "groups/profile_image", group: announcement.group, image_class: "h-9 w-9" %>
     <span class="min-w-0 break-words font-medium"><%= announcement.group.name %></span>
   <% else %>
-    <%= image_tag "logo/logo_black_mini.png", alt: "", class: "h-9 w-9 shrink-0 rounded-xl object-contain" %>
+    <%= render "announcements/system_logo" %>
     <span class="font-medium"><%= t("announcements.system_sender") %></span>
   <% end %>
 </div>

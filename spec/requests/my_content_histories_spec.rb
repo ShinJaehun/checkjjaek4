@@ -53,7 +53,8 @@ RSpec.describe "My content history", type: :request do
     expect(document.css("[aria-labelledby='my-content-history-title'] th").size).to eq(5)
 
     get group_path(group)
-    expect(document.at_css("a[href='#{group_my_content_history_path(group)}']")).to be_present
+    history_link = document.at_css("a[href='#{group_my_content_history_path(group)}']")
+    expect(history_link.ancestors("section").first.at_css("h2").text).to eq(I18n.t("groups.jjaeks.title"))
 
     get group_my_content_history_path(group), params: { user_id: other.id, group_id: other_group.id, location: "personal" }
     expect(response).to have_http_status(:ok)

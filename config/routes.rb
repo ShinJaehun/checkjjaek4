@@ -51,6 +51,7 @@ Rails.application.routes.draw do
       resources :operation_suspensions, only: %i[new create], controller: "group_operation_suspensions"
       resources :operation_restorations, only: %i[new create], controller: "group_operation_restorations"
     end
+    root "users#index"
   end
   namespace :groups do
     resource :membership_order, only: %i[edit update] do
@@ -66,6 +67,7 @@ Rails.application.routes.draw do
     end
     resources :images, only: :show, controller: "group_images"
     resource :my_content_history, only: :show
+    get :manage, on: :member
     get :content, on: :member, to: "groups/contents#index"
     resources :members, only: :index, controller: "group_members"
     resources :closures, only: %i[new create], module: :groups

@@ -4,7 +4,14 @@
       <%= user_avatar_image(user, size: 512, alt: user.name, class: "h-24 w-24 shrink-0 rounded-full object-cover") %>
 
       <div>
-        <h1 class="text-3xl font-semibold tracking-tight text-stone-900"><%= user.name %></h1>
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-3xl font-semibold tracking-tight text-stone-900"><%= user.name %></h1>
+          <% if user.global_admin? %>
+            <span class="rounded-full px-2 py-1 text-xs font-medium <%= user_role_badge_classes(:global_admin) %>">
+              <%= t("users.profile.operator_badge") %>
+            </span>
+          <% end %>
+        </div>
         <p class="mt-3 text-sm text-stone-500"><%= t("users.profile.stats", followers: user.followers.count, following: user.followees.count) %></p>
       </div>
     </div>

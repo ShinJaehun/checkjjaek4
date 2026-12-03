@@ -131,6 +131,10 @@ class GroupPolicy < ApplicationPolicy
     !record.application_ended? && record.group_admin?(user)
   end
 
+  def manage?
+    record.group_admin?(user) && view_members?
+  end
+
   def view_content_inventory?
     user.present? && record.group_admin?(user) && (record.active? || record.inactive?)
   end

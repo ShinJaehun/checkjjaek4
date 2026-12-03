@@ -1,0 +1,12 @@
+<% destinations = {
+     "admin.users.nav" => admin_users_path,
+     "admin.groups.nav" => admin_groups_path,
+     "announcements.management.system_title" => admin_managed_announcements_path,
+     "registration_invitations.nav" => admin_registration_invitations_path
+   } %>
+<% current_path = admin_navigation_path %>
+<% active_path = destinations.values.find { |path| current_path == path || current_path.start_with?("#{path}/") } %>
+<header class="mx-auto w-full max-w-5xl space-y-3">
+  <h1 class="text-2xl font-semibold text-stone-900"><%= t("admin.home.title") %></h1>
+  <%= render "shared/management_navigation", label: t("admin.home.title"), destinations:, active_path: %>
+</header>
