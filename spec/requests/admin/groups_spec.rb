@@ -105,11 +105,10 @@ RSpec.describe "Admin group approvals", type: :request do
     get admin_groups_path
     expect(response).to have_http_status(:ok)
     document = Nokogiri::HTML(response.body)
-    header = document.at_css("#admin_group_inventory_header")
     controls = document.at_css("#admin_group_inventory_controls")
     table = document.at_css("#admin_group_inventory_table")
-    expect(header.at_css("h1").text.strip).to eq("동아리 관리")
-    expect(header.text).to include("동아리 운영 상태를 검색하고 승인 대기 신청을 확인합니다.")
+    expect(document.at_css("main h1").text.strip).to eq("운영 관리")
+    expect(document.at_css("nav[aria-label='운영 관리'] a[aria-current='page']").text.strip).to eq("동아리 관리")
     expect(controls.at_css("form")).to be_present
     expect(controls.at_css("input[type='submit']")["value"]).to eq("검색")
     expect(controls.css("a").map { |link| link.text.strip }).to include("조건 초기화")
@@ -1102,7 +1101,7 @@ RSpec.describe "Admin group approvals", type: :request do
         [ "유형", "작성자", "본문", "상태", "작성 시각", "작업" ]
       )
       active_content = filters.fetch(:content, "all")
-      expect(document.at_css("nav a[aria-current='page']")["href"]).to include("content=#{active_content}")
+      expect(document.at_css("#admin_group_activity_controls nav a[aria-current='page']")["href"]).to include("content=#{active_content}")
     end
 
     get content_admin_group_path(active_group), params: { content: "group" }
@@ -1165,7 +1164,7 @@ RSpec.describe "Admin group approvals", type: :request do
     invalid_document = Nokogiri::HTML(response.body)
     expect(invalid_document.css("#admin_group_content_timeline tbody[data-thread-id]").size).to eq(4)
     expect(invalid_document.css("#admin_group_content_timeline tbody tr").size).to eq(7)
-    expect(invalid_document.at_css("nav a[aria-current='page']").text.strip).to eq("전체")
+    expect(invalid_document.at_css("#admin_group_activity_controls nav a[aria-current='page']").text.strip).to eq("전체")
     expect(invalid_document.at_css("input[name='content_q']")["value"]).to be_blank
 
     get content_admin_group_path(active_group), params: {

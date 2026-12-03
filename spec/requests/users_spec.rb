@@ -29,6 +29,21 @@ RSpec.describe "Users", type: :request do
       expect(response).to redirect_to(new_user_session_path)
     end
 
+    it "shows the Bookjjaek operator badge alongside the unchanged public account name" do
+      profile_user.update!(global_admin: true)
+      sign_in viewer
+
+      get user_path(profile_user)
+
+      header = Nokogiri::HTML(response.body).at_css("#profile-header")
+      expect(header.at_css("h1").text).to eq(profile_user.name)
+      expect(header.text).to include("책짹 운영자")
+      expect(header.text).not_to include("시스템 관리자")
+
+      get user_path(other_user)
+      expect(Nokogiri::HTML(response.body).at_css("#profile-header").text).not_to include("책짹 운영자")
+    end
+
     it "shows public books summary and only public jjaeks to unrelated users" do
       sign_in viewer
 

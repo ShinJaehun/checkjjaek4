@@ -1,7 +1,7 @@
 en:
   registration_invitations:
     nav: "Sign-up invitations"
-    title: "Manage sign-up invitations"
+    title: "Sign-up invitations"
     description: "Send email invitations and check their status. Links are valid for 7 days."
     sign_in_notice: "During beta, sign-up is available by email invitation only."
     password_reentry_notice: "Your password was not kept. Please re-enter your password and password confirmation."

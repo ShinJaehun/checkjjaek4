@@ -1,5 +1,6 @@
 module NotificationsHelper
   def notification_message(notification)
+    return announcement_notification_message(notification) if notification.announcement_published?
     return moderation_notification_message(notification) if notification.moderation?
     return group_lifecycle_notification_message(notification) if notification.group_lifecycle?
     return group_membership_notification_message(notification) if notification.group_membership_workflow?
@@ -30,6 +31,8 @@ module NotificationsHelper
     return group_membership_notification_target_path(notification) if notification.group_membership_workflow?
 
     case notification.action
+    when "announcement_published"
+      readable_announcement_notification?(notification) ? announcement_path(notification.notifiable) : announcements_path
     when "book_friendship_requested"
       account_relationships_path(tab: "received_book_friend_requests", anchor: "received-book-friend-requests")
     when "book_friendship_accepted"
@@ -43,6 +46,12 @@ module NotificationsHelper
     else
       root_path
     end
+  end
+
+  def system_announcement_logo_visible?(notification)
+    notification.announcement_published? &&
+      readable_announcement_notification?(notification) &&
+      notification.notifiable.group_id.nil?
   end
 
   def notification_actor_visible?(notification)
@@ -63,6 +72,19 @@ module NotificationsHelper
     @notification_policy_results.fetch(key) do
       @notification_policy_results[key] = policy(record).public_send(query)
     end
+  end
+
+  def readable_announcement_notification?(notification)
+    announcement = notification.notifiable
+    announcement && notification_policy_allows?(announcement, :show?)
+  end
+
+  def announcement_notification_message(notification)
+    return t("announcements.notification.unavailable") unless readable_announcement_notification?(notification)
+
+    announcement = notification.notifiable
+    sender = announcement.group&.name || t("announcements.system_sender")
+    t("announcements.notification.published", sender:, title: announcement.title)
   end
 
   def notification_membership_group(action)

@@ -51,6 +51,9 @@ RSpec.describe "Registration invitations", type: :request do
     sign_in admin
     get admin_registration_invitations_path
     expect(response).to have_http_status(:ok)
+    page = Nokogiri::HTML(response.body)
+    heading = page.at_css("main header h2")
+    expect(heading.parent.at_css("p").text.strip).to eq("이메일로 가입 초대를 보내고 상태를 확인합니다. 초대 링크는 7일 동안 유효합니다.")
   end
 
   it "sends an email while storing only the token digest and normalized address" do

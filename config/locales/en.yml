@@ -268,6 +268,9 @@ en:
     hidden: "Hidden"
     deleted: "Deleted"
   groups:
+    detail_navigation:
+      label: "Club content"
+      feed: "Club updates"
     branding:
       title: "Customize club"
       profile_image: "Profile image"
@@ -297,13 +300,13 @@ en:
     nav: "Clubs"
     content_inventory:
       title: "Group content management"
-      description: "Review this group's posts together with their comments."
       back: "Back to group"
       total_count: "%{count} posts"
-      navigation_label: "Content type"
+      navigation_label: "Type"
       navigation:
         all: "All"
         group: "Club Jjaeks"
+        requote: "ReJjaeks"
         general: "Club Jjaeks"
         book: "Club Jjaeks"
         comments: "Comments"
@@ -484,7 +487,7 @@ en:
       title: "Apply to open a club"
       description: "Submit the club details and purpose. Operations can begin after administrator approval."
     edit:
-      title: "Manage club"
+      title: "Club settings"
     form:
       information_title: "Club information"
       name: "Club name"
@@ -504,6 +507,7 @@ en:
       close: "Close club"
       request_reactivation: "Request reactivation"
     management:
+      title: "Manage club"
       close_title: "Close club operations"
       close_description: "After closing, new memberships, invitations, and new content will be unavailable."
       close_confirmation: "Close this club?\nClosing stops new memberships, invitations, Jjaeks, Book Jjaeks, and comments.\nExisting members and content will not be deleted.\nAdministrator approval is required to operate again."
@@ -588,6 +592,8 @@ en:
       general_description: "Leave a Jjaek in this club."
       book_search_context: "Find a book to attach to a Jjaek in %{group_name}."
   admin:
+    home:
+      title: "Administration"
     actions:
       show: "Details"
       activity: "Activity"
@@ -1575,6 +1581,7 @@ en:
         target_label: "Target bookshelf"
         title: "Move books"
     profile:
+      operator_badge: "Bookjjaek operator"
       activity_title: "Recent updates"
       invite_to_group: "Invite to %{group_name}"
       invite_to_group_menu: "Invite to a club"

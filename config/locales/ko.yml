@@ -296,6 +296,9 @@ ko:
     hidden: "숨김"
     deleted: "삭제됨"
   groups:
+    detail_navigation:
+      label: "동아리 콘텐츠"
+      feed: "동아리 소식"
     branding:
       title: "동아리 꾸미기"
       profile_image: "대표 이미지"
@@ -325,13 +328,13 @@ ko:
     nav: "동아리"
     content_inventory:
       title: "동아리 콘텐츠 관리"
-      description: "이 동아리의 짹과 댓글을 글별로 함께 확인합니다."
       back: "동아리로 돌아가기"
       total_count: "게시물 %{count}건"
-      navigation_label: "콘텐츠 유형"
+      navigation_label: "유형"
       navigation:
         all: "전체"
         group: "동아리짹"
+        requote: "다시짹"
         general: "동아리짹"
         book: "동아리짹"
         comments: "댓글"
@@ -509,7 +512,7 @@ ko:
       title: "동아리 개설 신청"
       description: "동아리 정보와 개설 목적을 제출하면 관리자 승인 후 운영을 시작할 수 있습니다."
     edit:
-      title: "동아리 관리"
+      title: "동아리 설정"
     form:
       information_title: "동아리 정보"
       name: "동아리 이름"
@@ -529,6 +532,7 @@ ko:
       close: "동아리 운영 종료"
       request_reactivation: "재운영 요청"
     management:
+      title: "동아리 관리"
       close_title: "동아리 운영 종료"
       close_description: "운영 종료 후에는 새 가입, 초대와 새 콘텐츠 작성을 할 수 없습니다."
       close_confirmation: "동아리 운영을 종료할까요?\n운영을 종료하면 새 가입, 초대, 짹·책짹·댓글 작성이 중단됩니다.\n기존 회원과 콘텐츠는 삭제되지 않습니다.\n다시 운영하려면 관리자 승인이 필요합니다."
@@ -613,6 +617,8 @@ ko:
       general_description: "이 동아리에 짹을 남깁니다."
       book_search_context: "%{group_name} 동아리에 남길 짹에 첨부할 책을 찾습니다."
   admin:
+    home:
+      title: "운영 관리"
     actions:
       show: "상세"
       activity: "활동"
@@ -1588,6 +1594,7 @@ ko:
         target_label: "이동 대상 책장"
         title: "책 옮기기"
     profile:
+      operator_badge: "책짹 운영자"
       activity_title: "최근 소식"
       invite_to_group: "%{group_name}에 초대"
       invite_to_group_menu: "동아리에 초대"

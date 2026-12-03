@@ -38,6 +38,7 @@
       <div id="flash-messages">
         <%= render "shared/flash" %>
       </div>
+      <%= render "admin/shared/navigation" if show_admin_navigation? %>
       <%= yield %>
     </main>
     <%= render "jjaeks/book_selection_window" if user_signed_in? %>

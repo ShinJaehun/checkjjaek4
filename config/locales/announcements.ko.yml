@@ -1,0 +1,41 @@
+ko:
+  activerecord:
+    attributes:
+      announcement:
+        title: "제목"
+        body: "본문"
+  announcements:
+    title: "공지사항"
+    group_title: "%{name} 공지사항"
+    system_sender: "책짹 운영자"
+    filter_label: "공지 유형"
+    filters:
+      all: "전체"
+      system: "시스템 공지"
+      group: "동아리 공지"
+    empty: "표시할 공지가 없습니다."
+    statuses:
+      draft: "작성 중"
+      published: "게시"
+      withdrawn: "철회"
+    management:
+      link: "공지 관리"
+      system_title: "시스템 공지 관리"
+      group_title: "%{name} 공지 관리"
+      status: "상태"
+      published_at: "게시 시각"
+      actions: "관리"
+      new: "공지 작성"
+      edit: "공지 수정"
+      save: "저장"
+      publish: "게시"
+      withdraw: "철회"
+      confirm_withdrawal: "이 공지를 철회하겠습니까? 철회한 공지는 다시 게시할 수 없습니다."
+      created: "공지를 작성했습니다."
+      updated: "공지를 수정했습니다."
+      published: "공지를 게시했습니다."
+      withdrawn: "공지를 철회했습니다."
+      invalid_transition: "현재 상태에서는 이 작업을 할 수 없습니다."
+    notification:
+      published: "%{sender} 공지 · %{title}"
+      unavailable: "현재 열람할 수 없는 공지입니다."

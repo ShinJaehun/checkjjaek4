@@ -63,7 +63,6 @@ module ContentPresentationHelper
     book_count = record.attached_books.size
     metadata << t("content_inventory.metadata.books", count: book_count) if book_count.positive?
     metadata << record.group.name if record.group
-    metadata << t("content_inventory.metadata.requote") if record.requote?
     metadata
   end
 

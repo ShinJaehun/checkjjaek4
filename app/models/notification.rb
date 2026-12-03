@@ -36,7 +36,8 @@ class Notification < ApplicationRecord
     group_opening_rejected: 33,
     group_opening_cancelled: 34,
     group_reactivation_rejected: 35,
-    group_reactivation_withdrawn: 36
+    group_reactivation_withdrawn: 36,
+    announcement_published: 37
   }, validate: true
 
   belongs_to :recipient, class_name: "User", inverse_of: :received_notifications
@@ -169,7 +170,7 @@ class Notification < ApplicationRecord
   end
 
   def show_actor_avatar?
-    !moderation? && !group_lifecycle? &&
+    !announcement_published? && !moderation? && !group_lifecycle? &&
       !group_membership_approved? && !group_membership_request_rejected? &&
       !group_membership_removed?
   end

@@ -1,0 +1,9 @@
+<div class="flex min-w-0 items-center gap-2 text-sm text-stone-700">
+  <% if announcement.group %>
+    <%= render "groups/profile_image", group: announcement.group, image_class: "h-9 w-9" %>
+    <span class="min-w-0 break-words font-medium"><%= announcement.group.name %></span>
+  <% else %>
+    <%= render "announcements/system_logo" %>
+    <span class="font-medium"><%= t("announcements.system_sender") %></span>
+  <% end %>
+</div>

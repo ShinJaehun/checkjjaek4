@@ -263,7 +263,8 @@
 - active 동아리 관리자는 동아리를 inactive로 운영 종료하거나 재활성화 승인을 요청할 수 있음
 - 운영 종료와 재활성화 요청은 동아리 관리 화면에서 전용 Action page로 진입해 확인·입력 후 수행함
 - 운영 종료·재운영 요청·관리자 이전·승인·운영 정지·복구 Action page는 동아리 이름·종류·현재 상태·`group_admin`을 공통 context로 표시함. 현재 상태는 운영 정지와 재운영 승인 대기를 반영하는 공용 badge를 사용하고, 종료 시각·종료 사유 및 운영 이력은 과거 기록으로 별도 표시함
-- Group 상세는 콘텐츠와 사용자의 참여 상태에 집중하고, `/groups/:id/members`는 동아리 관리자의 회원 관리 및 global admin의 회원 조사 화면으로 사용함
+- Group 상세는 동아리 소식 피드와 사용자의 참여 상태를 표시한다. 읽기 권한이 있으면 타이틀 카드의 공지사항 버튼에서 별도 목록으로 연결하고, 내가 쓴 글 모아보기는 소식 영역에서 제공한다.
+- `/groups/:id/manage`는 현재 동아리 관리자를 기존 공지 관리로 안내하며 공지 관리가 불가능한 운영 상태에서는 회원 관리로 안내한다. 기존 관리 페이지들은 동아리 이름과 공통 내비게이션을 표시한다. `/groups/:id/members`는 동아리 관리자의 회원 관리와 global admin의 회원 조사 화면으로 사용한다.
 - `/groups/:id/edit`는 기본 설정과 운영 lifecycle·이력에 집중하며 관리자 이전은 회원 관리 화면에서 전용 Action page로 진입해 수행함
 - B04는 `Group`의 독립 `profile_image`·`cover_image`와 nullable `brand_color`를 추가함.
   기존 관리 화면에서 이미지를 업로드·교체·삭제하고 8색 키를 선택하며, 미설정 색은 ID 기반으로 결정함.
@@ -353,6 +354,7 @@
 - 동아리 관리자의 타인 댓글·Jjaek 삭제는 구현되지 않음
 - 동아리 hard delete, 이메일·링크 초대, 신고 queue와 별도 platform moderator 역할·dashboard는 구현되지 않음
 - 현재 동아리 관리자는 `/groups/:id/content`에서 자기 동아리의 Jjaek·Comment thread를 검색·필터·정렬·페이지네이션하는 콘텐츠 관리 화면을 사용함. `Groups::ContentsController#index`는 `GroupPolicy#view_content_inventory?`로 active/inactive 동아리의 현재 관리자만 허용하고, 운영 정지 중에도 기존 read boundary 안의 조회는 유지하며 pending 동아리는 거부함
+- 동아리 콘텐츠 관리와 시스템 조사 화면은 동아리짹·다시짹·댓글을 구분한다. 동아리 콘텐츠 관리의 다시짹 원문 요약은 현재 페이지의 참조를 일괄 조회하여 일반 Jjaek 열람 범위 안의 표시 가능한 원문만 사용한다.
 - Group 화면은 `Groups::ContentThreadQuery`로 자기 동아리만 조회하고 author email, platform-origin hidden 원문과 삭제 본문을 검색 대상으로 노출하지 않음. global admin용 `Admin::GroupContentThreadQuery`와 권한 경계를 분리하며, 실제 hide/restore 링크와 실행은 기존 Jjaek·Comment Group authority policy를 재사용함
 - global admin은 User 운영 상세의 필터 가능한 chronological content inventory에서 해당 사용자의 개인·동아리 Jjaek·다시짹·Comment를 직접 조사할 수 있음
 - Group 운영 상세는 root Jjaek과 그 Comment를 하나의 thread로 묶고, 최신 Comment부터 root 순으로 표시하며 thread의 최근 활동 시각 기준으로 정렬·페이지네이션함
@@ -393,7 +395,8 @@
 - Group 운영 정지·복구는 User 계정 정지 및 GroupMemberBan과 서로 자동 전파되지 않음
 - User 정지·복구는 User row lock 안에서 `suspended_at` 변경과 suspend/restore 감사 row 생성을 한 transaction으로 처리함
 - admin User 상세는 현재 허용된 계정 정지 또는 복구 action link만 표시하고, 사유 입력과 실행은 `/admin/users/:user_id/account_suspensions/new`와 `/admin/users/:user_id/account_restorations/new`의 독립 page에서 각각 기존 policy와 service로 처리함
-- admin 사용자 목록·상세의 계정 상태와 중복 가능 권한 badge는 같은 표시 규칙을 사용하며, 화면에서는 `global_admin`을 시스템 관리자로 표현함. admin 사용자·동아리 inventory 및 콘텐츠 timeline의 활동 종류와 숨김·삭제 상태도 공용 badge 규칙을 사용함
+- 상단 운영 관리 링크는 global admin을 `/admin`의 사용자 관리 목록으로 안내한다. 공통 관리 내비게이션에서 사용자 관리·동아리 관리·시스템 공지 관리·회원가입 초대의 기존 화면으로 전환한다.
+- 일반 사용자용 프로필은 `global_admin`을 책짹 운영자 배지로 표시한다. admin 사용자 목록·상세의 계정 상태와 중복 가능 권한 badge는 같은 표시 규칙을 사용하며, 권한 역할은 시스템 관리자로 표현함. admin 사용자·동아리 inventory 및 콘텐츠 timeline의 활동 종류와 숨김·삭제 상태도 공용 badge 규칙을 사용함
 - admin User 상세의 계정 운영 이력은 가입 시각, 전체 suspend/restore 감사 row와 탈퇴 시각을 오래된 순으로 표시하며 복구 action page의 현재 정지 조치도 같은 감사 항목 표현을 사용함
 - 정지 시 기존 콘텐츠·관계·서재·Group membership과 관리자 연결을 보존하고 콘텐츠 visibility나 Group lifecycle을 변경하지 않음
 - 정지 User의 새 로그인과 기존 session의 다음 일반 요청을 차단하며, 올바른 비밀번호가 확인된 로그인에는 현재 공개 사유를 안내함
@@ -441,6 +444,9 @@
 - 비공개 동아리 초대·수락·거절·취소 Notification은 사건 시점의 invitee 또는 Group admin을 수신자로 확정하고 실제 actor를 표시함. 취소의 내부 event type은 `invitation_revoked`이며, 초대·취소는 `/groups`, 수락·거절은 현재 회원 관리 권한에 따라 회원 관리 또는 안전한 Group 목록으로 연결
 - unread count를 navbar에 서버 렌더링으로 표시하고, Notification 생성 commit 및 실제 읽음 상태 변경 뒤 수신자 전용 ActionCable + Turbo Streams로 배지만 갱신
 - `/notifications` 진입 시 현재 사용자의 unread 알림을 read 처리
+- 알림 상단에서 `/announcements`로 이동한다. 통합 목록과 동아리별 공지 목록·상세는 `AnnouncementPolicy`의 현재 권한 범위를 적용한다. 시스템 공지의 목록·상세·열람 가능한 알림은 책짹 운영자라는 발신자명과 기존 책짹 로고를 표시한다.
+- 시스템·동아리 관리 내비게이션의 공지 관리 목록에서 작성·게시·철회한다. 작성 폼은 별도 작성·수정 화면과 공유하고 검증 오류는 목록에서 표시한다. 사용자용 동아리 공지 목록은 현재 동아리 브랜딩을 사용한다.
+- 최초 게시 트랜잭션에서 `AnnouncementDelivery`에 대상 ID를 저장한다. `AnnouncementNotificationJob`은 게시 commit 후와 운영 정기 실행에서 이를 배치 처리하고 `announcement_published` 알림과 배지를 갱신한다. 세부 정책은 [공지사항 명세](../specs/announcements.md)를 따름.
 - 책친구 요청 알림은 `/account/relationships?tab=received_book_friend_requests#received-book-friend-requests`로 연결
 - 책친구 신청 수락 알림은 원래 신청자에게 전달하고, 수락한 사용자의 이름·avatar와 프로필 링크를 표시함
 - profile-context Jjaek 알림은 관련 Jjaek 상세로 연결함. 댓글·ReJjaek 알림은 현재 해당 글을 읽을 수 있을 때 상세로 연결하고, 권한이 사라지면 원문·동아리 정보를 표시하지 않는 안내와 안전한 경로를 사용함

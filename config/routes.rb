@@ -20,7 +20,13 @@ Rails.application.routes.draw do
   get "/account/relationships", to: "relationships#index", as: :account_relationships
   get "/account/content_history", to: "my_content_histories#show", as: :account_content_history
   resources :notifications, only: :index
+  resources :announcements, only: %i[index show]
   namespace :admin do
+    resources :managed_announcements, path: :announcements, only: %i[index new create edit update],
+      controller: "/managed_announcements" do
+      patch :publish, on: :member
+      patch :withdraw, on: :member
+    end
     resources :registration_invitations, only: %i[index create destroy] do
       post :resend, on: :member
     end
@@ -45,6 +51,7 @@ Rails.application.routes.draw do
       resources :operation_suspensions, only: %i[new create], controller: "group_operation_suspensions"
       resources :operation_restorations, only: %i[new create], controller: "group_operation_restorations"
     end
+    root "users#index"
   end
   namespace :groups do
     resource :membership_order, only: %i[edit update] do
@@ -53,8 +60,14 @@ Rails.application.routes.draw do
     end
   end
   resources :groups, only: %i[index show new create edit update] do
+    resources :announcements, only: %i[index show]
+    resources :managed_announcements, only: %i[index new create edit update] do
+      patch :publish, on: :member
+      patch :withdraw, on: :member
+    end
     resources :images, only: :show, controller: "group_images"
     resource :my_content_history, only: :show
+    get :manage, on: :member
     get :content, on: :member, to: "groups/contents#index"
     resources :members, only: :index, controller: "group_members"
     resources :closures, only: %i[new create], module: :groups

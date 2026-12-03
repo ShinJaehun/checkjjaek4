@@ -1,4 +1,23 @@
 module ApplicationHelper
+  def show_admin_navigation?
+    admin_page = controller_path.start_with?("admin/")
+    system_announcements = controller_path == "managed_announcements" && !request.path_parameters.key?(:group_id)
+    (admin_page || system_announcements || @admin_navigation_context) && policy(User).view_admin_inventory?
+  end
+
+  def admin_navigation_path
+    return admin_groups_path if @admin_navigation_context
+
+    current_path = request.path.delete_suffix("/").delete_suffix(".#{request.path_parameters[:format]}")
+    return admin_users_path if current_path == admin_root_path
+    return current_path unless controller_path.start_with?("admin/jjaek_", "admin/comment_")
+
+    return_path = @return_context_params[:return_to].to_s.split("?", 2).first
+    return return_path if return_path&.start_with?("#{admin_users_path}/", "#{admin_groups_path}/")
+
+    @jjaek.group_id ? admin_groups_path : admin_users_path
+  end
+
   def user_validation_error_message(error)
     if I18n.locale == :ko && error.attribute == :handle && error.type == :taken
       error.message

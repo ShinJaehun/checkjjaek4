@@ -7,7 +7,7 @@ class GroupsController < ApplicationController
   ].freeze
 
   before_action :prepare_feed_response_format, only: %i[index show]
-  before_action :set_group, only: %i[show edit update]
+  before_action :set_group, only: %i[show manage edit update]
   before_action :prepare_group_creation, only: :create
   rate_limit to: 5, within: 24.hours, by: -> { current_user.id },
              with: :group_creation_rate_limit_exceeded, only: :create
@@ -33,6 +33,15 @@ class GroupsController < ApplicationController
     prepare_group_show_context
     prepare_lifecycle_history if @group.application_ended?
     @jjaek = Jjaek.new(user: current_user, group: @group) if policy(@group).create_jjaek?
+  end
+
+  def manage
+    authorize @group
+    if policy(Announcement.new(group: @group)).manage?
+      redirect_to group_managed_announcements_path(@group)
+    else
+      redirect_to group_members_path(@group)
+    end
   end
 
   def new

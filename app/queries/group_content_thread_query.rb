@@ -50,7 +50,10 @@ class GroupContentThreadQuery
   def apply_content_section
     case @content_section
     when "group"
-      @thread_scope = @thread_scope.where.not(group_id: nil)
+      @thread_scope = @thread_scope.where.not(group_id: nil).where(quoted_jjaek_id: nil, quoted_source_deleted_at: nil)
+    when "requote"
+      @thread_scope = @thread_scope.where.not(quoted_jjaek_id: nil)
+        .or(@thread_scope.where.not(quoted_source_deleted_at: nil))
     when "comments"
       @thread_scope = @thread_scope.where(id: @scoped_comments.reselect("comments.jjaek_id"))
     end

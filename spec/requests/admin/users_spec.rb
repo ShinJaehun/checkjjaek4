@@ -20,39 +20,83 @@ RSpec.describe "Admin user inventory", type: :request do
     Nokogiri::HTML(response.body).css("header nav a").to_h { |link| [ link.text.strip, link["href"] ] }
   end
 
-  it "shows direct inventory links in the application nav only to global admins" do
+  def operations_destinations
+    [ admin_users_path, admin_groups_path, admin_managed_announcements_path, admin_registration_invitations_path ]
+  end
+
+  def operations_navigation
+    Nokogiri::HTML(response.body).at_css("main nav[aria-label='운영 관리']")
+  end
+
+  it "shows one operating administration link only to global admins" do
     sign_in admin
     get root_path
-    expect(application_nav_links).to include(
-      "소식" => root_path,
-      "사용자 관리" => admin_users_path,
-      "동아리 관리" => admin_groups_path
-    )
+    expect(application_nav_links).to include("소식" => root_path, "운영 관리" => admin_root_path)
     expect(application_nav_links).not_to have_key("홈")
-    expect(application_nav_links).not_to have_key("운영 관리")
+    expect(application_nav_links.values & operations_destinations).to be_empty
     expect(Nokogiri::HTML(response.body).css("#mobile-navigation-links > span[aria-hidden='true']").size).to eq(1)
 
     sign_in reader
     get root_path
     expect(application_nav_links).to include("소식" => root_path)
-    expect(application_nav_links).not_to have_key("사용자 관리")
-    expect(application_nav_links).not_to have_key("동아리 관리")
+    expect(application_nav_links.values & [ admin_root_path, *operations_destinations ]).to be_empty
     expect(Nokogiri::HTML(response.body).css("#mobile-navigation-links > span[aria-hidden='true']")).to be_empty
-
-    Group.create!(group_admin: reader, name: "Reader managed", group_type: :public_group, application_purpose: "Read")
-    get root_path
-    expect(application_nav_links).not_to have_key("사용자 관리")
-    expect(application_nav_links).not_to have_key("동아리 관리")
   end
 
-  it "does not repeat inventory switching navigation inside admin pages" do
+  it "requires the current global admin role for the default administration screen" do
+    get admin_root_path
+    expect(response).to redirect_to(new_user_session_path)
+
+    Group.create!(group_admin: reader, name: "Reader managed", group_type: :public_group, application_purpose: "Read")
+    sign_in reader
+    get admin_root_path
+    expect(response).to redirect_to(root_path)
+
+    sign_in admin
+    get admin_root_path
+    expect(response).to have_http_status(:ok)
+    admin.update!(global_admin: false)
+    get admin_root_path
+    expect(response).to redirect_to(root_path)
+  end
+
+  it "opens the user inventory by default and highlights the active management area on existing URLs" do
     group = Group.create!(group_admin: reader, name: "Admin detail check", group_type: :public_group, application_purpose: "Read")
     sign_in admin
 
-    [ admin_users_path, admin_user_path(reader), admin_groups_path, admin_group_path(group) ].each do |path|
+    get admin_root_path
+    expect(listed_ids).to include(reader.id)
+    expect(Nokogiri::HTML(response.body).at_css("main h1").text.strip).to eq("운영 관리")
+
+    page_sections = operations_destinations.index_with { |path| path }.merge(
+      admin_root_path => admin_users_path,
+      admin_user_path(reader) => admin_users_path,
+      admin_group_path(group) => admin_groups_path,
+      new_admin_managed_announcement_path => admin_managed_announcements_path
+    )
+    page_headings = {
+      admin_root_path => [ "#admin_user_inventory_controls h2", "사용자 관리" ],
+      admin_users_path => [ "#admin_user_inventory_controls h2", "사용자 관리" ],
+      admin_groups_path => [ "#admin_group_inventory_controls h2", "동아리 관리" ],
+      admin_managed_announcements_path => [ "section[aria-labelledby='announcement-form-title'] h2", "시스템 공지 관리" ],
+      admin_registration_invitations_path => [ "main header h2", "회원가입 초대" ]
+    }
+    page_sections.each do |path, active|
       get path
-      document = Nokogiri::HTML(response.body)
-      expect(document.css("main nav a[href='#{admin_users_path}'], main nav a[href='#{admin_groups_path}']")).to be_empty
+      expect(response).to have_http_status(:ok)
+      nav = operations_navigation
+      expect(nav.css("a").map { |link| link["href"] }).to eq(operations_destinations)
+      expect(nav.css("a[aria-current='page']").map { |link| link["href"] }).to eq([ active ])
+
+      if (heading = page_headings[path])
+        selector, title = heading
+        document = Nokogiri::HTML(response.body)
+        expect(document.at_css(selector).text.strip).to eq(title)
+        expect(document.css("main h2").map { |item| item.text.strip }.count(title)).to eq(1)
+        if path == admin_managed_announcements_path
+          expect(document.css("main h2").map { |item| item.text.strip }).not_to include("공지 작성")
+        end
+      end
     end
   end
 
@@ -209,11 +253,8 @@ RSpec.describe "Admin user inventory", type: :request do
     get admin_users_path
     document = Nokogiri::HTML(response.body)
 
-    header = document.at_css("#admin_user_inventory_header")
-    expect(header).to be_present
-    expect(header.at_css("h1").text.strip).to eq("사용자 관리")
-    expect(header.text).to include("사용자 계정과 상태를 검색하고 확인합니다.")
-    expect(header.at_css("form")).to be_nil
+    expect(document.at_css("main h1").text.strip).to eq("운영 관리")
+    expect(operations_navigation.at_css("a[aria-current='page']").text.strip).to eq("사용자 관리")
     controls = document.at_css("#admin_user_inventory_controls")
     expect(controls).to be_present
     expect(controls.at_css("form")).to be_present

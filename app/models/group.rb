@@ -38,6 +38,7 @@ class Group < ApplicationRecord
   has_many :group_list_hidings, dependent: :delete_all
   has_many :active_group_memberships, -> { active }, class_name: "GroupMembership"
   has_many :members, through: :active_group_memberships, source: :user
+  has_many :announcements, dependent: :restrict_with_error
   has_many :jjaeks, dependent: :restrict_with_error
   has_one_attached :profile_image, dependent: false
   has_one_attached :cover_image, dependent: false

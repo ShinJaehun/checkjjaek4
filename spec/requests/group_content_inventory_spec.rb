@@ -35,7 +35,10 @@ RSpec.describe "Group content inventory", type: :request do
     get content_group_path(group)
 
     expect(response).to have_http_status(:ok)
-    expect(response.body).to include(I18n.t("groups.content_inventory.title"))
+    document = Nokogiri::HTML(response.body)
+    expect(document.at_css("#group_content_inventory h2").text).to eq(I18n.t("groups.content_inventory.title"))
+    expect(document.at_css("#group_content_inventory nav[aria-label='유형']")).to be_present
+    expect(document.text).not_to include("이 동아리의 짹과 댓글을 글별로 함께 확인합니다.")
   end
 
   it "lets the current admin inspect an inactive group" do
@@ -329,11 +332,11 @@ RSpec.describe "Group content inventory", type: :request do
     }
     book_document = Nokogiri::HTML(response.body)
     expect(book_document.css("tbody[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }).to eq([ book_root.id, general.id ])
-    expect(book_document.at_css("nav a[aria-current='page']").text).to include(I18n.t("groups.content_inventory.navigation.group"))
+    expect(book_document.at_css("nav[aria-label='#{I18n.t("groups.content_inventory.navigation_label")}'] a[aria-current='page']").text).to include(I18n.t("groups.content_inventory.navigation.group"))
     expect(book_document.at_css("input[name='content_q']")["value"]).to eq("SORT_SCOPE")
     expect(book_document.at_css("select[name='content_status'] option[selected]")["value"]).to eq("active")
     expect(book_document.at_css("select[name='content_sort'] option[selected]")["value"]).to eq("oldest")
-    expect(response.body).to include("책 1권 첨부", I18n.t("groups.content_inventory.kinds.group_general"))
+    expect(response.body).to include("책 1권 첨부", I18n.t("admin.user_content.kinds.group_general"))
     expect(response.body).not_to include(book.title)
     expect(book_document.css("[data-field='reference']")).to be_empty
 
@@ -362,6 +365,70 @@ RSpec.describe "Group content inventory", type: :request do
     expect(Nokogiri::HTML(response.body).css("tbody[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }).to eq([ book_root.id, general.id ])
   end
 
+  it "classifies club requotes and selects their complete threads within the current club" do
+    source_author = User.create!(name: "Readable original author", email: "group-content-source@example.com", password: "password123!")
+    source = source_author.jjaeks.create!(content: "READABLE_ORIGINAL #{"x" * 145} TRUNCATED_SUFFIX")
+    post = group_admin.jjaeks.create!(group:, content: "THREAD_MATCH ordinary post")
+    requote = group_admin.jjaeks.create!(group:, quoted_jjaek: source, content: "Club requote")
+    comment = requote.comments.create!(user: group_admin, content: "THREAD_MATCH comment")
+    other_group = Group.create!(lifecycle_status: :active, group_admin:, name: "Other club")
+    group_admin.jjaeks.create!(quoted_jjaek: source, content: "THREAD_MATCH personal requote")
+    group_admin.jjaeks.create!(group: other_group, quoted_jjaek: source, content: "THREAD_MATCH other club requote")
+    sign_in group_admin
+
+    get content_group_path(group)
+    page = Nokogiri::HTML(response.body)
+    expect(page.css("nav[aria-label='유형'] a").map { |link| link.text.strip }).to eq([ "전체", "동아리짹", "다시짹", "댓글" ])
+    ordinary_badge = page.at_css("#group_content_jjaek_#{post.id} [data-activity-kind='group_general']")
+    expect(ordinary_badge.text.strip).to eq("동아리짹")
+    row = page.at_css("#group_content_jjaek_#{requote.id}")
+    expect(row.css("[data-activity-kind]").map { |badge| badge.text.strip }).to eq([ "다시짹" ])
+    expect(row.at_css("[data-activity-kind='requote']")["class"]).to include("bg-violet-100")
+    summary = row.at_css("[data-field='source-summary']").text
+    expect(summary).to include(source_author.name, "READABLE_ORIGINAL")
+    expect(summary).not_to include("TRUNCATED_SUFFIX")
+    expect(page.at_css("#group_content_comment_#{comment.id} [data-activity-kind='comments']").text.strip).to eq("댓글")
+
+    filters = { content: "requote", content_q: "THREAD_MATCH", content_status: "active", content_sort: "oldest" }
+    get content_group_path(group), params: filters
+    page = Nokogiri::HTML(response.body)
+    expect(page.css("[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }).to eq([ requote.id ])
+    expect(page.css("tbody tr").map { |row| row["id"] }).to eq([ "group_content_comment_#{comment.id}", "group_content_jjaek_#{requote.id}" ])
+    selected_type = page.at_css("nav[aria-label='유형'] a[aria-current='page']")
+    expect_path_and_query(selected_type["href"], path: content_group_path(group), query: filters)
+
+    get content_group_path(group), params: { content: "group" }
+    expect(Nokogiri::HTML(response.body).css("[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }).to eq([ post.id ])
+  end
+
+  it "withholds unreadable, hidden and deleted sources even when the club admin can investigate as a system admin" do
+    group_admin.update!(global_admin: true)
+    source_author = User.create!(name: "Restricted original author", email: "restricted-group-source@example.com", password: "password123!")
+    private_post = source_author.jjaeks.create!(content: "PRIVATE_ORIGINAL")
+    hidden_post = source_author.jjaeks.create!(content: "HIDDEN_ORIGINAL")
+    deleted_post = source_author.jjaeks.create!(content: "DELETED_ORIGINAL")
+    previous_source = source_author.jjaeks.create!(content: "PREVIOUS_PUBLIC_ORIGINAL")
+    requotes = [ private_post, hidden_post, deleted_post, previous_source ].map do |source|
+      group_admin.jjaeks.create!(group:, quoted_jjaek: source, content: "Retained club requote")
+    end
+    other_group = Group.create!(lifecycle_status: :active, group_admin: source_author, name: "Private other club", group_type: :private_group)
+    cross_group_post = source_author.jjaeks.create!(group: other_group, content: "PRIVATE_CLUB_ORIGINAL")
+    private_post.update!(visibility: :private_jjaek)
+    Jjaeks::Hide.new(hidden_post, actor: group_admin, public_reason: "other").call!
+    deleted_post.destroy_or_tombstone!
+    # Keep a historical cross-club reference without granting permission to create one.
+    requotes.last.update_columns(quoted_jjaek_id: cross_group_post.id)
+    sign_in group_admin
+
+    get content_group_path(group), params: { content: "requote" }
+
+    page = Nokogiri::HTML(response.body)
+    expect(page.css("[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }).to match_array(requotes.map(&:id))
+    expect(page.at_css("#group_content_jjaek_#{requotes[2].id} [data-activity-kind='requote']").text.strip).to eq("다시짹")
+    expect(page.css("[data-field='source-summary']")).to be_empty
+    expect(response.body).not_to include("PRIVATE_ORIGINAL", "HIDDEN_ORIGINAL", "DELETED_ORIGINAL", "PRIVATE_CLUB_ORIGINAL", source_author.name)
+  end
+
   it "preserves filters in pagination links and resets the page when the type changes" do
     author = User.create!(name: "Page author", email: "group-content-page-author@example.com", password: "password123!")
     51.times do |index|
@@ -384,7 +451,7 @@ RSpec.describe "Group content inventory", type: :request do
     }
     page_two = Nokogiri::HTML(response.body)
     expect(page_two.css("tbody[data-thread-id]").size).to eq(1)
-    type_link = page_two.at_css("a[href*='content=group']")
+    type_link = page_two.at_css("a[href*='content=requote']")
     expect(type_link["href"]).to include("content_q=PAGE_FILTER", "content_status=active", "content_sort=oldest")
     expect(type_link["href"]).not_to include("all_page")
   end

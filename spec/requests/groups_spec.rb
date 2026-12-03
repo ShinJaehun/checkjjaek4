@@ -629,10 +629,11 @@ RSpec.describe "Groups", type: :request do
     expect(title_card.at_css("[data-field='active-member-count']").text.strip).to eq("회원 6명")
     expect(title_card.text).to include("Detailed description")
     expect(title_card.at_css("span.bg-stone-900")).to be_nil
-    expect(title_card.at_css(%(a[href="#{group_members_path(group)}"]))).to be_present
-    expect(title_card.at_css(%(a[href="#{edit_group_path(group)}"]))).to be_present
-    content_link = title_card.at_css(%(a[href="#{content_group_path(group)}"]))
-    expect(content_link.text.strip).to eq(I18n.t("groups.actions.manage_content"))
+    expect(title_card.at_css(%(a[href="#{manage_group_path(group)}"])).text.strip).to eq("동아리 관리")
+    expect(title_card.at_css(%(a[href="#{group_announcements_path(group)}"])).text.strip).to eq(I18n.t("announcements.title"))
+    [group_managed_announcements_path(group), group_members_path(group), edit_group_path(group), content_group_path(group)].each do |path|
+      expect(title_card.at_css(%(a[href="#{path}"]))).to be_nil
+    end
   end
 
   it "shows joined group activity in stable reverse chronological order" do
@@ -1109,19 +1110,21 @@ RSpec.describe "Groups", type: :request do
       get group_members_path(group)
 
       page = Nokogiri::HTML(response.body)
-      header = page.at_css("h1").ancestors("section").first
+      header = page.at_css("main header")
+      admin_context = page.at_css("#group-members-current-admin")
       admin_row = page.at_css("#group_membership_#{group.group_memberships.find_by!(user: user).id}")
       member_row = page.at_css("#group_membership_#{group.group_memberships.find_by!(user: member).id}")
 
       expect(header.at_css("h1").text).to eq(group.name)
-      expect(header.text).to include("회원 관리", "승인 동아리", "운영 중", "현재 관리자", user.name)
+      expect(header.text).to include("회원 관리", "승인 동아리", "운영 중")
+      expect(admin_context.text).to include("현재 관리자", user.name)
       expect(header.at_css("[data-group-type='approval_group']")["class"]).to include("bg-amber-100")
       expect(header.at_css("[data-field='current-status']")["class"]).to include("bg-emerald-100")
       expect(page.at_css(%(main a[data-back-link="true"][href="#{group_path(group)}"])).text.strip).to eq("돌아가기")
       expect(page.css(%(a[href="#{group_path(group)}"])).one?).to be(true)
-      expect(header.at_css(%(img[alt="#{user.name}"]))).to be_present
-      expect(header.at_css("[data-membership-role='admin']").text.strip).to eq("동아리 관리자")
-      expect(header.at_css("[data-membership-role='admin']")["class"]).to include("bg-sky-100")
+      expect(admin_context.at_css(%(img[alt="#{user.name}"]))).to be_present
+      expect(admin_context.at_css("[data-membership-role='admin']").text.strip).to eq("동아리 관리자")
+      expect(admin_context.at_css("[data-membership-role='admin']")["class"]).to include("bg-sky-100")
       expect(admin_row.at_css(%(img[alt="#{user.name}"]))).to be_present
       expect(admin_row.at_css("[data-membership-role='admin']").text.strip).to eq("동아리 관리자")
       expect(admin_row.at_css("[data-activity-status='normal']")["class"]).to include("bg-emerald-100")
@@ -1146,7 +1149,6 @@ RSpec.describe "Groups", type: :request do
       get group_members_path(group, context: "admin")
 
       page = Nokogiri::HTML(response.body)
-      header = page.at_css("h1").ancestors("section").first
       expect(page.at_css(%(main a[data-back-link="true"][href="#{admin_groups_path}"])).text.strip).to eq("동아리 관리로")
       expect(page.at_css(%(a[href="#{group_path(group)}"]))).to be_nil
 
@@ -1154,7 +1156,6 @@ RSpec.describe "Groups", type: :request do
       get group_members_path(group, context: "admin")
 
       member_page = Nokogiri::HTML(response.body)
-      member_header = member_page.at_css("h1").ancestors("section").first
       expect(member_page.at_css(%(main a[data-back-link="true"][href="#{group_path(group)}"])).text.strip).to eq("돌아가기")
       expect(member_page.at_css(%(a[href="#{admin_groups_path}"]))).to be_nil
     end
@@ -1225,7 +1226,8 @@ RSpec.describe "Groups", type: :request do
       page = Nokogiri::HTML(response.body)
       membership = group.group_memberships.find_by!(user: member)
 
-      expect(page.at_css(%(a[href="#{group_members_path(group)}"]))).to be_present
+      expect(page.at_css(%(a[href="#{manage_group_path(group)}"]))).to be_present
+      expect(page.at_css(%(a[href="#{group_members_path(group)}"]))).to be_nil
       expect(
         page.at_css(%([data-member-preview] a[href="#{user_path(member)}"] img[alt="#{member.name}"]))
       ).to be_present
@@ -1265,6 +1267,12 @@ RSpec.describe "Groups", type: :request do
       expect(response.body).to include("동아리 관리")
       pending_title_card = Nokogiri::HTML(response.body).at_css("h1").ancestors("section").first
       expect(pending_title_card.at_css(%(a[href="#{content_group_path(pending_group)}"]))).to be_nil
+
+      get manage_group_path(pending_group)
+      expect(response).to redirect_to(group_members_path(pending_group))
+      follow_redirect!
+      management_links = Nokogiri::HTML(response.body).css("main nav[aria-label='동아리 관리'] a").map { |link| link["href"] }
+      expect(management_links).to eq([group_members_path(pending_group), edit_group_path(pending_group)])
 
       get edit_group_path(pending_group)
       page = Nokogiri::HTML(response.body)
@@ -1316,7 +1324,7 @@ RSpec.describe "Groups", type: :request do
       expect(group.reload.name).to eq("Original")
     end
 
-    it "links member management for the group admin without exposing it to members" do
+    it "opens club management only for the current administrator and highlights each existing tool" do
       member = User.create!(name: "Listed member", email: "listed-member@example.com", password: "password123!", password_confirmation: "password123!")
       membership = group.group_memberships.create!(user: member, status: :active)
 
@@ -1325,7 +1333,8 @@ RSpec.describe "Groups", type: :request do
       get group_path(group)
       page = Nokogiri::HTML(response.body)
 
-      expect(response.body).to include("회원 관리", "동아리 관리")
+      expect(page.at_css(%(a[href="#{manage_group_path(group)}"]))).to be_present
+      expect(response.body).not_to include("회원 관리")
       expect(
         page.at_css(%([data-member-preview] a[href="#{user_path(member)}"] img[alt="#{member.name}"]))
       ).to be_present
@@ -1335,12 +1344,52 @@ RSpec.describe "Groups", type: :request do
       expect(response.body).not_to include("운영 이력")
       expect(response.body).not_to include("내보내기")
 
+      get manage_group_path(group)
+      expect(response).to redirect_to(group_managed_announcements_path(group))
+      destinations = [
+        group_managed_announcements_path(group), group_members_path(group), content_group_path(group), edit_group_path(group)
+      ]
+      destinations.each do |path|
+        get path
+        expect(response).to have_http_status(:ok)
+        nav = Nokogiri::HTML(response.body).at_css("main nav[aria-label='동아리 관리']")
+        expect(nav.css("a").map { |link| link["href"] }).to eq(destinations)
+        expect(nav.css("a[aria-current='page']").map { |link| link["href"] }).to eq([ path ])
+      end
+
       sign_in member
       get group_path(group)
       page = Nokogiri::HTML(response.body)
+      expect(page.at_css(%(a[href="#{manage_group_path(group)}"]))).to be_nil
       expect(page.at_css(%(a[href="#{edit_group_path(group)}"]))).to be_nil
       expect(page.at_css(%(a[href="#{content_group_path(group)}"]))).to be_nil
       expect(response.body).not_to include("회원 관리", "내보내기")
+      get manage_group_path(group)
+      expect(response).to redirect_to(root_path)
+
+      platform_admin = User.create!(name: "Platform admin", email: "club-home-platform@example.com", password: "password123!", global_admin: true)
+      sign_in platform_admin
+      get manage_group_path(group)
+      expect(response).to redirect_to(root_path)
+
+      group.transfer_admin_to!(member, by: user)
+      sign_in user
+      get manage_group_path(group)
+      expect(response).to redirect_to(root_path)
+      sign_in member
+      get manage_group_path(group)
+      expect(response).to redirect_to(group_managed_announcements_path(group))
+    end
+
+    it "shows the allowed management pages during an operation suspension" do
+      group.update!(operation_suspended_at: Time.current)
+      sign_in user
+
+      get manage_group_path(group)
+      expect(response).to redirect_to(group_members_path(group))
+      follow_redirect!
+      links = Nokogiri::HTML(response.body).css("main nav[aria-label='동아리 관리'] a").map { |link| link["href"] }
+      expect(links).to eq([group_members_path(group), content_group_path(group)])
     end
 
     it "lets only the group_admin close an active group and request reactivation" do
@@ -1626,7 +1675,7 @@ RSpec.describe "Groups", type: :request do
 
       get group_members_path(group)
       members_page = Nokogiri::HTML(response.body)
-      expect(members_page.at_css("h1").ancestors("section").first.text).to include("현재 관리자", user.name)
+      expect(members_page.at_css("#group-members-current-admin").text).to include("현재 관리자", user.name)
       expect(members_page.at_css("#group_membership_#{former_admin_membership.id} a[href='#{new_group_admin_transfer_path(group)}']")).to be_present
       expect(members_page.at_css(%(form[action="#{group_admin_transfers_path(group)}"]))).to be_nil
 
