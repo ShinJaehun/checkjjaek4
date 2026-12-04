@@ -6,36 +6,37 @@
   <%= render "form", heading:, announcement: @announcement %>
 
   <% if @announcements.any? %>
-    <section class="overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm">
+    <% detail_page = @announcement_page.page if @announcement_page.page > 1 %>
+    <% list_label = @group ? t("announcements.management.group_title", name: @group.name) : t("announcements.management.system_title") %>
+    <ul id="managed-announcement-cards" class="min-w-0 space-y-3 lg:hidden" aria-label="<%= list_label %>" role="list">
+      <% @announcements.each do |announcement| %>
+        <%= render "managed_announcements/card", announcement:, route: [management_context, :managed, announcement], detail_page: %>
+      <% end %>
+    </ul>
+
+    <section class="hidden overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm lg:block">
       <table class="min-w-full text-left text-sm">
         <thead class="bg-stone-50 text-stone-600">
           <tr>
             <th scope="col" class="px-4 py-3"><%= t("activerecord.attributes.announcement.title") %></th>
             <th scope="col" class="px-4 py-3"><%= t("announcements.management.status") %></th>
             <th scope="col" class="px-4 py-3"><%= t("announcements.management.published_at") %></th>
-            <th scope="col" class="px-4 py-3"><%= t("announcements.management.actions") %></th>
+            <th scope="col" class="w-px px-4 py-3 text-right whitespace-nowrap"><%= t("announcements.management.actions") %></th>
           </tr>
         </thead>
         <tbody>
           <% @announcements.each do |announcement| %>
-            <tr class="border-t border-stone-200">
-              <th scope="row" class="break-words px-4 py-3 font-medium text-stone-900"><%= announcement.title %></th>
+            <% route = [management_context, :managed, announcement] %>
+            <tr id="<%= dom_id(announcement, :managed_row) %>" class="border-t border-stone-200">
+              <th scope="row" class="break-words px-4 py-3 font-medium text-stone-900">
+                <%= link_to announcement.title, polymorphic_path(route, page: detail_page),
+                            class: "underline-offset-2 hover:underline focus-visible:underline" %>
+              </th>
               <td class="whitespace-nowrap px-4 py-3"><%= t("announcements.statuses.#{announcement.status}") %></td>
               <td class="whitespace-nowrap px-4 py-3"><%= l(announcement.published_at, format: :short) if announcement.published_at %></td>
               <td class="px-4 py-3">
-                <div class="flex flex-wrap gap-3 whitespace-nowrap">
-                  <% unless announcement.withdrawn? %>
-                    <% route = [management_context, :managed, announcement] %>
-                    <%= link_to t("announcements.management.edit"), edit_polymorphic_path(route), class: "underline" %>
-                    <% if announcement.draft? %>
-                      <%= button_to t("announcements.management.publish"), polymorphic_path(route, action: :publish),
-                                    method: :patch, class: "underline" %>
-                    <% else %>
-                      <%= button_to t("announcements.management.withdraw"), polymorphic_path(route, action: :withdraw),
-                                    method: :patch, class: "text-red-700 underline",
-                                    form: { data: { turbo_confirm: t("announcements.management.confirm_withdrawal") } } %>
-                    <% end %>
-                  <% end %>
+                <div class="flex flex-nowrap justify-end gap-2 whitespace-nowrap">
+                  <%= render "managed_announcements/actions", announcement:, route: %>
                 </div>
               </td>
             </tr>

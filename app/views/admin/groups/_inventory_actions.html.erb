@@ -1,0 +1,15 @@
+<% inventory_params = request.query_parameters.merge(inventory: request.query_parameters) %>
+<%= link_to t("admin.groups.index.actions.show"),
+            admin_group_path(group, inventory_params),
+            class: "ui-button ui-button-secondary" %>
+<%= link_to t("admin.actions.activity"),
+            content_admin_group_path(group, inventory_params),
+            class: "ui-button ui-button-secondary" %>
+<%= link_to t("admin.groups.index.actions.members"),
+            group_members_path(group, context: "admin"),
+            class: "ui-button ui-button-secondary" %>
+<% if policy(group).approve? %>
+  <%= link_to t("admin.groups.index.actions.approve"),
+              new_admin_group_approval_path(group, request.query_parameters.merge(return_to: "inventory")),
+              class: "ui-button ui-button-primary" %>
+<% end %>

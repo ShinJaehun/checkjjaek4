@@ -41,7 +41,17 @@
     <% end %>
   </section>
 
-  <div class="overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm lg:ml-[calc(50%_-_47.5vw)] lg:w-[95vw]">
+  <% if @groups.any? %>
+    <ul id="admin_group_inventory_cards" class="min-w-0 space-y-3 lg:hidden" aria-labelledby="admin-page-title" role="list">
+      <% @groups.each do |group| %>
+        <%= render "admin/groups/inventory_card", group:, latest_activity: @latest_activities_by_group_id[group.id] %>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="rounded-3xl border border-stone-200 bg-white p-6 text-center shadow-sm lg:hidden"><%= t("admin.filters.empty") %></p>
+  <% end %>
+
+  <div class="hidden overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm lg:ml-[calc(50%_-_47.5vw)] lg:block lg:w-[95vw]">
     <table id="admin_group_inventory_table" class="min-w-full text-sm">
       <thead class="bg-stone-50/80 text-xs font-semibold text-stone-500">
         <tr class="border-b border-stone-200 text-left whitespace-nowrap">
@@ -95,20 +105,7 @@
             <td class="px-4 py-3.5 whitespace-nowrap"><%= l(group.created_at, format: :short) %></td>
             <td class="px-4 py-3.5 whitespace-nowrap" data-field="actions">
               <div class="flex w-max flex-nowrap gap-2">
-                <%= link_to t("admin.groups.index.actions.show"),
-                            admin_group_path(group, request.query_parameters.merge(inventory: request.query_parameters)),
-                            class: "ui-button ui-button-secondary" %>
-                <%= link_to t("admin.actions.activity"),
-                            content_admin_group_path(group, request.query_parameters.merge(inventory: request.query_parameters)),
-                            class: "ui-button ui-button-secondary" %>
-                <%= link_to t("admin.groups.index.actions.members"),
-                            group_members_path(group, context: "admin"),
-                            class: "ui-button ui-button-secondary" %>
-                <% if policy(group).approve? %>
-                  <%= link_to t("admin.groups.index.actions.approve"),
-                              new_admin_group_approval_path(group, request.query_parameters.merge(return_to: "inventory")),
-                              class: "ui-button ui-button-primary" %>
-                <% end %>
+                <%= render "admin/groups/inventory_actions", group: %>
               </div>
             </td>
           </tr>

@@ -1,0 +1,44 @@
+<% card_id = dom_id(user, :admin_inventory_card) %>
+<% account_status = user.moderation_status %>
+<li id="<%= card_id %>" class="min-w-0 rounded-3xl border border-stone-200 bg-white px-3 py-2.5 shadow-sm">
+  <article class="space-y-1.5" aria-labelledby="<%= card_id %>_name">
+    <header class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2">
+      <div class="flex min-w-0 items-start gap-2" data-field="user">
+        <%= user_avatar_image(user, size: 128, alt: user.name, class: "size-9 shrink-0 rounded-full object-cover") %>
+        <div class="min-w-0">
+          <h2 id="<%= card_id %>_name" class="wrap-anywhere font-semibold text-stone-900"><%= user.name %></h2>
+          <p class="wrap-anywhere text-xs text-stone-600" data-field="email"><%= user.withdrawn? ? "-" : user.email %></p>
+        </div>
+      </div>
+      <span class="rounded-full px-2 py-1 text-xs whitespace-nowrap <%= admin_user_status_badge_classes(account_status) %>" data-field="account-status">
+        <%= admin_user_status_label(account_status) %>
+      </span>
+    </header>
+    <div class="flex flex-wrap items-center gap-1">
+      <% admin_user_role_keys(user, has_administered_groups: user.administered_groups_count.to_i.positive?).each do |role| %>
+        <span class="rounded-full px-2 py-1 text-xs <%= user_role_badge_classes(role) %>" data-role="<%= role.tr("_", "-") %>">
+          <%= user_role_label(role) %>
+        </span>
+      <% end %>
+    </div>
+    <dl class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600">
+      <div class="flex min-w-0 grow basis-44 items-center gap-2">
+        <dt class="<%= latest_activity ? "sr-only" : "font-medium" %>"><%= t("admin.users.fields.latest_activity") %></dt>
+        <dd class="min-w-0" data-field="latest-activity">
+          <% if latest_activity %>
+            <%= render "admin/shared/latest_content_activity", activity: latest_activity, card: true %>
+          <% else %>
+            <span>-</span>
+          <% end %>
+        </dd>
+      </div>
+      <div class="ml-auto flex flex-wrap items-baseline justify-end gap-x-2">
+        <dt class="font-medium"><%= t("admin.users.fields.joined") %></dt>
+        <dd><time datetime="<%= user.created_at.iso8601 %>"><%= l(user.created_at, format: :short) %></time></dd>
+      </div>
+    </dl>
+    <div class="flex flex-wrap justify-end gap-2" data-field="actions">
+      <%= render "admin/users/inventory_actions", user: %>
+    </div>
+  </article>
+</li>

@@ -4,15 +4,7 @@
   <% else %>
     <%= render "shared/back_link", path: group_path(group) %>
   <% end %>
-  <div class="flex flex-wrap items-center gap-2">
-    <h1 class="break-words text-2xl font-semibold text-stone-900"><%= group.name %></h1>
-    <span class="rounded-full px-3 py-1 text-xs font-medium <%= group_type_badge_classes(group) %>" data-group-type="<%= group.group_type %>">
-      <%= group_type_label(group) %>
-    </span>
-    <span class="rounded-full px-3 py-1 text-xs font-medium <%= group_status_badge_classes(group) %>" data-field="current-status">
-      <%= group_current_status_label(group) %>
-    </span>
-  </div>
+  <%= render "groups/heading", group: %>
 
   <% group_policy = policy(group) %>
   <% if !@admin_navigation_context && group_policy.manage? %>

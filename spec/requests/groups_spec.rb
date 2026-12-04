@@ -631,6 +631,7 @@ RSpec.describe "Groups", type: :request do
     expect(title_card.at_css("span.bg-stone-900")).to be_nil
     expect(title_card.at_css(%(a[href="#{manage_group_path(group)}"])).text.strip).to eq("동아리 관리")
     expect(title_card.at_css(%(a[href="#{group_announcements_path(group)}"])).text.strip).to eq(I18n.t("announcements.title"))
+    expect(title_card.css(%(a[href="#{manage_group_path(group)}"], a[href="#{group_announcements_path(group)}"])).size).to eq(2)
     [group_managed_announcements_path(group), group_members_path(group), edit_group_path(group), content_group_path(group)].each do |path|
       expect(title_card.at_css(%(a[href="#{path}"]))).to be_nil
     end
@@ -860,6 +861,7 @@ RSpec.describe "Groups", type: :request do
         form = page.at_css(%(form[action="#{group_group_membership_path(group, membership)}"]))
         expect(form.text.strip).to eq(I18n.t("group_memberships.actions.leave"))
         expect(form.at_css("input[name='_method']")["value"]).to eq("delete")
+        expect(page.css(%(form[action="#{group_group_membership_path(group, membership)}"])).size).to eq(1)
         expect(page.at_css(%(form[action="#{group_group_memberships_path(group)}"]))).to be_nil
       end
     end

@@ -22,7 +22,7 @@ Rails.application.routes.draw do
   resources :notifications, only: :index
   resources :announcements, only: %i[index show]
   namespace :admin do
-    resources :managed_announcements, path: :announcements, only: %i[index new create edit update],
+    resources :managed_announcements, path: :announcements, only: %i[index show new create edit update],
       controller: "/managed_announcements" do
       patch :publish, on: :member
       patch :withdraw, on: :member
@@ -61,7 +61,7 @@ Rails.application.routes.draw do
   end
   resources :groups, only: %i[index show new create edit update] do
     resources :announcements, only: %i[index show]
-    resources :managed_announcements, only: %i[index new create edit update] do
+    resources :managed_announcements, only: %i[index show new create edit update] do
       patch :publish, on: :member
       patch :withdraw, on: :member
     end

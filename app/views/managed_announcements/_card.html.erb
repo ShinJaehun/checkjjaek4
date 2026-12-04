@@ -1,0 +1,18 @@
+<% card_id = dom_id(announcement, :managed_card) %>
+<li id="<%= card_id %>" class="min-w-0 rounded-3xl border border-stone-200 bg-white px-3 py-2.5 shadow-sm">
+  <article class="flex min-w-0 flex-col gap-2" aria-labelledby="<%= card_id %>_title">
+    <h3 id="<%= card_id %>_title" class="min-w-0 font-semibold text-stone-900">
+      <%= link_to announcement.title, polymorphic_path(route, page: detail_page), title: announcement.title,
+                  class: "block truncate underline-offset-2 hover:underline focus-visible:underline" %>
+    </h3>
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs whitespace-nowrap text-stone-600">
+      <span class="rounded-full bg-stone-100 px-2 py-1 font-medium text-stone-800"><%= t("announcements.statuses.#{announcement.status}") %></span>
+      <% if announcement.published_at %>
+        <time datetime="<%= announcement.published_at.iso8601 %>"><%= l(announcement.published_at, format: :short) %></time>
+      <% end %>
+    </div>
+    <div class="hidden flex-wrap justify-end gap-2 whitespace-nowrap has-[>*]:flex">
+      <%= render "managed_announcements/actions", announcement:, route: %>
+    </div>
+  </article>
+</li>

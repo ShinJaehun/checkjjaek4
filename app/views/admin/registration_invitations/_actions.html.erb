@@ -1,0 +1,6 @@
+<% if policy(invitation).resend? %>
+  <%= button_to t("registration_invitations.actions.resend"), resend_admin_registration_invitation_path(invitation),
+                method: :post, class: "ui-button ui-button-secondary" %>
+  <%= button_to t("registration_invitations.actions.cancel"), admin_registration_invitation_path(invitation),
+                method: :delete, class: "ui-button ui-button-danger" %>
+<% end %>

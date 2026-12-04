@@ -277,6 +277,20 @@ RSpec.describe "Admin user inventory", type: :request do
     expect(document.at_css("#user_#{reader.id} a[href='#{admin_user_path(reader)}']").text.strip).to eq("상세")
     expect(document.at_css("#user_#{reader.id} a[href='#{content_admin_user_path(reader)}']").text.strip).to eq("활동")
 
+    rows = document.css("#admin_user_inventory_table tbody tr")
+    cards = document.css("#admin_user_inventory_cards > li")
+    expect(cards.map { |card| card["id"].delete_prefix("admin_inventory_card_") }).to eq(rows.map { |row| row["id"] })
+    reader_card = document.at_css("#admin_inventory_card_user_#{reader.id}")
+    expect(reader_card.at_css("[data-field='user']").text).to include(reader.name, reader.email)
+    expect(reader_card.at_css("[data-field='user'] img")["alt"]).to eq(reader.name)
+    expect(reader_card.at_css("header [data-field='account-status']").text.strip).to eq(I18n.t("admin.users.statuses.active"))
+    expect(reader_card.at_css("[data-role='group-admin']")).to be_present
+    expect(reader_card.at_css("time").text).to eq(I18n.l(reader.created_at, format: :short))
+    expect(reader_card.css("[data-field='actions'] a").map { |link| link["href"] }).to eq(
+      [ admin_user_path(reader), content_admin_user_path(reader) ]
+    )
+    expect(document.at_css("#admin_inventory_card_user_#{withdrawn.id} [data-field='email']").text.strip).to eq("-")
+
     expected_kind_colors = %w[bg-sky-100 bg-sky-100 bg-violet-100 bg-emerald-100 bg-emerald-100 bg-amber-100]
     activities.each_with_index do |(author, activity), index|
       cell = document.at_css("#user_#{author.id} [data-field='latest-activity']")
@@ -284,6 +298,9 @@ RSpec.describe "Admin user inventory", type: :request do
       expect(cell.text).to include(expected_kinds[index], I18n.l(activity.created_at, format: :short))
       expect(cell.at_css("a")['href']).to eq(expected_path)
       expect(cell.at_css("[data-activity-kind]")["class"]).to include(expected_kind_colors[index])
+      card_activity = document.at_css("#admin_inventory_card_user_#{author.id} [data-field='latest-activity']")
+      expect(card_activity.text).to include(expected_kinds[index], I18n.l(activity.created_at, format: :short))
+      expect(card_activity.at_css("a")["href"]).to eq(expected_path)
     end
   end
 
@@ -399,8 +416,9 @@ RSpec.describe "Admin user inventory", type: :request do
     deleted_jjaek = reader.jjaeks.create!(content: "USER_DELETED_CONTENT")
     deleted_jjaek.comments.create!(user: group_admin, content: "PRESERVE_DELETED_JJAEK")
     deleted_jjaek.destroy_or_tombstone!
+    deleted_jjaek.update_columns(content: "USER_DELETED_BODY_RESIDUE")
     hidden_jjaek = reader.jjaeks.create!(content: "USER_HIDDEN_CONTENT")
-    Jjaeks::Hide.new(hidden_jjaek, actor: admin, public_reason: "other").call!
+    Jjaeks::Hide.new(hidden_jjaek, actor: admin, public_reason: "other", internal_note: "USER_INTERNAL_HIDE_NOTE").call!
     comment = source.comments.create!(user: reader, content: "USER_COMMENT_CONTENT")
     hidden_comment = source.comments.create!(user: reader, content: "USER_HIDDEN_COMMENT_CONTENT")
     Comments::Hide.new(hidden_comment, actor: admin, public_reason: "other").call!
@@ -494,6 +512,21 @@ RSpec.describe "Admin user inventory", type: :request do
     expect(comment_row.at_css("a[href='#{jjaek_path(source, anchor: comment_anchor, return_to: content_admin_user_path(reader))}']")).to be_present
     expect(response.body).not_to include(other_jjaek.content)
     expect(response.body).not_to include(reader.encrypted_password, "reset_password_token")
+    expect(response.body).not_to include("USER_DELETED_BODY_RESIDUE", "USER_INTERNAL_HIDE_NOTE")
+
+    rows = timeline.css("tbody tr")
+    cards = timeline.css("#admin_user_content_cards > li")
+    expect(cards.map { |card| card["id"].sub("timeline_card_", "timeline_") }).to eq(rows.map { |row| row["id"] })
+    cards.zip(rows).each do |card, row|
+      %w[location body status].each do |field|
+        expect(card.at_css("[data-field='#{field}']").text.squish).to eq(row.at_css("[data-field='#{field}']").text.squish)
+      end
+      expect(card.at_css("[data-field='actions'] a")["href"]).to eq(row.at_css("[data-field='actions'] a")["href"])
+    end
+    group_card = timeline.at_css("#timeline_card_jjaek_#{group_jjaek.id}")
+    expect(group_card.at_css("header time + [data-field='status']").text.strip).to eq(I18n.t("content_statuses.active"))
+    expect(group_card.at_css("[data-field='location'] a")["href"]).to eq(admin_group_path(group))
+    expect(group_card.at_css("[data-field='excerpt'].truncate").text.strip).to eq(group_jjaek.content)
   end
 
   it "classifies recommendations and requotes by location and keeps attachment metadata separate" do

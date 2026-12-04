@@ -1,0 +1,11 @@
+<% body_visible = group_content_body_visible?(record) %>
+<% card = local_assigns.fetch(:card, false) %>
+<%= tag.div group_content_body(record, visible: body_visible), class: ("truncate" if card), data: { field: "excerpt" } %>
+<% if body_visible %>
+  <%= render "shared/content_inventory_metadata", record:, card: %>
+  <% if source %>
+    <p class="<%= class_names("mt-1 text-xs text-stone-500", card ? "truncate leading-4" : "leading-5 [overflow-wrap:anywhere]") %>" data-field="source-summary">
+      <%= timeline_source_summary(author: source.user.name, content: source.content) %>
+    </p>
+  <% end %>
+<% end %>

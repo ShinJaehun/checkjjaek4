@@ -1,0 +1,16 @@
+<% card_id = dom_id(invitation, :registration_card) %>
+<li id="<%= card_id %>" class="min-w-0 rounded-3xl border border-stone-200 bg-white px-3 py-2.5 shadow-sm">
+  <article class="flex min-w-0 flex-col gap-2" aria-labelledby="<%= card_id %>_email">
+    <h3 id="<%= card_id %>_email" class="wrap-anywhere font-semibold text-stone-900"><%= invitation.email %></h3>
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs whitespace-nowrap text-stone-600">
+      <span class="rounded-full bg-stone-100 px-2 py-1 font-medium text-stone-800"><%= t("registration_invitations.status.#{invitation.status}") %></span>
+      <span>
+        <%= t("registration_invitations.fields.expires_at") %>
+        <time datetime="<%= invitation.expires_at.iso8601 %>"><%= l(invitation.expires_at, format: :short) %></time>
+      </span>
+    </div>
+    <div class="hidden flex-wrap justify-end gap-2 whitespace-nowrap has-[>*]:flex">
+      <%= render "admin/registration_invitations/actions", invitation: %>
+    </div>
+  </article>
+</li>

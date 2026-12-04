@@ -237,6 +237,25 @@ RSpec.describe "Group content inventory", type: :request do
     expect(hidden_status.text.strip).to eq("숨김")
     expect(deleted_status.text.strip).to eq("삭제됨")
     expect(document.css("a[href^='/admin/']")).to be_empty
+    root_card = document.at_css("#group_content_card_jjaek_#{root.id}")
+    expect(root_card.at_css("header time + [data-field='status']").text.strip).to eq(active_status.text.strip)
+    expect(root_card.at_css("[data-field='excerpt'].truncate")).to be_present
+    expect(root_card.at_css("[data-field='metadata'].truncate")).to be_present
+    expect(thread.at_css("[data-field='excerpt'].truncate, [data-field='metadata'].truncate")).to be_nil
+
+    table_threads = document.css("tbody[data-thread-id]")
+    mobile_threads = document.css("[data-mobile-thread-id]")
+    expect(mobile_threads.map { |item| item["data-mobile-thread-id"] }).to eq(table_threads.map { |item| item["data-thread-id"] })
+    mobile_threads.zip(table_threads).each do |mobile_thread, table_thread|
+      cards = mobile_thread.css("ol > li[id]")
+      rows = table_thread.css("tr")
+      expect(cards.map { |card| card["id"].sub("group_content_card_", "group_content_") }).to eq(rows.map { |row| row["id"] })
+      cards.zip(rows).each do |card, row|
+        expect(card.at_css("[data-field='body']").text.squish).to eq(row.at_css("[data-field='body']").text.squish)
+        expect(card.at_css("[data-field='status']").text.strip).to eq(row.at_css("[data-field='status']").text.strip)
+        expect(actions_for.call(card["id"])).to eq(actions_for.call(row["id"]))
+      end
+    end
   end
 
   it "returns to the filtered inventory after hiding and restoring a Jjaek" do
@@ -385,6 +404,8 @@ RSpec.describe "Group content inventory", type: :request do
     expect(row.css("[data-activity-kind]").map { |badge| badge.text.strip }).to eq([ "다시짹" ])
     expect(row.at_css("[data-activity-kind='requote']")["class"]).to include("bg-violet-100")
     summary = row.at_css("[data-field='source-summary']").text
+    card = page.at_css("#group_content_card_jjaek_#{requote.id}")
+    expect(card.at_css("[data-field='source-summary'].truncate").text).to eq(summary)
     expect(summary).to include(source_author.name, "READABLE_ORIGINAL")
     expect(summary).not_to include("TRUNCATED_SUFFIX")
     expect(page.at_css("#group_content_comment_#{comment.id} [data-activity-kind='comments']").text.strip).to eq("댓글")

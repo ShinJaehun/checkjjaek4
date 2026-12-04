@@ -71,5 +71,13 @@ module Admin
 
       truncate(record.content.to_s, length: 140, omission: " [...]").presence || "-"
     end
+
+    def admin_content_direct_link(record, root:)
+      navigation_params = jjaek_navigation_params
+      navigation_params = navigation_params.merge(anchor: dom_id(record)) if record != root
+
+      link_to t("admin.user_content.actions.direct"), jjaek_path(root, navigation_params),
+              class: "ui-button ui-button-secondary"
+    end
   end
 end

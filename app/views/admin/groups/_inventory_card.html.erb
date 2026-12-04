@@ -1,0 +1,48 @@
+<% card_id = dom_id(group, :admin_inventory_card) %>
+<li id="<%= card_id %>" class="min-w-0 rounded-3xl border border-stone-200 bg-white px-3 py-2.5 shadow-sm">
+  <article class="space-y-1.5" aria-labelledby="<%= card_id %>_name">
+    <header class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1" data-field="group-name">
+      <h2 id="<%= card_id %>_name" class="min-w-0 wrap-anywhere font-semibold text-stone-900">
+        <%= link_to group.name, group_path(group), class: "underline-offset-2 hover:underline", data: { group_name: true } %>
+      </h2>
+      <span class="rounded-full px-2 py-1 text-xs font-medium whitespace-nowrap <%= group_status_badge_classes(group) %>" data-field="current-status">
+        <%= group_current_status_label(group) %>
+      </span>
+      <span class="col-span-2 justify-self-start rounded-full px-2 py-1 text-xs font-medium <%= group_type_badge_classes(group) %>" data-group-type="<%= group.group_type %>">
+        <%= group_type_label(group) %>
+      </span>
+    </header>
+    <dl class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-600">
+      <div class="min-w-0 grow basis-28" data-field="group-admin">
+        <dt class="sr-only"><%= t("groups.group_admin_label") %></dt>
+        <dd class="flex min-w-0 items-center gap-2">
+          <%= user_avatar_image(group.group_admin, size: 128, alt: group.group_admin.name, class: "size-7 shrink-0 rounded-full object-cover") %>
+          <span class="min-w-0 wrap-anywhere text-sm text-stone-800"><%= group.group_admin.name %></span>
+        </dd>
+      </div>
+      <div class="ml-auto whitespace-nowrap">
+        <dt class="sr-only"><%= t("admin.groups.fields.active_members") %></dt>
+        <dd data-field="active-member-count"><%= t("groups.active_member_count", count: group.active_members_count) %></dd>
+      </div>
+    </dl>
+    <dl class="flex min-w-0 items-center gap-2 text-xs text-stone-600">
+      <dt class="<%= latest_activity ? "sr-only" : "font-medium" %>"><%= t("admin.groups.fields.latest_activity") %></dt>
+      <dd class="min-w-0" data-field="latest-activity">
+        <% if latest_activity %>
+          <%= render "admin/shared/latest_content_activity", activity: latest_activity, card: true %>
+        <% else %>
+          <span>-</span>
+        <% end %>
+      </dd>
+    </dl>
+    <footer class="flex items-end gap-x-2">
+      <dl class="shrink-0 text-xs whitespace-nowrap text-stone-600">
+        <dt class="font-medium"><%= t("admin.groups.fields.created") %></dt>
+        <dd><time datetime="<%= group.created_at.iso8601 %>"><%= l(group.created_at, format: :short) %></time></dd>
+      </dl>
+      <div class="flex min-w-0 flex-1 flex-wrap justify-end gap-2 whitespace-nowrap" data-field="actions">
+        <%= render "admin/groups/inventory_actions", group: %>
+      </div>
+    </footer>
+  </article>
+</li>

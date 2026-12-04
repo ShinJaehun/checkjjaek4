@@ -6,7 +6,6 @@ en:
         body: "Body"
   announcements:
     title: "Announcements"
-    group_title: "%{name} announcements"
     system_sender: "Bookjjaek operator"
     filter_label: "Announcement type"
     filters:

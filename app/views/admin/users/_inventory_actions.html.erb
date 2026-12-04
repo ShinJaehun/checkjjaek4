@@ -1,0 +1,6 @@
+<%= link_to t("admin.actions.show"),
+            admin_user_path(user, inventory: request.query_parameters),
+            class: "ui-button ui-button-secondary" %>
+<%= link_to t("admin.actions.activity"),
+            content_admin_user_path(user, inventory: request.query_parameters),
+            class: "ui-button ui-button-secondary" %>

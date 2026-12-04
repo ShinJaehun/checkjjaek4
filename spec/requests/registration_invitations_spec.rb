@@ -100,6 +100,41 @@ RSpec.describe "Registration invitations", type: :request do
     expect(response).to have_http_status(:unprocessable_content)
   end
 
+  it "shows the same invitations and authorized actions in the table and cards" do
+    pending_invitation, = issue_invitation("long-invited-reader-address@example.com")
+    expired_invitation, = issue_invitation("expired@example.com")
+    expired_invitation.update!(expires_at: 1.day.ago)
+    canceled_invitation, = issue_invitation("canceled@example.com")
+    canceled_invitation.cancel!
+    used_invitation, = issue_invitation("used@example.com")
+    used_invitation.update!(consumed_at: Time.current, user: reader)
+    sign_in admin
+
+    get admin_registration_invitations_path
+    expect(response).to have_http_status(:ok)
+    page = Nokogiri::HTML(response.body)
+    rows = page.css("tbody tr[id^='registration_row_']")
+    cards = page.css("#registration-invitation-cards > li")
+    expect(cards.map { |card| card["id"].sub("registration_card_", "registration_row_") }).to eq(rows.map { |row| row["id"] })
+
+    [ pending_invitation, expired_invitation, canceled_invitation, used_invitation ].each do |invitation|
+      row = page.at_css("#registration_row_registration_invitation_#{invitation.id}")
+      card = page.at_css("#registration_card_registration_invitation_#{invitation.id}")
+      expected_actions = if invitation == canceled_invitation || invitation == used_invitation
+        []
+      else
+        [ [ resend_admin_registration_invitation_path(invitation), nil ],
+          [ admin_registration_invitation_path(invitation), "delete" ] ]
+      end
+      [ row, card ].each do |entry|
+        expect(entry.text).to include(invitation.email, I18n.t("registration_invitations.status.#{invitation.status}"),
+                                      I18n.l(invitation.expires_at, format: :short))
+        actions = entry.css("form").map { |form| [ form["action"], form.at_css("input[name='_method']")&.attr("value") ] }
+        expect(actions).to eq(expected_actions)
+      end
+    end
+  end
+
   it "keeps a failed invitation available for resend and shows how to retry" do
     sign_in admin
     allow(RegistrationInvitationMailer).to receive(:raise_delivery_errors).and_return(false)
