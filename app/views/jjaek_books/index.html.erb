@@ -1,17 +1,33 @@
 <%= turbo_frame_tag "book_selection" do %>
   <div data-book-selection-target="panel" data-origin="<%= @selection_origin %>">
-    <div id="book-selection-alert" role="alert" class="text-sm text-red-700"><%= flash[:alert] %></div>
-    <%= form_with url: book_search_path, method: :get,
-          data: { book_selection_form: "search", turbo_frame: "_top" }, class: "space-y-2" do |form| %>
-      <%= render "jjaeks/selection_context", search: true %>
-      <%= form.label :query, t("book_search.form.query"), for: "book-selection-query", class: "text-sm font-medium" %>
-      <div class="flex min-w-0 gap-2">
-        <%= form.search_field :query, id: "book-selection-query", value: @query, class: "min-w-0 flex-1 rounded-xl border border-stone-300 px-3 py-2" %>
-        <%= form.submit t("book_search.form.submit"), name: nil, class: "ui-button ui-button-secondary shrink-0" %>
+    <div class="min-w-0 max-sm:border-b max-sm:border-stone-200 max-sm:pb-1" data-book-selection-search>
+      <div id="book-selection-alert" role="alert" class="text-sm text-red-700"><%= flash[:alert] %></div>
+      <%= form_with url: book_search_path, method: :get,
+            data: { book_selection_form: "search", turbo_frame: "_top" }, class: "sm:space-y-2" do |form| %>
+        <%= render "jjaeks/selection_context", search: true %>
+        <%= form.label :query, t("book_search.form.query"), for: "book-selection-query", class: "text-sm font-medium max-sm:sr-only" %>
+        <div class="flex min-w-0 gap-2">
+          <%= form.search_field :query, id: "book-selection-query", value: @query, class: "min-w-0 flex-1 rounded-xl border border-stone-300 px-3 py-2" %>
+          <%= form.submit t("book_search.form.submit"), name: nil, class: "ui-button ui-button-secondary shrink-0" %>
+        </div>
+      <% end %>
+    </div>
+    <div id="book-selection-fields" data-book-selection-target="fields" hidden><%= render "jjaeks/selection_context" %></div>
+    <div class="min-w-0 max-sm:border-t max-sm:border-stone-200 max-sm:py-2" data-book-selection-footer>
+      <div id="book-selection-selected-books" data-book-selection-target="selectedBooks" data-expanded="false"
+           class="max-sm:mb-2 max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:data-[expanded=false]:hidden">
+        <%= render "book_searches/book_selection" %>
       </div>
-    <% end %>
-    <div id="book-selection-selected-books"><%= render "book_searches/book_selection" %></div>
-    <div id="book-selection-fields" data-book-selection-target="fields"><%= render "jjaeks/selection_context" %></div>
-    <button type="button" data-action="book-selection#finish" class="ui-button ui-button-primary mt-4"><%= t("jjaek_books.finish_selection") %></button>
+      <div class="max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2">
+        <button type="button" aria-expanded="false" aria-controls="book-selection-selected-books"
+                data-action="book-selection#toggleSelectedBooks" class="ui-button ui-button-secondary min-w-0 px-2 text-xs sm:hidden">
+          <span id="book-selection-selected-count"><%= t("jjaek_books.selected_count", count: @selected_books.size, max: Jjaek::MAX_ATTACHED_BOOKS) %></span>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4 shrink-0">
+            <path d="m6 15 6-6 6 6" />
+          </svg>
+        </button>
+        <button type="button" data-action="book-selection#finish" class="ui-button ui-button-primary max-sm:min-w-0 max-sm:px-2 max-sm:text-xs sm:mt-4"><%= t("jjaek_books.finish_selection") %></button>
+      </div>
+    </div>
   </div>
 <% end %>

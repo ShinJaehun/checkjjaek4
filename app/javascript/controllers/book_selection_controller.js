@@ -4,12 +4,25 @@ import { Turbo } from "@hotwired/turbo-rails"
 // Temporary book selection in a permanent window.
 // The originating Rails form remains intact across Turbo searches.
 export default class extends Controller {
-  static targets = ["frame", "panel", "fields", "book"]
+  static targets = ["frame", "panel", "fields", "book", "selectedBooks"]
   static values = { maxBooks: Number }
 
   connect() {
+    // Keep this in sync with the picker's Tailwind sm layout.
+    this.mobileLayout = window.matchMedia("(width < 40rem)")
+    this.layoutChanged = () => this.syncLayout()
+    this.viewportChanged = () => this.updateViewport()
+    this.mobileLayout.addEventListener("change", this.layoutChanged)
+    window.visualViewport?.addEventListener("resize", this.viewportChanged)
+    window.visualViewport?.addEventListener("scroll", this.viewportChanged)
     this.element.dataset.requestRevision ||= crypto.randomUUID()
     this.load()
+  }
+
+  disconnect() {
+    this.mobileLayout.removeEventListener("change", this.layoutChanged)
+    window.visualViewport?.removeEventListener("resize", this.viewportChanged)
+    window.visualViewport?.removeEventListener("scroll", this.viewportChanged)
   }
 
   navigate(event) {
@@ -22,22 +35,13 @@ export default class extends Controller {
     const opener = event.target.closest("[data-book-selection-open]")
     if (opener) {
       event.preventDefault()
-      const composer = opener.closest("#jjaek-composer")
-      this.close()
-      this.composer = composer
-      this.attachmentSnapshot = composer.querySelector("#jjaek-attached-books").cloneNode(true)
-      this.origin = window.location.href
-      composer.setAttribute("data-turbo-permanent", "")
-      this.element.hidden = false
-      const url = new URL(composer.dataset.selectionUrl, window.location.origin)
-      for (const [field, name] of [["editingId", "editing_jjaek_id"], ["groupId", "group_id"], ["targetUserId", "target_user_id"]]) {
-        if (composer.dataset[field]) url.searchParams.set(name, composer.dataset[field])
+      if (this.mobileLayout.matches) {
+        this.dispatch("open-search", { detail: { opener, clearQuery: true } })
+      } else {
+        const url = this.startSelection(opener)
+        this.show()
+        this.frameTarget.src = url.href
       }
-      url.searchParams.set("search_origin", window.location.pathname + window.location.search)
-      const returnTo = composer.querySelector("input[name='return_to']")
-      if (returnTo) url.searchParams.set("return_to", returnTo.value)
-      composer.querySelectorAll("input[name='selected_books[]']").forEach(input => url.searchParams.append("selected_books[]", input.value))
-      this.frameTarget.src = url.href
       return
     }
     const remove = event.target.closest("[data-attachment-remove]")
@@ -63,6 +67,76 @@ export default class extends Controller {
     }
   }
 
+  startSelection(opener) {
+    const composer = opener.closest("#jjaek-composer")
+    this.close()
+    this.composer = composer
+    this.attachmentSnapshot = composer.querySelector("#jjaek-attached-books").cloneNode(true)
+    this.origin = window.location.href
+    composer.setAttribute("data-turbo-permanent", "")
+
+    const url = new URL(composer.dataset.selectionUrl, window.location.origin)
+    for (const [field, name] of [["editingId", "editing_jjaek_id"], ["groupId", "group_id"], ["targetUserId", "target_user_id"]]) {
+      if (composer.dataset[field]) url.searchParams.set(name, composer.dataset[field])
+    }
+    url.searchParams.set("search_origin", window.location.pathname + window.location.search)
+    const returnTo = composer.querySelector("input[name='return_to']")
+    if (returnTo) url.searchParams.set("return_to", returnTo.value)
+    composer.querySelectorAll("input[name='selected_books[]']").forEach(input => url.searchParams.append("selected_books[]", input.value))
+    return url
+  }
+
+  async prepareInitialSearch(event) {
+    const { opener } = event.detail
+    if (!opener?.matches("[data-book-selection-open]")) return
+
+    event.preventDefault()
+    if (this.origin) return
+
+    const form = event.target
+    const input = form.elements.namedItem("query")
+    const query = input.value.trim()
+    if (!query) {
+      input.focus()
+      return
+    }
+
+    const panelURL = this.startSelection(opener)
+    panelURL.searchParams.set("query", query)
+    const revision = this.element.dataset.requestRevision
+    const dialog = form.closest("dialog")
+    const cancelSearch = () => {
+      if (this.element.dataset.requestRevision === revision) this.close()
+    }
+    dialog.addEventListener("close", cancelSearch, { once: true })
+
+    // Load the validated selection context without showing the picker. The
+    // existing window and composer can then survive the first Turbo visit.
+    this.frameTarget.src = panelURL.href
+    await this.frameTarget.loaded
+    dialog.removeEventListener("close", cancelSearch)
+    if (this.element.dataset.requestRevision !== revision) return
+    if (!dialog.open || !this.hasFieldsTarget) {
+      this.close()
+      return
+    }
+
+    const search = new URL(form.action)
+    search.searchParams.set("query", query)
+    for (const name of this.contextNames) {
+      this.valuesFor(name).forEach(value => search.searchParams.append(name, value))
+    }
+    Turbo.visit(search.href)
+  }
+
+  show() {
+    this.element.hidden = false
+    this.syncLayout()
+    if (this.mobileLayout.matches) {
+      this.element.querySelector("[data-action='book-selection#cancel']").focus({ preventScroll: true })
+    }
+  }
+
   get contextNames() {
     return ["selected_books[]", "group_id", "target_user_id", "editing_jjaek_id", "search_origin", "return_to", "attachment"]
   }
@@ -78,6 +152,7 @@ export default class extends Controller {
     if (form.dataset.bookSelectionForm === "search") {
       form.dataset.turboFrame = document.getElementById("book-selection-search-results") ? "book-selection-search-results" : "_top"
       form.dataset.turboAction = "advance"
+      if (this.mobileLayout.matches) form.querySelector("#book-selection-query").blur()
     } else {
       this.pendingForm = form
       for (const name of ["query", "page"]) this.setFormValues(form, name, this.valuesFor(name))
@@ -93,7 +168,7 @@ export default class extends Controller {
   }
 
   beforeVisit(event) {
-    if (this.element.hidden) return
+    if (!this.origin) return
     const url = new URL(event.detail.url, window.location.origin)
     if (this.returning && url.href !== this.origin) {
       this.close()
@@ -145,23 +220,23 @@ export default class extends Controller {
     const focusBody = this.focusBodyOnReturn
     const context = this.composer?.dataset
     this.close()
-    if (!focusBody || !context) return
+    if (!context || (!focusBody && !this.mobileLayout.matches)) return
 
     // Resolve the live form after Turbo has restored/replaced the page DOM.
     const composer = document.getElementById("jjaek-composer")
     if (!composer || !["editingId", "groupId", "targetUserId"].every(key => composer.dataset[key] === context[key])) return
+    if (!focusBody) {
+      composer.querySelector("[data-book-selection-open]")?.focus({ preventScroll: true })
+      return
+    }
     const textarea = composer.querySelector("textarea[name='jjaek[content]']")
     if (!textarea) return
     textarea.focus({ preventScroll: true })
-    requestAnimationFrame(() => {
-      if (textarea.isConnected && document.activeElement === textarea) {
-        textarea.scrollIntoView({ block: "center", behavior: "smooth" })
-      }
-    })
+    textarea.scrollIntoView({ block: "center", behavior: "instant" })
   }
 
   beforeRender(event) {
-    if (this.element.hidden) return
+    if (!this.origin) return
     const url = new URL(this.returning ? this.origin : (this.destinationURL || window.location.href))
     let incoming = event.detail.newBody.querySelector("#jjaek-composer")
     if (url.href !== this.origin && this.selectionPage(url)) {
@@ -203,17 +278,22 @@ export default class extends Controller {
 
   load(event) {
     if (this.returning && window.location.href === this.origin && !document.documentElement.hasAttribute("data-turbo-preview")) this.completeReturn()
+    this.syncLayout()
     if (event?.type === "turbo:load") this.destinationURL = null
     const state = document.querySelector("#book-selection-search-results [data-book-selection-results-state]")
     if (state && this.hasFieldsTarget) {
       for (const name of ["query", "page"]) {
         this.fieldsTarget.querySelectorAll(`input[name='${name}']`).forEach(input => { input.value = state.dataset[name] })
       }
+      if (this.origin && this.element.hidden && !this.returning && this.selectionPage(new URL(window.location.href))) this.show()
     }
     this.syncResults()
   }
 
   loaded(event) {
+    if (event.target.id === "book-selection-search-results" && !this.element.hidden && this.mobileLayout.matches) {
+      event.target.closest("main").scrollTop = 0
+    }
     if (event.target === this.frameTarget || event.target.id === "book-selection-search-results") this.load()
   }
 
@@ -230,6 +310,38 @@ export default class extends Controller {
     this.composer = null
     this.origin = null
     this.destinationURL = null
+    this.syncLayout()
+  }
+
+  syncLayout() {
+    const layout = this.element.parentElement
+    const mobile = this.mobileLayout.matches && !this.element.hidden
+    const dialog = mobile ? layout : this.element
+    const other = mobile ? this.element : layout
+    for (const attribute of ["role", "aria-modal", "aria-labelledby"]) other.removeAttribute(attribute)
+    dialog.setAttribute("role", "dialog")
+    dialog.setAttribute("aria-modal", String(mobile))
+    dialog.setAttribute("aria-labelledby", "book-selection-window-title")
+
+    const url = new URL(window.location.href)
+    layout.toggleAttribute("data-book-selection-preview",
+      mobile && url.href !== this.origin && url.pathname.startsWith("/books/") && this.selectionPage(url))
+    this.updateViewport()
+  }
+
+  updateViewport() {
+    const viewport = window.visualViewport
+    if (!viewport || this.element.hidden || !this.mobileLayout.matches) return
+
+    const { style } = this.element.parentElement
+    style.setProperty("--book-selection-viewport-top", `${viewport.offsetTop}px`)
+    style.setProperty("--book-selection-viewport-height", `${viewport.height}px`)
+  }
+
+  toggleSelectedBooks(event) {
+    const expanded = this.selectedBooksTarget.dataset.expanded === "false"
+    this.selectedBooksTarget.dataset.expanded = String(expanded)
+    event.currentTarget.setAttribute("aria-expanded", String(expanded))
   }
 
   valuesFor(name) {
@@ -262,7 +374,7 @@ export default class extends Controller {
   }
 
   guardStream(event) {
-    if (!["book-selection-selected-books", "book-selection-fields", "book-selection-alert", "book-selection-search-results", "jjaek-attached-books"].includes(event.target.target)) return
+    if (!["book-selection-selected-books", "book-selection-selected-count", "book-selection-fields", "book-selection-alert", "book-selection-search-results", "jjaek-attached-books"].includes(event.target.target)) return
     const revision = this.element.dataset.requestRevision
     const render = event.detail.render
     event.detail.render = async stream => {
@@ -280,7 +392,7 @@ export default class extends Controller {
     const revision = this.element.dataset.requestRevision
     const render = event.detail.render
     event.detail.render = (current, incoming) => {
-      if (!this.element.isConnected || this.element.hidden || this.returning || this.element.dataset.requestRevision !== revision) return
+      if (!this.element.isConnected || !this.origin || this.returning || this.element.dataset.requestRevision !== revision) return
       return render(current, incoming)
     }
   }

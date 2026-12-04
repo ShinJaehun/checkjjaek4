@@ -136,3 +136,86 @@
     }
   }
 }
+
+@media (width < 40rem) {
+  html:has(#book-selection-window:not([hidden])),
+  body:has(#book-selection-window:not([hidden])) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body:has(#book-selection-window:not([hidden])) > :is(header, footer) {
+    visibility: hidden;
+  }
+
+  #book-selection-layout:has(> #book-selection-window:not([hidden])) {
+    position: fixed;
+    inset-inline: 0;
+    top: var(--book-selection-viewport-top, 0px);
+    z-index: 40;
+    display: grid;
+    grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    height: var(--book-selection-viewport-height, 100dvh);
+    overflow: hidden;
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+    background: white;
+  }
+
+  #book-selection-layout:has(> #book-selection-window:not([hidden])) > main,
+  #book-selection-window :is([data-book-selection-heading], [data-book-selection-search], [data-book-selection-footer]) {
+    padding-inline: max(0.75rem, env(safe-area-inset-left)) max(0.75rem, env(safe-area-inset-right));
+  }
+
+  #book-selection-layout:has(> #book-selection-window:not([hidden])) > main {
+    grid-area: 3 / 1;
+    z-index: 0;
+    display: block;
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    padding-block: 0.5rem;
+  }
+
+  #book-selection-layout:has(> #book-selection-window:not([hidden])):not([data-book-selection-preview]) > main > :not(#flash-messages, [data-book-selection-page]),
+  #book-selection-layout:has(> #book-selection-window:not([hidden])) [data-book-selection-page] > :has(> [data-back-link]) {
+    display: none;
+  }
+
+  #book-selection-window:not([hidden]) {
+    display: grid;
+    grid-area: 1 / 1 / -1;
+    grid-template-rows: subgrid;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  #book-selection-window #book_selection,
+  #book-selection-window [data-book-selection-target="panel"] {
+    display: contents;
+  }
+
+  #book-selection-window :is([data-book-selection-heading], [data-book-selection-search], [data-book-selection-footer]) {
+    @apply bg-stone-100;
+  }
+
+  #book-selection-window [data-book-selection-heading] {
+    grid-row: 1;
+    pointer-events: auto;
+  }
+
+  #book-selection-window [data-book-selection-search] {
+    grid-row: 2;
+    pointer-events: auto;
+    box-shadow: 0 4px 9px -5px rgb(28 25 23 / 0.18);
+  }
+
+  #book-selection-window [data-book-selection-footer] {
+    grid-row: 4;
+    pointer-events: auto;
+    box-shadow: 0 -4px 9px -5px rgb(28 25 23 / 0.18);
+  }
+
+  #book-selection-selected-books {
+    max-height: min(12rem, calc(var(--book-selection-viewport-height, 100dvh) * 0.25));
+  }
+}

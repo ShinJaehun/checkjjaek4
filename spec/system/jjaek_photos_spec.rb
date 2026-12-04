@@ -47,8 +47,8 @@ RSpec.describe "Photo composition and gallery", type: :system do
     expect(writer.jjaeks).to be_empty
 
     click_button I18n.t("jjaek_books.add")
-    within("#book-selection-window") do
-      fill_in "book-selection-query", with: book.title
+    within("#global-book-search-dialog") do
+      fill_in "global-book-search-query", with: book.title
       click_button I18n.t("book_search.form.submit")
     end
     within("#book-selection-search-results article[data-book-id='#{book.id}']") do
@@ -61,8 +61,8 @@ RSpec.describe "Photo composition and gallery", type: :system do
     expect(page).to have_no_css("#jjaek-attached-books [data-book-key]")
 
     click_button I18n.t("jjaek_books.add")
-    within("#book-selection-window") do
-      fill_in "book-selection-query", with: book.title
+    within("#global-book-search-dialog") do
+      fill_in "global-book-search-query", with: book.title
       click_button I18n.t("book_search.form.submit")
     end
     within("#book-selection-search-results article[data-book-id='#{book.id}']") do

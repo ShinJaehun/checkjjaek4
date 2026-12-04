@@ -32,14 +32,19 @@ RSpec.describe "Standalone book search", type: :system do
   def open_attachment_search
     within("#jjaek-composer") { click_button I18n.t("jjaek_books.add") }
     expect(page).to have_current_path(group_path(group))
-    expect(page).to have_css("#book-selection-window")
-    expect(page).to have_css("#book-selection-window #book-selection-query")
-    expect(page).to have_css("#jjaek-composer[data-group-id='#{group.id}'] form[action='#{group_jjaeks_path(group)}']")
+    if page.evaluate_script("window.matchMedia('(width < 40rem)').matches")
+      expect(page).to have_css("#global-book-search-dialog[open] #global-book-search-query:focus")
+      expect(page).to have_css("#book-selection-window[hidden]", visible: :all)
+    else
+      expect(page).to have_css("#book-selection-window #book-selection-query")
+    end
+    expect(page).to have_css("#jjaek-composer[data-group-id='#{group.id}'] form[action='#{group_jjaeks_path(group)}']", visible: :all)
   end
 
   def search_attachments(query)
-    within("#book-selection-window") do
-      fill_in "book-selection-query", with: query
+    initial_search = page.has_css?("#global-book-search-dialog[open]", wait: 0)
+    within(initial_search ? "#global-book-search-dialog" : "#book-selection-window") do
+      fill_in(initial_search ? "global-book-search-query" : "book-selection-query", with: query)
       click_button I18n.t("book_search.form.submit")
     end
   end
@@ -259,6 +264,7 @@ RSpec.describe "Standalone book search", type: :system do
 
   [ 390, 1280 ].each do |width|
     it "keeps the Group draft and selected books through paging and repeat searches at #{width}px" do
+      mobile = width == 390
       books = Array.new(11) { |index| Book.create!(title: "Paged repeat #{index}") }
       replacement = Book.create!(title: "Replacement book")
       counts = [ Book.count, BookshelfEntry.count, Jjaek.count ]
@@ -267,14 +273,57 @@ RSpec.describe "Standalone book search", type: :system do
       visit group_path(group)
       fill_in "jjaek[content]", with: "Group draft survives"
       open_attachment_search
+      if mobile
+        expect(page).to have_css("body > header")
+        expect(page).to have_field("jjaek[content]", with: "Group draft survives")
+      else
+        expect(page).to have_css("#book-selection-window[role='dialog'][aria-modal='false']")
+        expect(page).to have_css("#book-selection-window-title", text: I18n.t("jjaek_books.selection_title"))
+        expect(page).to have_css("body > header")
+        expect(page).to have_css("#book-selection-selected-books")
+      end
+      search_attachments("Paged repeat")
+      expect_attachment_search(query: "Paged repeat")
       expect(page.evaluate_script(<<~JS)).to be(true)
         (() => {
           const bounds = document.getElementById("book-selection-window").getBoundingClientRect()
           return bounds.left >= 0 && bounds.right <= window.innerWidth && bounds.top >= 0 && bounds.bottom <= window.innerHeight
         })()
       JS
-      search_attachments("Paged repeat")
-      expect_attachment_search(query: "Paged repeat")
+      if mobile
+        expect(page).to have_no_css("#global-book-search-dialog[open]")
+        expect(page).to have_css("#book-selection-layout[role='dialog'][aria-modal='true'][aria-labelledby='book-selection-window-title']")
+        expect(page).to have_css("#book-selection-window-title", text: I18n.t("jjaek_books.mobile_selection_title"), exact_text: true)
+        expect(page).to have_no_css("body > header, body > footer, #jjaek-composer, #book-selection-selected-books")
+        expect(page.evaluate_script(<<~JS)).to be(true)
+          (() => {
+            const layout = document.querySelector("#book-selection-layout")
+            const bounds = layout.getBoundingClientRect()
+            const scrollRegion = layout.querySelector("main")
+            const search = layout.querySelector("[data-book-selection-search]")
+            const footer = layout.querySelector("[data-book-selection-footer]")
+            const heading = layout.querySelector("[data-book-selection-heading]").getBoundingClientRect()
+            const title = layout.querySelector("#book-selection-window-title").getBoundingClientRect()
+            const close = layout.querySelector("[data-action='book-selection#cancel']").getBoundingClientRect()
+            const searchTop = search.getBoundingClientRect().top
+            const footerBottom = footer.getBoundingClientRect().bottom
+            const backgroundScroll = window.scrollY
+            scrollRegion.scrollTop = scrollRegion.scrollHeight
+            const separatesControls = search.getBoundingClientRect().bottom <= scrollRegion.getBoundingClientRect().top &&
+              scrollRegion.getBoundingClientRect().bottom <= footer.getBoundingClientRect().top
+            const controlsReachEdges = [heading, search.getBoundingClientRect(), footer.getBoundingClientRect()]
+              .every(area => Math.abs(area.left - bounds.left) < 1 && Math.abs(area.right - bounds.right) < 1)
+            const scrollsIndependently = scrollRegion.scrollTop > 0 && window.scrollY === backgroundScroll &&
+              search.getBoundingClientRect().top === searchTop && footer.getBoundingClientRect().bottom === footerBottom
+            scrollRegion.scrollTop = 0
+            return Math.abs(bounds.width - window.innerWidth) < 1 &&
+              Math.abs(bounds.height - window.visualViewport.height) < 1 &&
+              title.right <= close.left && title.top >= close.top && title.bottom <= close.bottom &&
+              heading.height === close.height && close.width >= 44 && close.height >= 44 &&
+              scrollRegion.scrollWidth === scrollRegion.clientWidth && controlsReachEdges && separatesControls && scrollsIndependently
+          })()
+        JS
+      end
       within("#book-selection-search-results") do
         expect(page).to have_css("article", count: 10)
         within("article[data-book-id='#{books.first.id}']") do
@@ -284,7 +333,24 @@ RSpec.describe "Standalone book search", type: :system do
         click_link I18n.t("book_search.pagination.next")
       end
       expect_attachment_search(query: "Paged repeat", page_number: 2, book_ids: [ books.first.id ])
-      within("#book-selection-window") { expect(page).to have_text(books.first.title) }
+      within("#book-selection-window") do
+        if mobile
+          expect(page).to have_no_css("#book-selection-selected-books")
+          click_button I18n.t("jjaek_books.selected_count", count: 1, max: 5)
+        end
+        expect(page).to have_css("#book-selection-selected-books", text: books.first.title)
+        if mobile
+          click_button I18n.t("jjaek_books.selected_count", count: 1, max: 5)
+          expect(page).to have_no_css("#book-selection-selected-books")
+        end
+      end
+      if mobile
+        page.current_window.resize_to(1280, 900)
+        expect(page).to have_css("#book-selection-window[aria-modal='false'] #book-selection-selected-books", text: books.first.title)
+        page.current_window.resize_to(390, 900)
+        expect(page).to have_css("#book-selection-layout[aria-modal='true']")
+        expect(page).to have_button(I18n.t("jjaek_books.selected_count", count: 1, max: 5))
+      end
       search_attachments("Replacement")
       expect_attachment_search(query: "Replacement", book_ids: [ books.first.id ])
       within("#book-selection-search-results") do
@@ -312,7 +378,26 @@ RSpec.describe "Standalone book search", type: :system do
       end
       expect(page).to have_field("jjaek[content]", with: "Group draft survives")
       open_attachment_search
+      if mobile
+        within("#global-book-search-dialog") do
+          fill_in "global-book-search-query", with: "Abandoned query"
+          click_button I18n.t("book_search.actions.close")
+        end
+        expect(page).to have_current_path(group_path(group))
+        expect(page).to have_css("#jjaek-composer [data-book-selection-open]:focus")
+        expect(page).to have_no_css("#book-selection-window, #global-book-search-dialog[open]")
+        expect(page).to have_field("jjaek[content]", with: "Group draft survives")
+        expect_composer(book: books.first, group_context: group)
+        expect_composer(book: replacement, group_context: group)
+
+        open_attachment_search
+        expect(page).to have_field("global-book-search-query", with: "")
+        search_attachments("No matching attachments")
+        expect_attachment_search(query: "No matching attachments", book_ids: [ books.first.id, replacement.id ])
+        expect(page).to have_text(I18n.t("book_search.empty.title"))
+      end
       within("#book-selection-window") do
+        click_button I18n.t("jjaek_books.selected_count", count: 2, max: 5) if mobile
         expect(page).to have_text(books.first.title, count: 1)
         expect(page).to have_text(replacement.title, count: 1)
         click_button I18n.t("jjaek_books.finish_selection")

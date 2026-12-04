@@ -150,6 +150,8 @@ RSpec.describe "Standalone book search", type: :request do
     expect(form.at_css("input[name='attachment']")["value"]).to eq("1")
     expect(form.at_css("input[name='group_id']")["value"]).to eq(group.id.to_s)
     expect(form.at_css("input[name='search_origin']")["value"]).to eq(group_path(group))
+    expect(panel.at_css("button[aria-controls='book-selection-selected-books']")["aria-expanded"]).to eq("false")
+    expect(panel.at_css("#book-selection-selected-count").text).to eq(I18n.t("jjaek_books.selected_count", count: 0, max: 5))
     expect(panel.css("textarea[name='jjaek[content]'], article")).to be_empty
 
     get form["action"], params: { attachment: "1", group_id: group.id, search_origin: group_path(group) }
@@ -159,6 +161,7 @@ RSpec.describe "Standalone book search", type: :request do
     expect(results.at_css("main").text).not_to include(I18n.t("book_search.description"))
     expect(results.at_css("a[data-back-link]")["href"]).to eq(group_path(group))
     expect(results.at_css("#book-selection-search-results")).to be_present
+    expect(results.at_css("[data-book-selection-page] #book-selection-search-results")).to be_present
     expect(results.at_css("#jjaek-composer[data-turbo-permanent]")).to be_present
     expect(results.at_css("main form[action='#{book_search_path}']")).to be_nil
   end

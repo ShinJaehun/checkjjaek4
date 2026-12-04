@@ -5,6 +5,7 @@ en:
     remove: "Remove"
     attached: "Attached books"
     selection_title: "Choose attached books"
+    mobile_selection_title: "Add books"
     selected_count: "Selected books (%{count}/%{max})"
     empty: "Choose books to attach."
     choose: "Add"

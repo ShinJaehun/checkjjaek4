@@ -28,9 +28,9 @@ RSpec.describe "Unified inline composition", type: :system do
     fill_in "jjaek[content]", with: "My draft survives"
     choose I18n.t("jjaeks.visibility.private_jjaek"), allow_label_click: true
     click_button I18n.t("jjaek_books.add")
-    within("#book-selection-window") do
+    within("#global-book-search-dialog") do
       expect(page).to have_no_field("jjaek[content]")
-      fill_in "book-selection-query", with: "Search attachment"
+      fill_in "global-book-search-query", with: "Search attachment"
       click_button I18n.t("book_search.form.submit")
     end
     expect(page).to have_current_path(book_search_path, ignore_query: true)
@@ -44,7 +44,8 @@ RSpec.describe "Unified inline composition", type: :system do
       end
     end
     within("#book-selection-window") do
-      expect(page).to have_text(book.title)
+      click_button I18n.t("jjaek_books.selected_count", count: 2, max: 5)
+      expect(page).to have_css("#book-selection-selected-books", text: book.title)
       click_button I18n.t("jjaek_books.finish_selection")
     end
     expect(page).to have_current_path(root_path)
@@ -64,8 +65,8 @@ RSpec.describe "Unified inline composition", type: :system do
     expect(page).to have_checked_field(I18n.t("jjaeks.visibility.private_jjaek"), visible: :all)
     third_book = Book.create!(title: "Search attachment third")
     click_button I18n.t("jjaek_books.add")
-    within("#book-selection-window") do
-      fill_in "book-selection-query", with: third_book.title
+    within("#global-book-search-dialog") do
+      fill_in "global-book-search-query", with: third_book.title
       click_button I18n.t("book_search.form.submit")
     end
     within("#book-selection-search-results article[data-book-id='#{third_book.id}']") do
@@ -73,6 +74,7 @@ RSpec.describe "Unified inline composition", type: :system do
       expect(page).to have_button(I18n.t("jjaek_books.selected"), disabled: true)
     end
     within("#book-selection-window") do
+      click_button I18n.t("jjaek_books.selected_count", count: 3, max: 5)
       click_button I18n.t("jjaek_books.remove_book", title: book.title), enable_aria_label: true
       expect(page).to have_no_css("[data-book-selection-target='book'][data-book-id='#{book.id}']")
     end
@@ -121,12 +123,17 @@ RSpec.describe "Unified inline composition", type: :system do
     expect(user.bookshelf_entries.find_by!(book:).bookshelf).to eq(shelf)
   end
 
-  it "focuses the mobile body when completing an empty selection without leaving the page" do
+  it "focuses the mobile body on return after completing an empty selection" do
     page.current_window.resize_to(390, 844)
     visit root_path
     fill_in "jjaek[content]", with: "Continue writing here"
     choose I18n.t("jjaeks.visibility.private_jjaek"), allow_label_click: true
     click_button I18n.t("jjaek_books.add")
+    within("#global-book-search-dialog") do
+      fill_in "global-book-search-query", with: "No matching attachments"
+      click_button I18n.t("book_search.form.submit")
+    end
+    expect(page).to have_text(I18n.t("book_search.empty.title"))
     within("#book-selection-window") do
       click_button I18n.t("jjaek_books.finish_selection")
     end
