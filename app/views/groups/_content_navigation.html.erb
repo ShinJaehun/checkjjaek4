@@ -1,8 +1,0 @@
-<nav class="flex flex-wrap gap-2" aria-label="<%= t("groups.detail_navigation.label") %>">
-  <%= link_to t("groups.detail_navigation.feed"), group_path(group),
-              class: class_names("ui-button", "ui-button-primary" => current == :feed, "ui-button-secondary" => current != :feed),
-              aria: { current: ("page" if current == :feed) } %>
-  <%= link_to t("announcements.title"), group_announcements_path(group),
-              class: class_names("ui-button", "ui-button-primary" => current == :announcements, "ui-button-secondary" => current != :announcements),
-              aria: { current: ("page" if current == :announcements) } %>
-</nav>

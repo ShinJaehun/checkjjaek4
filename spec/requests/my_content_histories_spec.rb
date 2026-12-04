@@ -19,6 +19,17 @@ RSpec.describe "My content history", type: :request do
     document.css("tbody > tr[id^='history_']").map { |row| row["id"] }
   end
 
+  def expect_history_cards_to_match_rows
+    page = document
+    rows = page.css("tbody > tr[id^='history_']")
+    cards = page.css("li[id^='history_card_']")
+    expect(cards.map { |card| card["id"].sub("history_card_", "history_") }).to eq(rows.map { |row| row["id"] })
+    cards.zip(rows).each do |card, row|
+      expect(card.at_css("[data-field='body']").text.squish).to eq(row.at_css("[data-field='body']").text.squish)
+      expect(card.at_css("a")["href"]).to eq(row.at_css("a")["href"])
+    end
+  end
+
   it "requires sign-in and puts the personal entry point on the owner's profile" do
     get account_content_history_path
     expect(response).to redirect_to(new_user_session_path)
@@ -49,6 +60,12 @@ RSpec.describe "My content history", type: :request do
     get account_content_history_path, params: { user_id: other.id, group_id: group.id, location: "group" }
     expect(response).to have_http_status(:ok)
     expect(history_ids).to match_array([ personal_post, personal_quote, personal_comment ].map { |record| history_id(record) })
+    expect_history_cards_to_match_rows
+    quote_card = document.at_css("#history_card_jjaek_#{personal_quote.id}")
+    expect(quote_card.at_css("header time + [data-field='status']").text.strip).to eq(I18n.t("content_statuses.active"))
+    expect(quote_card.at_css("[data-field='excerpt'].truncate")).to be_present
+    expect(quote_card.at_css("[data-field='metadata'] p.truncate")).to be_present
+    expect(document.at_css("##{history_id(personal_quote)} [data-field='excerpt'].whitespace-pre-wrap")).to be_present
     expect(document.at_css("select[name='location']")).to be_nil
     expect(document.css("[aria-labelledby='my-content-history-title'] th").size).to eq(5)
 
@@ -59,6 +76,7 @@ RSpec.describe "My content history", type: :request do
     get group_my_content_history_path(group), params: { user_id: other.id, group_id: other_group.id, location: "personal" }
     expect(response).to have_http_status(:ok)
     expect(history_ids).to match_array([ club_post, club_quote, club_comment ].map { |record| history_id(record) })
+    expect_history_cards_to_match_rows
   end
 
   it "combines kind and literal content search with either creation order" do
@@ -100,6 +118,7 @@ RSpec.describe "My content history", type: :request do
     expect(document.at_css("a[href='#{next_page}']")).to be_present
     get next_page
     expect(history_ids).to eq([ history_id(comment) ])
+    expect_history_cards_to_match_rows
 
     form = document.at_css("form[action='#{path}']")
     expect(form.css("select[name='per_page'] option").map { |option| option["value"] }).to eq(%w[30 50 100])
@@ -268,6 +287,7 @@ RSpec.describe "My content history", type: :request do
     expect(row.text).to include(I18n.t("content_statuses.deleted"))
     expect(row.text).not_to include(deleted.content, removed_comment.content)
     expect(row.at_css("[data-field='metadata']")).to be_nil
+    expect_history_cards_to_match_rows
     get row.at_css("a")["href"]
     expect(response).to have_http_status(:ok)
     expect(response.body).not_to include(deleted.content)

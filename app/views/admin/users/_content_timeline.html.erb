@@ -1,7 +1,18 @@
 <% content_sources = admin_content_sources(timeline_items.map(&:record)) %>
 <% photo_summaries = admin_content_photo_summaries(timeline_items.map(&:record)) %>
 <section id="admin_user_content_timeline" class="space-y-5">
-  <div class="overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm lg:ml-[calc(50%_-_47.5vw)] lg:w-[95vw]">
+  <% if timeline_items.any? %>
+    <ol id="admin_user_content_cards" class="min-w-0 space-y-3 lg:hidden" aria-label="<%= t("admin.user_content.title") %>" role="list">
+      <% timeline_items.each do |item| %>
+        <%= render "admin/users/content_timeline_card", record: item.record, record_type: item.record_type,
+                   content_sources:, photo_summaries: %>
+      <% end %>
+    </ol>
+  <% else %>
+    <p class="rounded-3xl border border-stone-200 bg-white p-6 text-center shadow-sm lg:hidden"><%= t("admin.user_content.empty") %></p>
+  <% end %>
+
+  <div class="hidden overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm lg:ml-[calc(50%_-_47.5vw)] lg:block lg:w-[95vw]">
     <table class="min-w-full text-sm">
       <thead class="bg-stone-50/80 text-xs font-semibold text-stone-500">
         <tr class="border-b border-stone-200 text-left">
@@ -16,7 +27,8 @@
       <tbody>
         <% timeline_items.each do |item| %>
           <% record = item.record %>
-          <% group = item.record_type == "Comment" ? record.jjaek.group : record.group %>
+          <% root = item.record_type == "Comment" ? record.jjaek : record %>
+          <% group = root.group %>
           <tr id="timeline_<%= item.record_type.downcase %>_<%= record.id %>"
               class="border-b border-stone-100 align-middle hover:bg-stone-50/60 last:border-b-0"
               data-content-kind="<%= admin_content_kind_key(record) %>">
@@ -39,15 +51,7 @@
             </td>
             <td class="px-4 py-3.5 align-middle whitespace-nowrap"><%= l(record.created_at, format: :short) %></td>
             <td class="px-4 py-3.5 align-middle whitespace-nowrap" data-field="actions">
-              <% if item.record_type == "Comment" %>
-                <%= link_to t("admin.user_content.actions.direct"),
-                            jjaek_path(record.jjaek, jjaek_navigation_params.merge(anchor: dom_id(record))),
-                            class: "ui-button ui-button-secondary" %>
-              <% else %>
-                <%= link_to t("admin.user_content.actions.direct"),
-                            jjaek_path(record, jjaek_navigation_params),
-                            class: "ui-button ui-button-secondary" %>
-              <% end %>
+              <%= admin_content_direct_link(record, root:) %>
             </td>
           </tr>
         <% end %>

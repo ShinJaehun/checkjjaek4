@@ -296,9 +296,6 @@ ko:
     hidden: "숨김"
     deleted: "삭제됨"
   groups:
-    detail_navigation:
-      label: "동아리 콘텐츠"
-      feed: "동아리 소식"
     branding:
       title: "동아리 꾸미기"
       profile_image: "대표 이미지"

@@ -147,6 +147,26 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(response.body).not_to include("운영 이력", "Create a reading circle")
     expect(response.body).not_to include("신청 정보 갱신")
 
+    rows = table.css("tbody tr")
+    cards = document.css("#admin_group_inventory_cards > li")
+    expect(cards.map { |card| card["id"].delete_prefix("admin_inventory_card_") }).to eq(rows.map { |row| row["id"] })
+    pending_card = document.at_css("#admin_inventory_card_group_#{group.id}")
+    expect(pending_card.at_css("[data-field='group-name'] a").text.strip).to eq(group.name)
+    expect(pending_card.at_css("header [data-group-type='public_group']").text.strip).to eq(I18n.t("groups.types.public_group"))
+    expect(pending_card.at_css("header [data-field='current-status']").text.strip).to eq(I18n.t("groups.current_statuses.pending_approval"))
+    expect(pending_card.at_css("[data-field='group-admin']").text).to include(group_admin.name)
+    expect(pending_card.at_css("[data-field='group-admin'] img")["alt"]).to eq(group_admin.name)
+    active_card = document.at_css("#admin_inventory_card_group_#{active_group.id}")
+    expect(active_card.at_css("[data-field='active-member-count']").text).to eq(
+      I18n.t("groups.active_member_count", count: active_group.group_memberships.active.count)
+    )
+    expect(active_card.at_css("footer time").text).to eq(I18n.l(active_group.created_at, format: :short))
+    cards.zip(rows).each do |card, row|
+      expect(card.css("[data-field='actions'] a").map { |link| link["href"] }).to eq(
+        row.css("[data-field='actions'] a").map { |link| link["href"] }
+      )
+    end
+
     get admin_group_path(group)
     detail_page = Nokogiri::HTML(response.body)
     opening_card = detail_page.at_css("[data-history-entry='opening_requested']")
@@ -216,8 +236,12 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(book_cell.at_css("a")['href']).to eq(jjaek_path(group_book))
     expect(book_cell.at_css("[data-activity-kind='group_general']")).to be_present
     expect(book_cell.at_css("[data-activity-kind='group_general']")["class"]).to include("bg-emerald-100")
+    book_card_activity = document.at_css("#admin_inventory_card_group_#{book_group.id} [data-field='latest-activity']")
+    expect(book_card_activity.at_css("[data-field='group-name'].truncate").text).to eq(book_group.name)
+    expect(book_card_activity.at_css("a")["href"]).to eq(jjaek_path(group_book))
 
     expect(document.at_css("#group_#{group.id} [data-field='latest-activity']").text.strip).to eq("-")
+    expect(document.at_css("#admin_inventory_card_group_#{group.id} [data-field='latest-activity']").text.strip).to eq("-")
   end
 
   it "shows a reactivation request with previous closure details" do
@@ -823,8 +847,9 @@ RSpec.describe "Admin group approvals", type: :request do
     deleted = member.jjaeks.create!(group: active_group, content: "GROUP_DELETED_CONTENT")
     deleted_comment = deleted.comments.create!(user: group_admin, content: "COMMENT_ON_DELETED_GROUP_CONTENT")
     deleted.destroy_or_tombstone!
+    deleted.update_columns(content: "GROUP_DELETED_BODY_RESIDUE")
     hidden = member.jjaeks.create!(group: active_group, content: "GROUP_HIDDEN_CONTENT")
-    Jjaeks::Hide.new(hidden, actor: admin, public_reason: "other").call!
+    Jjaeks::Hide.new(hidden, actor: admin, public_reason: "other", internal_note: "GROUP_INTERNAL_HIDE_NOTE").call!
     hidden_comment = general.comments.create!(user: member, content: "GROUP_HIDDEN_COMMENT_CONTENT")
     Comments::Hide.new(hidden_comment, actor: admin, public_reason: "other").call!
     other_jjaek = group_admin.jjaeks.create!(group: other_group, content: "OTHER_GROUP_CONTENT")
@@ -923,9 +948,29 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(timeline.at_css("#group_timeline_comment_#{hidden_comment.id} [data-field='status'] span")["class"]).to include("bg-red-100")
     expect(deleted_comment_row.at_css("[data-field='reference']")).to be_nil
     expect(timeline.text).not_to include(other_jjaek.content)
+    expect(response.body).not_to include("GROUP_DELETED_BODY_RESIDUE", "GROUP_INTERNAL_HIDE_NOTE")
     expect(book_row.at_css("a[href='#{jjaek_path(book_jjaek, return_to: content_admin_group_path(active_group))}']")).to be_present
     comment_anchor = ActionView::RecordIdentifier.dom_id(comment)
     expect(comment_row.at_css("a[href='#{jjaek_path(general, anchor: comment_anchor, return_to: content_admin_group_path(active_group))}']")).to be_present
+
+    table_threads = timeline.css("tbody[data-thread-id]")
+    mobile_threads = timeline.css("#admin_group_content_cards > li[data-mobile-thread-id]")
+    expect(mobile_threads.map { |thread| thread["data-mobile-thread-id"] }).to eq(table_threads.map { |thread| thread["data-thread-id"] })
+    mobile_threads.zip(table_threads).each do |mobile_thread, table_thread|
+      cards = mobile_thread.css("ol > li")
+      rows = table_thread.css("tr")
+      expect(cards.map { |card| card["id"].sub("group_timeline_card_", "group_timeline_") }).to eq(rows.map { |row| row["id"] })
+      cards.zip(rows).each do |card, row|
+        %w[body status].each do |field|
+          expect(card.at_css("[data-field='#{field}']").text.squish).to eq(row.at_css("[data-field='#{field}']").text.squish)
+        end
+        expect(card.at_css("[data-field='actions'] a")["href"]).to eq(row.at_css("[data-field='actions'] a")["href"])
+      end
+    end
+    comment_card = timeline.at_css("#group_timeline_card_comment_#{comment.id}")
+    expect(comment_card.at_css("header time + [data-field='status']").text.strip).to eq(I18n.t("content_statuses.active"))
+    expect(comment_card.at_css("[data-field='author'] img")["alt"]).to eq(member.name)
+    expect(comment_card.at_css("[data-field='author'] a")["href"]).to eq(admin_user_path(member))
 
     navigation = controls.at_css("nav[aria-label='유형']")
     expect(navigation.css("a").map { |link| link.text.strip }).to eq([ "전체", "동아리짹", "다시짹", "댓글" ])

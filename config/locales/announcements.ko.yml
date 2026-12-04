@@ -6,7 +6,6 @@ ko:
         body: "본문"
   announcements:
     title: "공지사항"
-    group_title: "%{name} 공지사항"
     system_sender: "책짹 운영자"
     filter_label: "공지 유형"
     filters:

@@ -1,7 +1,26 @@
 <% content_sources = admin_content_sources(threads.flat_map { |thread| [thread.root, *thread.comments] }) %>
 <% photo_summaries = admin_content_photo_summaries(threads.map(&:root)) %>
 <section id="admin_group_content_timeline" class="space-y-5">
-  <div class="overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm lg:ml-[calc(50%_-_47.5vw)] lg:w-[95vw]">
+  <% if threads.any? %>
+    <ol id="admin_group_content_cards" class="min-w-0 space-y-4 lg:hidden" aria-label="<%= t("admin.group_content.title") %>" role="list">
+      <% threads.each do |thread| %>
+        <li class="rounded-3xl border border-stone-200 bg-white shadow-sm" data-mobile-thread-id="<%= thread.root.id %>">
+          <ol class="divide-y divide-stone-200" role="list">
+            <% thread.comments.each do |comment| %>
+              <%= render "admin/groups/content_timeline_card", record: comment, root: thread.root, record_type: "Comment",
+                         content_sources:, photo_summaries: %>
+            <% end %>
+            <%= render "admin/groups/content_timeline_card", record: thread.root, root: thread.root, record_type: "Jjaek",
+                       content_sources:, photo_summaries: %>
+          </ol>
+        </li>
+      <% end %>
+    </ol>
+  <% else %>
+    <p class="rounded-3xl border border-stone-200 bg-white p-6 text-center shadow-sm lg:hidden"><%= t("admin.group_content.empty") %></p>
+  <% end %>
+
+  <div class="hidden overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm lg:ml-[calc(50%_-_47.5vw)] lg:block lg:w-[95vw]">
     <table class="min-w-full text-sm">
       <thead class="bg-stone-50/80 text-xs font-semibold text-stone-500">
         <tr class="border-b border-stone-200 text-left">

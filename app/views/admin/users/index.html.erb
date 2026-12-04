@@ -37,7 +37,17 @@
     <% end %>
   </section>
 
-  <div class="overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm">
+  <% if @users.any? %>
+    <ul id="admin_user_inventory_cards" class="min-w-0 space-y-3 lg:hidden" aria-labelledby="admin-page-title" role="list">
+      <% @users.each do |user| %>
+        <%= render "admin/users/inventory_card", user:, latest_activity: @latest_activities_by_user_id[user.id] %>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="rounded-3xl border border-stone-200 bg-white p-6 text-center shadow-sm lg:hidden"><%= t("admin.filters.empty") %></p>
+  <% end %>
+
+  <div class="hidden overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm lg:block">
     <table id="admin_user_inventory_table" class="min-w-full text-sm">
       <thead class="bg-stone-50/80 text-xs font-semibold text-stone-500">
         <tr class="border-b border-stone-200 text-left">
@@ -85,12 +95,7 @@
             <td class="px-4 py-3.5 whitespace-nowrap"><%= l(user.created_at, format: :short) %></td>
             <td class="px-4 py-3.5 whitespace-nowrap">
               <div class="flex flex-wrap gap-2">
-                <%= link_to t("admin.actions.show"),
-                            admin_user_path(user, inventory: request.query_parameters),
-                            class: "ui-button ui-button-secondary" %>
-                <%= link_to t("admin.actions.activity"),
-                            content_admin_user_path(user, inventory: request.query_parameters),
-                            class: "ui-button ui-button-secondary" %>
+                <%= render "admin/users/inventory_actions", user: %>
               </div>
             </td>
           </tr>

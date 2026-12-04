@@ -268,9 +268,6 @@ en:
     hidden: "Hidden"
     deleted: "Deleted"
   groups:
-    detail_navigation:
-      label: "Club content"
-      feed: "Club updates"
     branding:
       title: "Customize club"
       profile_image: "Profile image"

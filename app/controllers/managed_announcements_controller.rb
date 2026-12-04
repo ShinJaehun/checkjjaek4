@@ -1,11 +1,14 @@
 class ManagedAnnouncementsController < ApplicationController
   before_action :set_context
-  before_action :set_announcement, only: %i[edit update publish withdraw]
+  before_action :set_announcement, only: %i[show edit update publish withdraw]
   helper_method :management_context
 
   def index
     @announcement = announcements.build
     load_announcements
+  end
+
+  def show
   end
 
   def new

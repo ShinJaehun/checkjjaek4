@@ -1,8 +1,9 @@
 <% metadata = content_inventory_metadata(record) %>
+<% card = local_assigns.fetch(:card, false) %>
 <% if metadata.any? %>
-  <div class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs leading-5 text-stone-500 break-words [overflow-wrap:anywhere]" data-field="metadata">
+  <div class="<%= class_names("mt-1 text-xs text-stone-500", card ? "truncate leading-4" : "flex flex-wrap gap-x-3 gap-y-1 leading-5 break-words [overflow-wrap:anywhere]") %>" data-field="metadata">
     <% metadata.each do |label| %>
-      <span><%= label %></span>
+      <%= tag.span label, class: ("mr-3 last:mr-0" if card) %>
     <% end %>
   </div>
 <% end %>

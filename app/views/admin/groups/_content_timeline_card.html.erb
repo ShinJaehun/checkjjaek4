@@ -1,0 +1,24 @@
+<% card_id = dom_id(record, :group_timeline_card) %>
+<li id="<%= card_id %>" class="min-w-0 px-3 py-2.5" data-content-kind="<%= admin_content_kind_key(record) %>">
+  <article class="space-y-1.5" aria-labelledby="<%= card_id %>_author <%= card_id %>_kind <%= card_id %>_time">
+    <header class="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <div class="flex min-w-0 grow basis-32 items-center gap-1.5" data-field="author">
+        <%= user_avatar_image(record.user, size: 128, alt: record.user.name,
+                              class: "size-6 shrink-0 rounded-full object-cover") %>
+        <%= link_to record.user.name, admin_user_path(record.user), id: "#{card_id}_author", title: record.user.name,
+                    class: "min-w-0 truncate text-sm font-medium text-stone-800 underline-offset-2 hover:underline focus-visible:underline" %>
+        <span id="<%= card_id %>_kind" class="shrink-0"><%= render "admin/shared/content_badges", record: %></span>
+      </div>
+      <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1 text-xs whitespace-nowrap text-stone-600">
+        <time id="<%= card_id %>_time" datetime="<%= record.created_at.iso8601 %>"><%= l(record.created_at, format: :short) %></time>
+        <span data-field="status"><%= content_status_badge(admin_content_status(record, record_type:)) %></span>
+      </div>
+    </header>
+    <div class="min-w-0 text-sm leading-5 text-stone-800" data-field="body">
+      <%= render "admin/shared/content_body", record:, record_type:, sources: content_sources, photo_summaries:, card: true %>
+    </div>
+    <div class="flex justify-end" data-field="actions">
+      <%= admin_content_direct_link(record, root:) %>
+    </div>
+  </article>
+</li>

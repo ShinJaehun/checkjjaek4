@@ -33,6 +33,8 @@ RSpec.describe "Announcements", type: :request do
     expect(response).to redirect_to(admin_managed_announcements_path)
 
     sign_in reader
+    get admin_managed_announcement_path(announcement)
+    expect(response).to redirect_to(root_path)
     patch publish_admin_managed_announcement_path(announcement)
     expect(response).to redirect_to(root_path)
     expect(announcement.reload).to be_draft
@@ -62,6 +64,10 @@ RSpec.describe "Announcements", type: :request do
 
     other_club = Group.create!(name: "Other club", group_admin: reader, lifecycle_status: :active)
     sign_in reader
+    get group_managed_announcement_path(club, announcement)
+    expect(response).to redirect_to(root_path)
+    get group_managed_announcement_path(other_club, announcement)
+    expect(response).to have_http_status(:not_found)
     post group_managed_announcements_path(club), params: { announcement: { title: "Forged", body: "Content" } }
     expect(response).to redirect_to(root_path)
     patch group_managed_announcement_path(club, announcement), params: { announcement: { title: "Forged", body: "Content" } }
@@ -73,6 +79,8 @@ RSpec.describe "Announcements", type: :request do
     sign_in operator
     get group_managed_announcements_path(club)
     expect(response).to redirect_to(root_path)
+    get admin_managed_announcement_path(announcement)
+    expect(response).to have_http_status(:not_found)
     club.update!(operation_suspended_at: Time.current)
     sign_in club_admin
     patch withdraw_group_managed_announcement_path(club, announcement)
@@ -111,11 +119,90 @@ RSpec.describe "Announcements", type: :request do
       expect(form.at_css("textarea[name='announcement[body]']").text.strip).to eq(body)
       expect(form.parent.text).to include(I18n.t("errors.messages.too_long", count: 200))
       expect(errored_page.at_css("tbody").text).to include(previous.title)
+      expect(errored_page.at_css("#managed-announcement-cards").text).to include(previous.title)
 
       post path, params: { announcement: { title: "New announcement", body: } }
       expect(response).to redirect_to(path)
       expect(flash[:notice]).to eq(I18n.t("announcements.management.created"))
       expect(Announcement.find_by!(title: "New announcement")).to have_attributes(author:, group:, body:, status: :draft)
+    end
+
+    it "uses the same #{scope} management details and state-specific actions in the table and cards" do
+      group = club if scope == :club
+      author = group ? club_admin : operator
+      list_path = group ? group_managed_announcements_path(group) : admin_managed_announcements_path
+      draft = Announcement.create!(author:, group:, title: "Draft notice", body: "First line\nLast line of draft")
+      published = publish("Published notice", author:, group:)
+      withdrawn = publish("Withdrawn notice", author:, group:).tap(&:withdraw!)
+      sign_in author
+
+      get list_path
+      document = Nokogiri::HTML(response.body)
+      rows = document.css("tbody tr[id^='managed_row_']")
+      cards = document.css("#managed-announcement-cards > li")
+      expect(cards.map { |card| card["id"].sub("managed_card_", "managed_row_") }).to eq(rows.map { |row| row["id"] })
+
+      [ draft, published, withdrawn ].each do |announcement|
+        row = document.at_css("#managed_row_announcement_#{announcement.id}")
+        card = document.at_css("#managed_card_announcement_#{announcement.id}")
+        status = I18n.t("announcements.statuses.#{announcement.status}")
+        detail_path = group ? group_managed_announcement_path(group, announcement) : admin_managed_announcement_path(announcement)
+        edit_path = group ? edit_group_managed_announcement_path(group, announcement) : edit_admin_managed_announcement_path(announcement)
+        transition_path = if announcement.draft?
+          group ? publish_group_managed_announcement_path(group, announcement) : publish_admin_managed_announcement_path(announcement)
+        elsif announcement.published?
+          group ? withdraw_group_managed_announcement_path(group, announcement) : withdraw_admin_managed_announcement_path(announcement)
+        end
+
+        [ row, card ].each do |entry|
+          expect(entry.text).to include(announcement.title, status)
+          title_link = entry.at_css("a[href='#{detail_path}']")
+          expect(title_link.text).to eq(announcement.title)
+          expect(entry.css("a").map { |link| link["href"] }).to eq(announcement.withdrawn? ? [ detail_path ] : [ detail_path, edit_path ])
+          if transition_path
+            form = entry.at_css("form[action='#{transition_path}']")
+            expect(form.at_css("input[name='_method']")["value"]).to eq("patch")
+            if announcement.published?
+              expect(form["data-turbo-confirm"]).to eq(I18n.t("announcements.management.confirm_withdrawal"))
+            end
+          else
+            expect(entry.css("form")).to be_empty
+          end
+        end
+
+        get detail_path
+        expect(response).to have_http_status(:ok)
+        page = Nokogiri::HTML(response.body)
+        detail = page.at_css("article[aria-labelledby='managed-announcement-title']")
+        expect(detail.at_css("h2").text).to eq(announcement.title)
+        expect(detail.at_css("p").text).to eq(announcement.body)
+        expect(detail.at_css("header").text).to include(status)
+        expect(detail.at_css("time")&.text).to eq(announcement.published_at && I18n.l(announcement.published_at, format: :short))
+        expect(detail.css("form")).to be_empty
+        expect(detail.css("a").map { |link| link["href"] }).to eq(announcement.withdrawn? ? [] : [ edit_path ])
+        expect(page.at_css("main a[data-back-link][href='#{list_path}']")).to be_present
+
+        if announcement.published?
+          get edit_path
+          expect(response).to have_http_status(:ok)
+          next
+        end
+
+        if announcement.withdrawn?
+          get edit_path
+          expect(response).to redirect_to(root_path)
+        end
+
+        get announcement_path(announcement)
+        expect(response).to have_http_status(:not_found)
+        if group
+          get group_announcement_path(group, announcement)
+          expect(response).to have_http_status(:not_found)
+        end
+      end
+
+      get(group ? group_announcements_path(group) : announcements_path)
+      expect(listed_titles).to eq([ published.title ])
     end
   end
 
@@ -149,13 +236,19 @@ RSpec.describe "Announcements", type: :request do
     get group_announcements_path(club)
     expect(listed_titles).to eq([current.title, previous.title])
     expect(response.body).not_to include(post.content)
-    tabs = Nokogiri::HTML(response.body).at_css("nav[aria-label='동아리 콘텐츠']")
-    expect(tabs.at_css("a[aria-current='page']")["href"]).to eq(group_announcements_path(club))
-    expect(tabs.at_css("a[href='#{group_path(club)}']")).to be_present
+    page = Nokogiri::HTML(response.body)
+    heading = page.at_css("main header h1")
+    expect(heading.text.strip).to eq(I18n.t("announcements.title"))
+    expect(heading.parent.text).to include(club.name, I18n.t("groups.types.private_group"), I18n.t("groups.current_statuses.active"))
+    expect(page.at_css("main a[data-back-link][href='#{groups_path}']")).to be_present
+    expect(page.at_css("main nav[aria-label='동아리 콘텐츠']")).to be_nil
+    expect(page.css("main a[href='#{group_path(club)}'], main a[href='#{group_announcements_path(club)}']")).to be_empty
 
     get group_announcement_path(club, current)
     expect(response).to have_http_status(:ok)
     expect(response.body).to include(current.body)
+    get group_managed_announcement_path(club, current)
+    expect(response).to redirect_to(root_path)
     [withdrawn, draft].each do |hidden|
       get announcement_path(hidden)
       expect(response).to have_http_status(:not_found)

@@ -1,0 +1,12 @@
+<% unless announcement.withdrawn? %>
+  <%= link_to t("announcements.management.edit"), edit_polymorphic_path(route),
+              class: "ui-button ui-button-secondary" %>
+  <% if announcement.draft? %>
+    <%= button_to t("announcements.management.publish"), polymorphic_path(route, action: :publish),
+                  method: :patch, class: "ui-button ui-button-primary" %>
+  <% else %>
+    <%= button_to t("announcements.management.withdraw"), polymorphic_path(route, action: :withdraw),
+                  method: :patch, class: "ui-button ui-button-danger",
+                  form: { data: { turbo_confirm: t("announcements.management.confirm_withdrawal") } } %>
+  <% end %>
+<% end %>

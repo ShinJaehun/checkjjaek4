@@ -26,14 +26,6 @@
   </td>
   <td class="px-4 py-3.5 align-middle whitespace-nowrap"><%= l(record.created_at, format: :short) %></td>
   <td class="px-4 py-3.5 align-middle whitespace-nowrap" data-field="actions">
-    <% if root_row %>
-      <%= link_to t("admin.user_content.actions.direct"),
-                  jjaek_path(root, jjaek_navigation_params),
-                  class: "ui-button ui-button-secondary" %>
-    <% else %>
-      <%= link_to t("admin.user_content.actions.direct"),
-                  jjaek_path(root, jjaek_navigation_params.merge(anchor: dom_id(record))),
-                  class: "ui-button ui-button-secondary" %>
-    <% end %>
+    <%= admin_content_direct_link(record, root:) %>
   </td>
 </tr>

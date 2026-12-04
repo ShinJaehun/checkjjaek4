@@ -1,0 +1,30 @@
+<% card_id = dom_id(record, :timeline_card) %>
+<% root = record_type == "Comment" ? record.jjaek : record %>
+<% group = root.group %>
+<li id="<%= card_id %>" class="min-w-0 rounded-3xl border border-stone-200 bg-white px-3 py-2.5 shadow-sm"
+    data-content-kind="<%= admin_content_kind_key(record) %>">
+  <article class="space-y-1.5" aria-labelledby="<%= card_id %>_kind <%= card_id %>_time">
+    <header class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      <span id="<%= card_id %>_kind"><%= render "admin/shared/content_badges", record: %></span>
+      <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1 text-xs whitespace-nowrap text-stone-600">
+        <time id="<%= card_id %>_time" datetime="<%= record.created_at.iso8601 %>"><%= l(record.created_at, format: :short) %></time>
+        <span data-field="status"><%= content_status_badge(admin_content_status(record, record_type:)) %></span>
+      </div>
+    </header>
+    <div class="flex min-w-0 items-baseline gap-2 text-xs text-stone-600" data-field="location">
+      <% if group %>
+        <span class="shrink-0"><%= t("admin.user_content.locations.group") %></span>
+        <%= link_to group.name, admin_group_path(group), title: group.name,
+                    class: "min-w-0 truncate font-medium text-stone-800 underline-offset-2 hover:underline focus-visible:underline" %>
+      <% else %>
+        <%= t("admin.user_content.locations.personal") %>
+      <% end %>
+    </div>
+    <div class="min-w-0 text-sm leading-5 text-stone-800" data-field="body">
+      <%= render "admin/shared/content_body", record:, record_type:, sources: content_sources, photo_summaries:, card: true %>
+    </div>
+    <div class="flex justify-end" data-field="actions">
+      <%= admin_content_direct_link(record, root:) %>
+    </div>
+  </article>
+</li>

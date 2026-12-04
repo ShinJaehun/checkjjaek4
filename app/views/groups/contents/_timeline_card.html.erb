@@ -1,0 +1,28 @@
+<% card_id = dom_id(record, :group_content_card) %>
+<% badge = timeline_content_badge(record) %>
+<li id="<%= card_id %>" class="min-w-0 px-3 py-2.5" data-content-kind="<%= badge.fetch(:kind) %>">
+  <article aria-labelledby="<%= card_id %>_author <%= card_id %>_kind <%= card_id %>_time" class="space-y-1.5">
+    <header class="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <div class="flex min-w-0 grow basis-32 items-center gap-1.5" data-field="author">
+        <%= user_avatar_image(record.user, size: 128, alt: record.user.name,
+                              class: "size-6 shrink-0 rounded-full object-cover") %>
+        <span id="<%= card_id %>_author" class="min-w-0 truncate text-sm font-medium text-stone-800"><%= record.user.name %></span>
+        <span id="<%= card_id %>_kind" class="shrink-0"><%= render "shared/content_timeline_badge", badge: %></span>
+      </div>
+      <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1 text-xs whitespace-nowrap text-stone-600">
+        <time id="<%= card_id %>_time" datetime="<%= record.created_at.iso8601 %>"><%= l(record.created_at, format: :short) %></time>
+        <span data-field="status"><%= content_status_badge(group_content_status(record)) %></span>
+      </div>
+    </header>
+
+    <div class="min-w-0 text-sm leading-5 text-stone-800" data-field="body">
+      <%= render "groups/contents/timeline_body", record:, source: local_assigns[:source], card: true %>
+    </div>
+
+    <% if direct_linkable %>
+      <div data-field="actions">
+        <%= render "groups/contents/timeline_actions", record:, root:, moderation_return_params: %>
+      </div>
+    <% end %>
+  </article>
+</li>
