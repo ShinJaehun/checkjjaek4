@@ -415,34 +415,30 @@
 .photo-gallery-stage img { max-width: 100%; max-height: calc(100dvh - 8rem); object-fit: contain; }
 body:has(.photo-gallery[open]), body:has(.jjaek-photo-guidance[open]) { overflow: hidden; }
 
-@media (max-width: 639px) {
-  body:has(#book-selection-window:not([hidden])) > main {
-    padding-bottom: calc(48dvh + 2rem);
+@media (width >= 40rem) {
+  /* Keep search actions outside the selection window's scroll area. The window
+   * still floats on composer/preview pages; only attachment results share space. */
+  body:has(#book-selection-search-results):has(#book-selection-window:not([hidden])) {
+    display: grid;
+    height: 100dvh;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    overflow: hidden;
   }
-}
 
-/* Keep search actions outside the selection window's scroll area. The window
- * still floats on composer/preview pages; only attachment results share space. */
-body:has(#book-selection-search-results):has(#book-selection-window:not([hidden])) {
-  display: grid;
-  height: 100dvh;
-  min-height: 0;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
-  overflow: hidden;
-}
+  #book-selection-layout:has(#book-selection-search-results):has(> #book-selection-window:not([hidden])) > main {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: 2rem;
+  }
 
-body:has(#book-selection-search-results):has(#book-selection-window:not([hidden])) > main {
-  min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-  padding-bottom: 2rem;
-}
-
-body:has(#book-selection-search-results):has(#book-selection-window:not([hidden])) > #book-selection-window {
-  position: static;
-  width: auto;
-  max-height: 48dvh;
-  margin: 0 0.75rem 0.75rem;
+  #book-selection-layout:has(#book-selection-search-results) > #book-selection-window:not([hidden]) {
+    position: static;
+    width: auto;
+    max-height: 48dvh;
+    margin: 0 0.75rem 0.75rem;
+  }
 }
 
 @media (min-width: 1024px) {
@@ -455,12 +451,12 @@ body:has(#book-selection-search-results):has(#book-selection-window:not([hidden]
     grid-column: 1 / -1;
   }
 
-  body:has(#book-selection-search-results):has(#book-selection-window:not([hidden])) > main {
+  #book-selection-layout:has(#book-selection-search-results):has(> #book-selection-window:not([hidden])) > main {
     grid-column: 1;
     grid-row: 2;
   }
 
-  body:has(#book-selection-search-results):has(#book-selection-window:not([hidden])) > #book-selection-window {
+  #book-selection-layout:has(#book-selection-search-results) > #book-selection-window:not([hidden]) {
     grid-column: 2;
     grid-row: 2;
     align-self: start;

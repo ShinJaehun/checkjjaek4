@@ -515,8 +515,11 @@ RSpec.describe "Unified Jjaek composition", type: :request do
     expect(response.body).to include(I18n.t("jjaek_books.limit", count: 5))
     streams = Nokogiri::HTML(response.body).css("turbo-stream")
     expect(streams.map { |stream| stream["target"] }).to contain_exactly(
-      "book-selection-selected-books", "book-selection-fields", "book-selection-alert", "jjaek-attached-books", "book-selection-search-results"
+      "book-selection-selected-books", "book-selection-selected-count", "book-selection-fields", "book-selection-alert",
+      "jjaek-attached-books", "book-selection-search-results"
     )
+    expect(streams.find { |stream| stream["target"] == "book-selection-selected-count" }.at_css("template").text)
+      .to eq(I18n.t("jjaek_books.selected_count", count: 5, max: 5))
     expect(streams.find { |stream| stream["target"] == "book-selection-alert" }.at_css("template").text)
       .to eq(I18n.t("jjaek_books.limit", count: 5))
     expect(streams.text.scan(I18n.t("jjaek_books.limit", count: 5)).size).to eq(1)

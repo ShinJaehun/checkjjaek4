@@ -5,6 +5,7 @@ ko:
     remove: "제거"
     attached: "첨부 책"
     selection_title: "첨부할 책 선택하기"
+    mobile_selection_title: "책 추가하기"
     selected_count: "선택한 책 (%{count}/%{max})"
     empty: "첨부할 책을 선택하세요."
     choose: "추가"
