@@ -1112,6 +1112,9 @@ en:
       sent_book_friend_requests: "Sent book friend requests"
       following_users: "Following"
       followers: "My subscribers"
+    mobile_tabs:
+      received_book_friend_requests: "Received"
+      sent_book_friend_requests: "Sent"
     search:
       label: "Name search"
       placeholder: "Search by name"

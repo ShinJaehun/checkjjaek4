@@ -8,7 +8,9 @@
                     class: class_names("block h-auto w-[75px]", "max-[360px]:w-14" => user_signed_in?) %>
     <% end %>
     <nav class="contents text-sm text-stone-700 lg:flex lg:items-center lg:gap-3">
-      <div id="mobile-navigation-links" class="order-2 hidden w-full flex-col gap-3 border-t border-stone-200 pt-3 lg:order-none lg:flex lg:w-auto lg:flex-row lg:items-center lg:border-0 lg:pt-0" data-mobile-navigation-target="links">
+      <div id="mobile-navigation-links"
+           class="order-2 hidden w-full flex-col gap-1 border-t border-stone-200 pt-3 max-lg:[&>a]:flex max-lg:[&>a]:min-h-11 max-lg:[&>a]:items-center max-lg:[&>a]:px-2 lg:order-none lg:flex lg:w-auto lg:flex-row lg:items-center lg:gap-3 lg:border-0 lg:pt-0"
+           data-mobile-navigation-target="links">
         <% if user_signed_in? %>
           <%= link_to t("home.nav"), root_path, class: "font-medium" %>
           <%= link_to t("discovery.nav"), discovery_path, class: "font-medium" %>

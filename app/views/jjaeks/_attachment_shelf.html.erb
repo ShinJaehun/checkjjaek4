@@ -21,6 +21,6 @@
     <%= render "book_searches/shelf_selection_modal", book: book, bookshelves: bookshelves,
                return_path: return_path,
                source: source, dom_prefix: dom_prefix, opener_label: (t("jjaek_books.add_to_shelf") unless search_result),
-               opener_class: ("ui-button ui-button-secondary min-h-8 min-w-0 max-w-full px-2 py-1 text-xs" unless search_result) %>
+               opener_class: ("ui-button ui-button-secondary max-w-full px-2 py-1 text-xs [&>span]:whitespace-normal" unless search_result) %>
   <% end %>
 </div>

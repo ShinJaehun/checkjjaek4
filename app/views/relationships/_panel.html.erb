@@ -1,11 +1,19 @@
 <div id="relationships-panel" class="min-w-0 space-y-5">
-  <nav aria-label="<%= t("relationships.tabs_label") %>" class="flex gap-2 overflow-x-auto pb-2">
+  <nav aria-label="<%= t("relationships.tabs_label") %>"
+       class="grid grid-cols-6 gap-2 pb-2 max-sm:[&>a:nth-child(n+4)]:col-span-3 sm:flex sm:overflow-x-auto">
     <% RelationshipsQuery::TABS.each do |tab| %>
+      <% label = t("relationships.tabs.#{tab}") %>
+      <% mobile_label = t("relationships.mobile_tabs.#{tab}", default: label) %>
       <%= link_to account_relationships_path(tab: tab, q: @relationship_page.query.presence),
                   id: "relationships-tab-#{tab}",
                   aria: { current: ("page" if tab == @relationship_page.tab) },
-                  class: "inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium #{tab == @relationship_page.tab ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white text-stone-700'}" do %>
-        <span><%= t("relationships.tabs.#{tab}") %></span>
+                  class: "col-span-2 flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-full border px-0.5 py-1 text-center text-xs font-medium max-sm:whitespace-nowrap sm:inline-flex sm:min-h-0 sm:shrink-0 sm:gap-2 sm:px-4 sm:py-2 sm:text-sm #{tab == @relationship_page.tab ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white text-stone-700'}" do %>
+        <% if mobile_label == label %>
+          <span><%= label %></span>
+        <% else %>
+          <span class="sm:hidden"><%= mobile_label %></span>
+          <span class="hidden sm:inline"><%= label %></span>
+        <% end %>
         <span id="relationships-count-<%= tab %>" class="tabular-nums"><%= @relationship_page.counts.fetch(tab) %></span>
       <% end %>
     <% end %>

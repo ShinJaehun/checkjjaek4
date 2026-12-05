@@ -4,11 +4,11 @@
 <% moderation_action = local_assigns[:moderation_action] %>
 <% show_view_link = local_assigns.fetch(:show_view_link, false) %>
 
-<div class="flex flex-wrap items-start justify-between gap-3">
-  <div class="flex min-w-0 flex-1 basis-48 items-start gap-3">
+<div class="flex flex-wrap items-start justify-between gap-3 max-sm:gap-y-1">
+  <div class="flex min-w-0 flex-1 basis-full items-start gap-3 sm:basis-48">
     <%= user_avatar_image(jjaek.user, size: 128, alt: jjaek.user.name, class: "h-10 w-10 shrink-0 rounded-full object-cover") %>
 
-    <div class="min-w-0 break-words">
+    <div class="min-w-0 wrap-anywhere">
       <% context_label = jjaek_context_label(jjaek) if book_friend_preview || show_context %>
       <% if context_label.present? %>
         <div class="text-sm text-stone-600">
@@ -29,16 +29,21 @@
   </div>
 
   <% if show_actions && (show_view_link || policy(jjaek).update? || policy(jjaek).destroy? || moderation_action.present?) %>
-    <div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 text-xs text-stone-500">
+    <% mobile_action_classes = "max-sm:inline-flex max-sm:min-h-11 max-sm:min-w-11 max-sm:items-center max-sm:justify-center max-sm:rounded-lg max-sm:px-2" %>
+    <div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 text-xs text-stone-500 max-sm:gap-x-3">
       <% if show_view_link %>
         <%= link_to t("jjaeks.actions.view"), jjaek_path(jjaek, jjaek_navigation_params),
                     class: "shrink-0 whitespace-nowrap font-medium text-stone-700" %>
       <% end %>
       <% if policy(jjaek).update? %>
         <%= link_to t("jjaeks.actions.edit"), edit_jjaek_path(jjaek, jjaek_navigation_params),
-                    class: "shrink-0 whitespace-nowrap" %>
+                    class: "shrink-0 whitespace-nowrap #{mobile_action_classes}" %>
       <% end %>
-      <%= button_to t("jjaeks.actions.delete"), jjaek_path(jjaek, jjaek_navigation_params), method: :delete, form: { class: "shrink-0", data: { turbo_confirm: t("jjaeks.confirmations.destroy") } }, class: "whitespace-nowrap text-red-600" if policy(jjaek).destroy? %>
+      <% if policy(jjaek).destroy? %>
+        <%= button_to t("jjaeks.actions.delete"), jjaek_path(jjaek, jjaek_navigation_params), method: :delete,
+                      form: { class: "shrink-0", data: { turbo_confirm: t("jjaeks.confirmations.destroy") } },
+                      class: "whitespace-nowrap text-red-600 #{mobile_action_classes}" %>
+      <% end %>
       <% if moderation_action.present? %>
         <%= link_to moderation_action.fetch(:label),
                     moderation_action.fetch(:path),

@@ -562,6 +562,25 @@ RSpec.describe "Standalone book search", type: :system do
     expect(user.bookshelf_entries).to be_empty
     row = find("#jjaek-attached-books [data-book-key]", text: "Shelf selection external")
     row_key = row["data-book-key"]
+    browser = page.driver.browser
+    begin
+      [ 320, 360, 390, 430 ].each do |width|
+        browser.execute_cdp("Emulation.setDeviceMetricsOverride", width:, height: 900, deviceScaleFactor: 1, mobile: false)
+        expect(row.evaluate_script(<<~JS)).to be(true), "Attachment controls do not fit at #{width}px"
+          (() => {
+            const bounds = this.getBoundingClientRect()
+            const shelf = this.querySelector('button[aria-haspopup="dialog"]').getBoundingClientRect()
+            const remove = this.querySelector('[data-attachment-remove]').getBoundingClientRect()
+
+            return [shelf, remove].every(box =>
+              box.width >= 44 && box.height >= 44 && box.left >= bounds.left && box.right <= bounds.right
+            ) && remove.left - shelf.right >= 12 && shelf.top < remove.bottom && remove.top < shelf.bottom
+          })()
+        JS
+      end
+    ensure
+      browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+    end
     dialog_id = row.find("button", text: I18n.t("jjaek_books.add_to_shelf"))["aria-controls"]
     within(row) { click_button I18n.t("jjaek_books.add_to_shelf") }
     within("##{dialog_id}") do

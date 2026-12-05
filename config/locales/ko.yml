@@ -1134,6 +1134,9 @@ ko:
       sent_book_friend_requests: "보낸 책친구 신청"
       following_users: "소식받는 중"
       followers: "내 소식 구독자"
+    mobile_tabs:
+      received_book_friend_requests: "받은 신청"
+      sent_book_friend_requests: "보낸 신청"
     search:
       label: "이름 검색"
       placeholder: "이름으로 검색"

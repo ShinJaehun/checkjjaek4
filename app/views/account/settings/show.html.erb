@@ -1,8 +1,11 @@
 <section class="mx-auto w-full max-w-2xl space-y-6">
-  <header class="rounded-[2rem] border border-stone-200 bg-white p-6 shadow-sm">
-    <h1 class="text-3xl font-semibold tracking-tight text-stone-900"><%= t("settings.title") %></h1>
-    <p class="mt-2 text-sm text-stone-600"><%= t("settings.description") %></p>
-  </header>
+  <div class="space-y-5">
+    <%= render "shared/back_link", path: user_path(current_user) %>
+    <header class="rounded-[2rem] border border-stone-200 bg-white p-6 shadow-sm">
+      <h1 class="text-3xl font-semibold tracking-tight text-stone-900"><%= t("settings.title") %></h1>
+      <p class="mt-2 text-sm text-stone-600"><%= t("settings.description") %></p>
+    </header>
+  </div>
 
   <section id="profile-settings" class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
     <h2 class="text-xl font-semibold text-stone-900"><%= t("settings.profile.title") %></h2>
@@ -80,13 +83,16 @@
 
     <%= form_with model: @user, url: account_settings_path, method: :patch, class: "mt-6 space-y-5" do |form| %>
       <% %i[accepts_book_friend_requests accepts_group_invitations allows_new_followers].each do |setting| %>
-        <div class="flex items-start gap-3">
-          <%= form.check_box setting, class: "mt-1 rounded border-stone-300 text-stone-900" %>
-          <div>
-            <%= form.label setting, t("settings.interactions.#{setting}.label"), class: "text-sm font-medium text-stone-800" %>
-            <p class="mt-1 text-xs text-stone-500"><%= t("settings.interactions.#{setting}.description") %></p>
-          </div>
-        </div>
+        <% label_id = form.field_id(setting, :label) %>
+        <% description_id = form.field_id(setting, :description) %>
+        <%= form.label setting, class: "flex min-h-11 cursor-pointer items-start gap-3 rounded-lg p-2 hover:bg-stone-50" do %>
+          <%= form.check_box setting, class: "mt-1 shrink-0 rounded border-stone-300 text-stone-900",
+                             aria: { labelledby: label_id, describedby: description_id } %>
+          <span class="min-w-0">
+            <span id="<%= label_id %>" class="block text-sm font-medium text-stone-800"><%= t("settings.interactions.#{setting}.label") %></span>
+            <span id="<%= description_id %>" class="mt-1 block text-xs text-stone-500"><%= t("settings.interactions.#{setting}.description") %></span>
+          </span>
+        <% end %>
       <% end %>
 
       <%= form.submit t("settings.actions.save"), class: "ui-button ui-button-primary" %>

@@ -60,6 +60,17 @@ RSpec.describe "Responsive navigation", type: :system do
     menu_button.click
     expect(menu_button["aria-expanded"]).to eq("true")
     expect(page).to have_css("#mobile-navigation-links a[href='#{discovery_path}']", visible: true)
+    expect(find("#mobile-navigation-links").evaluate_script(<<~JS)).to be(true)
+      (() => {
+        const menu = this.getBoundingClientRect()
+        const links = Array.from(this.querySelectorAll('a'), link => link.getBoundingClientRect())
+
+        return links.every((link, index) =>
+          link.height >= 44 && link.left === menu.left && link.right === menu.right &&
+          (index === 0 || links[index - 1].bottom < link.top)
+        )
+      })()
+    JS
     expect(page).to have_css(search_button, count: 1, visible: true)
     expect(page).to have_no_css("#mobile-navigation-links button[aria-controls='global-book-search-dialog']", visible: true)
     expect(page).to have_css(profile_link, count: 1, visible: :all)

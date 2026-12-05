@@ -29,6 +29,24 @@ RSpec.describe "Users", type: :request do
       expect(response).to redirect_to(new_user_session_path)
     end
 
+    it "offers the same back link to the owner's profile from all three account pages" do
+      sign_in viewer
+      profile_path = user_path(viewer)
+      get profile_path
+      profile_header = Nokogiri::HTML(response.body).at_css("#profile-header")
+
+      [ account_content_history_path, account_relationships_path, account_settings_path ].each do |path|
+        destination = profile_header.at_css("a[href='#{path}']")
+        expect(destination).to be_present
+
+        get destination["href"]
+        expect(response).to have_http_status(:ok)
+        back_link = Nokogiri::HTML(response.body).at_css("main a[data-back-link]")
+        expect(back_link["href"]).to eq(profile_path)
+        expect(back_link.text.squish).to eq(I18n.t("jjaeks.actions.back"))
+      end
+    end
+
     it "shows the Bookjjaek operator badge alongside the unchanged public account name" do
       profile_user.update!(global_admin: true)
       sign_in viewer
