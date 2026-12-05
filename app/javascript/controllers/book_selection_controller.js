@@ -1,6 +1,18 @@
 import { Controller } from "@hotwired/stimulus"
 import { Turbo } from "@hotwired/turbo-rails"
 
+function newRequestRevision() {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID()
+
+  // getRandomValues is also available over HTTP.
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40 // UUID version 4
+  bytes[8] = (bytes[8] & 0x3f) | 0x80 // UUID variant
+
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("")
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-")
+}
+
 // Temporary book selection in a permanent window.
 // The originating Rails form remains intact across Turbo searches.
 export default class extends Controller {
@@ -15,7 +27,7 @@ export default class extends Controller {
     this.mobileLayout.addEventListener("change", this.layoutChanged)
     window.visualViewport?.addEventListener("resize", this.viewportChanged)
     window.visualViewport?.addEventListener("scroll", this.viewportChanged)
-    this.element.dataset.requestRevision ||= crypto.randomUUID()
+    this.element.dataset.requestRevision ||= newRequestRevision()
     this.load()
   }
 
@@ -211,7 +223,7 @@ export default class extends Controller {
 
   returnToComposer() {
     this.returning = true
-    this.element.dataset.requestRevision = crypto.randomUUID()
+    this.element.dataset.requestRevision = newRequestRevision()
     if (window.location.href === this.origin) this.completeReturn()
     else Turbo.visit(this.origin)
   }
@@ -301,7 +313,7 @@ export default class extends Controller {
     this.restoreAttachments()
     this.composer?.removeAttribute("data-turbo-permanent")
     this.element.hidden = true
-    this.element.dataset.requestRevision = crypto.randomUUID()
+    this.element.dataset.requestRevision = newRequestRevision()
     this.frameTarget.src = null
     this.frameTarget.replaceChildren()
     this.pendingForm = null
