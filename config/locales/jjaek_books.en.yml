@@ -2,7 +2,7 @@ en:
   jjaek_books:
     add: "Add book"
     search: "Find books"
-    remove: "Remove"
+    remove: "Detach"
     attached: "Attached books"
     selection_title: "Choose attached books"
     mobile_selection_title: "Add books"
@@ -10,7 +10,9 @@ en:
     empty: "Choose books to attach."
     choose: "Add"
     selected: "Selected"
-    remove_book: "Remove %{title}"
+    deselect: "Deselect"
+    deselect_book: "Deselect %{title}"
+    remove_book: "Detach %{title} from this post"
     limit: "Choose up to %{count} books."
     add_to_shelf: "Add to shelf"
     additional_books:

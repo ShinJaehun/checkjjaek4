@@ -14,7 +14,10 @@
 
 <div class="flex w-full min-w-0 shrink-0 flex-col <%= 'h-28' unless title_id %>" data-book-card-information>
   <% if title_id %>
-    <h2 id="<%= title_id %>" class="break-words text-lg font-semibold text-stone-900"><%= book.title %></h2>
+    <div class="flex items-start justify-between gap-2">
+      <h2 id="<%= title_id %>" class="min-w-0 wrap-anywhere text-lg font-semibold text-stone-900"><%= book.title %></h2>
+      <%= render "shared/modal_close_button", action: "book-modal#close", label: t("bookshelves.actions.close"), autofocus: true %>
+    </div>
     <% if metadata %>
       <p class="mt-1 break-words text-sm text-stone-600"><%= metadata %></p>
     <% end %>

@@ -1345,14 +1345,15 @@ ko:
       close: "닫기"
       create: "책장 만들기"
       destroy: "책장 삭제"
-      move_down: "오른쪽으로 이동"
-      move_up: "왼쪽으로 이동"
+      move_down: "아래로 이동"
+      move_up: "위로 이동"
       new: "새 책장"
       update: "책장 수정"
     alerts:
       default_destroy_denied: "기본 책장은 삭제할 수 없습니다."
       destroy_failed: "책장을 삭제할 수 없습니다."
       not_empty: "책이 들어 있는 책장은 삭제할 수 없습니다. 먼저 책을 다른 책장으로 옮겨 주세요."
+      order_failed: "책장 순서를 바꾸지 못했습니다. 저장된 순서를 표시합니다."
       stale_action: "이미 처리되었거나 더 이상 존재하지 않는 책장입니다."
     color_keys:
       stone: "기본"
@@ -1365,16 +1366,21 @@ ko:
       pink: "분홍"
     form:
       color_key: "색상"
-      edit_title: "현재 책장 설정"
+      edit_dialog_title: "책장 설정 변경"
+      edit_title: "설정"
       manage_title: "책장 관리"
       name: "책장 이름"
       name_placeholder: "새 책장 이름"
       title: "새 책장"
       visibility: "공개 범위"
+    order:
+      title: "책장 순서 변경"
+      save: "저장"
+      refresh_needed: "저장된 책장 순서를 확인할 수 없습니다. 서재를 새로고침해 주세요."
+      reload: "서재 새로고침"
     notices:
       created: "책장 '%{bookshelf_name}'을 만들었습니다."
       destroyed: "책장 '%{bookshelf_name}'을 삭제했습니다."
-      moved: "책장 '%{bookshelf_name}'의 순서를 바꿨습니다."
       updated: "책장 '%{bookshelf_name}'을 수정했습니다."
     visibility:
       public: "전체 공개"

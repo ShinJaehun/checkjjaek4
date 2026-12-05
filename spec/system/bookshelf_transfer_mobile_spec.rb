@@ -72,6 +72,8 @@ RSpec.describe "Bookshelf transfer", type: :system do
     expect(find("[data-bookshelf-transfer-target='selectedCount']")).to have_text("2")
     click_button manage_label
     expect(page).to have_css("[role='dialog'][aria-modal='true']", visible: true)
+    close = find("[data-bookshelf-transfer-target='sheetCloseButton']")
+    expect(close.evaluate_script("this.offsetWidth >= 44 && this.offsetHeight >= 44")).to be(true)
     expect(find("[data-bookshelf-transfer-target='sheetSelectedCount']")).to have_text("2")
     expect(page).to have_button(target_label, exact: true)
     expect(page).to have_no_button(first_entry.bookshelf.name)
@@ -353,7 +355,7 @@ RSpec.describe "Bookshelf transfer", type: :system do
     expect(page).to have_no_css("[data-bookshelf-transfer-target='selectionBar']")
     click_cover(target_entry)
     expect(page).to have_css("dialog[open]", text: target_entry.book.title)
-    click_button I18n.t("bookshelves.actions.close")
+    click_button I18n.t("bookshelves.actions.close"), enable_aria_label: true
     within("[data-library-bookshelf-management]") do
       find("summary").click
       click_link I18n.t("users.library.transfer.title")

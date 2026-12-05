@@ -37,7 +37,6 @@ module LibraryBookshelfContext
     @profile_bookshelf_visibility_options = Bookshelf.visibilities.keys
     @profile_bookshelf_color_options = Bookshelf::COLOR_KEYS
     @managed_bookshelf = managed_bookshelf || @selected_bookshelf if owner && @selected_bookshelf&.is_default? == false
-    @profile_bookshelf_order_controls = owner ? bookshelf_order_controls(@profile_bookshelves) : {}
     @bookshelf_entries =
       if @selected_bookshelf
         visible_entries.where(bookshelf: @selected_bookshelf).profile_sorted(@profile_bookshelf_sort)
@@ -64,12 +63,5 @@ module LibraryBookshelfContext
     requested_bookshelf = bookshelves.find { |bookshelf| bookshelf.id.to_s == bookshelf_id.to_s }
 
     requested_bookshelf || bookshelves.find(&:is_default?) || bookshelves.first
-  end
-
-  def bookshelf_order_controls(bookshelves)
-    regular_bookshelves = bookshelves.reject(&:is_default?)
-    regular_bookshelves.each_with_index.to_h do |bookshelf, index|
-      [ bookshelf.id, { move_up: index.positive?, move_down: index < regular_bookshelves.size - 1 } ]
-    end
   end
 end

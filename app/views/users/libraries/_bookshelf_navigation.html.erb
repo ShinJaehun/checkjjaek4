@@ -1,0 +1,44 @@
+<div id="library-bookshelf-navigation">
+  <%= render "users/libraries/mobile_bookshelf_picker", bookshelves:, selected_bookshelf:, bookshelf_entry_counts:,
+             path_for_bookshelf: ->(bookshelf) { user_library_path(user, **library_tab_options, bookshelf_id: bookshelf.id, sort: bookshelf_sort) } %>
+
+  <div class="relative z-10 mx-[calc(0.5rem+1px)] hidden items-center gap-1 md:flex" data-controller="horizontal-scroll">
+    <button type="button"
+            class="hidden flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-stone-200 bg-white/90 text-xs font-semibold text-stone-500 shadow-sm disabled:opacity-40"
+            data-horizontal-scroll-target="previous"
+            data-action="horizontal-scroll#scrollLeft"
+            disabled
+            aria-label="<%= t("users.profile.bookshelf_scroll.previous") %>">
+      &lt;
+    </button>
+
+    <nav class="relative flex min-w-0 flex-1 items-end gap-1 overflow-x-auto pt-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+         data-horizontal-scroll-target="scroller"
+         data-action="scroll->horizontal-scroll#updateControls"
+         aria-label="<%= t("users.profile.bookshelf_tabs") %>">
+      <% bookshelves.each do |bookshelf| %>
+        <% selected = bookshelf == selected_bookshelf %>
+        <% tab_data = selected ? { horizontal_scroll_target: "selected" } : {} %>
+        <%= link_to user_library_path(user, **library_tab_options, bookshelf_id: bookshelf.id, sort: bookshelf_sort),
+                    class: [
+                      "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-t-xl border-2 px-4 py-2 text-sm font-semibold transition",
+                      ("max-w-48" unless selected),
+                      (selected ? "relative z-20" : "relative z-0"),
+                      bookshelf_tab_class(bookshelf, selected: selected)
+                    ].compact,
+                    data: tab_data do %>
+          <span class="<%= selected ? "whitespace-nowrap" : "min-w-0 truncate" %>"><%= bookshelf.name %></span>
+          <span class="shrink-0 <%= bookshelf_tab_count_class(bookshelf, selected: selected) %>">(<%= bookshelf_entry_counts.fetch(bookshelf.id, 0) %>)</span>
+        <% end %>
+      <% end %>
+    </nav>
+    <button type="button"
+            class="hidden flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-stone-200 bg-white/90 text-xs font-semibold text-stone-500 shadow-sm disabled:opacity-40"
+            data-horizontal-scroll-target="next"
+            data-action="horizontal-scroll#scrollRight"
+            disabled
+            aria-label="<%= t("users.profile.bookshelf_scroll.next") %>">
+      &gt;
+    </button>
+  </div>
+</div>

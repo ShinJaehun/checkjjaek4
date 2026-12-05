@@ -59,6 +59,11 @@ RSpec.describe "Images in the reading note editor", type: :system do
       find("trix-editor figure.attachment img").click
       find("trix-editor button[data-trix-action='remove']").click
       expect(page).to have_no_css("trix-editor figure img")
+      dismiss_confirm(I18n.t("book_notes.confirm_discard")) do
+        click_button I18n.t("bookshelves.actions.close"), enable_aria_label: true
+      end
+      expect(page.evaluate_script("document.querySelector('#book-note-editor').open")).to be(true)
+      expect(page).to have_no_css("trix-editor figure img")
       accept_confirm(I18n.t("book_notes.confirm_discard")) { click_button I18n.t("book_notes.cancel") }
     end
     expect(page).to have_css(".book-note-body img[src*='/book_note_images/']")

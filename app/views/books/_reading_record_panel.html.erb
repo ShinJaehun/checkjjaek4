@@ -9,7 +9,7 @@
   <dialog id="book-reading-dialog" aria-labelledby="book-reading-dialog-title" data-book-modal-target="dialog" data-action="close->book-modal#restore" class="m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-lg overflow-y-auto rounded-3xl bg-white p-6 shadow-xl backdrop:bg-stone-900/40">
     <div class="mb-5 flex items-center justify-between gap-4">
       <h2 id="book-reading-dialog-title" class="text-lg font-semibold text-stone-900"><%= t("books.show.reading_record_title") %></h2>
-      <button type="button" data-action="book-modal#close" class="ui-button ui-button-secondary shrink-0"><%= t("bookshelves.actions.close") %></button>
+      <%= render "shared/modal_close_button", action: "book-modal#close", label: t("bookshelves.actions.close") %>
     </div>
     <%= render "books/reading_state", bookshelf_entry: bookshelf_entry, sticker_definitions: sticker_definitions, form_values: local_assigns[:form_values] || {} %>
   </dialog>

@@ -408,7 +408,7 @@ RSpec.describe "Users", type: :request do
 
       get user_path(viewer, bookshelf_id: bookshelf.id)
 
-      expect(response.body).not_to include(I18n.t("bookshelves.form.edit_title"))
+      expect(response.body).not_to include('data-action="bookshelf-management-modal#openEdit"')
       expect(response.body).not_to include(I18n.t("bookshelves.actions.update"))
       expect(response.body).not_to include(I18n.t("bookshelves.actions.destroy"))
       expect(response.body).not_to include('name="bookshelf[color_key]"')
@@ -432,7 +432,7 @@ RSpec.describe "Users", type: :request do
 
       get user_path(viewer, bookshelf_id: viewer.default_bookshelf.id)
 
-      expect(response.body).not_to include(I18n.t("bookshelves.form.edit_title"))
+      expect(response.body).not_to include('data-action="bookshelf-management-modal#openEdit"')
       expect(response.body).not_to include(I18n.t("bookshelves.actions.update"))
       expect(response.body).not_to include(I18n.t("bookshelves.actions.destroy"))
       expect(response.body).not_to include(I18n.t("bookshelves.actions.move_up"))
@@ -445,7 +445,7 @@ RSpec.describe "Users", type: :request do
 
       get user_path(profile_user, bookshelf_id: bookshelf.id)
 
-      expect(response.body).not_to include(I18n.t("bookshelves.form.edit_title"))
+      expect(response.body).not_to include('data-action="bookshelf-management-modal#openEdit"')
       expect(response.body).not_to include(I18n.t("bookshelves.actions.update"))
       expect(response.body).not_to include(I18n.t("bookshelves.actions.destroy"))
       expect(response.body).not_to include(I18n.t("bookshelves.actions.move_up"))
@@ -457,7 +457,7 @@ RSpec.describe "Users", type: :request do
       second = viewer.bookshelves.create!(name: "ORDER_AFTER")
       sign_in viewer
 
-      patch move_down_bookshelf_path(first)
+      patch reorder_bookshelves_path, params: { bookshelf_ids: [ second.id, first.id ], previous_bookshelf_ids: [ first.id, second.id ] }
       get user_path(viewer, bookshelf_id: first.id)
 
       expect(response.body).not_to include(%(aria-label="#{I18n.t("users.profile.bookshelf_tabs")}"))
@@ -474,7 +474,7 @@ RSpec.describe "Users", type: :request do
 
       expect(response.body).not_to include("bg-blue-600")
       expect(response.body).not_to include(%(aria-label="#{I18n.t("users.profile.bookshelf_tabs")}"))
-      expect(response.body).not_to include(I18n.t("bookshelves.form.edit_title"))
+      expect(response.body).not_to include('data-action="bookshelf-management-modal#openEdit"')
       expect(response.body).not_to include('name="bookshelf[color_key]"')
     end
 

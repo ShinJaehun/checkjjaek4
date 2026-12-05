@@ -19,12 +19,8 @@
                         data: { book_selection_form: "remove" },
                         class: "shrink-0" do %>
             <%= render "jjaeks/selection_context" %>
-            <%= button_tag aria: { label: t("jjaek_books.remove_book", title: book.title) },
-                           class: "ui-button ui-button-secondary h-9 min-h-9 w-9 min-w-9 p-0" do %>
-              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                <path d="M6 6l12 12M6 18L18 6" />
-              </svg>
-            <% end %>
+            <%= button_tag t("jjaek_books.deselect"), aria: { label: t("jjaek_books.deselect_book", title: book.title) },
+                           class: "ui-button ui-button-secondary h-11 whitespace-nowrap px-1.5 py-1 text-[11px] font-medium leading-tight sm:px-2" %>
           <% end %>
         </li>
       <% end %>

@@ -204,6 +204,11 @@ RSpec.describe "Libraries", type: :request do
       create_button = controller.at_css('[data-library-bookshelf-management] button[aria-controls="library-bookshelf-management-dialog"][data-action="bookshelf-management-modal#openCreate"]')
       expect(create_button.text.squish).to eq(I18n.t("bookshelves.actions.new"))
       expect(controller.css('[data-bookshelf-management-modal-target="modal"]').size).to eq(1)
+      expect(controller.css('button[data-action="bookshelf-management-modal#openEdit"]')).to be_empty
+      expect(controller.at_css('[data-library-bookshelf-management] button[data-action="bookshelf-management-modal#openOrder"]')["aria-controls"]).to eq("library-bookshelf-order-dialog")
+      order_dialog = controller.at_css("#library-bookshelf-order-dialog")
+      expect(order_dialog.at_css("li:first-child")["data-bookshelf-order-row"]).to eq(viewer.default_bookshelf.id.to_s)
+      expect(order_dialog.at_css("li:first-child button")).to be_nil
       form = controller.at_css(%([data-bookshelf-management-modal-target="createPanel"] form[action="#{bookshelves_path}"]))
       expect(form).to be_present
       expect(form.at_css('input[name="return_to"][value="library"]')).to be_present
@@ -300,15 +305,17 @@ RSpec.describe "Libraries", type: :request do
       document = Nokogiri::HTML(response.body)
 
       expect(response.body).to include(I18n.t("bookshelves.form.title"))
-      expect(response.body).to include(I18n.t("bookshelves.form.edit_title"))
-      expect(response.body).to include(I18n.t("bookshelves.actions.move_down"))
       expect(response.body).to include(second_bookshelf.name)
       expect(response.body).to include('name="return_to"')
       expect(response.body).to include('value="library"')
       edit_buttons = document.css('button[data-action="bookshelf-management-modal#openEdit"]')
       expect(edit_buttons.size).to eq(1)
-      expect(document.at_css('[data-library-bookshelf-management] button[aria-controls="library-bookshelf-management-dialog"][data-action="bookshelf-management-modal#openEdit"]')).to be_present
+      expect(document.at_css('[data-library-bookshelf-management] button[data-action="bookshelf-management-modal#openEdit"]')).to be_nil
       expect(document.at_css(%([data-bookshelf-management-modal-target="editPanel"] form[action="#{bookshelf_path(bookshelf)}"]))).to be_present
+      expect(document.at_css('#library-bookshelf-management-dialog [data-bookshelf-order-direction]')).to be_nil
+      order_dialog = document.at_css("#library-bookshelf-order-dialog")
+      expect(order_dialog.at_css('button[data-bookshelf-order-direction="down"]:not([disabled])')).to be_present
+      expect(order_dialog.at_css(%(form[action="#{reorder_bookshelves_path}"] button[type="submit"][disabled]))).to be_present
       expect(document.at_css(%(form[action="#{move_bookshelf_entry_path(entry)}"]))).to be_nil
       shelf_panel = document.at_css(".bookshelf-shelf").ancestors("section").first
       expect(shelf_panel["class"].split).to include("border", "border-yellow-600", "shadow-sm")
@@ -318,12 +325,17 @@ RSpec.describe "Libraries", type: :request do
       expect(shelf_header.at_css("h2").text).to eq(bookshelf.name)
       expect(shelf_header.at_css("h2 + [data-bookshelf-book-count]").text).to eq(I18n.t("reading_experience.book_count", count: 1))
       expect(shelf_header.at_css('select[name="sort"]')).to be_present
+      settings = shelf_header.at_css('input[type="submit"] + button[data-action="bookshelf-management-modal#openEdit"]')
+      expect(settings.text.squish).to eq(I18n.t("bookshelves.form.edit_title"))
+      expect(settings["aria-controls"]).to eq("library-bookshelf-management-dialog")
       expect(shelf_header.at_css("h2").parent.next_element["data-bookshelf-visibility"]).to eq(bookshelf.visibility)
       expect(shelf_panel.css("[data-bookshelf-visibility]").size).to eq(1)
 
       get user_library_path(viewer, bookshelf_id: second_bookshelf.id)
 
       expect(response.body).to include(I18n.t("bookshelves.actions.destroy"))
+      document = Nokogiri::HTML(response.body)
+      expect(document.at_css(%([data-bookshelf-management-modal-target="editPanel"] form[action="#{bookshelf_path(second_bookshelf)}"]))).to be_present
     end
 
     it "does not show management controls to accepted book friends" do
@@ -335,7 +347,7 @@ RSpec.describe "Libraries", type: :request do
 
       expect(response.body).to include(I18n.t("users.library.book_friend_read_only_notice"))
       expect(response.body).not_to include(I18n.t("bookshelves.form.title"))
-      expect(response.body).not_to include(I18n.t("bookshelves.form.edit_title"))
+      expect(response.body).not_to include('data-action="bookshelf-management-modal#openEdit"')
       expect(response.body).not_to include(I18n.t("bookshelves.actions.destroy"))
       expect(response.body).not_to include(I18n.t("bookshelves.actions.move_up"))
       expect(response.body).not_to include(I18n.t("bookshelves.actions.move_down"))
@@ -345,6 +357,7 @@ RSpec.describe "Libraries", type: :request do
       expect(document.at_css("[data-library-bookshelf-management]")).to be_nil
       expect(document.css('button[data-action="bookshelf-management-modal#openCreate"]')).to be_empty
       expect(document.css('[data-bookshelf-management-modal-target="modal"]')).to be_empty
+      expect(document.at_css("#library-bookshelf-order-dialog")).to be_nil
     end
   end
 

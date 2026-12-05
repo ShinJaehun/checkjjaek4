@@ -122,7 +122,8 @@ RSpec.describe "Unified Jjaek composition", type: :request do
         remove_button = actions.at_css("button[data-attachment-remove]")
         expect(remove_button.parent).to eq(actions)
         expect(remove_button["type"]).to eq("button")
-        expect(remove_button["aria-label"]).to be_present
+        expect(remove_button["aria-label"]).to eq(I18n.t("jjaek_books.remove_book", title: row.at_css("p").text))
+        expect(remove_button.text.strip).to eq("첨부 취소")
         expect(row.at_css("p").ancestors("[data-field='actions']")).to be_empty
       end
     end
@@ -465,9 +466,8 @@ RSpec.describe "Unified Jjaek composition", type: :request do
     expect(page.at_css("form[method='get'] input[type='submit']")["value"]).to eq("책 찾기")
     remove_button = page.at_css("#book-selection-selected-books button")
     expect(remove_button).to be_present
-    expect(remove_button["aria-label"]).to eq(I18n.t("jjaek_books.remove_book", title: book.title))
-    expect(remove_button.at_css("svg[aria-hidden='true']")).to be_present
-    expect(remove_button.text.strip).to be_empty
+    expect(remove_button["aria-label"]).to eq(I18n.t("jjaek_books.deselect_book", title: book.title))
+    expect(remove_button.text.strip).to eq("선택 취소")
     expect(remove_button.ancestors("form").first["action"]).to eq(jjaek_book_path(book.id))
 
     get book_search_path, params: { attachment: 1, query: book.title, selected_books: [ book.id ], search_origin: root_path }

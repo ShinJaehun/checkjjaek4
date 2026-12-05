@@ -181,7 +181,28 @@ RSpec.describe "Standalone book search", type: :system do
       expect(page).to have_css("#global-book-search-dialog", count: 1, visible: :all)
       expect(page).to have_css("#global-book-search-dialog[open]")
       expect(page).to have_css("#global-book-search-query:focus")
-      within("#global-book-search-dialog") { click_button I18n.t("book_search.actions.close") }
+      if width == 390
+        dialog = find("#global-book-search-dialog[open]")
+        browser = page.driver.browser
+        begin
+          [ 320, 360, 390, 430 ].each do |mobile_width|
+            browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: mobile_width, height: 900, deviceScaleFactor: 1, mobile: false)
+            expect(page.evaluate_script("window.innerWidth")).to eq(mobile_width)
+            expect(dialog.evaluate_script(<<~JS)).to be(true), "Close button does not fit at #{mobile_width}px"
+              (() => {
+                const button = this.querySelector('button[data-action="book-modal#close"]')
+                const close = button.getBoundingClientRect()
+                const title = this.querySelector('h2').getBoundingClientRect()
+                return close.width >= 44 && close.height >= 44 && title.right <= close.left &&
+                  close.right <= this.getBoundingClientRect().right
+              })()
+            JS
+          end
+        ensure
+          browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+        end
+      end
+      within("#global-book-search-dialog") { click_button I18n.t("book_search.actions.close"), enable_aria_label: true }
       expect(page).to have_no_css("#global-book-search-dialog[open]")
       expect(page).to have_css("main button[aria-controls='global-book-search-dialog']:focus")
 
@@ -193,7 +214,7 @@ RSpec.describe "Standalone book search", type: :system do
       expect(page).to have_no_css("body[style*='overflow: hidden']")
 
       open_global_search
-      within("#global-book-search-dialog") { click_button I18n.t("book_search.actions.close") }
+      within("#global-book-search-dialog") { click_button I18n.t("book_search.actions.close"), enable_aria_label: true }
       expect(page).to have_no_css("#global-book-search-dialog[open]")
       find("main button[aria-controls='global-book-search-dialog']").click
       fill_in I18n.t("book_search.form.query"), with: "Library modal"
@@ -242,7 +263,7 @@ RSpec.describe "Standalone book search", type: :system do
       expect(page).to have_css(focus_selector)
 
       open_global_search
-      within("#global-book-search-dialog") { click_button I18n.t("book_search.actions.close") }
+      within("#global-book-search-dialog") { click_button I18n.t("book_search.actions.close"), enable_aria_label: true }
       expect(page).to have_no_css("#global-book-search-dialog[open]")
       expect(page).to have_css(focus_selector)
 
@@ -293,7 +314,12 @@ RSpec.describe "Standalone book search", type: :system do
       if mobile
         expect(page).to have_no_css("#global-book-search-dialog[open]")
         expect(page).to have_css("#book-selection-layout[role='dialog'][aria-modal='true'][aria-labelledby='book-selection-window-title']")
-        expect(page).to have_css("#book-selection-window-title", text: I18n.t("jjaek_books.mobile_selection_title"), exact_text: true)
+        expect(page).to have_css("#book-selection-window-title:focus", text: I18n.t("jjaek_books.mobile_selection_title"), exact_text: true)
+        close_button = find("#book-selection-window button[data-action='book-selection#cancel']")
+        expect(close_button).not_to match_css(":focus-visible")
+        page.driver.browser.action.send_keys(:tab).perform
+        expect(close_button).to match_css(":focus-visible")
+        expect(close_button.evaluate_script("getComputedStyle(this).outlineStyle")).to eq("solid")
         expect(page).to have_no_css("body > header, body > footer, #jjaek-composer, #book-selection-selected-books")
         expect(page.evaluate_script(<<~JS)).to be(true)
           (() => {
@@ -374,14 +400,14 @@ RSpec.describe "Standalone book search", type: :system do
       within("#global-book-search-dialog") do
         expect(page).to have_field(I18n.t("book_search.form.query"), with: "")
         expect(page).to have_no_css("input[name='group_id']", visible: :all)
-        click_button I18n.t("book_search.actions.close")
+        click_button I18n.t("book_search.actions.close"), enable_aria_label: true
       end
       expect(page).to have_field("jjaek[content]", with: "Group draft survives")
       open_attachment_search
       if mobile
         within("#global-book-search-dialog") do
           fill_in "global-book-search-query", with: "Abandoned query"
-          click_button I18n.t("book_search.actions.close")
+          click_button I18n.t("book_search.actions.close"), enable_aria_label: true
         end
         expect(page).to have_current_path(group_path(group))
         expect(page).to have_css("#jjaek-composer [data-book-selection-open]:focus")
@@ -537,8 +563,9 @@ RSpec.describe "Standalone book search", type: :system do
     allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
     shelf = user.bookshelves.create!(name: "모바일에서도 줄바꿈하는 긴 책장 이름" * 3, visibility: :private)
     stored_book = Book.create!(title: "Shelf selection stored")
+    external_title = "Shelf selection external #{'LongUnbrokenTitle' * 6}"
     allow(BookSearches::SearchService).to receive(:call).and_return(
-      results: [ { title: "Shelf selection external", url: "https://example.com/shelf-selection" } ],
+      results: [ { title: external_title, url: "https://example.com/shelf-selection" } ],
       meta: { is_end: true }
     )
     visit group_path(group)
@@ -548,7 +575,7 @@ RSpec.describe "Standalone book search", type: :system do
     expect_attachment_search(query: "Shelf selection")
     within("#book-selection-search-results") do
       expect(page).to have_css("article", count: 2)
-      [ "Shelf selection external", stored_book.title ].each do |title|
+      [ external_title, stored_book.title ].each do |title|
         within(find("article", text: title)) do
           click_button I18n.t("jjaek_books.choose")
           expect(page).to have_button(I18n.t("jjaek_books.selected"), disabled: true)
@@ -558,23 +585,48 @@ RSpec.describe "Standalone book search", type: :system do
     within("#book-selection-window") { click_button I18n.t("jjaek_books.finish_selection") }
     expect(page).to have_current_path(group_path(group))
     expect_composer(book: stored_book, group_context: group)
-    expect(Book.find_by(title: "Shelf selection external")).to be_nil
+    expect(Book.find_by(title: external_title)).to be_nil
     expect(user.bookshelf_entries).to be_empty
-    row = find("#jjaek-attached-books [data-book-key]", text: "Shelf selection external")
+    row = find("#jjaek-attached-books [data-book-key]", text: external_title)
     row_key = row["data-book-key"]
     browser = page.driver.browser
     begin
-      [ 320, 360, 390, 430 ].each do |width|
+      [ 320, 360, 390, 430, 639, 640, 768, 1280 ].each do |width|
         browser.execute_cdp("Emulation.setDeviceMetricsOverride", width:, height: 900, deviceScaleFactor: 1, mobile: false)
-        expect(row.evaluate_script(<<~JS)).to be(true), "Attachment controls do not fit at #{width}px"
+        expect(row.evaluate_script(<<~JS)).to be(true), "Unexpected attachment button style or layout at #{width}px"
           (() => {
             const bounds = this.getBoundingClientRect()
-            const shelf = this.querySelector('button[aria-haspopup="dialog"]').getBoundingClientRect()
-            const remove = this.querySelector('[data-attachment-remove]').getBoundingClientRect()
-
-            return [shelf, remove].every(box =>
+            const title = this.querySelector('p')
+            const info = title.parentElement.getBoundingClientRect()
+            const shelfButton = this.querySelector('button[aria-haspopup="dialog"]')
+            const removeButton = this.querySelector('[data-attachment-remove]')
+            const buttons = [shelfButton, removeButton]
+            const shelf = shelfButton.getBoundingClientRect()
+            const remove = removeButton.getBoundingClientRect()
+            const buttonsFit = [shelf, remove].every(box =>
               box.width >= 44 && box.height >= 44 && box.left >= bounds.left && box.right <= bounds.right
-            ) && remove.left - shelf.right >= 12 && shelf.top < remove.bottom && remove.top < shelf.bottom
+            ) && shelf.height === remove.height && shelf.top < remove.bottom && remove.top < shelf.bottom &&
+              this.scrollWidth <= this.clientWidth
+            if (!buttonsFit) return false
+
+            const gap = remove.left - shelf.right
+            if (#{width < 640}) {
+              const compactSurfaces = buttons.every(button => {
+                const height = parseFloat(getComputedStyle(button, '::before').height)
+                return height >= 32 && height <= 34
+              })
+              return compactSurfaces && Math.abs(gap - 8) < 1 && Math.abs(remove.right - info.right) < 1 &&
+                shelf.top >= info.bottom && title.scrollWidth > title.clientWidth
+            }
+
+            const standardButtons = buttons.every(button => {
+              const style = getComputedStyle(button)
+              return style.fontSize === '14px' && style.paddingInlineStart === '16px' &&
+                style.paddingInlineEnd === '16px' && style.paddingBlockStart === '8px' &&
+                style.borderTopWidth === '1px' && getComputedStyle(button, '::before').content === 'none'
+            })
+            return standardButtons && Math.abs(gap - 12) < 1 && shelf.left >= info.right &&
+              shelf.top < info.bottom && info.top < shelf.bottom
           })()
         JS
       end
@@ -606,7 +658,7 @@ RSpec.describe "Standalone book search", type: :system do
     within("#jjaek-attached-books [data-book-key='#{stored_book.id}']") do
       expect(page).to have_button(I18n.t("jjaek_books.add_to_shelf"))
     end
-    external_book = Book.find_by!(title: "Shelf selection external")
+    external_book = Book.find_by!(title: external_title)
     entry = user.bookshelf_entries.find_by!(book: external_book)
     expect(entry.bookshelf).to eq(shelf)
     expect(entry.book_activities.where(action: :added_to_shelf).count).to eq(1)

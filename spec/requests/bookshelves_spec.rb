@@ -171,7 +171,7 @@ RSpec.describe "Bookshelves", type: :request do
 
   it "rerenders the library bookshelf section when update validation fails" do
     user.bookshelves.create!(name: "중복 이름", visibility: :public)
-    bookshelf = user.bookshelves.create!(name: "수정 대상", visibility: :book_friends)
+    bookshelf = user.bookshelves.create!(name: "수정 대상", visibility: :book_friends, color_key: "blue")
     book = Book.create!(title: "수정 실패에도 보이는 책", authors_text: "저자")
     first = user.bookshelf_entries.create!(book:, bookshelf:, updated_at: 2.days.ago)
     second = user.bookshelf_entries.create!(book: Book.create!(title: "더 최근에 담은 책"), bookshelf:)
@@ -181,7 +181,7 @@ RSpec.describe "Bookshelves", type: :request do
     normal_selection = Nokogiri::HTML(response.body).at_css("[data-library-mobile-bookshelf-picker] summary").text.squish
     expect(normal_selection).to eq("#{bookshelf.name} (2)")
 
-    patch bookshelf_path(bookshelf), params: { bookshelf: { name: "중복 이름", visibility: "private" } }
+    patch bookshelf_path(bookshelf), params: { bookshelf: { name: "중복 이름", visibility: "private", color_key: "red" } }
 
     expect(response).to have_http_status(:unprocessable_content)
     expect(response.body).to include(I18n.t("users.profile.bookshelf_tabs"))
@@ -191,9 +191,13 @@ RSpec.describe "Bookshelves", type: :request do
     expect(page.at_css("[data-library-mobile-bookshelf-picker] summary").text.squish).to eq(normal_selection)
     expect(page.at_css('select[name="sort"] option[selected]')["value"]).to eq("manual")
     expect(page.css("[data-bookshelf-entry-id]").map { |node| node["data-bookshelf-entry-id"].to_i }).to eq([ first.id, second.id ])
+    modal = page.at_css("#library-bookshelf-management-dialog[data-open-on-connect]")
+    expect(modal.at_css("h2[id='#{modal['aria-labelledby']}']").text.squish).to eq(I18n.t("bookshelves.form.edit_dialog_title"))
     edit_form = page.at_css("form[action='#{bookshelf_path(bookshelf)}']")
     expect(edit_form.at_css('input[name="bookshelf[name]"]')["value"]).to eq("중복 이름")
     expect(edit_form.at_css('input[type="radio"][name="bookshelf[visibility]"][checked]')["value"]).to eq("private")
+    expect(edit_form.at_css('input[type="radio"][name="bookshelf[color_key]"][checked]')["value"]).to eq("red")
+    expect(JSON.parse(edit_form["data-saved-settings"])).to eq("name" => "수정 대상", "visibility" => "book_friends", "color_key" => "blue")
     expect(bookshelf.reload.name).to eq("수정 대상")
     expect(bookshelf.visibility).to eq("book_friends")
   end
@@ -213,6 +217,8 @@ RSpec.describe "Bookshelves", type: :request do
     expect(response).to have_http_status(:unprocessable_content)
     page = Nokogiri::HTML(response.body)
     expect(page.at_css("[data-library-mobile-bookshelf-picker] summary").text.squish).to eq("#{shelf.name} (1)")
+    modal = page.at_css("#library-bookshelf-management-dialog[data-open-on-connect]")
+    expect(modal.at_css("h2[id='#{modal['aria-labelledby']}']").text.squish).to eq(I18n.t("bookshelves.form.title"))
     create_form = page.at_css("form[action='#{bookshelves_path}']")
     expect(create_form.at_css('input[type="radio"][name="bookshelf[visibility]"][checked]')["value"]).to eq("private")
     expect(page.at_css('select[name="sort"] option[selected]')["value"]).to eq("title")
@@ -338,107 +344,121 @@ RSpec.describe "Bookshelves", type: :request do
     expect(destroy_form).to be_nil
   end
 
-  it "moves an owned regular bookshelf up" do
-    first = user.bookshelves.create!(name: "첫 일반")
-    second = user.bookshelves.create!(name: "둘째 일반")
+
+  it "returns the batch-save result and updated navigation without changing the selected bookshelf" do
+    first = user.bookshelves.create!(name: "첫 일반", visibility: :private, color_key: "red")
+    second = user.bookshelves.create!(name: "둘째 일반", visibility: :book_friends, color_key: "purple")
     sign_in user
 
-    patch move_up_bookshelf_path(second)
+    patch reorder_bookshelves_path,
+          params: { bookshelf_ids: [ second.id, first.id ], previous_bookshelf_ids: [ first.id, second.id ],
+                    bookshelf_id: first.id, sort: "title" },
+          headers: { "Accept" => "text/vnd.turbo-stream.html" }
 
-    expect(response).to redirect_to(user_library_path(user, bookshelf_id: second.id))
+    expect(response).to have_http_status(:ok)
+    expect(response.media_type).to eq("text/vnd.turbo-stream.html")
     expect(ordered_regular_bookshelves(user)).to eq([ second, first ])
+    document = Nokogiri::HTML(response.body)
+    list = document.at_css('turbo-stream[target="library-bookshelf-order-list"]')
+    expect(list.at_css("[data-bookshelf-order-saved]")).to be_present
+    expect(list.css("li").map { |row| row["data-bookshelf-order-row"].to_i }).to eq([ user.default_bookshelf.id, second.id, first.id ])
+    first_row = list.at_css(%(li[data-bookshelf-order-row="#{first.id}"]))
+    second_row = list.at_css(%(li[data-bookshelf-order-row="#{second.id}"]))
+    expect(first_row.at_css('span.rounded-full.bg-red-600[aria-hidden="true"]')).to be_present
+    expect(second_row.at_css('span.rounded-full.bg-purple-600[aria-hidden="true"]')).to be_present
+    expect(first_row.at_css('[data-bookshelf-visibility="private"]').text).to eq(I18n.t("bookshelves.visibility.private"))
+    expect(second_row.at_css('[data-bookshelf-visibility="book_friends"]').text).to eq(I18n.t("bookshelves.visibility.book_friends"))
+    expect(second_row.at_css('button[data-bookshelf-order-direction="up"][disabled]')).to be_present
+    expect(first_row.at_css('button[data-bookshelf-order-direction="down"][disabled]')).to be_present
+    navigation = document.at_css('turbo-stream[target="library-bookshelf-navigation"]')
+    expect(navigation.at_css('a[aria-current="page"]')["href"]).to eq(user_library_path(user, bookshelf_id: first.id, sort: "title"))
+    expect(navigation.css('[data-horizontal-scroll-target="scroller"] a').map(&:text).map(&:squish)).to eq(
+      [ "#{user.default_bookshelf.name} (0)", "#{second.name} (0)", "#{first.name} (0)" ]
+    )
   end
 
-  it "moves an owned regular bookshelf down" do
+  it "streams the remaining saved order when the submitted bookshelf has been deleted" do
     first = user.bookshelves.create!(name: "첫 일반")
-    second = user.bookshelves.create!(name: "둘째 일반")
-    sign_in user
-
-    patch move_down_bookshelf_path(first)
-
-    expect(response).to redirect_to(user_library_path(user, bookshelf_id: first.id))
-    expect(ordered_regular_bookshelves(user)).to eq([ second, first ])
-  end
-
-  it "redirects a stale move up without changing the remaining order" do
-    user.bookshelves.create!(name: "첫 일반")
-    deleted = user.bookshelves.create!(name: "삭제된 둘째 일반")
-    user.bookshelves.create!(name: "셋째 일반")
-    deleted_id = deleted.id
+    deleted = user.bookshelves.create!(name: "삭제된 일반")
+    last = user.bookshelves.create!(name: "마지막 일반")
     deleted.destroy!
-    remaining_order = ordered_regular_bookshelves(user).map { |bookshelf| [ bookshelf.id, bookshelf.position ] }
     sign_in user
 
     expect {
-      patch move_up_bookshelf_path(deleted_id)
-    }.not_to change { [ Bookshelf.count, BookshelfEntry.count, BookActivity.count ] }
+      patch reorder_bookshelves_path,
+            params: { bookshelf_ids: [ deleted.id, first.id, last.id ], previous_bookshelf_ids: [ first.id, deleted.id, last.id ],
+                      bookshelf_id: first.id },
+            headers: { "Accept" => "text/vnd.turbo-stream.html" }
+    }.not_to change { [ ordered_regular_bookshelves(user).map(&:position), Bookshelf.count, BookshelfEntry.count, BookActivity.count ] }
 
-    expect(response).to have_http_status(:see_other)
-    expect(response).to redirect_to(user_library_path(user))
-    expect(flash[:alert]).to eq(I18n.t("bookshelves.alerts.stale_action"))
-    expect(ordered_regular_bookshelves(user).map { |bookshelf| [ bookshelf.id, bookshelf.position ] }).to eq(remaining_order)
+    expect(response).to have_http_status(:unprocessable_content)
+    list = Nokogiri::HTML(response.body).at_css('turbo-stream[target="library-bookshelf-order-list"]')
+    expect(list.at_css('[role="alert"]').text.squish).to eq(I18n.t("bookshelves.alerts.order_failed"))
+    expect(list.at_css("[data-bookshelf-order-saved]")).to be_nil
+    expect(list.css("li").map { |row| row["data-bookshelf-order-row"].to_i }).to eq([ user.default_bookshelf.id, first.id, last.id ])
   end
 
-  it "redirects a stale move down without changing the remaining order" do
-    user.bookshelves.create!(name: "첫 일반")
-    deleted = user.bookshelves.create!(name: "삭제된 둘째 일반")
-    user.bookshelves.create!(name: "셋째 일반")
-    deleted_id = deleted.id
-    deleted.destroy!
-    remaining_order = ordered_regular_bookshelves(user).map { |bookshelf| [ bookshelf.id, bookshelf.position ] }
+  it "saves a batch order once, rejects stale changes and streams the saved order" do
+    fixed = user.default_bookshelf
+    first = user.bookshelves.create!(name: "첫 일반")
+    second = user.bookshelves.create!(name: "둘째 일반")
+    last = user.bookshelves.create!(name: "마지막 일반")
     sign_in user
+    headers = { "Accept" => "text/vnd.turbo-stream.html" }
+    previous = [ first.id, second.id, last.id ]
+    ordered = [ last.id, first.id, second.id ]
+    context = { previous_bookshelf_ids: previous, bookshelf_id: first.id, sort: "title" }
+
+    patch reorder_bookshelves_path, params: context.merge(bookshelf_ids: ordered), headers: headers
+
+    expect(response).to have_http_status(:ok)
+    expect(ordered_regular_bookshelves(user).map(&:id)).to eq(ordered)
+    document = Nokogiri::HTML(response.body)
+    list = document.at_css('turbo-stream[target="library-bookshelf-order-list"]')
+    expect(list.css("li").map { |row| row["data-bookshelf-order-row"].to_i }).to eq([ fixed.id, *ordered ])
+    navigation = document.at_css('turbo-stream[target="library-bookshelf-navigation"]')
+    expect(navigation.at_css('a[aria-current="page"]')["href"]).to eq(user_library_path(user, bookshelf_id: first.id, sort: "title"))
 
     expect {
-      patch move_down_bookshelf_path(deleted_id)
-    }.not_to change { [ Bookshelf.count, BookshelfEntry.count, BookActivity.count ] }
+      patch reorder_bookshelves_path, params: context.merge(bookshelf_ids: ordered), headers: headers
+    }.not_to change { user.bookshelves.default_first.pluck(:id, :position, :updated_at) }
+    expect(response).to have_http_status(:ok)
 
-    expect(response).to have_http_status(:see_other)
-    expect(response).to redirect_to(user_library_path(user))
-    expect(flash[:alert]).to eq(I18n.t("bookshelves.alerts.stale_action"))
-    expect(ordered_regular_bookshelves(user).map { |bookshelf| [ bookshelf.id, bookshelf.position ] }).to eq(remaining_order)
+    patch reorder_bookshelves_path, params: context.merge(bookshelf_ids: [ second.id, last.id, first.id ]), headers: headers
+
+    expect(response).to have_http_status(:unprocessable_content)
+    list = Nokogiri::HTML(response.body).at_css('turbo-stream[target="library-bookshelf-order-list"]')
+    expect(list.at_css('[role="alert"]').text.squish).to eq(I18n.t("bookshelves.alerts.order_failed"))
+    expect(list.css("li").map { |row| row["data-bookshelf-order-row"].to_i }).to eq([ fixed.id, *ordered ])
+    expect(user.bookshelves.default_first.pluck(:id)).to eq([ fixed.id, *ordered ])
+    expect(fixed.reload.position).to eq(0)
   end
 
-  it "does not move the default bookshelf" do
-    bookshelf = user.default_bookshelf
-    sign_in user
-
-    patch move_down_bookshelf_path(bookshelf)
-
-    expect(response).to redirect_to(root_path)
-    expect(user.bookshelves.default_first.first).to eq(bookshelf)
-  end
-
-  it "does not move another user's bookshelf" do
-    bookshelf = other_user.bookshelves.create!(name: "남의 이동 책장")
-    sign_in user
-
-    patch move_up_bookshelf_path(bookshelf)
-
-    expect(response).to redirect_to(root_path)
-    expect(flash[:alert]).not_to eq(I18n.t("bookshelves.alerts.stale_action"))
-    expect(ordered_regular_bookshelves(other_user)).to eq([ bookshelf ])
-  end
-
-  it "keeps order when moving the first regular bookshelf up" do
+  it "rejects default, foreign and duplicate IDs in a batch order" do
+    fixed = user.default_bookshelf
     first = user.bookshelves.create!(name: "첫 일반")
     second = user.bookshelves.create!(name: "둘째 일반")
+    foreign = other_user.bookshelves.create!(name: "다른 사용자의 책장")
     sign_in user
 
-    patch move_up_bookshelf_path(first)
-
-    expect(response).to redirect_to(user_library_path(user, bookshelf_id: first.id))
-    expect(ordered_regular_bookshelves(user)).to eq([ first, second ])
+    [ [ fixed.id, first.id ], [ foreign.id, first.id ], [ first.id, first.id ] ].each do |ids|
+      expect {
+        patch reorder_bookshelves_path,
+              params: { bookshelf_ids: ids, previous_bookshelf_ids: [ first.id, second.id ] },
+              headers: { "Accept" => "text/vnd.turbo-stream.html" }
+      }.not_to change { Bookshelf.order(:id).pluck(:id, :position) }
+      expect(response).to have_http_status(:unprocessable_content)
+    end
   end
 
-  it "keeps order when moving the last regular bookshelf down" do
+  it "requires an authenticated user to save a bookshelf order" do
     first = user.bookshelves.create!(name: "첫 일반")
     second = user.bookshelves.create!(name: "둘째 일반")
-    sign_in user
 
-    patch move_down_bookshelf_path(second)
-
-    expect(response).to redirect_to(user_library_path(user, bookshelf_id: second.id))
-    expect(ordered_regular_bookshelves(user)).to eq([ first, second ])
+    expect {
+      patch reorder_bookshelves_path, params: { bookshelf_ids: [ second.id, first.id ], previous_bookshelf_ids: [ first.id, second.id ] }
+    }.not_to change { user.bookshelves.default_first.pluck(:id, :position) }
+    expect(response).to redirect_to(new_user_session_path)
   end
 
   def ordered_regular_bookshelves(owner)

@@ -5,14 +5,12 @@
       book_selection_max_books_value: Jjaek::MAX_ATTACHED_BOOKS,
       action: "click@document->book-selection#navigate:capture book-modal:search@document->book-selection#prepareInitialSearch submit@document->book-selection#prepare:capture turbo:before-visit@document->book-selection#beforeVisit turbo:visit@document->book-selection#beforeVisit turbo:before-render@document->book-selection#beforeRender turbo:load@document->book-selection#load turbo:frame-load@document->book-selection#loaded turbo:before-fetch-request@document->book-selection#prepareRequest turbo:before-fetch-response@document->book-selection#guardResponse:capture turbo:before-stream-render@document->book-selection#guardStream turbo:before-frame-render@document->book-selection#guardFrame turbo:submit-end@document->book-selection#submitted" } do %>
   <div class="flex min-w-0 items-center justify-between gap-2 sm:items-start sm:gap-3" data-book-selection-heading>
-    <h2 id="book-selection-window-title" class="min-w-0 text-base font-semibold sm:text-lg">
+    <h2 id="book-selection-window-title" tabindex="-1"
+        class="min-w-0 text-base font-semibold focus-visible:underline focus-visible:underline-offset-4 focus-visible:outline-hidden sm:text-lg">
       <span class="sm:hidden"><%= t("jjaek_books.mobile_selection_title") %></span>
       <span class="hidden sm:inline"><%= t("jjaek_books.selection_title") %></span>
     </h2>
-    <button type="button" data-action="book-selection#cancel"
-            class="ui-button ui-button-secondary shrink-0 max-sm:justify-end max-sm:border-transparent max-sm:bg-transparent max-sm:p-0">
-      <span class="max-sm:rounded-lg max-sm:border max-sm:border-stone-300 max-sm:bg-stone-50 max-sm:px-2 max-sm:py-1 max-sm:text-xs"><%= t("book_search.actions.close") %></span>
-    </button>
+    <%= render "shared/modal_close_button", action: "book-selection#cancel", label: t("book_search.actions.close") %>
   </div>
   <%= turbo_frame_tag "book_selection", data: { book_selection_target: "frame" } %>
 <% end %>

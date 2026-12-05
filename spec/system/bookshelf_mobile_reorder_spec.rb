@@ -136,6 +136,45 @@ RSpec.describe "Mobile bookshelf ordering", type: :system do
     JS
   end
 
+  it "keeps the shelf border fixed while reserving space for the mobile ordering controls" do
+    browser = page.driver.browser
+    browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 1)
+    visit user_library_path(owner, sort: "manual")
+
+    card = find("section[aria-labelledby='library-selected-bookshelf-title']")
+    card_bounds = <<~JS
+      (() => {
+        const { top, height } = this.getBoundingClientRect()
+        return [top + window.scrollY, height]
+      })()
+    JS
+
+    begin
+      [ 320, 360, 390, 430 ].each do |width|
+        browser.execute_cdp("Emulation.setDeviceMetricsOverride", width:, height: 700, deviceScaleFactor: 1, mobile: false)
+        expect(page.evaluate_script("window.innerWidth")).to eq(width)
+        cover = cover_for(first_entry)
+        page.execute_script("arguments[0].scrollIntoView({ block: 'center', behavior: 'instant' })", cover)
+        original_bounds = card.evaluate_script(card_bounds)
+
+        touch(cover_center(cover), hold: 0.45)
+        expect(page).to have_css("[data-bookshelf-entry-id='#{first_entry.id}'][data-reorder-selected]")
+        controls = find("[data-bookshelf-entries-sort-target='controls']")
+        expect(card.evaluate_script(card_bounds)).to eq(original_bounds)
+
+        page.execute_script("window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })")
+        expect(controls.evaluate_script("this.getBoundingClientRect().top")).to be >=
+          card.evaluate_script("this.getBoundingClientRect().bottom")
+
+        controls.click_button I18n.t("users.library.transfer.clear_selection")
+        expect(page).to have_no_css("[data-reorder-selected], [data-bookshelf-entries-sort-target='controls']")
+        expect(card.evaluate_script(card_bounds)).to eq(original_bounds)
+      end
+    ensure
+      browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+    end
+  end
+
   it "opens on a touch tap and saves a cross-row touch drag once without opening a dialog" do
     page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 1)
     fourth_entry = owner.bookshelf_entries.create!(book: Book.create!(title: "Fourth order book"))

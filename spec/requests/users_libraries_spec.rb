@@ -77,7 +77,7 @@ RSpec.describe "User libraries", type: :request do
     menu = actions.at_css("details[data-library-bookshelf-management]")
     expect(menu.at_css("summary").text.squish).to eq(I18n.t("bookshelves.form.manage_title"))
     expect(menu.css("button, a").map { |control| control.text.squish }).to eq([
-      I18n.t("bookshelves.actions.new"),
+      I18n.t("bookshelves.actions.new"), I18n.t("bookshelves.order.title"),
       I18n.t("users.library.transfer.title"), I18n.t("users.library.transfer.organize")
     ])
     expect(menu.css("a").map { |link| link["href"] }).to eq([

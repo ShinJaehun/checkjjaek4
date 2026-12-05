@@ -1,0 +1,22 @@
+<dialog id="library-bookshelf-order-dialog"
+        class="fixed inset-x-0 top-[var(--bookshelf-modal-top,0px)] bottom-auto m-0 h-[var(--bookshelf-modal-height,100dvh)] max-h-none w-full max-w-none items-end justify-center overflow-hidden bg-transparent p-4 open:flex backdrop:bg-stone-950/30 sm:items-center"
+        data-bookshelf-management-modal-target="orderModal"
+        data-action="click->bookshelf-management-modal#closeOnBackdrop cancel->bookshelf-management-modal#close:prevent"
+        aria-labelledby="library-bookshelf-order-title">
+  <section class="flex max-h-[min(90dvh,100%)] w-full max-w-lg flex-col rounded-2xl bg-white p-5 shadow-xl">
+    <header class="mb-3 flex shrink-0 items-center justify-between gap-3">
+      <h2 id="library-bookshelf-order-title" class="min-w-0 wrap-anywhere text-lg font-semibold text-stone-900"><%= t("bookshelves.order.title") %></h2>
+      <%= render "shared/modal_close_button", action: "bookshelf-management-modal#close", label: t("bookshelves.actions.close"), autofocus: true %>
+    </header>
+
+    <div class="flex min-h-0 flex-col"
+         data-action="submit->bookshelf-management-modal#submitOrder turbo:before-fetch-response->bookshelf-management-modal#checkOrderResponse turbo:fetch-request-error->bookshelf-management-modal#recoverOrder">
+      <%= render "users/libraries/bookshelf_order_list", bookshelves:, context:, alert: nil, saved: false %>
+      <div class="space-y-2" data-bookshelf-management-modal-target="orderRecovery" hidden>
+        <p class="text-sm text-stone-700" role="alert"><%= t("bookshelves.order.refresh_needed") %></p>
+        <%= link_to t("bookshelves.order.reload"), user_library_path(user, **context),
+                    class: "ui-button ui-button-secondary", data: { turbo: false } %>
+      </div>
+    </div>
+  </section>
+</dialog>

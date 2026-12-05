@@ -36,7 +36,7 @@ RSpec.describe "Responsive book card stickers", type: :system do
       information = card.find("[data-book-card-information]")
       height_script = <<~JS
         Array.from(this.querySelectorAll(
-          ':scope > a, :scope > h2, :scope > p, [data-reading-status-row], [data-reading-stickers-row]'
+          ':scope > a, :scope > div > h2, :scope > p, [data-reading-status-row], [data-reading-stickers-row]'
         )).map(element => element.getBoundingClientRect().height)
       JS
       row_heights = information.evaluate_script(height_script)
@@ -71,7 +71,7 @@ RSpec.describe "Responsive book card stickers", type: :system do
 
       if location == :library
         open_shelf_height = layout.evaluate_script(measure_height)
-        card.find("dialog[open]").click_button I18n.t("bookshelves.actions.close")
+        card.find("dialog[open]").click_button I18n.t("bookshelves.actions.close"), enable_aria_label: true
         expect(card).to have_no_css("dialog[open]")
         expect(layout.evaluate_script(measure_height)).to eq(open_shelf_height)
       else

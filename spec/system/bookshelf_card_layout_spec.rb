@@ -114,7 +114,7 @@ RSpec.describe "Bookshelf card layout", type: :system do
     find("[data-bookshelf-entry-id='#{empty_entry.id}'] button[data-bookshelf-cover]").click
     within("dialog[open]") do
       expect(page).to have_text(I18n.t("books.thumbnail.no_thumbnail"))
-      click_button I18n.t("bookshelves.actions.close")
+      click_button I18n.t("bookshelves.actions.close"), enable_aria_label: true
     end
 
     cover.click
@@ -122,5 +122,7 @@ RSpec.describe "Bookshelf card layout", type: :system do
     expect(page).to have_current_path(book_path(book, return_to: library_path, tab: "reading"))
     click_button I18n.t("books.show.edit_reading_record")
     expect(page).to have_button(I18n.t("books.show.save_reading_record"))
+    within("#book-reading-dialog[open]") { click_button I18n.t("bookshelves.actions.close"), enable_aria_label: true }
+    expect(page).to have_css("button[aria-controls='book-reading-dialog']:focus")
   end
 end

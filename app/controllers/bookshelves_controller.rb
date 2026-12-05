@@ -1,7 +1,7 @@
 class BookshelvesController < ApplicationController
   include LibraryBookshelfContext
 
-  before_action :set_bookshelf, only: %i[update destroy move_up move_down]
+  before_action :set_bookshelf, only: %i[update destroy]
 
   def create
     saved = with_active_user_lock do
@@ -58,20 +58,14 @@ class BookshelvesController < ApplicationController
     end
   end
 
-  def move_up
-    authorize @bookshelf
-    @bookshelf.move_up!
-
-    redirect_to bookshelf_redirect_path(@bookshelf.id),
-                notice: t("bookshelves.notices.moved", bookshelf_name: @bookshelf.name)
-  end
-
-  def move_down
-    authorize @bookshelf
-    @bookshelf.move_down!
-
-    redirect_to bookshelf_redirect_path(@bookshelf.id),
-                notice: t("bookshelves.notices.moved", bookshelf_name: @bookshelf.name)
+  def reorder
+    authorize Bookshelf, :reorder?
+    with_active_user_lock do
+      Bookshelf.reorder_for!(user: current_user, ordered_ids: params[:bookshelf_ids], previous_ids: params[:previous_bookshelf_ids])
+    end
+    respond_to_bookshelf_reorder
+  rescue Bookshelf::InvalidOrder, ActiveRecord::RecordInvalid, ActiveRecord::StaleObjectError
+    respond_to_bookshelf_reorder(alert: t("bookshelves.alerts.order_failed"), status: :unprocessable_content)
   end
 
   private
@@ -81,6 +75,34 @@ class BookshelvesController < ApplicationController
     return if @bookshelf
 
     redirect_to user_library_path(current_user), alert: t("bookshelves.alerts.stale_action"), status: :see_other
+  end
+
+  def respond_to_bookshelf_reorder(alert: nil, status: :ok)
+    respond_to do |format|
+      format.turbo_stream { render_bookshelf_order(alert:, status:) }
+      format.html do
+        context = params.permit(:bookshelf_id, :sort, :library_tab, :notes_page).to_h.symbolize_keys
+        redirect_to user_library_path(current_user, **context), alert:, status: :see_other
+      end
+    end
+  end
+
+  def render_bookshelf_order(alert: nil, status: :ok)
+    @user = current_user
+    bookshelves = @user.bookshelves.default_first.to_a
+    selected_bookshelf = selected_library_bookshelf(bookshelves, params[:bookshelf_id])
+    bookshelf_sort = library_bookshelf_sort
+    notes_page = Integer(params[:notes_page], exception: false)
+    library_tab_options = notes_page ? { library_tab: "bookshelves", notes_page: } : {}
+    context = { bookshelf_id: selected_bookshelf&.id, sort: bookshelf_sort, **library_tab_options }
+
+    render turbo_stream: [
+      turbo_stream.replace("library-bookshelf-order-list", partial: "users/libraries/bookshelf_order_list",
+                           locals: { bookshelves:, context:, alert:, saved: status == :ok }),
+      turbo_stream.replace("library-bookshelf-navigation", partial: "users/libraries/bookshelf_navigation",
+                           locals: { user: @user, bookshelves:, selected_bookshelf:, bookshelf_sort:, library_tab_options:,
+                                     bookshelf_entry_counts: @user.bookshelf_entries.group(:bookshelf_id).count })
+    ], status:
   end
 
   def bookshelf_params

@@ -1327,14 +1327,15 @@ en:
       close: "Close"
       create: "Create bookshelf"
       destroy: "Delete bookshelf"
-      move_down: "Move right"
-      move_up: "Move left"
+      move_down: "Move down"
+      move_up: "Move up"
       new: "New bookshelf"
       update: "Update bookshelf"
     alerts:
       default_destroy_denied: "The default bookshelf cannot be deleted."
       destroy_failed: "Bookshelf could not be deleted."
       not_empty: "You cannot delete a bookshelf that still has books. Move the books to another shelf first."
+      order_failed: "Could not change the bookshelf order. Showing the saved order."
       stale_action: "This bookshelf has already been handled or no longer exists."
     color_keys:
       stone: "Default"
@@ -1347,16 +1348,21 @@ en:
       pink: "Pink"
     form:
       color_key: "Color"
-      edit_title: "Current bookshelf settings"
+      edit_dialog_title: "Edit bookshelf settings"
+      edit_title: "Settings"
       manage_title: "Manage bookshelf"
       name: "Bookshelf name"
       name_placeholder: "New bookshelf name"
       title: "New bookshelf"
       visibility: "Visibility"
+    order:
+      title: "Reorder bookshelves"
+      save: "Save order"
+      refresh_needed: "The saved bookshelf order could not be verified. Reload your library."
+      reload: "Reload library"
     notices:
       created: "Bookshelf '%{bookshelf_name}' created."
       destroyed: "Bookshelf '%{bookshelf_name}' deleted."
-      moved: "Bookshelf '%{bookshelf_name}' moved."
       updated: "Bookshelf '%{bookshelf_name}' updated."
     visibility:
       public: "Public"

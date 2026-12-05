@@ -23,6 +23,7 @@ RSpec.describe "Unified inline composition", type: :system do
 
   it "keeps the draft and visibility through page searches, selection, registration and removal" do
     page.current_window.resize_to(390, 844)
+    book.update!(title: "Search attachment #{'LongUnbrokenTitle' * 6}")
     shelf = user.bookshelves.create!(name: "Chosen shelf")
     visit root_path
     fill_in "jjaek[content]", with: "My draft survives"
@@ -75,7 +76,19 @@ RSpec.describe "Unified inline composition", type: :system do
     end
     within("#book-selection-window") do
       click_button I18n.t("jjaek_books.selected_count", count: 3, max: 5)
-      click_button I18n.t("jjaek_books.remove_book", title: book.title), enable_aria_label: true
+      deselect = find_button(I18n.t("jjaek_books.deselect_book", title: book.title), enable_aria_label: true)
+      expect(deselect.text).to eq(I18n.t("jjaek_books.deselect"))
+      expect(deselect.evaluate_script(<<~JS)).to be(true)
+        (() => {
+          const row = this.closest('li')
+          const title = row.querySelector('p')
+          const button = this.getBoundingClientRect()
+          return title.scrollWidth > title.clientWidth && title.getBoundingClientRect().right < button.left &&
+            button.height >= 44 && button.right <= row.getBoundingClientRect().right &&
+            row.scrollWidth <= row.clientWidth
+        })()
+      JS
+      deselect.click
       expect(page).to have_no_css("[data-book-selection-target='book'][data-book-id='#{book.id}']")
     end
     page.execute_script("Turbo.visit(arguments[0])", book_path(other_book))
@@ -83,7 +96,7 @@ RSpec.describe "Unified inline composition", type: :system do
     expect(page).to have_no_css("#book-jjaek-form")
     within("#book-selection-window") do
       expect(page).to have_css("[data-book-selection-target='book'][data-book-id='#{third_book.id}']")
-      click_button I18n.t("book_search.actions.close")
+      click_button I18n.t("book_search.actions.close"), enable_aria_label: true
     end
     expect(page).to have_current_path(root_path)
     expect(page).to have_no_css("#book-selection-window")
@@ -91,7 +104,7 @@ RSpec.describe "Unified inline composition", type: :system do
     expect(page).to have_checked_field(I18n.t("jjaeks.visibility.private_jjaek"), visible: :all)
     expect(page.evaluate_script("new FormData(document.getElementById('jjaek-publish-form')).getAll('selected_books[]')")).to eq([ "", book.id.to_s, other_book.id.to_s ])
     within("#jjaek-attached-books [data-book-key='#{book.id}']") { click_button I18n.t("jjaek_books.add_to_shelf") }
-    within("dialog[open]") { click_button I18n.t("bookshelves.actions.close") }
+    within("dialog[open]") { click_button I18n.t("bookshelves.actions.close"), enable_aria_label: true }
     expect(page).to have_field("jjaek[content]", with: "My draft survives")
     within("#jjaek-attached-books [data-book-key='#{book.id}']") { click_button I18n.t("jjaek_books.add_to_shelf") }
     within("dialog[open]") do
@@ -174,7 +187,7 @@ RSpec.describe "Unified inline composition", type: :system do
       end
       case exit_method
       when :close
-        within("#book-selection-window") { click_button I18n.t("book_search.actions.close") }
+        within("#book-selection-window") { click_button I18n.t("book_search.actions.close"), enable_aria_label: true }
       when :back
         find("main a[data-back-link]").click
       when :browser_back
