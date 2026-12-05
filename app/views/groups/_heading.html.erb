@@ -1,13 +1,18 @@
 <% title = local_assigns[:title] %>
-<div class="flex flex-wrap items-center gap-2">
-  <%= content_tag(title ? :p : :h1, group.name, class: "min-w-0 wrap-anywhere text-2xl font-semibold text-stone-900") %>
-  <span class="rounded-full px-3 py-1 text-xs font-medium <%= group_type_badge_classes(group) %>" data-group-type="<%= group.group_type %>">
-    <%= group_type_label(group) %>
-  </span>
-  <span class="rounded-full px-3 py-1 text-xs font-medium <%= group_status_badge_classes(group) %>" data-field="current-status">
-    <%= group_current_status_label(group) %>
-  </span>
+<div class="flex min-w-0 items-start gap-2 sm:gap-3">
+  <%= render "groups/profile_image", group:, show_image: policy(group).view_images?, image_class: "h-12 w-12 sm:h-16 sm:w-16" %>
+  <div class="min-w-0 flex-1 space-y-1">
+    <%= content_tag(title ? :p : :h1, group.name, class: "wrap-anywhere text-xl font-semibold text-stone-900 sm:text-2xl") %>
+    <div class="flex items-start gap-1.5 sm:gap-2">
+      <span class="min-w-0 wrap-anywhere rounded-full px-2 py-1 text-xs font-medium sm:px-3 <%= group_type_badge_classes(group) %>" data-group-type="<%= group.group_type %>">
+        <%= group_type_label(group) %>
+      </span>
+      <span class="min-w-0 wrap-anywhere rounded-full px-2 py-1 text-xs font-medium sm:px-3 <%= group_status_badge_classes(group) %>" data-field="current-status">
+        <%= group_current_status_label(group) %>
+      </span>
+    </div>
+  </div>
 </div>
 <% if title %>
-  <h1 class="text-xl font-semibold text-stone-900"><%= title %></h1>
+  <h1 class="wrap-anywhere font-semibold text-stone-900 <%= local_assigns.fetch(:title_class, 'text-xl') %>"><%= title %></h1>
 <% end %>

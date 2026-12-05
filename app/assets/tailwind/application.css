@@ -1,5 +1,32 @@
 @import "tailwindcss";
 
+@layer utilities {
+  @media (width < 40rem) {
+    .jjaek-attachment-button {
+      @apply relative isolate h-11 border-0 px-1.5 py-1 text-xs font-medium leading-tight;
+      background-color: transparent;
+    }
+
+    /* Draw a 32px button surface inside the 44px hit area. */
+    .jjaek-attachment-button::before {
+      @apply pointer-events-none absolute inset-x-0 inset-y-1.5 -z-10 rounded-lg border;
+      content: "";
+      border-color: var(--button-border);
+      background-color: var(--button-bg);
+    }
+
+    @media (hover: hover) {
+      .jjaek-attachment-button:enabled:hover::before {
+        background-color: var(--button-hover-bg);
+      }
+    }
+
+    .jjaek-attachment-button:enabled:active::before {
+      background-color: var(--button-active-bg);
+    }
+  }
+}
+
 @layer components {
   .ui-button {
     --button-bg: #fafaf9;

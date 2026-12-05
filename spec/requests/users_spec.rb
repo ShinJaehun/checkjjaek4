@@ -29,6 +29,24 @@ RSpec.describe "Users", type: :request do
       expect(response).to redirect_to(new_user_session_path)
     end
 
+    it "offers the same back link to the owner's profile from all three account pages" do
+      sign_in viewer
+      profile_path = user_path(viewer)
+      get profile_path
+      profile_header = Nokogiri::HTML(response.body).at_css("#profile-header")
+
+      [ account_content_history_path, account_relationships_path, account_settings_path ].each do |path|
+        destination = profile_header.at_css("a[href='#{path}']")
+        expect(destination).to be_present
+
+        get destination["href"]
+        expect(response).to have_http_status(:ok)
+        back_link = Nokogiri::HTML(response.body).at_css("main a[data-back-link]")
+        expect(back_link["href"]).to eq(profile_path)
+        expect(back_link.text.squish).to eq(I18n.t("jjaeks.actions.back"))
+      end
+    end
+
     it "shows the Bookjjaek operator badge alongside the unchanged public account name" do
       profile_user.update!(global_admin: true)
       sign_in viewer
@@ -390,7 +408,7 @@ RSpec.describe "Users", type: :request do
 
       get user_path(viewer, bookshelf_id: bookshelf.id)
 
-      expect(response.body).not_to include(I18n.t("bookshelves.form.edit_title"))
+      expect(response.body).not_to include('data-action="bookshelf-management-modal#openEdit"')
       expect(response.body).not_to include(I18n.t("bookshelves.actions.update"))
       expect(response.body).not_to include(I18n.t("bookshelves.actions.destroy"))
       expect(response.body).not_to include('name="bookshelf[color_key]"')
@@ -414,7 +432,7 @@ RSpec.describe "Users", type: :request do
 
       get user_path(viewer, bookshelf_id: viewer.default_bookshelf.id)
 
-      expect(response.body).not_to include(I18n.t("bookshelves.form.edit_title"))
+      expect(response.body).not_to include('data-action="bookshelf-management-modal#openEdit"')
       expect(response.body).not_to include(I18n.t("bookshelves.actions.update"))
       expect(response.body).not_to include(I18n.t("bookshelves.actions.destroy"))
       expect(response.body).not_to include(I18n.t("bookshelves.actions.move_up"))
@@ -427,7 +445,7 @@ RSpec.describe "Users", type: :request do
 
       get user_path(profile_user, bookshelf_id: bookshelf.id)
 
-      expect(response.body).not_to include(I18n.t("bookshelves.form.edit_title"))
+      expect(response.body).not_to include('data-action="bookshelf-management-modal#openEdit"')
       expect(response.body).not_to include(I18n.t("bookshelves.actions.update"))
       expect(response.body).not_to include(I18n.t("bookshelves.actions.destroy"))
       expect(response.body).not_to include(I18n.t("bookshelves.actions.move_up"))
@@ -439,7 +457,7 @@ RSpec.describe "Users", type: :request do
       second = viewer.bookshelves.create!(name: "ORDER_AFTER")
       sign_in viewer
 
-      patch move_down_bookshelf_path(first)
+      patch reorder_bookshelves_path, params: { bookshelf_ids: [ second.id, first.id ], previous_bookshelf_ids: [ first.id, second.id ] }
       get user_path(viewer, bookshelf_id: first.id)
 
       expect(response.body).not_to include(%(aria-label="#{I18n.t("users.profile.bookshelf_tabs")}"))
@@ -456,7 +474,7 @@ RSpec.describe "Users", type: :request do
 
       expect(response.body).not_to include("bg-blue-600")
       expect(response.body).not_to include(%(aria-label="#{I18n.t("users.profile.bookshelf_tabs")}"))
-      expect(response.body).not_to include(I18n.t("bookshelves.form.edit_title"))
+      expect(response.body).not_to include('data-action="bookshelf-management-modal#openEdit"')
       expect(response.body).not_to include('name="bookshelf[color_key]"')
     end
 

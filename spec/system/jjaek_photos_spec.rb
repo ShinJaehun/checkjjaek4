@@ -55,7 +55,7 @@ RSpec.describe "Photo composition and gallery", type: :system do
       click_button I18n.t("jjaek_books.choose")
       expect(page).to have_button(I18n.t("jjaek_books.selected"), disabled: true)
     end
-    within("#book-selection-window") { click_button I18n.t("book_search.actions.close") }
+    within("#book-selection-window") { click_button I18n.t("book_search.actions.close"), enable_aria_label: true }
     expect(page).to have_current_path(root_path)
     expect_draft
     expect(page).to have_no_css("#jjaek-attached-books [data-book-key]")

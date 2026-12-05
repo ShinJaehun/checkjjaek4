@@ -1,31 +1,24 @@
 <section class="mx-auto w-full max-w-5xl space-y-5">
   <%= render "groups/management_header", group: @group, section: :members %>
 
-  <section class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
-    <header class="flex flex-wrap items-start justify-between gap-4">
-      <h2 class="text-xl font-semibold text-stone-900"><%= t("groups.members.management_title") %></h2>
-      <div id="group-members-current-admin">
-        <p class="text-xs font-medium text-stone-500"><%= t("groups.members.current_admin") %></p>
-        <div class="mt-2 flex items-center gap-3">
-          <%= user_avatar_image(@group.group_admin, size: 128, alt: @group.group_admin.name, class: "h-10 w-10 rounded-full object-cover") %>
-          <span class="text-sm font-medium text-stone-800"><%= @group.group_admin.name %></span>
-          <span class="rounded-full px-2 py-1 text-xs font-medium <%= group_membership_role_badge_classes(:admin) %>" data-membership-role="admin"><%= group_membership_role_label(:admin) %></span>
-        </div>
-      </div>
-    </header>
+  <section class="rounded-3xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
+    <h2 class="text-xl font-semibold text-stone-900"><%= t("groups.members.management_title") %></h2>
     <div id="current-members" class="mt-4 divide-y divide-stone-100">
       <% @active_memberships.each do |membership| %>
         <% membership_policy = policy(membership) %>
         <% current_suspension = @current_activity_suspensions_by_membership_id[membership.id] %>
         <div id="<%= dom_id(membership) %>" class="py-3">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex min-w-0 items-center gap-3">
-              <%= user_avatar_image(membership.user, size: 128, alt: membership.user.name, class: "h-10 w-10 rounded-full object-cover") %>
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="text-sm font-medium text-stone-800"><%= membership.user.name %></span>
-                <% membership_role = membership.user_id == @group.group_admin_id ? :admin : :member %>
-                <span class="rounded-full px-2 py-1 text-xs font-medium <%= group_membership_role_badge_classes(membership_role) %>" data-membership-role="<%= membership_role %>"><%= group_membership_role_label(membership_role) %></span>
-                <span class="rounded-full px-2 py-1 text-xs font-medium <%= group_membership_activity_status_badge_classes(membership.moderation_status) %>" data-activity-status="<%= membership.moderation_status %>"><%= group_membership_activity_status_label(membership.moderation_status) %></span>
+          <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:flex-wrap sm:justify-between sm:gap-3" data-controller="mobile-navigation">
+            <div class="max-sm:contents sm:flex sm:min-w-0 sm:items-center sm:gap-3">
+              <%= user_avatar_image(membership.user, size: 128, alt: membership.user.name, class: "h-10 w-10 shrink-0 rounded-full object-cover max-sm:col-start-1 max-sm:row-span-2 max-sm:row-start-1") %>
+              <div class="max-sm:contents sm:flex sm:min-w-0 sm:flex-wrap sm:items-center sm:gap-2">
+                <%= link_to membership.user.name, user_path(membership.user), title: membership.user.name,
+                            class: "min-w-0 rounded-sm text-sm font-medium text-stone-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 max-sm:col-start-2 max-sm:row-start-1 max-sm:truncate max-sm:underline sm:wrap-anywhere" %>
+                <div class="flex min-w-0 items-start gap-1.5 max-sm:col-span-2 max-sm:col-start-2 max-sm:row-start-2 sm:flex-wrap sm:items-center sm:gap-2">
+                  <% membership_role = membership.user_id == @group.group_admin_id ? :admin : :member %>
+                  <span class="rounded-full px-2 py-1 text-xs font-medium max-sm:shrink-0 max-sm:whitespace-nowrap <%= group_membership_role_badge_classes(membership_role) %>" data-membership-role="<%= membership_role %>"><%= group_membership_role_label(membership_role) %></span>
+                  <span class="min-w-0 wrap-anywhere rounded-full px-2 py-1 text-xs font-medium <%= group_membership_activity_status_badge_classes(membership.moderation_status) %>" data-activity-status="<%= membership.moderation_status %>"><%= group_membership_activity_status_label(membership.moderation_status) %></span>
+                </div>
               </div>
             </div>
 
@@ -33,16 +26,25 @@
               <% if @group.group_admin?(current_user) && policy(@group).transfer_admin? %>
                 <%= link_to t("groups.admin_transfer.submit"),
                             new_group_admin_transfer_path(@group),
-                            class: "ui-button ui-button-secondary" %>
+                            class: "ui-button ui-button-secondary max-sm:col-span-2 max-sm:col-start-2 max-sm:row-start-3 max-sm:mt-2 max-sm:justify-self-start" %>
               <% end %>
             <% elsif membership_policy.suspend_activity? || membership_policy.restore_activity? || membership_policy.remove? || membership_policy.ban_from_group? %>
-              <div id="member-management-<%= membership.id %>" class="flex flex-wrap items-center gap-2" data-member-management>
+              <button type="button" class="ui-button ui-button-secondary col-start-3 row-start-1 px-3 sm:hidden"
+                      aria-label="<%= t('group_memberships.management.toggle_label', name: membership.user.name) %>"
+                      aria-expanded="false" aria-controls="member-management-<%= membership.id %>"
+                      data-mobile-navigation-target="button" data-action="mobile-navigation#toggle">
+                <%= t("group_memberships.management.toggle") %>
+              </button>
+              <div id="member-management-<%= membership.id %>"
+                   class="hidden w-full flex-col gap-2 max-sm:col-span-full max-sm:row-start-3 max-sm:mt-2 max-sm:[&>form>button]:w-full sm:flex sm:w-auto sm:flex-row sm:flex-wrap sm:items-center"
+                   data-member-management data-mobile-navigation-target="links">
                 <%= render "group_members/activity_moderation", membership:, membership_policy: %>
 
                 <% if membership_policy.remove? %>
                   <%= button_to t("group_memberships.actions.remove"),
                                 remove_group_group_membership_path(@group, membership),
                                 method: :delete,
+                                form: { data: { turbo_confirm: t("group_memberships.management.remove_confirmation", name: membership.user.name) } },
                                 class: "ui-button ui-button-danger",
                                 data: { member_action: "remove" } %>
                 <% end %>
@@ -55,7 +57,7 @@
           <% if current_suspension.present? %>
             <p class="mt-2 text-sm text-stone-600 sm:pl-[3.25rem]">
               <span class="font-medium text-stone-800"><%= t("group_memberships.moderation.public_reason") %>:</span>
-              <span class="whitespace-pre-wrap"><%= current_suspension.public_reason %></span>
+              <span class="whitespace-pre-wrap wrap-anywhere"><%= current_suspension.public_reason %></span>
             </p>
           <% end %>
         </div>
@@ -64,17 +66,19 @@
   </section>
 
   <% if @pending_memberships.any? %>
-    <section class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
+    <section class="rounded-3xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
       <h2 class="text-xl font-semibold text-stone-900"><%= t("groups.pending.title") %></h2>
       <div class="mt-4 divide-y divide-stone-100">
         <% @pending_memberships.each do |membership| %>
           <div class="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div class="flex items-center gap-3">
-              <%= user_avatar_image(membership.user, size: 128, alt: membership.user.name, class: "h-10 w-10 rounded-full object-cover") %>
-              <span class="text-sm font-medium text-stone-800"><%= membership.user.name %></span>
-              <span class="rounded-full px-2 py-1 text-xs font-medium <%= group_membership_status_badge_classes(membership.status) %>" data-membership-status="<%= membership.status %>"><%= group_membership_status_label(membership.status) %></span>
+            <div class="flex min-w-0 items-center gap-3 max-sm:w-full">
+              <%= user_avatar_image(membership.user, size: 128, alt: membership.user.name, class: "h-10 w-10 shrink-0 rounded-full object-cover") %>
+              <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <span class="wrap-anywhere text-sm font-medium text-stone-800"><%= membership.user.name %></span>
+                <span class="whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium <%= group_membership_status_badge_classes(membership.status) %>" data-membership-status="<%= membership.status %>"><%= group_membership_status_label(membership.status) %></span>
+              </div>
             </div>
-            <div class="flex flex-wrap gap-2">
+            <div class="flex gap-2">
               <% if policy(membership).approve? %>
                 <%= button_to t("group_memberships.actions.approve"),
                               group_group_membership_path(@group, membership),
@@ -123,29 +127,29 @@
   <% end %>
 
   <% if @group_member_bans.any? %>
-    <section class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
+    <section class="rounded-3xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
       <h2 class="text-xl font-semibold text-stone-900"><%= t("group_member_bans.title") %></h2>
       <div class="mt-4 divide-y divide-stone-100">
         <% @group_member_bans.each do |ban| %>
           <% ban_action = @ban_actions_by_id[ban.id] %>
           <div id="<%= dom_id(ban) %>" class="py-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="flex min-w-0 items-center gap-3">
-                <%= user_avatar_image(ban.user, size: 128, alt: ban.user.name, class: "h-10 w-10 rounded-full object-cover") %>
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="text-sm font-medium text-stone-800"><%= ban.user.name %></span>
-                  <span class="rounded-full px-2 py-1 text-xs font-medium <%= group_member_ban_status_badge_classes %>" data-restriction-status="banned"><%= group_member_ban_status_label %></span>
+              <div class="flex min-w-0 items-center gap-3 max-sm:w-full">
+                <%= user_avatar_image(ban.user, size: 128, alt: ban.user.name, class: "h-10 w-10 shrink-0 rounded-full object-cover") %>
+                <div class="flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
+                  <span class="wrap-anywhere text-sm font-medium text-stone-800"><%= ban.user.name %></span>
+                  <span class="whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium <%= group_member_ban_status_badge_classes %>" data-restriction-status="banned"><%= group_member_ban_status_label %></span>
                 </div>
               </div>
               <% if policy(ban).unban? %>
                 <%= link_to t("group_member_bans.moderation.unban.submit"),
                             new_group_group_member_ban_restoration_path(@group, ban),
-                            class: "ui-button ui-button-warning",
+                            class: "ui-button ui-button-warning max-sm:w-full",
                             data: { member_action: "unban_from_group" } %>
               <% end %>
             </div>
             <% if ban_action.present? %>
-              <p class="mt-2 pl-[3.25rem] whitespace-pre-wrap text-sm text-stone-600"><%= t("group_memberships.moderation.public_reason") %>: <%= ban_action.public_reason %></p>
+              <p class="mt-2 pl-[3.25rem] whitespace-pre-wrap wrap-anywhere text-sm text-stone-600"><%= t("group_memberships.moderation.public_reason") %>: <%= ban_action.public_reason %></p>
             <% end %>
           </div>
         <% end %>

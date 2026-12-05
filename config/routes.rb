@@ -108,8 +108,7 @@ Rails.application.routes.draw do
     patch :reorder, on: :collection
   end
   resources :bookshelves, only: %i[create update destroy] do
-    patch :move_up, on: :member
-    patch :move_down, on: :member
+    patch :reorder, on: :collection
   end
   resources :jjaeks, only: %i[new show create edit update destroy] do
     resources :photos, only: :show, controller: "jjaek_photos"

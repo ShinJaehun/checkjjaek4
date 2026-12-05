@@ -1,4 +1,6 @@
 <% modal_mode = local_assigns[:modal_mode].presence %>
+<% create_title = t("bookshelves.form.title") %>
+<% edit_title = t("bookshelves.form.edit_dialog_title") %>
 <% color_swatch_classes = {
   "stone" => "border-stone-300 bg-stone-300",
   "red" => "border-red-300 bg-red-300",
@@ -10,23 +12,25 @@
   "pink" => "border-pink-300 bg-pink-300"
 } %>
 
-<div id="library-bookshelf-management-dialog"
-     class="<%= "hidden" unless modal_mode %> fixed inset-0 z-50 flex items-end justify-center bg-stone-950/30 p-4 sm:items-center"
-     data-bookshelf-management-modal-target="modal"
-     data-action="click->bookshelf-management-modal#closeOnBackdrop"
-     role="dialog"
-     aria-modal="true"
-     aria-label="<%= t("bookshelves.form.manage_title") %>">
-  <section class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
-    <div class="flex justify-end">
+<dialog id="library-bookshelf-management-dialog"
+        class="fixed inset-x-0 top-[var(--bookshelf-modal-top,0px)] bottom-auto m-0 h-[var(--bookshelf-modal-height,100dvh)] max-h-none w-full max-w-none items-end justify-center overflow-hidden bg-transparent p-4 open:flex backdrop:bg-stone-950/30 sm:items-center"
+        data-bookshelf-management-modal-target="modal"
+        data-action="click->bookshelf-management-modal#closeOnBackdrop cancel->bookshelf-management-modal#close:prevent"
+        <%= "data-open-on-connect" if modal_mode %>
+        aria-labelledby="library-bookshelf-management-title">
+  <section class="max-h-[min(90dvh,100%)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-xl max-sm:[&_input[type=text]]:text-base">
+    <header class="flex items-center justify-between gap-3">
+      <h2 id="library-bookshelf-management-title" class="min-w-0 wrap-anywhere text-lg font-semibold text-stone-900"
+          data-bookshelf-management-modal-target="title" data-create-title="<%= create_title %>" data-edit-title="<%= edit_title %>">
+        <%= modal_mode == "edit" ? edit_title : create_title %>
+      </h2>
       <button type="button"
-              class="ui-button ui-button-secondary"
-              data-bookshelf-management-modal-target="closeButton"
+              class="ui-button ui-button-secondary size-11 shrink-0 p-0"
               data-action="bookshelf-management-modal#close"
-              aria-label="<%= t("bookshelves.actions.close") %>">
+              aria-label="<%= t("bookshelves.actions.close") %>" autofocus>
         ×
       </button>
-    </div>
+    </header>
 
     <% if new_bookshelf.present? %>
       <div class="mt-5 <%= "hidden" unless modal_mode == "create" %>" data-bookshelf-management-modal-target="createPanel">
@@ -50,8 +54,12 @@
     <% end %>
 
     <% if managed_bookshelf.present? && !managed_bookshelf.is_default? %>
+      <% saved_settings = if managed_bookshelf.errors.any?
+           %w[name visibility color_key].index_with { |attribute| managed_bookshelf.attribute_in_database(attribute) }
+         end %>
       <div class="mt-5 <%= "hidden" unless modal_mode == "edit" %>" data-bookshelf-management-modal-target="editPanel">
-        <%= form_with model: managed_bookshelf, class: "mt-3 space-y-3" do |form| %>
+        <%= form_with model: managed_bookshelf, class: "mt-3 space-y-3",
+                      data: { bookshelf_management_modal_target: "editForm", saved_settings: saved_settings } do |form| %>
           <%= hidden_field_tag :return_to, return_to %>
           <%= hidden_field_tag :sort, bookshelf_sort, id: nil %>
 
@@ -67,40 +75,21 @@
                           class: "ui-button ui-button-primary w-full" %>
         <% end %>
 
-        <% order_controls = bookshelf_order_controls.fetch(managed_bookshelf.id, {}) %>
-        <% if order_controls[:move_up] || order_controls[:move_down] %>
-          <div class="mt-4 flex flex-wrap gap-2">
-            <% if order_controls[:move_up] %>
-              <%= button_to t("bookshelves.actions.move_up"),
-                            move_up_bookshelf_path(managed_bookshelf),
-                            method: :patch,
-                            params: { return_to: return_to },
-                            class: "ui-button ui-button-secondary" %>
-            <% end %>
-
-            <% if order_controls[:move_down] %>
-              <%= button_to t("bookshelves.actions.move_down"),
-                            move_down_bookshelf_path(managed_bookshelf),
-                            method: :patch,
-                            params: { return_to: return_to },
-                            class: "ui-button ui-button-secondary" %>
-            <% end %>
-          </div>
-        <% end %>
-
-        <% if bookshelf_entry_counts.fetch(managed_bookshelf.id, 0).zero? %>
-          <%= button_to t("bookshelves.actions.destroy"),
-                        bookshelf_path(managed_bookshelf),
-                        method: :delete,
-                        params: { return_to: return_to },
-                        form: { data: { turbo_confirm: t("bookshelves.confirm_destroy") } },
-                        class: "ui-button ui-button-danger mt-4" %>
-        <% else %>
-          <p class="mt-4 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-600">
-            <%= t("bookshelves.alerts.not_empty") %>
-          </p>
-        <% end %>
+        <div class="mt-4 border-t border-stone-200 pt-4">
+          <% if bookshelf_entry_counts.fetch(managed_bookshelf.id, 0).zero? %>
+            <%= button_to t("bookshelves.actions.destroy"),
+                          bookshelf_path(managed_bookshelf),
+                          method: :delete,
+                          params: { return_to: return_to },
+                          form: { data: { turbo_confirm: t("bookshelves.confirm_destroy") } },
+                          class: "ui-button ui-button-danger" %>
+          <% else %>
+            <p class="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-600">
+              <%= t("bookshelves.alerts.not_empty") %>
+            </p>
+          <% end %>
+        </div>
       </div>
     <% end %>
   </section>
-</div>
+</dialog>

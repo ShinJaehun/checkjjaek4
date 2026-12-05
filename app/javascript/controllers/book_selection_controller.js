@@ -145,7 +145,7 @@ export default class extends Controller {
     this.element.hidden = false
     this.syncLayout()
     if (this.mobileLayout.matches) {
-      this.element.querySelector("[data-action='book-selection#cancel']").focus({ preventScroll: true })
+      this.element.querySelector("#book-selection-window-title").focus({ preventScroll: true })
     }
   }
 

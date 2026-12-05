@@ -60,6 +60,17 @@ RSpec.describe "Responsive navigation", type: :system do
     menu_button.click
     expect(menu_button["aria-expanded"]).to eq("true")
     expect(page).to have_css("#mobile-navigation-links a[href='#{discovery_path}']", visible: true)
+    expect(find("#mobile-navigation-links").evaluate_script(<<~JS)).to be(true)
+      (() => {
+        const menu = this.getBoundingClientRect()
+        const links = Array.from(this.querySelectorAll('a'), link => link.getBoundingClientRect())
+
+        return links.every((link, index) =>
+          link.height >= 44 && link.left === menu.left && link.right === menu.right &&
+          (index === 0 || links[index - 1].bottom < link.top)
+        )
+      })()
+    JS
     expect(page).to have_css(search_button, count: 1, visible: true)
     expect(page).to have_no_css("#mobile-navigation-links button[aria-controls='global-book-search-dialog']", visible: true)
     expect(page).to have_css(profile_link, count: 1, visible: :all)
@@ -117,10 +128,11 @@ RSpec.describe "Responsive navigation", type: :system do
     expect(page).to have_css("a[href='#{new_user_session_path}']", visible: true)
   end
 
-  it "keeps the desktop links and administration home visible without opening a menu" do
+  it "keeps the desktop links and administration home visible with a long account name" do
     driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ]
     page.driver.browser.manage.window.resize_to(1280, 900)
-    admin = User.create!(name: "Global admin", email: "mobile-nav-admin@example.com", password: "password123!", global_admin: true)
+    admin = User.create!(name: ("Global administrator with a deliberately long account name " * 3).strip,
+                         email: "mobile-nav-admin@example.com", password: "password123!", global_admin: true)
     login_as admin, scope: :user
 
     visit root_path
@@ -130,9 +142,39 @@ RSpec.describe "Responsive navigation", type: :system do
     expect(page).to have_no_css("#mobile-navigation-links a[href='#{admin_users_path}'], #mobile-navigation-links a[href='#{admin_groups_path}']")
     expect(page).to have_css("#mobile-navigation-links button[aria-controls='global-book-search-dialog']", text: I18n.t("book_search.nav"), visible: true)
     expect(page).to have_css("header a[href='#{notifications_path}']", visible: true)
-    expect(page).to have_css("header a[href='#{user_path(admin)}']", text: admin.name, visible: true)
-    expect(page).to have_css("header a[href='#{user_path(admin)}'] img", visible: true)
+    profile_link = "header a[href='#{user_path(admin)}']"
+    expect(page).to have_css(profile_link, text: admin.name, visible: true)
+    expect(page).to have_css("#{profile_link} img", visible: true)
+    expect(find(profile_link)["aria-label"]).to eq(admin.name)
     expect(page).to have_button(I18n.t("auth.actions.sign_out"), visible: true)
     expect(page.evaluate_script("document.querySelector('header').scrollWidth <= window.innerWidth")).to be(true)
+
+    header = find("body > header[data-controller='mobile-navigation']")
+    browser = page.driver.browser
+    begin
+      [ 1024, 1280, 1440 ].each do |width|
+        browser.execute_cdp("Emulation.setDeviceMetricsOverride", width:, height: 900, deviceScaleFactor: 1, mobile: false)
+        expect(page.evaluate_script("window.innerWidth")).to eq(width)
+        expect(header.evaluate_script(<<~JS)).to be(true), "Desktop header does not fit at #{width}px"
+          (() => {
+            const logo = this.querySelector('a[href="#{root_path}"]')
+            const links = Array.from(this.querySelectorAll('#mobile-navigation-links a, #mobile-navigation-links button'))
+            const notifications = this.querySelector('a[href="#{notifications_path}"]')
+            const profile = this.querySelector('a[href="#{user_path(admin)}"]')
+            const logout = this.querySelector('#mobile-navigation-account button')
+            const name = profile.querySelector('span')
+            const boxes = [logo, ...links, notifications, profile, logout].map(control => control.getBoundingClientRect())
+            const centerY = box => (box.top + box.bottom) / 2
+
+            return name.clientWidth > 0 && name.scrollWidth > name.clientWidth && getComputedStyle(name).textOverflow === 'ellipsis' &&
+              links.every(link => getComputedStyle(link).whiteSpace === 'nowrap') && this.scrollWidth <= window.innerWidth &&
+              boxes.every((box, index) => box.width > 0 && Math.abs(centerY(box) - centerY(boxes[0])) < 2 &&
+                (index === 0 || boxes[index - 1].right <= box.left))
+          })()
+        JS
+      end
+    ensure
+      browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+    end
   end
 end

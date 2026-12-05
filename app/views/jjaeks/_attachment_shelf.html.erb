@@ -1,11 +1,12 @@
 <% source = local_assigns.fetch(:source, "jjaek_attachment") %>
 <% search_result = source == "jjaek_attachment_search" %>
+<% attachment_button_classes = "ui-button ui-button-secondary jjaek-attachment-button max-w-full" %>
 <% dom_prefix = local_assigns.fetch(:dom_prefix, "attachment_") %>
 <% return_path = local_assigns.fetch(:return_path) { validated_jjaek_return_path(params[:search_origin]) || root_path } %>
 <div id="<%= dom_prefix %>shelf_<%= book_search_result_dom_id(book) %>" class="min-w-0 max-w-full">
   <% if book[:bookshelf_entry] %>
     <% bookshelf = book[:bookshelf_entry].bookshelf %>
-    <button type="button" disabled class="<%= search_result ? "ui-button ui-button-secondary max-w-full break-words text-left" : "ui-button ui-button-secondary min-h-8 min-w-0 max-w-full px-2 py-1 text-xs" %>">
+    <button type="button" disabled class="<%= search_result ? "ui-button ui-button-secondary max-w-full break-words text-left" : attachment_button_classes %>">
       <span class="<%= search_result ? "min-w-0 break-words" : "truncate" %>">
         <% if search_result && bookshelf.is_default? %>
           <%= t("book_search.actions.in_shelf") %>
@@ -21,6 +22,6 @@
     <%= render "book_searches/shelf_selection_modal", book: book, bookshelves: bookshelves,
                return_path: return_path,
                source: source, dom_prefix: dom_prefix, opener_label: (t("jjaek_books.add_to_shelf") unless search_result),
-               opener_class: ("ui-button ui-button-secondary min-h-8 min-w-0 max-w-full px-2 py-1 text-xs" unless search_result) %>
+               opener_class: ("#{attachment_button_classes} [&>span]:whitespace-normal" unless search_result) %>
   <% end %>
 </div>

@@ -53,11 +53,52 @@ RSpec.describe "Relationship management", type: :system do
         expect(card.evaluate_script("getComputedStyle(this).flexDirection")).to eq("row")
         expect(card.evaluate_script("this.scrollWidth <= this.clientWidth")).to be(true)
       end
-      if width == 390
-        tabs = find("nav[aria-label='#{I18n.t("relationships.tabs_label")}']")
-        expect(tabs.evaluate_script("this.scrollWidth > this.clientWidth")).to be(true)
-      end
     end
+  end
+
+  it "fits all relationship tabs on mobile and keeps the full labels on desktop" do
+    visit account_relationships_path
+    tabs = find("nav[aria-label='#{I18n.t("relationships.tabs_label")}']")
+    expect(tabs).to have_css("a", count: 5)
+    received = tabs.find("#relationships-tab-received_book_friend_requests")
+    sent = tabs.find("#relationships-tab-sent_book_friend_requests")
+    browser = page.driver.browser
+
+    begin
+      [ 320, 360, 390, 430 ].each do |width|
+        browser.execute_cdp("Emulation.setDeviceMetricsOverride", width:, height: 900, deviceScaleFactor: 1, mobile: false)
+        expect(received.text.squish).to eq("#{I18n.t('relationships.mobile_tabs.received_book_friend_requests')} 2")
+        expect(sent.text.squish).to eq("#{I18n.t('relationships.mobile_tabs.sent_book_friend_requests')} 1")
+        expect(tabs.evaluate_script(<<~JS)).to be(true), "Relationship tabs do not fit at #{width}px"
+          (() => {
+            const links = Array.from(this.querySelectorAll('a'))
+            const [friends, received, sent, following, followers] = links.map(link => link.getBoundingClientRect())
+            return this.scrollWidth <= this.clientWidth &&
+              [received, sent].every(box => box.top === friends.top && Math.abs(box.width - friends.width) < 1) &&
+              friends.right <= received.left && received.right <= sent.left &&
+              following.top >= friends.bottom && followers.top === following.top && following.right <= followers.left &&
+              links.every(link => {
+                const label = Array.from(link.children).find(child => child.getClientRects().length > 0)
+                const count = link.querySelector('[id^="relationships-count-"]')
+                const labelBox = label.getBoundingClientRect()
+                const countBox = count.getBoundingClientRect()
+                const linkBox = link.getBoundingClientRect()
+                return link.offsetHeight >= 44 && link.scrollWidth <= link.clientWidth &&
+                  labelBox.left >= linkBox.left && countBox.right <= linkBox.right &&
+                  labelBox.right < countBox.left && Math.abs(labelBox.top - countBox.top) < 1 &&
+                  Math.abs((labelBox.left + countBox.right) / 2 - (linkBox.left + linkBox.right) / 2) < 1
+              })
+          })()
+        JS
+      end
+    ensure
+      browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+    end
+
+    page.current_window.resize_to(1280, 900)
+    expect(received.text.squish).to eq("#{I18n.t('relationships.tabs.received_book_friend_requests')} 2")
+    expect(sent.text.squish).to eq("#{I18n.t('relationships.tabs.sent_book_friend_requests')} 1")
+    expect(tabs.evaluate_script("getComputedStyle(this).display")).to eq("flex")
   end
 
   it "keeps both received request buttons on one line beside a truncated name on mobile" do

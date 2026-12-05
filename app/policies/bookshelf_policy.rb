@@ -20,12 +20,8 @@ class BookshelfPolicy < ApplicationPolicy
     update?
   end
 
-  def move_up?
-    update?
-  end
-
-  def move_down?
-    update?
+  def reorder?
+    user.present?
   end
 
   class Scope < ApplicationPolicy::Scope

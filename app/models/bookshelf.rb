@@ -1,4 +1,6 @@
 class Bookshelf < ApplicationRecord
+  class InvalidOrder < StandardError; end
+
   DEFAULT_NAME = "내 책장"
   MAX_PER_USER = 20
   COLOR_KEYS = %w[stone red orange yellow green blue purple pink].freeze
@@ -32,12 +34,20 @@ class Bookshelf < ApplicationRecord
   validate :default_bookshelf_flag_cannot_change_to_false
   validate :bookshelves_per_user_limit, on: :create
 
-  def move_up!
-    swap_position_with(previous_regular_bookshelf)
-  end
+  def self.reorder_for!(user:, ordered_ids:, previous_ids:)
+    raise InvalidOrder unless ordered_ids.is_a?(Array) && previous_ids.is_a?(Array)
 
-  def move_down!
-    swap_position_with(next_regular_bookshelf)
+    ids = ordered_ids.map(&:to_s)
+    transaction do
+      shelves = user.bookshelves.where(is_default: false).default_first.lock("FOR NO KEY UPDATE").index_by { |shelf| shelf.id.to_s }
+      raise InvalidOrder unless ids.sort == shelves.keys.sort
+      next if ids == shelves.keys
+      raise InvalidOrder unless previous_ids.map(&:to_s) == shelves.keys
+
+      ids.each_with_index do |id, index|
+        shelves.fetch(id).update!(position: index + 1)
+      end
+    end
   end
 
   private
@@ -47,32 +57,6 @@ class Bookshelf < ApplicationRecord
     return if is_default? || position.to_i.positive? || user.blank?
 
     self.position = user.bookshelves.where(is_default: false).maximum(:position).to_i + 1
-  end
-
-  def previous_regular_bookshelf
-    user.bookshelves
-      .where(is_default: false)
-      .where("position < ? OR (position = ? AND id < ?)", position, position, id)
-      .order(position: :desc, id: :desc)
-      .first
-  end
-
-  def next_regular_bookshelf
-    user.bookshelves
-      .where(is_default: false)
-      .where("position > ? OR (position = ? AND id > ?)", position, position, id)
-      .order(position: :asc, id: :asc)
-      .first
-  end
-
-  def swap_position_with(other_bookshelf)
-    return true unless other_bookshelf
-
-    self.class.transaction do
-      current_position = position
-      update!(position: other_bookshelf.position)
-      other_bookshelf.update!(position: current_position)
-    end
   end
 
   def prevent_default_bookshelf_destroy

@@ -34,8 +34,6 @@ RSpec.describe BookshelfPolicy do
       expect(policy.create?).to be(false)
       expect(policy.update?).to be(false)
       expect(policy.destroy?).to be(false)
-      expect(policy.move_up?).to be(false)
-      expect(policy.move_down?).to be(false)
     end
   end
 
