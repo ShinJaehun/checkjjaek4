@@ -1113,22 +1113,20 @@ RSpec.describe "Groups", type: :request do
 
       page = Nokogiri::HTML(response.body)
       header = page.at_css("main header")
-      admin_context = page.at_css("#group-members-current-admin")
       admin_row = page.at_css("#group_membership_#{group.group_memberships.find_by!(user: user).id}")
       member_row = page.at_css("#group_membership_#{group.group_memberships.find_by!(user: member).id}")
 
       expect(header.at_css("h1").text).to eq(group.name)
       expect(header.text).to include("회원 관리", "승인 동아리", "운영 중")
-      expect(admin_context.text).to include("현재 관리자", user.name)
+      expect(page.css("main [data-membership-role='admin']").size).to eq(1)
       expect(header.at_css("[data-group-type='approval_group']")["class"]).to include("bg-amber-100")
       expect(header.at_css("[data-field='current-status']")["class"]).to include("bg-emerald-100")
       expect(page.at_css(%(main a[data-back-link="true"][href="#{group_path(group)}"])).text.strip).to eq("돌아가기")
       expect(page.css(%(a[href="#{group_path(group)}"])).one?).to be(true)
-      expect(admin_context.at_css(%(img[alt="#{user.name}"]))).to be_present
-      expect(admin_context.at_css("[data-membership-role='admin']").text.strip).to eq("동아리 관리자")
-      expect(admin_context.at_css("[data-membership-role='admin']")["class"]).to include("bg-sky-100")
       expect(admin_row.at_css(%(img[alt="#{user.name}"]))).to be_present
+      expect(admin_row.text).to include(user.name)
       expect(admin_row.at_css("[data-membership-role='admin']").text.strip).to eq("동아리 관리자")
+      expect(admin_row.at_css("[data-membership-role='admin']")["class"]).to include("bg-sky-100")
       expect(admin_row.at_css("[data-activity-status='normal']")["class"]).to include("bg-emerald-100")
       expect(admin_row.at_css(%(a[href="#{new_group_admin_transfer_path(group)}"]))).to be_present
       expect(admin_row.at_css("[data-member-management]")).to be_nil
@@ -1677,8 +1675,9 @@ RSpec.describe "Groups", type: :request do
 
       get group_members_path(group)
       members_page = Nokogiri::HTML(response.body)
-      expect(members_page.at_css("#group-members-current-admin").text).to include("현재 관리자", user.name)
-      expect(members_page.at_css("#group_membership_#{former_admin_membership.id} a[href='#{new_group_admin_transfer_path(group)}']")).to be_present
+      admin_row = members_page.at_css("#group_membership_#{former_admin_membership.id}")
+      expect(admin_row.text).to include(user.name, "동아리 관리자")
+      expect(admin_row.at_css("a[href='#{new_group_admin_transfer_path(group)}']")).to be_present
       expect(members_page.at_css(%(form[action="#{group_admin_transfers_path(group)}"]))).to be_nil
 
       get new_group_admin_transfer_path(group)

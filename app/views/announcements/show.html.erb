@@ -5,8 +5,12 @@
       <%= render "groups/color_stripe", group: @announcement.group %>
     <% end %>
     <header class="space-y-3">
-      <%= render "announcements/sender", announcement: @announcement %>
-      <h1 class="break-words text-3xl font-semibold tracking-tight text-stone-900"><%= @announcement.title %></h1>
+      <% if @announcement.group %>
+        <%= render "groups/heading", group: @announcement.group, title: @announcement.title, title_class: "text-3xl tracking-tight" %>
+      <% else %>
+        <%= render "announcements/sender", announcement: @announcement %>
+        <h1 class="break-words text-3xl font-semibold tracking-tight text-stone-900"><%= @announcement.title %></h1>
+      <% end %>
       <time datetime="<%= @announcement.published_at.iso8601 %>" class="block text-sm text-stone-600"><%= l(@announcement.published_at, format: :short) %></time>
     </header>
     <p class="whitespace-pre-wrap break-words border-t border-stone-200 pt-4 leading-7 text-stone-800"><%= @announcement.body %></p>

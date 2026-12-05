@@ -240,6 +240,7 @@ RSpec.describe "Announcements", type: :request do
     heading = page.at_css("main header h1")
     expect(heading.text.strip).to eq(I18n.t("announcements.title"))
     expect(heading.parent.text).to include(club.name, I18n.t("groups.types.private_group"), I18n.t("groups.current_statuses.active"))
+    expect(heading.parent.at_css("[data-icon='users-round']")).to be_present
     expect(page.at_css("main a[data-back-link][href='#{groups_path}']")).to be_present
     expect(page.at_css("main nav[aria-label='동아리 콘텐츠']")).to be_nil
     expect(page.css("main a[href='#{group_path(club)}'], main a[href='#{group_announcements_path(club)}']")).to be_empty
@@ -375,12 +376,32 @@ RSpec.describe "Announcements", type: :request do
     } }
     expect(response).to redirect_to(group_path(club))
     club.reload
+    image_path = group_image_path(club, club.profile_image_attachment, size: :card)
+
+    [ group_members_path(club), group_managed_announcements_path(club), group_managed_announcement_path(club, announcement) ].each do |path|
+      get path
+      expect(response).to have_http_status(:ok)
+      header = Nokogiri::HTML(response.body).at_css("main > section > header")
+      expect(header.css("img").map { |image| image["src"] }).to eq([ image_path ])
+    end
 
     sign_in reader
     get announcements_path
     card = Nokogiri::HTML(response.body).at_css("article a[href='#{announcement_path(announcement)}']").parent
-    expect(card.at_css("img")["src"]).to eq(group_image_path(club, club.profile_image_attachment, size: :card))
+    expect(card.at_css("img")["src"]).to eq(image_path)
     expect(card.at_css("[data-group-color='red']")["style"]).to include(club.brand_color_hex)
+
+    {
+      group_announcements_path(club) => "main > section > header",
+      group_announcement_path(club, announcement) => "article header",
+      announcement_path(announcement) => "article header"
+    }.each do |path, selector|
+      get path
+      expect(response).to have_http_status(:ok)
+      header = Nokogiri::HTML(response.body).at_css(selector)
+      expect(header.css("img").map { |image| image["src"] }).to eq([ image_path ])
+      expect(header.css("h1").size).to eq(1)
+    end
   ensure
     club.profile_image.blob.delete if club.profile_image.attached?
   end

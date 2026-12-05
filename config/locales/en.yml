@@ -924,6 +924,9 @@ en:
       suspend_activity_failed: "Club activity could not be suspended."
       restore_activity_failed: "Club activity could not be restored."
     management:
+      toggle: "Manage"
+      toggle_label: "Manage member %{name}"
+      remove_confirmation: "Remove %{name} from the club? They can join again."
       actions:
         suspend_activity: "Suspend activity"
         restore_activity: "Restore activity"

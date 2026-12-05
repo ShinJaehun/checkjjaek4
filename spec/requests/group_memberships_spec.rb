@@ -778,6 +778,7 @@ RSpec.describe "Group memberships", type: :request do
       expect(ban_link).to be_present
       expect(management.at_css("[data-member-action='ban_from_group'] form")).to be_nil
       expect(removal_form).to be_present
+      expect(removal_form["data-turbo-confirm"]).to eq(I18n.t("group_memberships.management.remove_confirmation", name: member.name))
       expect(removal_form.at_css("[name^='moderation_action']")).to be_nil
 
       group_admin_membership = group.group_memberships.find_by!(user: group_admin)
