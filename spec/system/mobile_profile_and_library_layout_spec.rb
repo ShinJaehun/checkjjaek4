@@ -295,11 +295,14 @@ RSpec.describe "Mobile profile and library layout", type: :system do
     expect(fixed_item.evaluate_script("getComputedStyle(this).cursor")).not_to eq("grab")
     card = dialog.find("[data-bookshelf-order-drag-ready] #{first_row}")
     expect(card.evaluate_script("getComputedStyle(this).cursor")).to eq("grab")
+    expect(card.evaluate_script("getComputedStyle(this).userSelect")).to eq("none")
     expect(card.evaluate_script("getComputedStyle(this.lastElementChild).opacity")).to eq("0")
-    browser.action.click_and_hold(card.native).move_by(0, 8)
+    name = card.find("[id^='order_name_']")
+    browser.action.click_and_hold(name.native).move_by(8, 0)
            .move_to(last_row.native, 0, last_row.native.rect.height / 3).pause(duration: 0.25).release.perform
 
     expect(dialog).to have_css("#{first_row}:nth-child(4)")
+    expect(page.evaluate_script("window.getSelection().toString()")).to eq("")
     expect(dialog).to have_no_css("#library-bookshelf-order-list[aria-busy='true']")
     expect(dialog).to have_css("#{fixed_row}:first-child")
     expect(dialog).to have_button(I18n.t("bookshelves.order.save"), disabled: false)

@@ -9,7 +9,7 @@
 
     <ol class="space-y-2" data-bookshelf-order-sort-target="list">
       <% bookshelves.each do |bookshelf| %>
-        <li class="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-stone-200 px-2 py-1.5 <%= 'md:group-data-[bookshelf-order-drag-ready]/bookshelf-order:cursor-grab md:group-data-[bookshelf-order-drag-ready]/bookshelf-order:active:cursor-grabbing' unless bookshelf.is_default? %>"
+        <li class="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-stone-200 px-2 py-1.5 md:data-[bookshelf-order-movable]:select-none <%= 'md:group-data-[bookshelf-order-drag-ready]/bookshelf-order:cursor-grab md:group-data-[bookshelf-order-drag-ready]/bookshelf-order:active:cursor-grabbing' unless bookshelf.is_default? %>"
             data-bookshelf-order-row="<%= bookshelf.id %>" <%= bookshelf.is_default? ? "data-bookshelf-order-fixed" : "data-bookshelf-order-movable" %>>
           <% name_id = dom_id(bookshelf, :order_name) %>
           <div class="flex min-w-0 flex-1 items-start gap-2">
