@@ -1,0 +1,62 @@
+<%# locals: (group:, membership: nil, past_state: nil, excluded: false, first: false, last: false) %>
+<% can_move_to_excluded = excluded || past_state || @removable_group_ids.include?(group.id) %>
+<li class="relative flex min-w-0 items-center gap-2 overflow-hidden rounded-xl border border-stone-200 px-2 py-1.5 md:data-[sortable]:select-none
+           md:group-data-[drag-ready]/membership-order:data-[sortable]:cursor-grab
+           md:group-data-[drag-ready]/membership-order:data-[sortable]:active:cursor-grabbing"
+    data-managed-group-id="<%= group.id %>" data-order-rank="<%= @order_ranks.fetch(group.id) %>"
+    <% if past_state %>data-past-group-id="<%= group.id %>"<% end %>
+    <% if membership %>data-membership-id="<%= membership.id %>"<% end %>
+    <% if membership && !excluded %>data-sortable<% end %>>
+  <%= render "groups/color_stripe", group: %>
+  <%= render "groups/profile_image", group:, image_class: "h-12 w-12 pointer-events-none select-none",
+             show_image: @order_profile_image_group_ids.include?(group.id) %>
+  <div class="min-w-0 flex-1">
+    <h4 class="wrap-anywhere text-sm font-semibold text-stone-900"><%= group.name %></h4>
+    <div class="mt-1 flex flex-wrap items-center gap-1 [&>span]:max-w-full [&>span]:wrap-anywhere">
+      <span class="rounded-full px-2 py-0.5 text-xs font-medium <%= group_type_badge_classes(group) %>" data-group-type="<%= group.group_type %>"><%= group_type_label(group) %></span>
+      <span class="rounded-full px-2 py-0.5 text-xs font-medium <%= group_status_badge_classes(group) %>" data-field="current-status"><%= group_current_status_label(group) %></span>
+      <% if past_state %>
+        <span class="rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700" data-field="membership-status"><%= t("groups.past_membership.statuses.#{past_state.fetch(:status)}") %></span>
+      <% elsif membership %>
+        <span class="rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700" data-field="membership-status"><%= t("group_memberships.statuses.#{membership.status}") %></span>
+        <% if membership.activity_suspended? %>
+          <span class="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700"><%= t("group_memberships.moderation.statuses.activity_suspended") %></span>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="flex shrink-0 flex-col items-end gap-1">
+    <% if membership %>
+      <div class="flex gap-1 md:pointer-events-none md:opacity-0 md:focus-within:pointer-events-auto md:focus-within:opacity-100"
+           data-membership-order-moves <%= "hidden" if excluded %>>
+        <%= button_tag type: "button", disabled: first, class: "ui-button ui-button-secondary size-11 p-0",
+                       data: { action: "group-membership-sort#move", membership_order_direction: "up", group_membership_sort_offset_param: -1 },
+                       aria: { label: t("groups.membership_order.move_up", name: group.name) } do %>
+          <span aria-hidden="true">↑</span>
+        <% end %>
+        <%= button_tag type: "button", disabled: last, class: "ui-button ui-button-secondary size-11 p-0",
+                       data: { action: "group-membership-sort#move", membership_order_direction: "down", group_membership_sort_offset_param: 1 },
+                       aria: { label: t("groups.membership_order.move_down", name: group.name) } do %>
+          <span aria-hidden="true">↓</span>
+        <% end %>
+      </div>
+    <% end %>
+    <% if can_move_to_excluded %>
+      <%= button_tag type: "button", hidden: excluded, class: "ui-button ui-button-secondary size-11 p-0 text-red-700",
+                     title: t("groups.membership_order.hide"), aria: { label: t("groups.membership_order.hide_label", name: group.name) },
+                     data: { action: "group-membership-sort#toggleExclusion", exclude_group: true } do %>
+        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+          <path d="M3 6h13M3 12h8m4 0h6M3 18h13" />
+        </svg>
+      <% end %>
+      <%= button_tag type: "button", hidden: !excluded, class: "ui-button ui-button-secondary size-11 p-0",
+                     title: t("groups.membership_order.restore"), aria: { label: t("groups.membership_order.restore_label", name: group.name) },
+                     data: { action: "group-membership-sort#toggleExclusion", restore_group: true } do %>
+        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-2" />
+        </svg>
+      <% end %>
+    <% end %>
+  </div>
+</li>

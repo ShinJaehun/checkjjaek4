@@ -1,71 +1,75 @@
 module Groups
   class MembershipOrdersController < ApplicationController
-    before_action :authorize_ordering
+    include GroupListContext
 
-    def edit
+    def show
+      authorize Group, :index?
+      return redirect_to groups_path unless turbo_frame_request?
+
+      expires_now
       prepare_memberships
     end
 
     def update
-      GroupMembership.reorder_for!(user: current_user, groups: @groups, ordered_ids: params[:membership_ids])
-      redirect_to groups_path, notice: t("groups.membership_order.saved"), status: :see_other
-    rescue GroupMembership::InvalidOrder, ActiveRecord::RecordInvalid
-      prepare_memberships
-      flash.now[:alert] = t("groups.membership_order.failed")
-      render :edit, status: :unprocessable_content
-    end
-
-    def hide
-      group = managed_group
-      current_user.with_lock("FOR NO KEY UPDATE") do
-        group.with_lock do
-          authorize group, :hide_from_list?
-          current_user.group_list_hidings.find_or_create_by!(group:)
+      authorize Group, :index?
+      membership_order.save!(version: params[:version], draft: params[:draft])
+      respond_to do |format|
+        format.turbo_stream { render_management(:saved) }
+        format.html { redirect_to groups_path, notice: t("groups.membership_order.saved"), status: :see_other }
+      end
+    rescue GroupMembership::InvalidOrder, ActiveRecord::RecordInvalid, ActiveRecord::Deadlocked
+      respond_to do |format|
+        format.turbo_stream { render_management(:failed, status: :unprocessable_content) }
+        format.html do
+          prepare_memberships
+          render :show, locals: { result: :failed }, status: :unprocessable_content
         end
       end
-      redirect_to edit_groups_membership_order_path, notice: t("groups.membership_order.hidden"), status: :see_other
-    end
-
-    def restore
-      group = managed_group
-      current_user.with_lock("FOR NO KEY UPDATE") do
-        group.with_lock do
-          current_user.group_list_hidings.where(group:).delete_all
-        end
-      end
-      redirect_to edit_groups_membership_order_path, notice: t("groups.membership_order.restored"), status: :see_other
     end
 
     private
 
-    def authorize_ordering
-      authorize Group, :index?
-      @current_groups = policy_scope(Group, policy_scope_class: GroupPolicy::MembershipScope)
-      @past_groups = policy_scope(Group, policy_scope_class: GroupPolicy::PastMembershipScope)
-      @groups = @current_groups.where.not(id: current_user.group_list_hidings.select(:group_id))
+    def membership_order
+      @membership_order ||= MembershipOrder.new(
+        user: current_user,
+        current_groups: policy_scope(Group, policy_scope_class: GroupPolicy::MembershipScope),
+        past_groups: policy_scope(Group, policy_scope_class: GroupPolicy::PastMembershipScope)
+      )
     end
 
     def prepare_memberships
-      @memberships = GroupMembership.displayed_for(user: current_user, groups: @groups).preload(:group).to_a
-      hidden_ids = current_user.group_list_hidings.pluck(:group_id)
-      past_groups = @past_groups
-        .select(:id, :name, :group_type, :lifecycle_status, :operation_suspended_at, :closed_at).index_by(&:id)
-      @past_group_states = GroupMembershipEvent.past_states_for(user: current_user, groups: past_groups.values)
-      @past_groups = @past_group_states.keys.map { |id| past_groups.fetch(id) }
-      @hidden_groups = @current_groups.where(id: hidden_ids).to_a +
-        @past_groups.select { |group| group.id.in?(hidden_ids) }
-      @past_groups = @past_groups.reject { |group| group.id.in?(hidden_ids) }
-      groups = @memberships.map(&:group) + @past_groups + @hidden_groups
-      @profile_image_group_ids = policy_scope(Group).where(id: groups.map(&:id)).pluck(:id).to_set
+      state = membership_order.state
+      hidden_ids = state.hidden_group_ids.to_set
+      hidden_memberships, @order_memberships = state.memberships.partition { |membership| hidden_ids.include?(membership.group_id) }
+      @hidden_memberships_by_group_id = hidden_memberships.index_by(&:group_id)
+      hidden_past_groups, @order_past_groups = state.past_groups
+        .partition { |group| group.id.in?(hidden_ids) }
+      @hidden_groups = hidden_memberships.map(&:group) + hidden_past_groups
+      @order_past_states = state.past_states
+      @order_ranks = state.groups.map(&:id).each_with_index.to_h
+      @order_version = state.version(current_user.id)
+      @order_draft = { membership_ids: state.visible_membership_ids, excluded_group_ids: state.excluded_group_ids }
+      groups = state.groups
+      @order_profile_image_group_ids = policy_scope(Group).where(id: groups.map(&:id)).pluck(:id).to_set
       ActiveRecord::Associations::Preloader.new(
-        records: groups.select { |group| @profile_image_group_ids.include?(group.id) },
+        records: groups.select { |group| @order_profile_image_group_ids.include?(group.id) },
         associations: :profile_image_attachment
       ).call
-      @removable_group_ids = @memberships.select(&:removable_from_list?).map(&:group_id)
+      @removable_group_ids = state.memberships.select(&:removable_from_list?).map(&:group_id).to_set
     end
 
-    def managed_group
-      @current_groups.or(@past_groups).find(params[:group_id])
+    def render_management(result, status: :ok)
+      streams = []
+      if result == :saved
+        prepare_group_list
+        streams << turbo_stream.replace("my-groups-list", partial: "groups/my_groups_list")
+        flash.now[:notice] = t("groups.membership_order.saved")
+        streams << turbo_stream.update("flash-messages", partial: "shared/flash")
+      else
+        prepare_memberships
+      end
+      streams << turbo_stream.replace("group-membership-order-content", partial: "groups/membership_orders/content", locals: { result: })
+      render turbo_stream: streams, status:
     end
   end
 end

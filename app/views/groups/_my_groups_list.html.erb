@@ -1,0 +1,76 @@
+<section id="my-groups-list" class="space-y-4">
+  <% groups = @groups.to_a %>
+  <div class="flex items-center justify-between gap-3">
+    <h2 id="my-groups-title" tabindex="-1" class="min-w-0 text-2xl font-semibold tracking-tight text-stone-900"><%= t("groups.index.my_groups") %></h2>
+    <% if @can_manage_group_list %>
+      <button id="my-groups-manage" type="button" aria-haspopup="dialog" aria-controls="group-membership-order-dialog"
+              class="ui-button ui-button-secondary shrink-0 whitespace-nowrap" data-action="group-membership-sort#open">
+        <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m3 8 4-4 4 4M7 4v16m6-4 4 4 4-4M17 20V4" />
+        </svg>
+        <span><%= t("groups.membership_order.action") %></span>
+      </button>
+    <% end %>
+  </div>
+  <% if groups.any? %>
+    <% if groups.one? %>
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3" data-group-grid>
+        <% groups.each do |group| %>
+          <%= render(@past_group_states.key?(group.id) ? "groups/past_group_card" : "groups/group_card", group: group,
+                     past_state: @past_group_states[group.id],
+                     show_brand_color: true,
+                     profile_image_accessible: @profile_image_group_ids.include?(group.id),
+                     membership: @memberships_by_group_id[group.id],
+                     pending_count: @pending_membership_counts.fetch(group.id, 0),
+                     member_preview: @member_previews_by_group_id.fetch(group.id, []),
+                     active_member_count: @active_member_counts_by_group_id.fetch(group.id, 0)) %>
+        <% end %>
+      </div>
+    <% else %>
+      <% desktop_page_count = groups.each_slice(3).count %>
+      <div class="space-y-3" data-controller="group-carousel">
+        <div id="my-groups-carousel"
+             class="touch-pan-y focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-500"
+             role="region" aria-label="<%= t("groups.index.carousel.label") %>" tabindex="0"
+             data-group-carousel-target="viewport"
+             data-action="keydown->group-carousel#navigate touchstart->group-carousel#touchStart touchend->group-carousel#touchEnd touchcancel->group-carousel#touchCancel">
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3" data-group-grid>
+            <% groups.each_with_index do |group, index| %>
+              <div class="min-w-0" data-group-carousel-target="card" <%= "hidden" if index >= 3 %>>
+                <%= render(@past_group_states.key?(group.id) ? "groups/past_group_card" : "groups/group_card", group: group,
+                           past_state: @past_group_states[group.id],
+                           show_brand_color: true,
+                           profile_image_accessible: @profile_image_group_ids.include?(group.id),
+                           membership: @memberships_by_group_id[group.id],
+                           pending_count: @pending_membership_counts.fetch(group.id, 0),
+                           member_preview: @member_previews_by_group_id.fetch(group.id, []),
+                           active_member_count: @active_member_counts_by_group_id.fetch(group.id, 0)) %>
+              </div>
+            <% end %>
+          </div>
+        </div>
+        <div data-group-carousel-target="controls" <%= "hidden" if desktop_page_count == 1 %>>
+          <div class="flex items-center justify-center gap-4">
+            <button type="button" disabled aria-controls="my-groups-carousel"
+                    class="ui-button ui-button-secondary"
+                    data-group-carousel-target="previous" data-action="group-carousel#previous">
+              <%= t("groups.index.carousel.previous") %>
+            </button>
+            <span class="min-w-20 text-center text-sm text-stone-600" aria-live="polite" aria-atomic="true" data-group-carousel-target="position">
+              <%= t("groups.index.carousel.position", current: 1, total: desktop_page_count) %>
+            </span>
+            <button type="button" aria-controls="my-groups-carousel" <%= "disabled" if desktop_page_count == 1 %>
+                    class="ui-button ui-button-secondary"
+                    data-group-carousel-target="next" data-action="group-carousel#next">
+              <%= t("groups.index.carousel.next") %>
+            </button>
+          </div>
+        </div>
+      </div>
+    <% end %>
+  <% else %>
+    <section class="rounded-3xl border border-dashed border-stone-300 bg-white/70 p-8 text-center text-sm text-stone-500">
+      <%= t("groups.index.empty_my_groups") %>
+    </section>
+  <% end %>
+</section>
