@@ -160,7 +160,9 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(active_card.at_css("[data-field='active-member-count']").text).to eq(
       I18n.t("groups.active_member_count", count: active_group.group_memberships.active.count)
     )
-    expect(active_card.at_css("footer time").text).to eq(I18n.l(active_group.created_at, format: :short))
+    created_time = active_card.at_css("header [data-field='created'] time")
+    expect(created_time.text).to eq(I18n.l(active_group.created_at, format: :short))
+    expect(created_time["datetime"]).to eq(active_group.created_at.iso8601)
     cards.zip(rows).each do |card, row|
       expect(card.css("[data-field='actions'] a").map { |link| link["href"] }).to eq(
         row.css("[data-field='actions'] a").map { |link| link["href"] }

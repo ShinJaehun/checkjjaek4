@@ -79,4 +79,55 @@ RSpec.describe "Responsive group member management", type: :system do
       JS
     end
   end
+
+  it "wraps current and invited member names in the mobile administration view" do
+    driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ]
+    system_admin = User.create!(name: "System admin", email: "mobile-members-system-admin@example.com", password: "password123!", global_admin: true)
+    owner = User.create!(name: "Club admin", email: "mobile-members-club-admin@example.com", password: "password123!")
+    member = User.create!(name: "CurrentMemberWithAnUnbrokenName" * 3, email: "mobile-current-member@example.com", password: "password123!")
+    invitee = User.create!(name: "InvitedMemberWithAnUnbrokenName" * 3, email: "mobile-invited-member@example.com", password: "password123!")
+    group = Group.create!(lifecycle_status: :active, group_admin: owner, name: "Private readers", group_type: :private_group)
+    membership = group.group_memberships.create!(user: member, status: :active)
+    group.group_memberships.create!(user: invitee, status: :invited)
+    GroupMemberships::SuspendActivity.new(membership, actor: owner, public_reason: "Club rule").call!
+    login_as system_admin, scope: :user
+
+    browser = page.driver.browser
+    begin
+      browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: 320, height: 900, deviceScaleFactor: 1, mobile: false)
+      visit group_members_path(group, context: "admin")
+      current = find("#group_membership_#{membership.id}")
+      invitation_badge = find("[data-membership-status='invited']")
+      expect(current).to have_link(member.name, href: user_path(member))
+      expect(current).to have_no_css("button[aria-expanded]")
+      expect(page).to have_no_button(I18n.t("group_memberships.actions.revoke"))
+
+      [ 320, 360, 390, 430 ].each do |width|
+        browser.execute_cdp("Emulation.setDeviceMetricsOverride", width:, height: 900, deviceScaleFactor: 1, mobile: false)
+        expect(current.evaluate_script(<<~JS)).to be(true), "Current member row does not fit at #{width}px"
+          (() => {
+            const name = this.querySelector("a[title]")
+            const bounds = name.getBoundingClientRect()
+            const badges = this.querySelectorAll("[data-membership-role], [data-activity-status]")
+            return bounds.height > parseFloat(getComputedStyle(name).lineHeight) && name.scrollWidth <= name.clientWidth &&
+              Array.from(badges).every(badge => {
+                const box = badge.getBoundingClientRect()
+                return box.top >= bounds.bottom && box.right <= this.getBoundingClientRect().right
+              })
+          })()
+        JS
+        expect(invitation_badge.evaluate_script(<<~JS)).to be(true), "Invited member row does not fit at #{width}px"
+          (() => {
+            const name = this.previousElementSibling
+            const bounds = name.getBoundingClientRect()
+            const badge = this.getBoundingClientRect()
+            return bounds.height > parseFloat(getComputedStyle(name).lineHeight) && name.scrollWidth <= name.clientWidth &&
+              badge.top >= bounds.bottom && badge.right <= this.parentElement.getBoundingClientRect().right
+          })()
+        JS
+      end
+    ensure
+      browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+    end
+  end
 end

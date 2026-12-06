@@ -15,7 +15,7 @@
       <% if group %>
         <span class="shrink-0"><%= t("admin.user_content.locations.group") %></span>
         <%= link_to group.name, admin_group_path(group), title: group.name,
-                    class: "min-w-0 truncate font-medium text-stone-800 underline-offset-2 hover:underline focus-visible:underline" %>
+                    class: "min-w-0 wrap-anywhere font-medium text-stone-800 underline-offset-2 hover:underline focus-visible:underline" %>
       <% else %>
         <%= t("admin.user_content.locations.personal") %>
       <% end %>
