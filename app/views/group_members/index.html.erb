@@ -1,3 +1,4 @@
+<% admin_view = @admin_navigation_context %>
 <section class="mx-auto w-full max-w-5xl space-y-5">
   <%= render "groups/management_header", group: @group, section: :members %>
 
@@ -13,8 +14,9 @@
               <%= user_avatar_image(membership.user, size: 128, alt: membership.user.name, class: "h-10 w-10 shrink-0 rounded-full object-cover max-sm:col-start-1 max-sm:row-span-2 max-sm:row-start-1") %>
               <div class="max-sm:contents sm:flex sm:min-w-0 sm:flex-wrap sm:items-center sm:gap-2">
                 <%= link_to membership.user.name, user_path(membership.user), title: membership.user.name,
-                            class: "min-w-0 rounded-sm text-sm font-medium text-stone-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 max-sm:col-start-2 max-sm:row-start-1 max-sm:truncate max-sm:underline sm:wrap-anywhere" %>
-                <div class="flex min-w-0 items-start gap-1.5 max-sm:col-span-2 max-sm:col-start-2 max-sm:row-start-2 sm:flex-wrap sm:items-center sm:gap-2">
+                            class: class_names("min-w-0 rounded-sm text-sm font-medium text-stone-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 max-sm:col-start-2 max-sm:row-start-1 max-sm:underline sm:wrap-anywhere",
+                                               admin_view ? "max-sm:col-span-2 max-sm:wrap-anywhere" : "max-sm:truncate") %>
+                <div class="flex min-w-0 items-start gap-1.5 max-sm:col-span-2 max-sm:col-start-2 max-sm:row-start-2 sm:flex-wrap sm:items-center sm:gap-2 <%= "max-sm:flex-wrap" if admin_view %>">
                   <% membership_role = membership.user_id == @group.group_admin_id ? :admin : :member %>
                   <span class="rounded-full px-2 py-1 text-xs font-medium max-sm:shrink-0 max-sm:whitespace-nowrap <%= group_membership_role_badge_classes(membership_role) %>" data-membership-role="<%= membership_role %>"><%= group_membership_role_label(membership_role) %></span>
                   <span class="min-w-0 wrap-anywhere rounded-full px-2 py-1 text-xs font-medium <%= group_membership_activity_status_badge_classes(membership.moderation_status) %>" data-activity-status="<%= membership.moderation_status %>"><%= group_membership_activity_status_label(membership.moderation_status) %></span>
@@ -26,17 +28,19 @@
               <% if @group.group_admin?(current_user) && policy(@group).transfer_admin? %>
                 <%= link_to t("groups.admin_transfer.submit"),
                             new_group_admin_transfer_path(@group),
-                            class: "ui-button ui-button-secondary max-sm:col-span-2 max-sm:col-start-2 max-sm:row-start-3 max-sm:mt-2 max-sm:justify-self-start" %>
+                            class: class_names("ui-button ui-button-secondary max-sm:col-span-2 max-sm:col-start-2 max-sm:row-start-3 max-sm:mt-2",
+                                               admin_view ? "max-sm:justify-self-end" : "max-sm:justify-self-start") %>
               <% end %>
             <% elsif membership_policy.suspend_activity? || membership_policy.restore_activity? || membership_policy.remove? || membership_policy.ban_from_group? %>
-              <button type="button" class="ui-button ui-button-secondary col-start-3 row-start-1 px-3 sm:hidden"
+              <button type="button"
+                      class="ui-button ui-button-secondary px-3 sm:hidden <%= admin_view ? "col-span-full row-start-3 mt-2 justify-self-end" : "col-start-3 row-start-1" %>"
                       aria-label="<%= t('group_memberships.management.toggle_label', name: membership.user.name) %>"
                       aria-expanded="false" aria-controls="member-management-<%= membership.id %>"
                       data-mobile-navigation-target="button" data-action="mobile-navigation#toggle">
                 <%= t("group_memberships.management.toggle") %>
               </button>
               <div id="member-management-<%= membership.id %>"
-                   class="hidden w-full flex-col gap-2 max-sm:col-span-full max-sm:row-start-3 max-sm:mt-2 max-sm:[&>form>button]:w-full sm:flex sm:w-auto sm:flex-row sm:flex-wrap sm:items-center"
+                   class="hidden w-full flex-col gap-2 max-sm:col-span-full max-sm:mt-2 max-sm:[&>form>button]:w-full sm:flex sm:w-auto sm:flex-row sm:flex-wrap sm:items-center <%= admin_view ? "max-sm:row-start-4" : "max-sm:row-start-3" %>"
                    data-member-management data-mobile-navigation-target="links">
                 <%= render "group_members/activity_moderation", membership:, membership_policy: %>
 
@@ -105,16 +109,18 @@
       <% if @sent_invitations.any? %>
         <div class="mt-2 divide-y divide-stone-100">
           <% @sent_invitations.each do |membership| %>
-            <div class="flex items-center justify-between gap-4 py-3">
-              <div class="flex items-center gap-3">
-                <%= user_avatar_image(membership.user, size: 128, alt: membership.user.name, class: "h-10 w-10 rounded-full object-cover") %>
-                <span class="text-sm font-medium text-stone-800"><%= membership.user.name %></span>
-                <span class="rounded-full px-2 py-1 text-xs font-medium <%= group_membership_status_badge_classes(membership.status) %>" data-membership-status="<%= membership.status %>"><%= group_membership_status_label(membership.status) %></span>
+            <div class="flex items-center justify-between gap-4 py-3 <%= "max-sm:flex-col max-sm:items-stretch max-sm:gap-2" if admin_view %>">
+              <div class="flex items-center gap-3 <%= "max-sm:grid max-sm:min-w-0 max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:items-start max-sm:gap-x-2 max-sm:gap-y-1" if admin_view %>">
+                <%= user_avatar_image(membership.user, size: 128, alt: membership.user.name,
+                                      class: class_names("h-10 w-10 rounded-full object-cover", "max-sm:row-span-2" => admin_view)) %>
+                <span class="text-sm font-medium text-stone-800 <%= "max-sm:wrap-anywhere" if admin_view %>"><%= membership.user.name %></span>
+                <span class="rounded-full px-2 py-1 text-xs font-medium <%= group_membership_status_badge_classes(membership.status) %> <%= "max-sm:col-start-2 max-sm:justify-self-start" if admin_view %>" data-membership-status="<%= membership.status %>"><%= group_membership_status_label(membership.status) %></span>
               </div>
               <% if @group.active? && policy(membership).revoke? %>
                 <%= button_to t("group_memberships.actions.revoke"),
                               revoke_group_group_membership_path(@group, membership),
                               method: :delete,
+                              form: { class: ("max-sm:self-end" if admin_view) },
                               class: "ui-button ui-button-danger" %>
               <% end %>
             </div>

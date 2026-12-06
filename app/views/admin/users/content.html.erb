@@ -15,7 +15,8 @@
       <span class="whitespace-nowrap text-sm font-medium text-stone-500"><%= t("admin.user_content.total_count", count: @timeline_page.total_count) %></span>
     </header>
 
-    <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6">
+    <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6
+                max-lg:[&_nav>a]:inline-flex max-lg:[&_nav>a]:min-h-11 max-lg:[&_nav>a]:min-w-11 max-lg:[&_nav>a]:items-center max-lg:[&_nav>a]:justify-center">
       <div class="flex min-w-0 items-start gap-2 sm:items-center">
         <span class="w-8 shrink-0 py-2 text-sm font-semibold text-stone-600"><%= t("admin.user_content.location_navigation_label") %></span>
         <nav class="inline-flex flex-wrap gap-1 rounded-xl bg-stone-100 p-1" aria-label="<%= t('admin.user_content.location_navigation_label') %>">
@@ -61,7 +62,7 @@
 
     <%= form_with url: content_admin_user_path(@user),
                   method: :get,
-                  class: "flex flex-col gap-3 border-t border-stone-200 pt-4 lg:flex-row lg:items-center" do |f| %>
+                  class: "flex flex-col gap-3 border-t border-stone-200 pt-4 max-lg:[&>select]:min-h-11 lg:flex-row lg:items-center" do |f| %>
       <%= f.hidden_field :content, value: @content_section %>
       <%= f.hidden_field :location, value: @content_location if @content_location %>
       <% @return_params.fetch(:inventory, {}).each do |key, value| %>
@@ -70,7 +71,7 @@
       <%= f.search_field :q,
                          value: params[:q],
                          placeholder: t("admin.user_content.filters.search"),
-                         class: "min-w-0 rounded-xl border border-stone-200 px-3 py-2 lg:flex-1" %>
+                         class: "min-w-0 rounded-xl border border-stone-200 px-3 py-2 max-lg:min-h-11 lg:flex-1" %>
       <%= f.select :status,
                    options_for_select(
                      [
@@ -99,7 +100,7 @@
                    class: "ui-button ui-button-primary whitespace-nowrap" %>
       <%= link_to t("admin.user_content.filters.reset"),
                   content_admin_user_path(@user, @return_params.slice(:inventory).merge(content: @content_section, location: @content_location).compact),
-                  class: "whitespace-nowrap px-2 py-2 text-sm font-medium text-stone-600 hover:text-stone-900 hover:underline" %>
+                  class: "whitespace-nowrap px-2 py-2 text-sm font-medium text-stone-600 hover:text-stone-900 hover:underline max-lg:inline-flex max-lg:min-h-11 max-lg:items-center" %>
     <% end %>
   </section>
 

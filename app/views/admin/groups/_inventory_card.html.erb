@@ -11,6 +11,10 @@
       <span class="col-span-2 justify-self-start rounded-full px-2 py-1 text-xs font-medium <%= group_type_badge_classes(group) %>" data-group-type="<%= group.group_type %>">
         <%= group_type_label(group) %>
       </span>
+      <dl class="col-span-2 justify-self-end text-right text-xs whitespace-nowrap text-stone-600" data-field="created">
+        <dt class="font-medium"><%= t("admin.groups.fields.created") %></dt>
+        <dd><time datetime="<%= group.created_at.iso8601 %>"><%= l(group.created_at, format: :short) %></time></dd>
+      </dl>
     </header>
     <dl class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-600">
       <div class="min-w-0 grow basis-28" data-field="group-admin">
@@ -35,14 +39,8 @@
         <% end %>
       </dd>
     </dl>
-    <footer class="flex items-end gap-x-2">
-      <dl class="shrink-0 text-xs whitespace-nowrap text-stone-600">
-        <dt class="font-medium"><%= t("admin.groups.fields.created") %></dt>
-        <dd><time datetime="<%= group.created_at.iso8601 %>"><%= l(group.created_at, format: :short) %></time></dd>
-      </dl>
-      <div class="flex min-w-0 flex-1 flex-wrap justify-end gap-2 whitespace-nowrap" data-field="actions">
-        <%= render "admin/groups/inventory_actions", group: %>
-      </div>
+    <footer class="flex flex-wrap justify-end gap-1.5 whitespace-nowrap max-sm:[&>a]:px-2.5 sm:gap-2" data-field="actions">
+      <%= render "admin/groups/inventory_actions", group: %>
     </footer>
   </article>
 </li>

@@ -128,6 +128,180 @@ RSpec.describe "Responsive navigation", type: :system do
     expect(page).to have_css("a[href='#{new_user_session_path}']", visible: true)
   end
 
+  it "fits the administration menu and club card actions at narrow widths" do
+    driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ]
+    admin = User.create!(name: "ClubAdministratorWithAnUnbrokenName" * 3,
+                         email: "mobile-admin-inventory@example.com", password: "password123!", global_admin: true)
+    group = Group.create!(name: "ClubWithAnUnbrokenName" * 4, group_admin: admin, lifecycle_status: :active)
+    activity = admin.jjaeks.create!(group:, content: "Recent club activity")
+    login_as admin, scope: :user
+
+    browser = page.driver.browser
+    begin
+      browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: 320, height: 900, deviceScaleFactor: 1, mobile: false)
+      visit admin_groups_path
+      nav = find("main nav[aria-label='#{I18n.t('admin.home.title')}']")
+      expect(nav.all("a").map(&:text)).to eq(
+        %w[admin.users.nav admin.groups.nav announcements.management.system_title registration_invitations.nav].map { |key| I18n.t(key) }
+      )
+      expect(nav).to have_css("a[aria-current='page'].ui-button-primary", count: 1)
+      expect(nav).to have_css("a[href='#{admin_groups_path}'][aria-current='page']")
+
+      card = find("#admin_inventory_card_group_#{group.id}")
+      expect(card).to have_link(I18n.l(activity.created_at, format: :short), href: jjaek_path(activity))
+      [ 320, 360, 390, 430 ].each do |width|
+        browser.execute_cdp("Emulation.setDeviceMetricsOverride", width:, height: 900, deviceScaleFactor: 1, mobile: false)
+        expect(page.evaluate_script("window.innerWidth")).to eq(width)
+        expect(nav.evaluate_script(<<~JS)).to be(true), "Administration menu does not fit at #{width}px"
+          (() => {
+            const links = Array.from(this.children, link => link.getBoundingClientRect())
+            const [users, groups, announcements, invitations] = links
+            return links.every(link => link.width === users.width && link.height >= 44) &&
+              users.top === groups.top && announcements.top === invitations.top &&
+              users.left === announcements.left && groups.left === invitations.left &&
+              users.right < groups.left && users.bottom < announcements.top
+          })()
+        JS
+
+        expect(card.evaluate_script(<<~JS)).to be(true), "Administration club card does not fit at #{width}px"
+          (() => {
+            const header = this.querySelector("header")
+            const name = header.querySelector("h2")
+            const badges = Array.from(header.querySelectorAll("[data-group-type], [data-field='current-status']"))
+            const created = header.querySelector("[data-field='created']")
+            const adminName = this.querySelector("[data-field='group-admin'] dd span")
+            const activity = this.querySelector("[data-field='latest-activity']").getBoundingClientRect()
+            const footer = this.querySelector("footer")
+            const buttons = Array.from(footer.querySelectorAll("a"), link => link.getBoundingClientRect())
+            const bounds = footer.getBoundingClientRect()
+
+            return [name, adminName].every(element =>
+              element.getBoundingClientRect().height > parseFloat(getComputedStyle(element).lineHeight)) &&
+              badges.every(badge => badge.getBoundingClientRect().bottom <= created.getBoundingClientRect().top) &&
+              created.getBoundingClientRect().right === header.getBoundingClientRect().right &&
+              getComputedStyle(created).textAlign === "right" &&
+              activity.bottom <= bounds.top && buttons.length === 3 &&
+              buttons.every((button, index) => button.width >= 44 && button.height >= 44 &&
+                button.top === buttons[0].top && button.left >= bounds.left &&
+                (index === 0 || buttons[index - 1].right < button.left)) &&
+              buttons[2].right === bounds.right
+          })()
+        JS
+      end
+
+      browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: 1280, height: 900, deviceScaleFactor: 1, mobile: false)
+      expect(nav.evaluate_script("new Set(Array.from(this.children, link => link.offsetTop)).size")).to eq(1)
+      expect(page).to have_css("#admin_group_inventory_table", visible: true)
+      expect(page).to have_no_css("#admin_group_inventory_cards", visible: true)
+    ensure
+      browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+    end
+  end
+
+  it "keeps long identifiers and activity controls readable on narrow administration screens" do
+    driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ]
+    admin = User.create!(name: "System admin", email: "admin-activity-layout@example.com", password: "password123!", global_admin: true)
+    reader = User.create!(name: "ReaderWithAnUnbrokenName" * 4,
+                          email: "reader-with-a-very-long-address-for-mobile-layout@example.com", password: "password123!")
+    group = Group.create!(name: "ClubWithAnUnbrokenName" * 4, group_admin: reader, lifecycle_status: :active)
+    activity = reader.jjaeks.create!(group:, content: "Group activity for the inventory")
+    comment = activity.comments.create!(user: reader, content: "A reply in the same thread")
+    login_as admin, scope: :user
+
+    browser = page.driver.browser
+    resize = ->(width) { browser.execute_cdp("Emulation.setDeviceMetricsOverride", width:, height: 900, deviceScaleFactor: 1, mobile: false) }
+    widths = [ 320, 360, 390, 430 ]
+
+    begin
+      resize.call(320)
+      visit admin_users_path(q: reader.email)
+      card = find("#admin_inventory_card_user_#{reader.id}")
+      expect(card.evaluate_script(<<~JS)).to be(true)
+        (() => {
+          const recent = this.querySelector("[data-field='latest-activity']").getBoundingClientRect()
+          const joined = this.querySelector("time").getBoundingClientRect()
+          const actions = this.querySelector("[data-field='actions']").getBoundingClientRect()
+          return recent.bottom <= joined.top && joined.bottom <= actions.top
+        })()
+      JS
+
+      visit admin_user_path(reader)
+      expect(find("#admin_user_identity")).to have_link(I18n.t("admin.users.actions.activity"))
+
+      visit content_admin_user_path(reader)
+      identity = find("#admin_user_identity")
+      controls = find("#admin_user_activity_controls")
+      group_name = find("#timeline_card_jjaek_#{activity.id} [data-field='location'] a")
+
+      widths.each do |width|
+        resize.call(width)
+        expect(page.evaluate_script("window.innerWidth")).to eq(width)
+        expect(identity.evaluate_script(<<~JS)).to be(true), "User identity does not fit at #{width}px"
+          (() => {
+            const rect = element => element.getBoundingClientRect()
+            const name = this.querySelector("h1")
+            const email = this.querySelector("[data-field='email']")
+            const date = rect(this.querySelector("[data-field='joined-at']"))
+            const badges = Array.from(this.querySelectorAll("[data-role], [data-field='account-status']"), rect)
+            const avatar = rect(this.querySelector("img"))
+            const action = rect(this.querySelector("a"))
+            return avatar.width === 56 && [name, email].every(element =>
+              rect(element).height > parseFloat(getComputedStyle(element).lineHeight) && element.scrollWidth <= element.clientWidth) &&
+              badges.every(badge => badge.top >= rect(email).bottom && badge.bottom <= date.top) &&
+              date.bottom <= action.top && action.height >= 44 && action.width >= 44
+          })()
+        JS
+        expect(group_name.evaluate_script(<<~JS)).to be(true), "Activity club name does not wrap at #{width}px"
+          this.scrollWidth <= this.clientWidth && this.getBoundingClientRect().height > parseFloat(getComputedStyle(this).lineHeight)
+        JS
+        expect(controls.evaluate_script(<<~JS)).to be(true), "Activity filters are too small at #{width}px"
+          Array.from(this.querySelectorAll("nav a, form a, input[type='search'], input[type='submit'], select"), element => {
+            const box = element.getBoundingClientRect()
+            return box.height >= 44 && box.width >= 44
+          }).every(Boolean)
+        JS
+      end
+
+      visit content_admin_group_path(group)
+      summary = find("#admin_group_activity_identity")
+      thread = find("#admin_group_content_cards [data-mobile-thread-id='#{activity.id}']")
+      expect(thread.all("ol > li").map { |card_node| card_node["id"] }).to eq(
+        [ "group_timeline_card_comment_#{comment.id}", "group_timeline_card_jjaek_#{activity.id}" ]
+      )
+      card = thread.find("#group_timeline_card_jjaek_#{activity.id}")
+
+      widths.each do |width|
+        resize.call(width)
+        expect(summary.evaluate_script(<<~JS)).to be(true), "Club details action does not fit at #{width}px"
+          (() => {
+            const details = this.querySelector("h1").parentElement.getBoundingClientRect()
+            const action = this.querySelector("a").getBoundingClientRect()
+            return details.bottom <= action.top && action.right === details.right &&
+              action.height >= 44 && action.width >= 44
+          })()
+        JS
+        expect(card.evaluate_script(<<~JS)).to be(true), "Club activity card does not fit at #{width}px"
+          (() => {
+            const rect = element => element.getBoundingClientRect()
+            const author = this.querySelector("[data-field='author']")
+            const name = author.querySelector("a")
+            const metadata = this.querySelector("[data-field='content-meta']")
+            const body = rect(this.querySelector("[data-field='body']"))
+            const action = rect(this.querySelector("footer a"))
+            return name.scrollWidth <= name.clientWidth &&
+              rect(name).height > parseFloat(getComputedStyle(name).lineHeight) &&
+              rect(author).bottom <= rect(metadata).top && rect(metadata).bottom <= body.top &&
+              getComputedStyle(metadata).flexWrap === "wrap" && metadata.scrollWidth <= metadata.clientWidth &&
+              body.bottom <= action.top && action.right === body.right &&
+              action.height >= 44 && action.width >= 44
+          })()
+        JS
+      end
+    ensure
+      browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+    end
+  end
+
   it "keeps the desktop links and administration home visible with a long account name" do
     driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ]
     page.driver.browser.manage.window.resize_to(1280, 900)

@@ -21,8 +21,8 @@
         </span>
       <% end %>
     </div>
-    <dl class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600">
-      <div class="flex min-w-0 grow basis-44 items-center gap-2">
+    <dl class="space-y-1 text-xs text-stone-600">
+      <div class="flex min-w-0 items-center gap-2">
         <dt class="<%= latest_activity ? "sr-only" : "font-medium" %>"><%= t("admin.users.fields.latest_activity") %></dt>
         <dd class="min-w-0" data-field="latest-activity">
           <% if latest_activity %>
@@ -32,7 +32,7 @@
           <% end %>
         </dd>
       </div>
-      <div class="ml-auto flex flex-wrap items-baseline justify-end gap-x-2">
+      <div class="flex flex-wrap items-baseline justify-end gap-x-2">
         <dt class="font-medium"><%= t("admin.users.fields.joined") %></dt>
         <dd><time datetime="<%= user.created_at.iso8601 %>"><%= l(user.created_at, format: :short) %></time></dd>
       </div>
