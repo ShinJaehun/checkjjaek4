@@ -1,0 +1,26 @@
+<dialog id="group-membership-order-dialog"
+        class="fixed inset-x-0 top-[var(--group-membership-modal-top,0px)] bottom-auto m-0 h-[var(--group-membership-modal-height,100dvh)] max-h-none w-full max-w-none items-end justify-center overflow-hidden bg-transparent p-4 open:flex backdrop:bg-stone-950/30 sm:items-center"
+        data-group-membership-sort-target="dialog"
+        data-action="click->group-membership-sort#closeOnBackdrop cancel->group-membership-sort#close:prevent
+                     submit->group-membership-sort#guardSubmit:capture turbo:before-fetch-request->group-membership-sort#startSubmit
+                     turbo:before-fetch-response->group-membership-sort#checkResponse
+                     turbo:fetch-request-error->group-membership-sort#requestFailed
+                     turbo:frame-missing->group-membership-sort#frameMissing"
+        aria-labelledby="group-membership-order-title">
+  <section class="flex max-h-[min(90dvh,100%)] w-full max-w-lg flex-col rounded-2xl bg-white p-5 shadow-xl">
+    <header class="mb-3 flex shrink-0 items-center justify-between gap-3">
+      <h2 id="group-membership-order-title" class="min-w-0 wrap-anywhere text-lg font-semibold text-stone-900"><%= t("groups.membership_order.title") %></h2>
+      <%= render "shared/modal_close_button", action: "group-membership-sort#close", label: t("groups.membership_order.close"), autofocus: true %>
+    </header>
+
+    <p class="p-1 text-sm text-stone-500" role="status" data-group-membership-sort-target="loading" hidden>
+      <%= t("groups.membership_order.loading") %>
+    </p>
+    <p class="mb-2 px-1 text-sm text-red-700" role="alert" tabindex="-1" data-group-membership-sort-target="error"
+       data-load-message="<%= t("groups.membership_order.load_failed") %>"
+       data-mutation-message="<%= t("groups.membership_order.request_failed") %>" hidden></p>
+
+    <%= turbo_frame_tag "group-membership-order-frame", target: "_top", class: "flex min-h-0 flex-col",
+                        data: { group_membership_sort_target: "frame", url: groups_membership_order_path } %>
+  </section>
+</dialog>

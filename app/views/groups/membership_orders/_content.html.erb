@@ -1,0 +1,57 @@
+<div id="group-membership-order-content" class="group/membership-order flex min-h-0 flex-col"
+     data-group-membership-sort-target="content" data-result="<%= result %>">
+  <% unless result == :saved %>
+    <% if result == :failed %>
+      <p class="mb-2 px-1 text-sm text-red-700" tabindex="-1" role="alert"><%= t("groups.membership_order.failed") %></p>
+    <% end %>
+
+    <div class="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-1" data-membership-order-scroll>
+      <section class="space-y-2">
+        <h3 class="font-semibold text-stone-900"><%= t("groups.membership_order.current") %></h3>
+        <p class="text-sm text-stone-500" data-group-membership-sort-target="emptyCurrent" <%= "hidden" if @order_memberships.any? %>>
+          <%= t("groups.index.empty_my_groups") %>
+        </p>
+        <ul class="space-y-2" data-group-membership-sort-target="list">
+          <% @order_memberships.each_with_index do |membership, index| %>
+            <%= render "groups/membership_orders/card", group: membership.group, membership:,
+                       first: index.zero?, last: index == @order_memberships.size - 1 %>
+          <% end %>
+        </ul>
+      </section>
+
+      <% if @order_past_states.any? %>
+        <section class="space-y-2" data-past-groups <%= "hidden" if @order_past_groups.empty? %>>
+          <h3 class="font-semibold text-stone-900"><%= t("groups.past_membership.title") %></h3>
+          <p class="text-sm text-stone-500"><%= t("groups.past_membership.description") %></p>
+          <ul class="space-y-2" data-group-membership-sort-target="pastList">
+            <% @order_past_groups.each do |group| %>
+              <%= render "groups/membership_orders/card", group:, past_state: @order_past_states.fetch(group.id) %>
+            <% end %>
+          </ul>
+        </section>
+      <% end %>
+
+      <section class="space-y-2" data-hidden-groups>
+        <h3 class="font-semibold text-stone-900"><%= t("groups.membership_order.excluded") %></h3>
+        <p class="text-sm text-stone-500" data-group-membership-sort-target="emptyExcluded" <%= "hidden" if @hidden_groups.any? %>>
+          <%= t("groups.membership_order.empty_excluded") %>
+        </p>
+        <ul class="space-y-2" data-group-membership-sort-target="excludedList">
+          <% @hidden_groups.each do |group| %>
+            <%= render "groups/membership_orders/card", group:, membership: @hidden_memberships_by_group_id[group.id],
+                       past_state: @order_past_states[group.id], excluded: true %>
+          <% end %>
+        </ul>
+      </section>
+    </div>
+
+    <footer class="mt-3 flex shrink-0 justify-end">
+      <%= form_with url: groups_membership_order_path, method: :patch, id: "group-membership-order", class: "w-full sm:w-auto" do %>
+        <%= hidden_field_tag :version, @order_version %>
+        <%= hidden_field_tag :draft, @order_draft.to_json, data: { group_membership_sort_target: "draft" } %>
+        <%= button_tag t("groups.membership_order.save"), type: "submit", disabled: true,
+                       class: "ui-button ui-button-primary w-full sm:w-auto", data: { group_membership_sort_target: "save" } %>
+      <% end %>
+    </footer>
+  <% end %>
+</div>

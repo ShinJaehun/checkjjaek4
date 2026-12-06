@@ -4,16 +4,8 @@
     <%= render "groups/color_stripe", group: %>
   <% end %>
   <div class="flex min-w-0 items-center gap-3">
-    <% if local_assigns.fetch(:show_profile_image, false) %>
-      <%= render "groups/profile_image", group:, image_class: "h-12 w-12",
-                 show_image: local_assigns.fetch(:profile_image_accessible, false) %>
-    <% end %>
     <h3 class="min-w-0 flex-1 text-lg font-semibold text-stone-900">
-      <% if local_assigns.fetch(:link_name, true) %>
-        <%= link_to group.name, group_path(group.id), class: "block truncate", title: group.name %>
-      <% else %>
-        <span class="block truncate" title="<%= group.name %>"><%= group.name %></span>
-      <% end %>
+      <%= link_to group.name, group_path(group.id), class: "block truncate", title: group.name %>
     </h3>
   </div>
   <div class="mt-2 flex flex-wrap items-center gap-1">
@@ -21,12 +13,4 @@
     <span class="rounded-full px-2 py-0.5 text-xs font-medium <%= group_status_badge_classes(group) %>" data-field="current-status"><%= group_current_status_label(group) %></span>
     <span class="rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700" data-field="membership-status"><%= t("groups.past_membership.statuses.#{past_state.fetch(:status)}") %></span>
   </div>
-  <% if local_assigns[:list_action] == :hide %>
-    <%= button_to t("groups.membership_order.hide"), hide_groups_membership_order_path(group_id: group.id), method: :patch,
-                  form: { data: { turbo_confirm: t("groups.membership_order.hide_confirmation") } },
-                  class: "mt-3 text-sm text-red-700 underline" %>
-  <% elsif local_assigns[:list_action] == :restore %>
-    <%= button_to t("groups.membership_order.restore"), restore_groups_membership_order_path(group_id: group.id), method: :patch,
-                  class: "mt-3 text-sm text-stone-700 underline" %>
-  <% end %>
 </article>

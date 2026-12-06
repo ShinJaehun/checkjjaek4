@@ -15,64 +15,97 @@ RSpec.describe "Personal group membership order", type: :request do
     Nokogiri::HTML(response.body).css("[data-group-grid] article h3 a").map { |link| link["href"] }
   end
 
-  def edit_membership_ids
-    Nokogiri::HTML(response.body).css("input[name='membership_ids[]']").map { |input| input["value"].to_i }
+  def modal_field(name)
+    Nokogiri::HTML(response.body).at_css("input[name='#{name}']")["value"]
   end
 
-  it "requires sign in for both editing and saving" do
-    get edit_groups_membership_order_path
+  def modal_membership_ids
+    JSON.parse(modal_field("draft")).fetch("membership_ids")
+  end
+
+  def open_management
+    get groups_membership_order_path, headers: { "Turbo-Frame" => "group-membership-order-frame" }
+  end
+
+  def save_draft(ids, excluded_group_ids: nil, version: nil, headers: {})
+    unless version
+      open_management
+      version = modal_field("version")
+      excluded_group_ids ||= JSON.parse(modal_field("draft")).fetch("excluded_group_ids")
+    end
+
+    patch groups_membership_order_path, headers:, params: {
+      version:, draft: { membership_ids: ids, excluded_group_ids: excluded_group_ids || [] }.to_json
+    }
+  end
+
+  it "requires sign in for both loading the dialog and saving" do
+    get groups_membership_order_path, headers: { "Turbo-Frame" => "group-membership-order-frame" }
     expect(response).to redirect_to(new_user_session_path)
-    patch groups_membership_order_path, params: { membership_ids: memberships.map(&:id) }
+    patch groups_membership_order_path, params: { draft: { membership_ids: memberships.map(&:id), excluded_group_ids: [] }.to_json }
     expect(response).to redirect_to(new_user_session_path)
     expect(memberships.map { |membership| membership.reload.position }).to eq([ nil, nil, nil ])
   end
 
-  it "shows the initial order and a separate complete editing list without changing positions" do
+  it "shows the initial order and loads the complete order into the dialog without changing positions" do
     sign_in user
     get groups_path
     expect(index_group_paths).to eq(memberships.reverse.map { |membership| group_path(membership.group) })
     page = Nokogiri::HTML(response.body)
-    expect(page.at_css("a[href='#{edit_groups_membership_order_path}']").text.strip).to eq(I18n.t("groups.membership_order.action"))
-    get edit_groups_membership_order_path
+    expect(page.at_css("button[aria-controls='group-membership-order-dialog']").text.strip).to eq(I18n.t("groups.membership_order.title"))
+    expect(page.at_css("#group-membership-order-dialog h2").text).to eq(I18n.t("groups.membership_order.title"))
+    get groups_membership_order_path, headers: { "Turbo-Frame" => "group-membership-order-frame" }
 
     expect(response).to have_http_status(:ok)
-    expect(edit_membership_ids).to eq(memberships.reverse.map(&:id))
+    expect(modal_membership_ids).to eq(memberships.reverse.map(&:id))
     page = Nokogiri::HTML(response.body)
     expect(page.at_css("form[action='#{groups_membership_order_path}']")).to be_present
-    expect(page.at_css("a[href='#{groups_path}']")).to be_present
+    expect(page.at_css("turbo-frame#group-membership-order-frame")).to be_present
+    expect(page.at_css("button[type='submit'][disabled]")).to be_present
     expect(page.css("[data-group-membership-sort-handle]")).to be_empty
-    expect(page.css("button[data-action='group-membership-sort#moveUp']").size).to eq(3)
-    expect(page.css("button[data-action='group-membership-sort#moveDown']").size).to eq(3)
+    expect(page.css("button[data-membership-order-direction='up']").size).to eq(3)
+    expect(page.css("button[data-membership-order-direction='down']").size).to eq(3)
     expect(memberships.map { |membership| membership.reload.position }).to eq([ nil, nil, nil ])
   end
 
   %i[html turbo_stream].each do |format|
     it "saves the full #{format} form and preserves its order after refreshing" do
       sign_in user
-      ids = [ memberships.second.id, memberships.last.id, memberships.first.id ]
+      ordered = [ memberships.second, memberships.last, memberships.first ]
+      ids = ordered.map(&:id)
+      paths = ordered.map { |membership| group_path(membership.group) }
+      headers = format == :turbo_stream ? { "Accept" => "text/vnd.turbo-stream.html" } : {}
 
-      patch groups_membership_order_path, params: { membership_ids: ids }, as: format
+      save_draft(ids, headers:)
 
-      expect(response).to redirect_to(groups_path)
-      expect(response).to have_http_status(:see_other)
-      expect(flash[:notice]).to eq(I18n.t("groups.membership_order.saved"))
+      if format == :turbo_stream
+        expect(response).to have_http_status(:ok)
+        streams = Nokogiri::HTML(response.body)
+        expect(index_group_paths).to eq(paths)
+        expect(streams.at_css("turbo-stream[target='group-membership-order-content'] [data-result='saved']")).to be_present
+        expect(streams.at_css("turbo-stream[target='flash-messages']").text).to include(I18n.t("groups.membership_order.saved"))
+      else
+        expect(response).to redirect_to(groups_path)
+        expect(response).to have_http_status(:see_other)
+        expect(flash[:notice]).to eq(I18n.t("groups.membership_order.saved"))
+      end
       2.times do
         get groups_path
-        expect(index_group_paths).to eq([ memberships.second, memberships.last, memberships.first ].map { |membership| group_path(membership.group) })
+        expect(index_group_paths).to eq(paths)
       end
-      get edit_groups_membership_order_path
-      expect(edit_membership_ids).to eq(ids)
+      get groups_membership_order_path, headers: { "Turbo-Frame" => "group-membership-order-frame" }
+      expect(modal_membership_ids).to eq(ids)
       expect(owner.group_memberships.pluck(:position)).to all(be_nil)
     end
   end
 
   it "keeps each user's chosen order independent" do
     sign_in user
-    patch groups_membership_order_path, params: { membership_ids: memberships.map(&:id) }
+    save_draft(memberships.map(&:id))
     sign_in owner
     owned = owner.group_memberships.order(:id).to_a
     owner_ids = [ owned.second.id, owned.first.id, owned.last.id ]
-    patch groups_membership_order_path, params: { membership_ids: owner_ids }
+    save_draft(owner_ids)
     expect(response).to redirect_to(groups_path)
     get groups_path
     expect(index_group_paths).to eq([ owned.second, owned.first, owned.last ].map { |membership| group_path(membership.group) })
@@ -83,7 +116,7 @@ RSpec.describe "Personal group membership order", type: :request do
 
   it "appends a new join and moves a left group behind current memberships" do
     sign_in user
-    patch groups_membership_order_path, params: { membership_ids: memberships.map(&:id) }
+    save_draft(memberships.map(&:id))
     joining = Group.create!(group_admin: owner, name: "New public club", lifecycle_status: :active, created_at: 1.year.ago)
     post group_group_memberships_path(joining)
     expect(response).to redirect_to(group_path(joining))
@@ -95,22 +128,22 @@ RSpec.describe "Personal group membership order", type: :request do
     expect(response).to redirect_to(groups_path)
     get groups_path
     expect(index_group_paths).to eq([ memberships.first, memberships.last ].map { |membership| group_path(membership.group) } + [ group_path(joining), group_path(memberships.second.group_id) ])
-    get edit_groups_membership_order_path
-    expect(edit_membership_ids).not_to include(memberships.second.id)
+    get groups_membership_order_path, headers: { "Turbo-Frame" => "group-membership-order-frame" }
+    expect(modal_membership_ids).not_to include(memberships.second.id)
   end
 
-  it "uses the saved order across three-card desktop pages while editing all clubs on one page" do
+  it "uses the saved order across three-card desktop pages while editing all clubs in one dialog" do
     4.times do |index|
       group = Group.create!(group_admin: owner, name: "Extra #{index}", lifecycle_status: :active)
       memberships << group.group_memberships.create!(user:, status: :active)
     end
     activity = owner.jjaeks.create!(group: memberships.first.group, content: "Existing recent group activity")
     sign_in user
-    get edit_groups_membership_order_path
-    expect(edit_membership_ids).to contain_exactly(*memberships.map(&:id))
+    get groups_membership_order_path, headers: { "Turbo-Frame" => "group-membership-order-frame" }
+    expect(modal_membership_ids).to contain_exactly(*memberships.map(&:id))
     expect(Nokogiri::HTML(response.body).at_css("[data-controller='group-carousel']")).to be_nil
     ordered = memberships.rotate(2)
-    patch groups_membership_order_path, params: { membership_ids: ordered.map(&:id) }
+    save_draft(ordered.map(&:id))
     get groups_path
 
     page = Nokogiri::HTML(response.body)
@@ -150,7 +183,7 @@ RSpec.describe "Personal group membership order", type: :request do
       positions = GroupMembership.order(:id).pluck(:id, :position)
       sign_in user
 
-      patch groups_membership_order_path, params: { membership_ids: ids }
+      save_draft(ids)
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.body).to include(I18n.t("groups.membership_order.failed"))
@@ -161,8 +194,9 @@ RSpec.describe "Personal group membership order", type: :request do
   %i[join leave removed].each do |change|
     it "refuses a stale editing list after a concurrent #{change}" do
       sign_in user
-      get edit_groups_membership_order_path
-      submitted_ids = edit_membership_ids
+      open_management
+      version = modal_field("version")
+      submitted_ids = modal_membership_ids
       if change == :join
         club = Group.create!(group_admin: owner, name: "Joined while editing", lifecycle_status: :active)
         post group_group_memberships_path(club)
@@ -175,11 +209,60 @@ RSpec.describe "Personal group membership order", type: :request do
       end
       positions = user.group_memberships.order(:id).pluck(:id, :position)
 
-      patch groups_membership_order_path, params: { membership_ids: submitted_ids }
+      save_draft(submitted_ids, version:)
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(user.group_memberships.order(:id).pluck(:id, :position)).to eq(positions)
     end
+  end
+
+  it "refuses a stale draft after another save reorders the same membership IDs" do
+    sign_in user
+    open_management
+    stale_version = modal_field("version")
+    save_draft(memberships.map(&:id))
+    expect(response).to redirect_to(groups_path)
+
+    save_draft(memberships.reverse.map(&:id), version: stale_version)
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(user.group_memberships.order(:position).ids).to eq(memberships.map(&:id))
+  end
+
+  it "rolls back new exclusions, restored exclusions, and positions if a position write fails" do
+    sign_in user
+    to_hide, first_visible, to_restore = memberships
+    [ to_hide, to_restore ].each { |membership| membership.update!(moderation_status: :activity_suspended) }
+    user.group_list_hidings.create!(group: to_restore.group)
+    allow_any_instance_of(GroupMembership).to receive(:update!).and_call_original
+    allow_any_instance_of(GroupMembership).to receive(:update!).with(position: 2) do
+      expect(user.group_list_hidings.pluck(:group_id)).to eq([ to_hide.group_id ])
+      expect(first_visible.reload.position).to eq(1)
+      raise ActiveRecord::RecordInvalid.new(to_restore)
+    end
+
+    save_draft([ first_visible.id, to_restore.id ], excluded_group_ids: [ to_hide.group_id ])
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.body).to include(I18n.t("groups.membership_order.failed"))
+    expect(user.group_list_hidings.pluck(:group_id)).to eq([ to_restore.group_id ])
+    expect(user.group_memberships.pluck(:position)).to all(be_nil)
+  end
+
+  it "rolls back a batch if a membership's status changes during the save" do
+    sign_in user
+    to_hide, first_visible, last_visible = memberships
+    to_hide.update!(moderation_status: :activity_suspended)
+    allow(GroupMembership).to receive(:reorder_for!).and_wrap_original do |original, **arguments|
+      original.call(**arguments)
+      last_visible.update!(moderation_status: :activity_suspended)
+    end
+
+    save_draft([ first_visible.id, last_visible.id ], excluded_group_ids: [ to_hide.group_id ])
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(user.group_list_hidings).to be_empty
+    expect(user.group_memberships.pluck(:position)).to all(be_nil)
+    expect(last_visible.reload).not_to be_activity_suspended
   end
 
   it "retains MembershipScope and the existing private, pending, and inactive access boundaries" do
@@ -194,10 +277,10 @@ RSpec.describe "Personal group membership order", type: :request do
     sign_in user
     expected_ids = memberships.map(&:id) + [ pending.group_memberships.find_by!(user:).id ]
 
-    get edit_groups_membership_order_path
-    expect(edit_membership_ids).to contain_exactly(*expected_ids)
+    get groups_membership_order_path, headers: { "Turbo-Frame" => "group-membership-order-frame" }
+    expect(modal_membership_ids).to contain_exactly(*expected_ids)
     expect(response.body).not_to include(inaccessible.name, ended.name)
-    patch groups_membership_order_path, params: { membership_ids: expected_ids }
+    save_draft(expected_ids)
     expect(response).to redirect_to(groups_path)
     get group_path(inaccessible)
     expect(response).to redirect_to(groups_path)

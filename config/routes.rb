@@ -54,10 +54,7 @@ Rails.application.routes.draw do
     root "users#index"
   end
   namespace :groups do
-    resource :membership_order, only: %i[edit update] do
-      patch :hide
-      patch :restore
-    end
+    resource :membership_order, only: %i[show update]
   end
   resources :groups, only: %i[index show new create edit update] do
     resources :announcements, only: %i[index show]

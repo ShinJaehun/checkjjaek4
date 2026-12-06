@@ -353,7 +353,7 @@ RSpec.describe "Group branding", type: :request do
     profile_path = group_image_path(group, group.profile_image_attachment, size: :card)
     get groups_path
     expect(Nokogiri::HTML(response.body).at_css("img[src='#{profile_path}']")).to be_present
-    get edit_groups_membership_order_path
+    get groups_membership_order_path, headers: { "Turbo-Frame" => "group-membership-order-frame" }
     order_image = Nokogiri::HTML(response.body).at_css("img[src='#{profile_path}']")
     expect(order_image["class"].split).to include("h-12", "w-12")
     source = admin.jjaeks.create!(content: "Branded share source")
@@ -387,7 +387,7 @@ RSpec.describe "Group branding", type: :request do
     expect(response.body).not_to include(group_image_path(discoverable, discoverable.cover_image_attachment, size: :cover))
   end
 
-  it "uses icons for inaccessible past groups and images for accessible past groups in the order editor" do
+  it "uses icons for inaccessible past groups and images for accessible past groups in the dialog" do
     upload_branding
     group.group_membership_events.create!(user: reader, actor: reader, event_type: :left)
     public_past = Group.create!(group_admin: admin, name: "Public past readers", lifecycle_status: :active)
@@ -398,7 +398,7 @@ RSpec.describe "Group branding", type: :request do
     current.group_memberships.create!(user: reader, status: :active)
     sign_in reader
 
-    get edit_groups_membership_order_path
+    get groups_membership_order_path, headers: { "Turbo-Frame" => "group-membership-order-frame" }
     expect(response).to have_http_status(:ok)
     page = Nokogiri::HTML(response.body)
     private_card = page.at_css("[data-past-group-id='#{group.id}']")
@@ -408,7 +408,7 @@ RSpec.describe "Group branding", type: :request do
     public_card = page.at_css("[data-hidden-groups] [data-past-group-id='#{public_past.id}']")
     public_image = public_card.at_css("img[src='#{group_image_path(public_past, public_past.profile_image_attachment, size: :card)}']")
     expect(public_image["class"].split).to include("h-12", "w-12")
-    expect(page.at_css("[data-group-membership-sort-target='item'] [data-icon='users-round']")).to be_present
+    expect(page.at_css("[data-membership-id] [data-icon='users-round']")).to be_present
   end
 
   it "uses icons in current and excluded cards for a retained member during reactivation review" do
@@ -425,13 +425,13 @@ RSpec.describe "Group branding", type: :request do
     expect(card.at_css("[data-icon='users-round']")).to be_present
     expect(response.body).not_to include(path)
 
-    get edit_groups_membership_order_path
+    get groups_membership_order_path, headers: { "Turbo-Frame" => "group-membership-order-frame" }
     page = Nokogiri::HTML(response.body)
-    expect(page.at_css("[data-group-membership-sort-target='item'] [data-icon='users-round']")).to be_present
+    expect(page.at_css("[data-membership-id] [data-icon='users-round']")).to be_present
     expect(response.body).not_to include(path)
 
     reader.group_list_hidings.create!(group:)
-    get edit_groups_membership_order_path
+    get groups_membership_order_path, headers: { "Turbo-Frame" => "group-membership-order-frame" }
     page = Nokogiri::HTML(response.body)
     expect(page.at_css("[data-hidden-groups] [data-icon='users-round']")).to be_present
     expect(response.body).not_to include(path)
@@ -474,12 +474,15 @@ RSpec.describe "Group branding", type: :request do
     end
   end
 
-  it "colors both current and past group cards without changing past membership information" do
+  it "colors group cards in the carousel and all three management sections" do
     group.update!(brand_color: "teal")
     group.group_memberships.create!(user: reader, status: :active)
     past = Group.create!(group_admin: admin, name: "Past violet readers", lifecycle_status: :active,
       group_type: :private_group, brand_color: "violet")
     past.group_membership_events.create!(user: reader, actor: reader, event_type: :left)
+    excluded = Group.create!(group_admin: admin, name: "Excluded readers", lifecycle_status: :active)
+    excluded.group_membership_events.create!(user: reader, actor: reader, event_type: :left)
+    reader.group_list_hidings.create!(group: excluded)
     sign_in reader
 
     get groups_path
@@ -492,8 +495,17 @@ RSpec.describe "Group branding", type: :request do
     expect(past_card.at_css("a[href='#{group_path(past.id)}']")).to be_present
     expect(past_card.css("img, [data-group-members]")).to be_empty
 
-    get edit_groups_membership_order_path
+    get groups_membership_order_path, headers: { "Turbo-Frame" => "group-membership-order-frame" }
     expect(response).to have_http_status(:ok)
-    expect(Nokogiri::HTML(response.body).css("[data-group-color]")).to be_empty
+    page = Nokogiri::HTML(response.body)
+    {
+      "[data-group-membership-sort-target='list']" => group,
+      "[data-past-groups]" => past,
+      "[data-hidden-groups]" => excluded
+    }.each do |section, club|
+      stripe = page.at_css("#{section} [data-managed-group-id='#{club.id}'] [data-group-color]")
+      expect(stripe["data-group-color"]).to eq(club.effective_brand_color)
+      expect(stripe["style"]).to include(club.brand_color_hex)
+    end
   end
 end
