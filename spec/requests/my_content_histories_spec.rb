@@ -100,6 +100,17 @@ RSpec.describe "My content history", type: :request do
     expect(history_ids).to eq([ history_id(comment) ])
   end
 
+  it "searches posts and comments together when the literal text contains an apostrophe" do
+    post = reader.jjaeks.create!(content: "Reader's notes", created_at: 2.days.ago)
+    comment = source.comments.create!(user: reader, content: "A reader's reply", created_at: 1.day.ago)
+    reader.jjaeks.create!(content: "Readers without an apostrophe")
+    sign_in reader
+
+    get account_content_history_path, params: { q: "reader's" }
+
+    expect(history_ids).to eq([ history_id(comment), history_id(post) ])
+  end
+
   it "keeps the club, search, sort, and page size when changing types and opening a comment" do
     group.group_memberships.create!(user: reader, status: :active)
     parent = other.jjaeks.create!(group:, content: "Club thread")

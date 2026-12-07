@@ -73,7 +73,7 @@ RSpec.describe AnnouncementNotificationJob, type: :job do
       stale_draft.update!(published_at: 1.minute.from_now)
     end.to raise_error(ActiveRecord::StaleObjectError)
     expect(announcement.reload.published_at).to eq(first_publication)
-    expect(announcement.announcement_deliveries.pluck(:recipient_id)).to eq([author.id])
+    expect(announcement.announcement_deliveries.pluck(:recipient_id)).to eq([ author.id ])
   end
 
   it "rolls back the audience and publication together" do

@@ -632,7 +632,7 @@ RSpec.describe "Groups", type: :request do
     expect(title_card.at_css(%(a[href="#{manage_group_path(group)}"])).text.strip).to eq("동아리 관리")
     expect(title_card.at_css(%(a[href="#{group_announcements_path(group)}"])).text.strip).to eq(I18n.t("announcements.title"))
     expect(title_card.css(%(a[href="#{manage_group_path(group)}"], a[href="#{group_announcements_path(group)}"])).size).to eq(2)
-    [group_managed_announcements_path(group), group_members_path(group), edit_group_path(group), content_group_path(group)].each do |path|
+    [ group_managed_announcements_path(group), group_members_path(group), edit_group_path(group), content_group_path(group) ].each do |path|
       expect(title_card.at_css(%(a[href="#{path}"]))).to be_nil
     end
   end
@@ -1272,7 +1272,7 @@ RSpec.describe "Groups", type: :request do
       expect(response).to redirect_to(group_members_path(pending_group))
       follow_redirect!
       management_links = Nokogiri::HTML(response.body).css("main nav[aria-label='동아리 관리'] a").map { |link| link["href"] }
-      expect(management_links).to eq([group_members_path(pending_group), edit_group_path(pending_group)])
+      expect(management_links).to eq([ group_members_path(pending_group), edit_group_path(pending_group) ])
 
       get edit_group_path(pending_group)
       page = Nokogiri::HTML(response.body)
@@ -1389,7 +1389,7 @@ RSpec.describe "Groups", type: :request do
       expect(response).to redirect_to(group_members_path(group))
       follow_redirect!
       links = Nokogiri::HTML(response.body).css("main nav[aria-label='동아리 관리'] a").map { |link| link["href"] }
-      expect(links).to eq([group_members_path(group), content_group_path(group)])
+      expect(links).to eq([ group_members_path(group), content_group_path(group) ])
     end
 
     it "lets only the group_admin close an active group and request reactivation" do
