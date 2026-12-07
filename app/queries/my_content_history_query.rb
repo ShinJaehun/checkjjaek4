@@ -13,7 +13,7 @@ class MyContentHistoryQuery
     apply_search unless @filters[:status] == "deleted"
     apply_kind
 
-    rows = Jjaek.from("(#{union_sql}) AS content_history")
+    rows = Jjaek.from(content_history_source)
     direction = @filters[:sort] == "oldest" ? "ASC" : "DESC"
     rows = rows.order(Arel.sql("created_at #{direction}, record_type #{direction}, record_id #{direction}"))
     @page = Admin::InventoryPage.new(rows, page: @filters[:page], per_page: @filters[:per_page])
@@ -66,10 +66,11 @@ class MyContentHistoryQuery
     end
   end
 
-  def union_sql
+  def content_history_source
     jjaek_rows = @jjaeks.reselect("'Jjaek' AS record_type", "jjaeks.id AS record_id", "jjaeks.created_at")
     comment_rows = @comments.reselect("'Comment' AS record_type", "comments.id AS record_id", "comments.created_at")
-    "#{jjaek_rows.to_sql} UNION ALL #{comment_rows.to_sql}"
+    union = jjaek_rows.arel.union(:all, comment_rows.arel)
+    Arel::Nodes::TableAlias.new(union, "content_history")
   end
 
   def hydrate(rows)

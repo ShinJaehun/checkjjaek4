@@ -218,11 +218,11 @@ RSpec.describe "Announcements", type: :request do
 
     sign_in reader
     get announcements_path
-    expect(listed_titles).to eq([current.title, previous.title, system.title])
+    expect(listed_titles).to eq([ current.title, previous.title, system.title ])
     get announcements_path(filter: "system")
-    expect(listed_titles).to eq([system.title])
+    expect(listed_titles).to eq([ system.title ])
     get announcements_path(filter: "group")
-    expect(listed_titles).to eq([current.title, previous.title])
+    expect(listed_titles).to eq([ current.title, previous.title ])
     get group_path(club)
     expect(response.body).to include(post.content)
     expect(response.body).not_to include(current.title, previous.title, withdrawn.title, draft.title)
@@ -234,7 +234,7 @@ RSpec.describe "Announcements", type: :request do
     expect(page.at_css("nav[aria-label='동아리 콘텐츠']")).to be_nil
 
     get group_announcements_path(club)
-    expect(listed_titles).to eq([current.title, previous.title])
+    expect(listed_titles).to eq([ current.title, previous.title ])
     expect(response.body).not_to include(post.content)
     page = Nokogiri::HTML(response.body)
     heading = page.at_css("main header h1")
@@ -250,14 +250,14 @@ RSpec.describe "Announcements", type: :request do
     expect(response.body).to include(current.body)
     get group_managed_announcement_path(club, current)
     expect(response).to redirect_to(root_path)
-    [withdrawn, draft].each do |hidden|
+    [ withdrawn, draft ].each do |hidden|
       get announcement_path(hidden)
       expect(response).to have_http_status(:not_found)
     end
 
     membership.destroy!
     get announcements_path
-    expect(listed_titles).to eq([system.title])
+    expect(listed_titles).to eq([ system.title ])
     get group_announcements_path(club)
     expect(response).to redirect_to(root_path)
     get announcement_path(current)
@@ -281,7 +281,7 @@ RSpec.describe "Announcements", type: :request do
 
     sign_in reader
     get announcements_path
-    expect(listed_titles).to eq([public_announcement.title, system.title])
+    expect(listed_titles).to eq([ public_announcement.title, system.title ])
     get group_path(approval_club)
     expect(response).to have_http_status(:ok)
     page = Nokogiri::HTML(response.body)
@@ -306,7 +306,7 @@ RSpec.describe "Announcements", type: :request do
     next_page = Nokogiri::HTML(response.body).css("a").find { |link| link.text.strip == I18n.t("pagination.next") }
     expect(Rack::Utils.parse_query(URI.parse(next_page["href"]).query)).to include("filter" => "system", "page" => "2")
     get next_page["href"]
-    expect(listed_titles).to eq([older.title])
+    expect(listed_titles).to eq([ older.title ])
   end
 
   it "opens announcements from the inbox and uses the existing read state" do
