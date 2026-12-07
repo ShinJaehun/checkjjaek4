@@ -108,6 +108,7 @@
 - 현재 사용자의 `BookshelfEntry`가 있을 때만 상태/스티커 편집 컨텍스트가 열림
 - 개인 [독서 노트](../specs/book_notes.md)는 `UserBook`에 연결된다. 책 상세와 본인 서재에서 페이지 단위로 조회하며, 읽기 화면과 변경 요청에는 `BookNotePolicy`를 적용한다.
 - 독서 노트 이미지 API는 `BookNoteImage`로 소유권·임시 상태·용량을 추적하며, `BookNoteImagePolicy`와 기존 비공개 스트리밍을 사용한다. 본문은 최대 800px Variant를, 갤러리와 Trix는 최대 1600px 최적화 원본을 요청한다. 두 파일은 운영 `oci_photos`에 저장하고 정기 Job에서 함께 회수한다. Trix는 이 API로 업로드하고 `BookNote#update_content`가 본문 식별자 검증과 이미지 연결을 같은 트랜잭션에서 처리한다.
+- 노트 수정 모달은 콘텐츠 ID로 Web Lock을 요청한다. 수정 요청은 사용자 → 노트 행 잠금 안에서 폼의 `edit_version`을 비교하고, 제목·Action Text 변경과 이미지 연결을 같은 저장 트랜잭션에서 처리한다. 버전 충돌은 공통 alert와 함께 최신 노트 상세로 303 응답을 보내며 모달을 종료한다.
 - 미등록 책은 탭 없이 타이틀 카드 아래에서 등록 모달과 인가된 짹 작성 버튼을 제공한다. 짹 버튼은 등록 여부와 무관하게 공통 인라인 폼을 펼치며, 접기와 탭 전환에서 폼 DOM을 유지한다. 검증 실패 응답은 열린 폼을 렌더링한다
 - 독서 활동 모달은 기존 reading_state 폼에서 상태 3종·상태 없음·스티커 선택과 전체 해제를 한 번의 PATCH로 저장한다. `UserBook` 잠금·transaction 안에서 상태·스티커·BookActivity를 함께 저장한다. HTML 실패 응답은 제출값과 오류를 복원해 독서 활동 모달만 다시 열고, JSON 실패 응답은 현재 저장값과 오류를 반환한다
 - 단일 첨부 개인·동아리 짹의 현재 독서 정보는 `BookshelfEntryPolicy::ReadingStateScope`로 허용된 배치와 그 `UserBook`·스티커를 controller에서 일괄 조회해 표시한다. 본인 또는 accepted 책친구이면서 현재 책장에 접근할 수 있어야 하며, 타인의 private 책장 정보는 표시하지 않는다
@@ -534,7 +535,8 @@
   책 상세도 `Book#attached_jjaeks`로 조회하며 단일 book_id fallback은 없다.
 - `jjaek-photos` 작성·수정 요청은 `X-Jjaek-Composer: true`로 저장 완료 응답을 요청한다.
   서버는 저장 성공 후에만 `204`와 `X-Jjaek-Saved-Location`을 반환하며, 클라이언트는 초안·파일 참조를
-  정리한 뒤 해당 주소를 Turbo로 방문한다. 실패 redirect는 초안을 지우지 않으며 일반 HTML 요청은 기존 `303`을 유지한다.
+  정리한 뒤 해당 주소를 Turbo로 방문한다. 인증 실패 redirect는 초안을 유지하며 일반 HTML 저장 요청은 기존 `303`을 유지한다.
+- 짹·다시짹 수정 화면은 콘텐츠 ID로 Web Lock을 요청한다. 짹 행을 잠근 뒤 `edit_version`을 비교하며 동아리 짹은 그 전에 Group을 잠근다. 본문·공개 범위·도서·사진 변경과 버전 증가를 함께 커밋한다. 버전 충돌 시 서버는 기존 저장 내용과 첨부를 보존하고 공통 alert와 함께 최신 상세로 보낸다. 사진 composer는 `409`와 `X-Jjaek-Conflict-Location`을 받으면 메모리 초안을 지우고 최신 상세를 방문한다. 일반 HTML 폼은 303으로 이동한다.
 - `JjaekBooksController#index/create/destroy`는 임시 책 선택을 담당한다. `BookSelection`은 문맥 인가,
   사용자 바인딩·만료 검증과 캐시 참조 해석을 공유하고 최종 저장은 JjaeksController/model이 담당한다.
 - `book-selection` Stimulus와 permanent 선택창은 검색·선택 완료·취소 snapshot 복원·본문 유지와 revision 응답 보호를 담당한다.

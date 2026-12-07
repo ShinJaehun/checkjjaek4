@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -124,6 +124,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_000000) do
     t.text "title"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "edit_version", default: 0, null: false
     t.index ["user_book_id", "created_at", "id"], name: "index_book_notes_on_user_book_id_and_created_at_and_id"
   end
 
@@ -355,6 +356,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_000000) do
     t.bigint "user_id", null: false
     t.integer "visibility", default: 0, null: false
     t.string "legacy_source_kind"
+    t.bigint "edit_version", default: 0, null: false
     t.index ["created_at"], name: "index_jjaeks_on_created_at"
     t.index ["group_id"], name: "index_jjaeks_on_group_id"
     t.index ["hidden_at"], name: "index_jjaeks_on_hidden_at"

@@ -62,7 +62,7 @@ RSpec.describe "Private profile conversations", type: :request do
     expect(created.target_user).to eq(owner)
     expect(Notification.last).to have_attributes(recipient: owner, actor: author, action: "profile_jjaek_created")
 
-    patch jjaek_path(conversation), params: { jjaek: { content: "Edited conversation", visibility: :private_jjaek, target_user_id: third_party.id } }
+    patch jjaek_path(conversation), params: { jjaek: { edit_version: conversation.edit_version, content: "Edited conversation", visibility: :private_jjaek, target_user_id: third_party.id } }
     expect(conversation.reload).to have_attributes(content: "Edited conversation", visibility: "public_jjaek", target_user_id: owner.id)
     get edit_jjaek_path(conversation)
     expect(response.body).to include(I18n.t("jjaeks.form.profile_conversation", name: owner.name))

@@ -166,7 +166,7 @@ RSpec.describe "Unified Jjaek composition", type: :request do
     quote = friend.jjaeks.create!(quoted_jjaek: record, content: "Opinion")
     notification = Notification.create!(recipient: user, actor: friend, notifiable: record, action: :requote_created)
     created_at = record.created_at
-    patch jjaek_path(record), params: { selected_books: [ other_book.id ], jjaek: { content: "Edited", visibility: :private_jjaek } }
+    patch jjaek_path(record), params: { selected_books: [ other_book.id ], jjaek: { edit_version: record.edit_version, content: "Edited", visibility: :private_jjaek } }
     expect(response).to have_http_status(:see_other)
     expect(record.reload.attached_books).to eq([ other_book ])
     expect(record.created_at).to eq(created_at)
@@ -178,9 +178,9 @@ RSpec.describe "Unified Jjaek composition", type: :request do
 
   it "preserves omitted attachments and clears explicit empty selections without a legacy fallback" do
     record = create_jjaek_with_books(legacy_source_kind: "book", books: [ book ], user: user, content: "Single book")
-    patch jjaek_path(record), params: { jjaek: { content: "Keep books" } }
+    patch jjaek_path(record), params: { jjaek: { edit_version: record.edit_version, content: "Keep books" } }
     expect(record.reload.attached_books).to eq([ book ])
-    patch jjaek_path(record), params: { selected_books: [ "" ], jjaek: { content: "Clear books" } }
+    patch jjaek_path(record), params: { selected_books: [ "" ], jjaek: { edit_version: record.edit_version, content: "Clear books" } }
     expect(record.reload.attached_books).to be_empty
     expect(record.attributes).not_to have_key("book_id")
     get edit_jjaek_path(record)
@@ -195,7 +195,7 @@ RSpec.describe "Unified Jjaek composition", type: :request do
       invalid.each do |keys|
         original_links = record.jjaek_book_attachments.reload.map(&:attributes)
         expect {
-          patch jjaek_path(record), params: { selected_books: keys, jjaek: { content: "Attempt #changed", visibility: :private_jjaek } }, headers: { "Accept" => accept }
+          patch jjaek_path(record), params: { selected_books: keys, jjaek: { edit_version: record.edit_version, content: "Attempt #changed", visibility: :private_jjaek } }, headers: { "Accept" => accept }
         }.not_to change { [ Book.count, Jjaek.count, JjaekBookAttachment.count ] }
         expect(response).to have_http_status(:unprocessable_content)
         page = Nokogiri::HTML(response.body)
@@ -262,7 +262,7 @@ RSpec.describe "Unified Jjaek composition", type: :request do
           .to eq([ "", book.id.to_s, other_book.id.to_s ])
 
         expect {
-          patch jjaek_path(record), params: { selected_books: selection, jjaek: { content: "Expired edit" } }, headers:
+          patch jjaek_path(record), params: { selected_books: selection, jjaek: { edit_version: record.edit_version, content: "Expired edit" } }, headers:
         }.not_to change { [ Book.count, Jjaek.count, JjaekBookAttachment.count ] }
         expect(response).to have_http_status(:unprocessable_content)
         expect(response.media_type).to eq("text/html")
@@ -286,7 +286,7 @@ RSpec.describe "Unified Jjaek composition", type: :request do
     key = external_key
     links = record.jjaek_book_attachments.reload.map(&:attributes)
     expect {
-      patch jjaek_path(record), params: { selected_books: [ key ], jjaek: { content: "x" * 201, visibility: :private_jjaek } }
+      patch jjaek_path(record), params: { selected_books: [ key ], jjaek: { edit_version: record.edit_version, content: "x" * 201, visibility: :private_jjaek } }
     }.not_to change { [ Book.count, JjaekBookAttachment.count ] }
     expect(response).to have_http_status(:unprocessable_content)
     expect(response.body).to include("x" * 201)
@@ -347,7 +347,7 @@ RSpec.describe "Unified Jjaek composition", type: :request do
     expect { post group_jjaeks_path(group), params: { selected_books: [ book.id ], jjaek: { content: "Forbidden" } } }.not_to change(Jjaek, :count)
     sign_in user
     group.update!(lifecycle_status: :inactive, closure_reason: "Closed")
-    patch jjaek_path(record), params: { selected_books: [ other_book.id ], jjaek: { content: "Forbidden edit" } }
+    patch jjaek_path(record), params: { selected_books: [ other_book.id ], jjaek: { edit_version: record.edit_version, content: "Forbidden edit" } }
     expect(record.reload.attached_books).to eq([ book ])
     expect(record.content).to eq("Club")
   end
@@ -367,7 +367,7 @@ RSpec.describe "Unified Jjaek composition", type: :request do
       expect(response).to redirect_to(root_path)
       delete jjaek_book_path(book.id), params: { editing_jjaek_id: record.id, selected_books: [ book.id, other_book.id ] }
       expect(response).to redirect_to(root_path)
-      patch jjaek_path(record), params: { selected_books: [ other_book.id ], jjaek: { content: "Forbidden #changed", visibility: :private_jjaek } }
+      patch jjaek_path(record), params: { selected_books: [ other_book.id ], jjaek: { edit_version: record.edit_version, content: "Forbidden #changed", visibility: :private_jjaek } }
       expect(response).to redirect_to(root_path)
     }.not_to change { [ Book.count, Jjaek.count, JjaekBookAttachment.count ] }
 
@@ -395,7 +395,7 @@ RSpec.describe "Unified Jjaek composition", type: :request do
       expect(response).to redirect_to(root_path)
       delete jjaek_book_path(book.id), params: { editing_jjaek_id: record.id, selected_books: [ book.id ] }
       expect(response).to redirect_to(root_path)
-      patch jjaek_path(record), params: { selected_books: [ other_book.id ], jjaek: { content: "Forbidden #changed" } }
+      patch jjaek_path(record), params: { selected_books: [ other_book.id ], jjaek: { edit_version: record.edit_version, content: "Forbidden #changed" } }
       expect(response).to have_http_status(:not_found)
     }.not_to change { [ Book.count, Jjaek.count, JjaekBookAttachment.count ] }
 
@@ -408,7 +408,7 @@ RSpec.describe "Unified Jjaek composition", type: :request do
     record = user.jjaeks.create!(content: "Context")
     { book_id: book.id, group_id: group.id, target_user_id: friend.id, quoted_jjaek_id: other_book.id }.each do |key, value|
       content = "Edited with #{key}"
-      patch jjaek_path(record), params: { jjaek: { key => value, content: } }
+      patch jjaek_path(record), params: { jjaek: { edit_version: record.edit_version, key => value, content: } }
       expect(response).to have_http_status(:see_other)
       expect(record.reload.content).to eq(content)
       expect(record).to have_attributes(group_id: nil, target_user_id: nil, quoted_jjaek_id: nil)
@@ -424,7 +424,7 @@ RSpec.describe "Unified Jjaek composition", type: :request do
     post jjaeks_path, params: { jjaek: { quoted_jjaek_id: source.id, content: "Opinion" } }
     quote = Jjaek.last
     expect(quote.attached_books).to be_empty
-    patch jjaek_path(quote), params: { selected_books: [ other_book.id ], jjaek: { content: "Invalid edit" } }
+    patch jjaek_path(quote), params: { selected_books: [ other_book.id ], jjaek: { edit_version: quote.edit_version, content: "Invalid edit" } }
     expect(quote.reload.content).to eq("Opinion")
     expect(quote.attached_books).to be_empty
     get edit_jjaek_path(quote)

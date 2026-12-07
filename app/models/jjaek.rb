@@ -52,6 +52,7 @@ class Jjaek < ApplicationRecord
 
   before_validation :normalize_group_visibility
   before_update :record_content_edited_at
+  before_update :advance_edit_version
   after_save :refresh_tags!, if: :saved_change_to_content?
 
   scope :recent, -> { order(created_at: :desc) }
@@ -145,7 +146,8 @@ class Jjaek < ApplicationRecord
     with_lock do
       transaction(requires_new: true) do
         existing_book_ids = attached_books.pluck(:id) unless books.equal?(UNCHANGED_BOOKS)
-        unless books.equal?(UNCHANGED_BOOKS) || books.map(&:id) == existing_book_ids
+        books_changed = !books.equal?(UNCHANGED_BOOKS) && books.map(&:id) != existing_book_ids
+        if books_changed
           if requote? && books.any? { |book| book.new_record? || !existing_book_ids.include?(book.id) }
             errors.add(:attached_books, :invalid)
             raise ActiveRecord::RecordInvalid, self
@@ -168,6 +170,7 @@ class Jjaek < ApplicationRecord
         end
         assign_attributes(attributes)
         self.photos = photos if photos
+        self.edit_version += 1 if books_changed
         save!
       end
     end
@@ -198,6 +201,12 @@ class Jjaek < ApplicationRecord
   end
 
   private
+
+  def advance_edit_version
+    if will_save_change_to_content? || will_save_change_to_visibility? || attachment_changes.key?("photos")
+      self.edit_version = edit_version_in_database + 1
+    end
+  end
 
   def moderation_state_only_change?
     # The source may have changed since the quote was created.
@@ -250,6 +259,7 @@ class Jjaek < ApplicationRecord
       quoted_source_deleted_at: deletion_time,
       quoted_source_kind: legacy_source_kind.presence || "general",
       visibility: self.class.visibilities[:private_jjaek],
+      edit_version: Arel.sql("edit_version + 1"),
       updated_at: deletion_time
     )
 
@@ -259,6 +269,7 @@ class Jjaek < ApplicationRecord
       quoted_source_deleted_at: deletion_time,
       quoted_source_kind: nil,
       visibility: self.class.visibilities[:public_jjaek],
+      edit_version: Arel.sql("edit_version + 1"),
       updated_at: deletion_time
     )
   end

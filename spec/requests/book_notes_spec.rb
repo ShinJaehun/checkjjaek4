@@ -40,7 +40,7 @@ RSpec.describe "Personal reading notes", type: :request do
     expect(Nokogiri::HTML(response.body).at_css(".trix-content strong").text).to eq("Important detail")
 
     travel_to(1.minute.from_now) do
-      patch book_book_note_path(book, saved_note), params: { book_note: { body: "<em>Revised thought</em>" } }
+      patch book_book_note_path(book, saved_note), params: { book_note: { edit_version: saved_note.edit_version, body: "<em>Revised thought</em>" } }
     end
     expect(response).to have_http_status(:see_other)
     expect(saved_note.reload.body.to_plain_text).to eq("Revised thought")
@@ -147,7 +147,7 @@ RSpec.describe "Personal reading notes", type: :request do
 
     post book_book_notes_path(book), params: { book_note: note_attributes }
     expect(response).to redirect_to(root_path)
-    patch book_book_note_path(book, saved_note), params: { book_note: note_attributes }
+    patch book_book_note_path(book, saved_note), params: { book_note: note_attributes.merge(edit_version: saved_note.edit_version) }
     expect(response).to redirect_to(root_path)
     delete book_book_note_path(book, saved_note)
     expect(response).to redirect_to(root_path)
@@ -159,7 +159,7 @@ RSpec.describe "Personal reading notes", type: :request do
     reading = document.at_css("#book-my-reading:not([hidden])")
     expect(reading.at_css("#book-notes").text).to include(saved_note.title)
     expect(document.at_css("[data-tab-panel='book-my-reading']:not([hidden]) button[aria-controls='book-note-editor']")).to be_present
-    patch book_book_note_path(book, saved_note), params: { book_note: note_attributes }
+    patch book_book_note_path(book, saved_note), params: { book_note: note_attributes.merge(edit_version: saved_note.edit_version) }
     expect(response).to have_http_status(:see_other)
     expect(saved_note.reload.title).to eq("New thought")
   end

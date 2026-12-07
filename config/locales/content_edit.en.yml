@@ -1,0 +1,4 @@
+en:
+  content_edit:
+    locked: "This post is being edited in another window. Save or close that editor, then try again."
+    conflict: "This post was edited in another window, so your changes could not be saved."

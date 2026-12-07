@@ -22,15 +22,17 @@ export default class extends Controller {
       this.removed = []
       this.guidanceShown = false
       const draft = drafts.get(this.key)
-      if (draft) {
+      if (draft && draft.editVersion === this.editVersion) {
         this.files = draft.files
         this.removed = draft.removed
         this.guidanceShown = draft.guidanceShown === true
-        const textarea = this.form.querySelector("textarea")
-        textarea.value = draft.content
-        textarea.dispatchEvent(new Event("input", { bubbles: true }))
-        this.form.querySelectorAll("[name='jjaek[visibility]']").forEach(input => { input.checked = input.value === draft.visibility })
-        if (draft.books) this.element.querySelector("#jjaek-attached-books")?.replaceChildren(...draft.books.map(node => node.cloneNode(true)))
+        if (!this.element.hasAttribute("data-edit-draft")) {
+          const textarea = this.form.querySelector("textarea")
+          textarea.value = draft.content
+          textarea.dispatchEvent(new Event("input", { bubbles: true }))
+          this.form.querySelectorAll("[name='jjaek[visibility]']").forEach(input => { input.checked = input.value === draft.visibility })
+          if (draft.books) this.element.querySelector("#jjaek-attached-books")?.replaceChildren(...draft.books.map(node => node.cloneNode(true)))
+        }
       }
     }
     this.render()
@@ -83,6 +85,8 @@ export default class extends Controller {
     try {
       // Decode one image at a time to bound browser memory as well.
       for (const file of selected) converted.push(await this.optimize(file))
+      if (this.completed) return
+
       this.files.push(...converted)
       this.render()
       this.photosChanged()
@@ -113,7 +117,8 @@ export default class extends Controller {
         error.photoCode = "too_large"
         throw error
       }
-      return new File([blob], `photo-${crypto.randomUUID()}.webp`, { type: blob.type })
+      const id = crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(1))[0].toString(16)
+      return new File([blob], `photo-${id}.webp`, { type: blob.type })
     } finally {
       bitmap.close()
     }
@@ -121,6 +126,10 @@ export default class extends Controller {
 
   get count() {
     return this.previewsTarget.querySelectorAll("[data-photo-id]:not([hidden])").length + this.files.length
+  }
+
+  get editVersion() {
+    return this.form.querySelector("[name='jjaek[edit_version]']")?.value
   }
 
   remove(event) {
@@ -173,6 +182,8 @@ export default class extends Controller {
   }
 
   remember(event) {
+    if (this.completed || !this.form || !this.files) return
+
     if (this.busy && event?.type === "turbo:before-visit") event.preventDefault()
 
     // 같은 페이지를 새로 방문하면 초안을 폐기한다.
@@ -185,9 +196,9 @@ export default class extends Controller {
     }
     if (this.discardDraftOnVisit) return
 
-    if (this.completed || !this.form || !this.files) return
     drafts.set(this.key, {
       files: this.files, removed: this.removed, guidanceShown: this.guidanceShown,
+      editVersion: this.editVersion,
       content: this.form.querySelector("textarea").value,
       visibility: this.form.querySelector("[name='jjaek[visibility]']:checked")?.value,
       books: Array.from(this.element.querySelector("#jjaek-attached-books")?.childNodes || [], node => node.cloneNode(true))
@@ -216,11 +227,12 @@ export default class extends Controller {
   received(event) {
     if (event.target !== this.form) return
     const response = event.detail.fetchResponse
-    const location = response.header("X-Jjaek-Saved-Location")
-    if (response.statusCode !== 204 || !location) return
+    const savedLocation = response.statusCode === 204 && response.header("X-Jjaek-Saved-Location")
+    const conflictLocation = response.statusCode === 409 && response.header("X-Jjaek-Conflict-Location")
+    const location = savedLocation || conflictLocation
+    if (!location) return
 
-    // Only the saved create/update branch sends this acknowledgement. Clear
-    // before visiting, so a destination composer cannot restore the old draft.
+    // Clear the draft before Turbo can cache or restore this composer.
     event.preventDefault()
     this.completed = true
     drafts.delete(this.key)
@@ -228,11 +240,12 @@ export default class extends Controller {
     this.removed = []
     this.guidanceShown = false
     this.render()
-    // Match Turbo's successful form navigation: discard cached form snapshots.
     Turbo.cache.clear()
     Turbo.cache.exemptPageFromCache()
-    const action = new URL(location, window.location.href).href === window.location.href ? "replace" : "advance"
-    Turbo.visit(location, { action })
+    const replacing = conflictLocation || new URL(location, window.location.href).href === window.location.href
+    const action = replacing ? "replace" : "advance"
+    // Turbo clears its prefetch cache after this response handler returns.
+    queueMicrotask(() => Turbo.visit(location, { action }))
   }
 
   releaseUrls() {

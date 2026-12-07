@@ -4,12 +4,32 @@
 <% form_url = local_assigns[:url] || (jjaek.persisted? ? jjaek_path(jjaek) : (posting_group ? group_jjaeks_path(posting_group) : jjaeks_path)) %>
 <% sharing_to_fixed_group = jjaek.new_record? && posting_group && jjaek.quoted_jjaek && jjaek.quoted_jjaek.group_id.nil? %>
 <% form_url = jjaeks_path(share_to_group: 1, quoted_jjaek_id: jjaek.quoted_jjaek_id) if sharing_to_fixed_group %>
-<div id="jjaek-composer" data-selection-url="<%= jjaek_books_path %>"
+<% controllers = [] %>
+<% actions = [] %>
+<% if jjaek.persisted? %>
+  <% controllers << "content-edit" %>
+  <% actions += %w[
+       turbo:load@document->content-edit#activate pageshow@window->content-edit#activate
+       pagehide@window->content-edit#suspend submit->content-edit#guardSubmit:capture
+       turbo:before-fetch-response->content-edit#finish
+     ] %>
+<% end %>
+<% unless jjaek.requote? %>
+  <% controllers << "jjaek-photos" %>
+  <% actions += %w[
+       turbo:before-visit@document->jjaek-photos#remember turbo:before-cache@document->jjaek-photos#remember
+       turbo:before-cache@document->jjaek-photos#dismissGuidance turbo:before-fetch-request->jjaek-photos#prepare
+       turbo:before-fetch-response->jjaek-photos#received
+     ] %>
+<% end %>
+<div id="jjaek-composer" data-controller="<%= controllers.join(" ") %>" data-action="<%= actions.join(" ") %>" data-selection-url="<%= jjaek_books_path %>"
      data-editing-id="<%= jjaek.id %>" data-group-id="<%= posting_group&.id %>" data-target-user-id="<%= jjaek.target_user_id %>"
+     <% if jjaek.persisted? %>
+       data-content-edit-key-value="jjaek:<%= jjaek.id %>"
+       <%= "data-edit-draft" if jjaek.errors.any? %>
+     <% end %>
      <% unless jjaek.requote? %>
-       data-controller="jjaek-photos"
        data-author-id="<%= jjaek.user_id %>"
-       data-action="turbo:before-visit@document->jjaek-photos#remember turbo:before-cache@document->jjaek-photos#remember turbo:before-cache@document->jjaek-photos#dismissGuidance turbo:before-fetch-request->jjaek-photos#prepare turbo:before-fetch-response->jjaek-photos#received"
        data-jjaek-photos-invalid-message-value="<%= t('jjaek_photos.invalid') %>"
        data-jjaek-photos-size-message-value="<%= t('jjaek_photos.too_large') %>"
        data-jjaek-photos-format-message-value="<%= t('jjaek_photos.unsupported_format') %>"
@@ -17,7 +37,13 @@
        data-jjaek-photos-remove-message-value="<%= t('jjaek_photos.remove') %>"
      <% end %>
      class="mx-auto w-full max-w-3xl space-y-4">
-  <%= form_with model: jjaek, url: form_url, id: "jjaek-publish-form", html: { multipart: true }, class: "space-y-4" do |form| %>
+  <% if jjaek.persisted? %>
+    <p hidden role="alert" class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+       data-content-edit-target="blocked"><%= t("content_edit.locked") %></p>
+  <% end %>
+  <%= form_with model: jjaek, url: form_url, id: "jjaek-publish-form", html: { multipart: true }, class: "space-y-4",
+                data: ({ content_edit_target: "editable" } if jjaek.persisted?) do |form| %>
+    <%= form.hidden_field :edit_version, value: @edit_version if jjaek.persisted? %>
     <% unless jjaek.requote? %>
       <div class="flex flex-wrap justify-end gap-2">
         <button type="button" data-book-selection-open aria-haspopup="dialog" aria-controls="book-selection-window" class="ui-button ui-button-secondary"><%= t("jjaek_books.add") %></button>
@@ -101,11 +127,14 @@
   <% unless jjaek.requote? %>
     <% books = @selected_books || jjaek.attached_books.to_a %>
     <% keys = @selected_book_keys || books.map { |book| book.id.to_s } %>
-    <div id="jjaek-attached-books" class="max-h-64 space-y-2 overflow-y-auto overscroll-contain pr-1 sm:max-h-72">
+    <div id="jjaek-attached-books" class="max-h-64 space-y-2 overflow-y-auto overscroll-contain pr-1 sm:max-h-72"
+         <% if jjaek.persisted? %>data-content-edit-target="editable"<% end %>>
       <%= render "jjaeks/attached_books", books: books, keys: keys %>
     </div>
   <% end %>
   <div class="flex justify-end">
-    <%= button_tag t(jjaek.persisted? ? "jjaeks.actions.save" : "jjaeks.actions.publish_short"), type: :submit, form: "jjaek-publish-form", class: "ui-button ui-button-primary" %>
+    <%= button_tag t(jjaek.persisted? ? "jjaeks.actions.save" : "jjaeks.actions.publish_short"), type: :submit,
+                   form: "jjaek-publish-form", class: "ui-button ui-button-primary",
+                   data: ({ content_edit_target: "editable" } if jjaek.persisted?) %>
   </div>
 </div>

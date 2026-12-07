@@ -52,11 +52,11 @@ RSpec.describe "Content limits", type: :request do
     expect(response).to redirect_to(jjaek_path(created))
 
     content = "한" * 200
-    patch jjaek_path(created), params: { jjaek: { content: } }
+    patch jjaek_path(created), params: { jjaek: { edit_version: created.edit_version, content: } }
     expect(response).to redirect_to(jjaek_path(created))
     expect(created.reload.content).to eq(content)
 
-    patch jjaek_path(created), params: { jjaek: { content: content + "!" } }
+    patch jjaek_path(created), params: { jjaek: { edit_version: created.edit_version, content: content + "!" } }
     expect(response).to have_http_status(:unprocessable_content)
     expect(created.reload.content).to eq(content)
     page = Nokogiri::HTML(response.body)

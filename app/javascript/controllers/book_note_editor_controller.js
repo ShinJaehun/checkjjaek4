@@ -1,21 +1,55 @@
 import { Controller } from "@hotwired/stimulus"
 import { Turbo } from "@hotwired/turbo-rails"
+import { acquireContentEditLock } from "controllers/content_edit_lock"
 
 export default class extends Controller {
-  static targets = ["dialog", "opener", "title", "bodyTemplate", "editor", "imageToolTemplate", "imageTool", "picker", "save", "attachmentError", "uploadStatus"]
-  static values = { discardMessage: String, discardPath: String, uploadUrl: String, maxSize: Number, imageLimit: Number, imageAlt: String, errors: Object }
+  static targets = ["dialog", "opener", "title", "bodyTemplate", "editor", "imageToolTemplate", "imageTool", "picker", "save", "attachmentError", "uploadStatus", "editBlocked"]
+  static values = { discardMessage: String, discardPath: String, uploadUrl: String, maxSize: Number, imageLimit: Number, imageAlt: String, errors: Object, editKey: String }
 
   connect() {
     this.uploads = new Map()
-    if (this.hasDiscardPathValue) this.open()
+    this.resume()
   }
 
   disconnect() {
     this.abortUploads()
+    if (this.hasEditKeyValue && this.hasDialogTarget && this.dialogTarget.open) {
+      this.resumeDraft = true
+      this.dialogTarget.close()
+    }
+    this.editLock?.disconnect()
+    this.editLock = null
+    this.editLockAcquired = false
   }
 
-  open() {
-    if (this.dialogTarget.open) return
+  suspend() {
+    if (!this.hasEditKeyValue) return
+
+    this.resumeDraft ||= this.dialogTarget.open
+    this.dialogTarget.close()
+    this.releaseEditLock()
+  }
+
+  resume() {
+    if (this.resumeDraft || this.hasDiscardPathValue) this.open()
+  }
+
+  async open() {
+    if (this.dialogTarget.open || this.editLock || document.documentElement.hasAttribute("data-turbo-preview")) return
+
+    if (this.hasEditKeyValue) {
+      const lock = acquireContentEditLock(this.editKeyValue, this.element)
+      this.editLock = lock
+      const acquired = await lock.ready
+      if (this.editLock !== lock) return
+
+      this.editBlockedTarget.hidden = acquired
+      if (!acquired) {
+        this.releaseEditLock()
+        return
+      }
+      this.editLockAcquired = true
+    }
 
     if (this.hasBodyTemplateTarget) {
       // Trix preloads attachments as soon as the editor connects.
@@ -23,8 +57,11 @@ export default class extends Controller {
       template.replaceWith(template.content)
     }
     this.installImageTool()
-    this.initialTitle = this.titleTarget.value
-    this.initialBody = this.editorTarget.value
+    if (!this.resumeDraft) {
+      this.initialTitle = this.titleTarget.value
+      this.initialBody = this.editorTarget.value
+    }
+    this.resumeDraft = false
     this.attachmentErrorTarget.hidden = true
     this.dialogTarget.showModal()
   }
@@ -39,6 +76,7 @@ export default class extends Controller {
     this.abortUploads()
     this.updateUploadState()
     this.dialogTarget.close()
+    this.releaseEditLock()
     this.openerTarget.focus()
 
     if (this.hasDiscardPathValue) {
@@ -47,6 +85,12 @@ export default class extends Controller {
       this.titleTarget.value = this.initialTitle
       this.editorTarget.value = this.initialBody
     }
+  }
+
+  releaseEditLock() {
+    this.editLock?.release()
+    this.editLock = null
+    this.editLockAcquired = false
   }
 
   backdrop(event) {
@@ -164,7 +208,7 @@ export default class extends Controller {
   }
 
   guardSubmit(event) {
-    if (this.uploads.size > 0) {
+    if ((this.hasEditKeyValue && !this.editLockAcquired) || this.uploads.size > 0) {
       event.preventDefault()
     } else if (this.editorTarget.editor.getDocument().getAttachments().length > this.imageLimitValue) {
       event.preventDefault()

@@ -60,12 +60,12 @@ RSpec.describe "Jjaek navigation", type: :request do
     expect(back_link["href"]).to eq(origin)
     expect(Nokogiri::HTML(response.body).at_css("input[name='return_to']")["value"]).to eq(origin)
 
-    patch jjaek_path(jjaek), params: { return_to: origin, jjaek: { content: "" } }
+    patch jjaek_path(jjaek), params: { return_to: origin, jjaek: { edit_version: jjaek.edit_version, content: "" } }
     expect(response).to have_http_status(:unprocessable_content)
     expect(back_link["href"]).to eq(origin)
     expect(jjaek.reload.content).to eq("RETURN_SOURCE")
 
-    patch jjaek_path(jjaek), params: { return_to: origin, jjaek: { content: "Updated" } }
+    patch jjaek_path(jjaek), params: { return_to: origin, jjaek: { edit_version: jjaek.edit_version, content: "Updated" } }
     expect(response).to redirect_to(jjaek_path(jjaek, return_to: origin))
     follow_redirect!
     expect(back_link["href"]).to eq(origin)
@@ -74,7 +74,7 @@ RSpec.describe "Jjaek navigation", type: :request do
   it "does not make the updated detail page return to itself" do
     sign_in reader
 
-    patch jjaek_path(jjaek), params: { return_to: jjaek_path(jjaek), jjaek: { content: "Updated" } }
+    patch jjaek_path(jjaek), params: { return_to: jjaek_path(jjaek), jjaek: { edit_version: jjaek.edit_version, content: "Updated" } }
 
     expect(response).to redirect_to(jjaek_path(jjaek))
     follow_redirect!
@@ -322,7 +322,7 @@ RSpec.describe "Jjaek navigation", type: :request do
     reader.bookshelf_entries.create!(book: book)
     sign_in reader
     [ discovery_path, notifications_path ].each do |origin|
-      patch jjaek_path(jjaek), params: { return_to: origin, jjaek: { content: "" } }
+      patch jjaek_path(jjaek), params: { return_to: origin, jjaek: { edit_version: jjaek.edit_version, content: "" } }
       expect(response).to have_http_status(:unprocessable_content)
       expect(back_link["href"]).to eq(origin)
       post jjaeks_path, params: { selected_books: [ book.id ], return_to: origin, jjaek: { content: "" } }
