@@ -19,7 +19,15 @@ RSpec.describe "Photo composition and gallery", type: :system do
     attach_file("jjaek-photo-picker", image_path, make_visible: true)
   end
 
+  def expect_turbo_ready
+    expect(page).to have_css(
+      "html:not([data-turbo-preview]):not([aria-busy='true'])",
+      visible: :all
+    )
+  end
+
   def watch_photo_picker
+    expect_turbo_ready
     page.execute_script(<<~JS)
       window.photoPickerClicks = 0
       document.getElementById("jjaek-photo-picker").click = () => { window.photoPickerClicks++ }
@@ -81,8 +89,10 @@ RSpec.describe "Photo composition and gallery", type: :system do
 
     page.execute_script("Turbo.visit(arguments[0])", user_path(writer))
     expect(page).to have_current_path(user_path(writer))
+    expect_turbo_ready
     page.execute_script("Turbo.visit(arguments[0])", root_path)
     expect(page).to have_current_path(root_path)
+    expect_turbo_ready
     expect_draft
     expect(page).to have_css("#jjaek-attached-books [data-book-key='#{book.id}']")
 
