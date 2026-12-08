@@ -201,10 +201,13 @@ RSpec.describe "Bookshelf transfer", type: :system do
       accept_alert(message) do
         page.execute_script(<<~JS, transfer)
           const element = arguments[0]
+          const source = element.querySelector('[data-bookshelf-transfer-list-role="source"]')
           const target = element.querySelector('[data-bookshelf-transfer-list-role="target"]')
-          target.append(element.querySelector('[data-bookshelf-entry-id="#{first_entry.id}"]'))
-          window.Stimulus.getControllerForElementAndIdentifier(element, "bookshelf-transfer")
-            .move("#{first_entry.id}", "#{target_shelf.id}", null)
+          const item = source.querySelector('[data-bookshelf-entry-id="#{first_entry.id}"]')
+          const controller = window.Stimulus.getControllerForElementAndIdentifier(element, "bookshelf-transfer")
+          controller.startDragging({ item, from: source })
+          target.append(item)
+          controller.moveEntry({ item, from: source, to: target })
         JS
       end
       expect(page).to have_css("[data-bookshelf-transfer-list-role='source'] [data-bookshelf-entry-id]", count: 2)
@@ -229,9 +232,10 @@ RSpec.describe "Bookshelf transfer", type: :system do
       page.execute_script(<<~JS, transfer)
         const element = arguments[0]
         const list = element.querySelector('[data-bookshelf-transfer-list-role="source"]')
+        const controller = window.Stimulus.getControllerForElementAndIdentifier(element, "bookshelf-transfer")
+        controller.startDragging({ item: list.firstElementChild, from: list })
         Array.from(list.children).reverse().forEach(entry => list.append(entry))
-        window.Stimulus.getControllerForElementAndIdentifier(element, "bookshelf-transfer")
-          .reorderList(list, "#{first_entry.bookshelf_id}")
+        controller.finishDragging({ from: list, to: list })
       JS
     end
     expect(page).to have_css("[data-bookshelf-transfer-list-role='source'] > [data-bookshelf-entry-id='#{first_entry.id}']:first-child")
@@ -385,14 +389,36 @@ RSpec.describe "Bookshelf transfer", type: :system do
     expect(page).to have_no_css("[data-bookshelf-transfer-target='selectionBar']", visible: true)
     expect(page).to have_css("[data-bookshelf-transfer-target='list']", count: 2, visible: true)
     expect(page).to have_no_link(I18n.t("users.library.transfer.organize"), exact: true)
-    find_connected_transfer(sortable_count: 2)
-    page.execute_script(<<~JS)
-      const element = document.querySelector('[data-controller="bookshelf-transfer"]')
-      window.Stimulus.getControllerForElementAndIdentifier(element, "bookshelf-transfer")
-        .move("#{first_entry.id}", "#{target_shelf.id}", null)
+    source = first_entry.bookshelf
+    existing = user.bookshelf_entries.create!(bookshelf: target_shelf, book: Book.create!(title: "Existing target book"))
+    path = transfer_user_library_path(user, source_bookshelf_id: source.id, target_bookshelf_id: target_shelf.id)
+    visit path
+    page.execute_script(<<~JS, find_connected_transfer(sortable_count: 2))
+      const element = arguments[0]
+      const from = element.querySelector('[data-bookshelf-transfer-list-role="source"]')
+      const item = from.querySelector('[data-bookshelf-entry-id="#{first_entry.id}"]')
+      const controller = window.Stimulus.getControllerForElementAndIdentifier(element, "bookshelf-transfer")
+      controller.startDragging({ item, from })
+      element.querySelector('[data-bookshelf-transfer-target="append"]').dispatchEvent(new Event("drop", { bubbles: true, cancelable: true }))
     JS
     expect(page).to have_css("#flash-messages [role='status']", text: I18n.t("bookshelf_entries.notices.moved", bookshelf_name: target_shelf.name))
     expect(page).to have_css("[data-bookshelf-transfer-list-role='target'] [data-bookshelf-entry-id='#{first_entry.id}']")
+    expect(page).to have_current_path(path)
     expect(first_entry.reload.bookshelf).to eq(target_shelf)
+    expect(target_shelf.bookshelf_entries.order(:position, :id).pluck(:id)).to eq([ existing.id, first_entry.id ])
+
+    page.execute_script(<<~JS, find_connected_transfer(sortable_count: 2))
+      const element = arguments[0]
+      const from = element.querySelector('[data-bookshelf-transfer-list-role="target"]')
+      const to = element.querySelector('[data-bookshelf-transfer-list-role="source"]')
+      const item = from.querySelector('[data-bookshelf-entry-id="#{first_entry.id}"]')
+      const controller = window.Stimulus.getControllerForElementAndIdentifier(element, "bookshelf-transfer")
+      controller.startDragging({ item, from })
+      to.insertBefore(item, to.firstElementChild)
+      controller.moveEntry({ item, from, to })
+    JS
+    expect(page).to have_css("#flash-messages [role='status']", text: I18n.t("bookshelf_entries.notices.moved", bookshelf_name: source.name))
+    expect(page).to have_current_path(path)
+    expect(source.bookshelf_entries.order(:position, :id).pluck(:id)).to eq([ first_entry.id, second_entry.id ])
   end
 end

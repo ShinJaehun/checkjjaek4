@@ -232,6 +232,7 @@ RSpec.describe "Books", type: :request do
       expect(dialog["aria-labelledby"]).to eq("book-move-dialog-title")
       form = dialog.at_css("form")
       expect(form.at_css("input[name='_method']")["value"]).to eq("patch")
+      expect(form.at_css("input[name='expected_bookshelf_id']")["value"]).to eq(bookshelf.id.to_s)
       expect(form.at_css("input[name='return_to']")["value"]).to eq("book")
       expect(form.at_css("input[name='group_id']")["value"]).to eq(group.id.to_s)
       choices = form.css("input[type='radio'][name='bookshelf_id']")

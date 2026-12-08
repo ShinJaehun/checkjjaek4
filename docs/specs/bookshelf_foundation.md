@@ -144,8 +144,9 @@ user_id + book_id = unique
 
 `BookshelfEntry.position`은 같은 `bookshelf_id` 안에서 책의 사용자 지정 순서를 저장한다.
 새 BookshelfEntry는 해당 책장의 마지막 position으로 들어간다.
-책을 다른 책장으로 이동하면 target Bookshelf의 마지막 position으로 이동한다.
-책장 안 재정렬은 같은 Bookshelf의 전체 BookshelfEntry id 세트가 전달된 경우에만 transaction으로 position을 재배정한다.
+책 이동은 사용자 행 잠금 안에서 실제 출발 책장을 확인한다. 단일 이동은 `expected_bookshelf_id`, 일괄 이동은 `source_bookshelf_id`를 사용한다. 일괄 이동은 선택한 모든 배치가 본인 출발 책장에 남아 있을 때만 요청 순서대로 이동하고, 출발과 목적지가 같으면 변경 없이 성공한다.
+이동은 현재 목적지의 마지막 position에 넣는 것을 기본으로 한다. 단일 드래그가 지정한 삽입 기준 배치는 현재 목적지에 있어야 한다.
+책장 안 재정렬은 사용자 행 잠금 안에서 변경 전 ID 순서를 현재 목록(`position ASC, id ASC`)과 비교한다. 변경 후 목록도 현재 구성원 전체를 정확히 포함할 때만 한 트랜잭션에서 position을 재배정한다.
 본인 Library의 기본 책 목록 정렬은 `manual`이며, visitor / book_friend 등 타인이 보는 Library의 기본 정렬은 `recent`이다.
 
 ---
@@ -281,8 +282,8 @@ enum :visibility,
 13. visibility scope가 self / accepted book_friend / stranger 기준으로 동작한다.
 14. BookActivity visibility 기존 정책이 깨지지 않는다.
 15. BookshelfEntry는 같은 책장 안에서 position을 가진다.
-16. 책장 이동 시 BookshelfEntry는 target 책장의 마지막 position으로 이동한다.
-17. 책장 안 재정렬은 같은 Bookshelf의 전체 entry id 세트를 기준으로만 성공한다.
+16. 책장 이동 시 현재 출발 책장이 요청과 일치해야 한다. 목적지의 현재 순서에 따라 끝에 추가하거나 유효한 기준 배치 앞에 삽입한다.
+17. 책장 안 재정렬은 변경 전 순서와 변경 후 구성원 전체가 현재 상태와 일치할 때만 성공한다. 일괄 이동과 재정렬의 검증 실패는 부분 변경을 남기지 않는다.
 18. 책장을 옮기거나 배치를 지운 뒤 다시 담아도 동일한 `UserBook`, 상태, 스티커를 사용한다.
 19. 배치를 제거해도 관련 활동 행을 보존하며 이전 배치의 활동은 피드와 책 상세에서 숨긴다.
 

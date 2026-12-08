@@ -365,10 +365,14 @@ RSpec.describe "Mobile bookshelf ordering", type: :system do
 
   it "restores the preceding order before reporting failed saves and reloads the actual server order" do
     page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 1)
-    %w[http network lost_response].each do |failure|
+    %w[http network lost_response conflict].each do |failure|
       visit user_library_path(owner, sort: "manual")
       original_order = saved_entry_ids
       shelf_list
+      latest_order = original_order.rotate
+      if failure == "conflict"
+        BookshelfEntry.reorder_within!(bookshelf: first_entry.bookshelf, previous_ids: original_order, ordered_ids: latest_order)
+      end
       page.execute_script(<<~JS)
         const originalFetch = window.fetch
         const originalAlert = window.alert
@@ -381,6 +385,7 @@ RSpec.describe "Mobile bookshelf ordering", type: :system do
         }
         window.fetch = (...args) => {
           if (args[0] !== "#{reorder_bookshelf_entries_path}") return originalFetch.apply(window, args)
+          if ("#{failure}" === "conflict") return originalFetch.apply(window, args)
           if ("#{failure}" === "http") return Promise.resolve(new Response("{}", { status: 422 }))
           if ("#{failure}" === "network") return Promise.reject(new TypeError("Offline"))
           return originalFetch.apply(window, args).then(() => { throw new TypeError("Response lost") })
@@ -388,7 +393,8 @@ RSpec.describe "Mobile bookshelf ordering", type: :system do
       JS
 
       choose_book(first_entry)
-      accept_alert(I18n.t("bookshelf_entries.alerts.reorder_failed")) do
+      message = failure == "conflict" ? "placement_conflict" : "reorder_failed"
+      accept_alert(I18n.t("bookshelf_entries.alerts.#{message}")) do
         click_button I18n.t("users.profile.bookshelf_sort.move_down", title: first_entry.book.title), enable_aria_label: true
       end
       expect(page).to have_no_css("[data-bookshelf-entries-sort-target='controls']")
@@ -396,6 +402,8 @@ RSpec.describe "Mobile bookshelf ordering", type: :system do
       expect(visible_entry_ids).to eq(saved_entry_ids)
       if failure == "lost_response"
         expect(saved_entry_ids).to eq([ second_entry.id, first_entry.id, third_entry.id ])
+      elsif failure == "conflict"
+        expect(saved_entry_ids).to eq(latest_order)
       else
         expect(saved_entry_ids).to eq(original_order)
       end

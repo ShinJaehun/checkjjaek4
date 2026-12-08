@@ -1,4 +1,6 @@
 class BookshelfEntry < ApplicationRecord
+  class PlacementConflict < StandardError; end
+
   PROFILE_SORTS = %w[recent manual title author status].freeze
 
   belongs_to :user
@@ -46,6 +48,8 @@ class BookshelfEntry < ApplicationRecord
         target_entries.size
       end
       unless insert_at
+        raise PlacementConflict unless before_entry.id == id
+
         errors.add(:base, :invalid)
         raise ActiveRecord::RecordInvalid.new(self)
       end
@@ -57,14 +61,22 @@ class BookshelfEntry < ApplicationRecord
     end
   end
 
-  def self.reorder_within!(bookshelf:, ordered_ids:)
-    ids = Array(ordered_ids).map(&:to_i)
-    current_ids = bookshelf.bookshelf_entries.order(:id).pluck(:id)
-    raise ActiveRecord::RecordInvalid, bookshelf unless ids.sort == current_ids.sort
+  def self.reorder_within!(bookshelf:, ordered_ids:, previous_ids:)
+    raise ActiveRecord::RecordInvalid, bookshelf unless ordered_ids.is_a?(Array) && previous_ids.is_a?(Array)
+
+    ids = ordered_ids.map(&:to_s)
+    previous_ids = previous_ids.map(&:to_s)
+    unless previous_ids.uniq.size == previous_ids.size && (ids + previous_ids).all? { |id| id.match?(/\A[1-9][0-9]*\z/) }
+      raise ActiveRecord::RecordInvalid, bookshelf
+    end
 
     transaction do
+      entries = bookshelf.bookshelf_entries.where(user_id: bookshelf.user_id).order(:position, :id).index_by { |entry| entry.id.to_s }
+      raise PlacementConflict unless previous_ids == entries.keys
+      raise ActiveRecord::RecordInvalid, bookshelf unless ids.sort == entries.keys.sort
+
       ids.each_with_index do |id, index|
-        bookshelf.bookshelf_entries.find(id).update!(position: index + 1)
+        entries.fetch(id).update!(position: index + 1)
       end
     end
   end

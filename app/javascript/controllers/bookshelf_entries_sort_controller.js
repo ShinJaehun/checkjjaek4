@@ -215,11 +215,8 @@ export default class extends Controller {
     if (cancelled || this.dragStartWidth !== window.innerWidth || event.from !== event.to) {
       this.restoreOrder(previousOrder)
     } else if (event.oldIndex !== event.newIndex) {
-      if (this.touchInput) {
-        this.saveMobileOrder(previousOrder)
-        return
-      }
-      this.reorder()
+      this.saveOrder(previousOrder)
+      return
     }
     this.syncControls()
   }
@@ -264,13 +261,13 @@ export default class extends Controller {
     } else {
       this.listTarget.insertBefore(neighbor, entry)
     }
-    if (await this.saveMobileOrder(previousOrder) && this.selectedEntry === entry) {
+    if (await this.saveOrder(previousOrder) && this.selectedEntry === entry) {
       const nextButton = button.disabled ? this.controlsTarget.querySelector("button:not(:disabled)") : button
       nextButton?.focus({ preventScroll: true })
     }
   }
 
-  async saveMobileOrder(previousOrder) {
+  async saveOrder(previousOrder) {
     this.saving = true
     this.sortable.option("disabled", true)
     this.syncControls()
@@ -291,7 +288,9 @@ export default class extends Controller {
     const formData = new FormData()
     formData.append("bookshelf_id", this.bookshelfIdValue)
     this.entryIds().forEach((id) => formData.append("bookshelf_entry_ids[]", id))
+    previousOrder.forEach((entry) => formData.append("previous_bookshelf_entry_ids[]", entry.dataset.bookshelfEntryId))
 
+    let message = this.errorMessageValue
     try {
       const response = await fetch(this.reorderUrlValue, {
         method: "PATCH",
@@ -302,11 +301,12 @@ export default class extends Controller {
           "X-CSRF-Token": this.csrfToken()
         }
       })
+      if (response.status === 409) message = (await response.json()).error || message
       if (response.status !== 204) throw new Error("Reorder failed")
       return true
     } catch (_error) {
-      if (previousOrder) this.restoreOrder(previousOrder)
-      window.alert(this.errorMessageValue)
+      this.restoreOrder(previousOrder)
+      window.alert(message)
       window.location.reload()
       return false
     }

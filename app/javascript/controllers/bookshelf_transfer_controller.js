@@ -50,6 +50,7 @@ export default class extends Controller {
     return Sortable.create(element, {
       animation: 120,
       group: "bookshelf-transfer",
+      disabled: !!this.saving,
       handle: "[data-bookshelf-entries-sort-handle]",
       draggable: "[data-bookshelf-entry-id]",
       filter: "a, button:not([data-bookshelf-cover]), input, select, textarea, summary, details, form, dialog",
@@ -235,13 +236,17 @@ export default class extends Controller {
   }
 
   async move(entryId, targetBookshelfId, beforeEntryId) {
+    if (this.saving) return
+
     const formData = new FormData()
     formData.append("bookshelf_id", targetBookshelfId)
+    formData.append("expected_bookshelf_id", this.draggedFromBookshelfId)
     formData.append("return_to", "library_transfer")
     formData.append("source_bookshelf_id", this.uiSourceBookshelfIdValue)
     formData.append("target_bookshelf_id", this.uiTargetBookshelfIdValue)
     if (beforeEntryId) formData.append("before_entry_id", beforeEntryId)
 
+    this.setSaving(true)
     try {
       const response = await fetch(`/bookshelf_entries/${entryId}/move`, {
         method: "PATCH",
@@ -259,6 +264,7 @@ export default class extends Controller {
         return
       }
 
+      this.setSaving(false)
       window.location.href = result.location
     } catch (_error) {
       this.reloadAfterFailure(this.moveErrorMessageValue)
@@ -267,7 +273,7 @@ export default class extends Controller {
 
   async finishDragging(event) {
     this.draggingEntryId = null
-    if (event.from !== event.to) return
+    if (this.saving || event.from !== event.to || !this.draggedFromEntryIds) return
 
     const bookshelfId = event.to.dataset.bookshelfTransferBookshelfId
     if (!bookshelfId) return
@@ -277,12 +283,13 @@ export default class extends Controller {
   }
 
   async reorderList(list, bookshelfId) {
-    if (!list || !bookshelfId) return
-
     const formData = new FormData()
     formData.append("bookshelf_id", bookshelfId)
     this.entryIds(list).forEach((id) => formData.append("bookshelf_entry_ids[]", id))
+    this.draggedFromEntryIds.forEach((id) => formData.append("previous_bookshelf_entry_ids[]", id))
 
+    this.setSaving(true)
+    let message = this.reorderErrorMessageValue
     try {
       const response = await fetch(this.reorderUrlValue, {
         method: "PATCH",
@@ -293,10 +300,18 @@ export default class extends Controller {
           "X-CSRF-Token": this.csrfToken()
         }
       })
+      if (response.status === 409) message = (await response.json()).error || message
       if (response.status !== 204) throw new Error("Reorder failed")
     } catch (_error) {
-      this.reloadAfterFailure(this.reorderErrorMessageValue)
+      this.reloadAfterFailure(message)
+      return
     }
+    this.setSaving(false)
+  }
+
+  setSaving(saving) {
+    this.saving = saving
+    this.sortables.forEach((sortable) => sortable.option("disabled", saving))
   }
 
   reloadAfterFailure(message) {
@@ -309,7 +324,6 @@ export default class extends Controller {
   }
 
   sameEntryOrder(previousIds, currentIds) {
-    if (!previousIds) return false
     if (previousIds.length !== currentIds.length) return false
 
     return previousIds.every((id, index) => id === currentIds[index])

@@ -12,6 +12,7 @@
       </div>
       <% if can_move %>
         <%= form_with url: move_bookshelf_entry_path(bookshelf_entry), method: :patch, class: "min-w-0 space-y-5" do %>
+          <%= hidden_field_tag :expected_bookshelf_id, bookshelf_entry.bookshelf_id, id: nil %>
           <%= hidden_field_tag :return_to, "book" %>
           <%= hidden_field_tag :tab, "reading", id: nil %>
           <%= hidden_field_tag :book_return_to, @book_return_path if @book_return_path %>

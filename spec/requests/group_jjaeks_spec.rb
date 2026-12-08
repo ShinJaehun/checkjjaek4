@@ -729,7 +729,7 @@ RSpec.describe "Group Jjaeks", type: :request do
     target = member.bookshelves.create!(name: "Personal destination", visibility: :private)
     sign_in member
 
-    patch move_bookshelf_entry_path(entry), params: { bookshelf_id: target.id, return_to: "book", group_id: group.id }
+    patch move_bookshelf_entry_path(entry), params: { expected_bookshelf_id: entry.bookshelf_id, bookshelf_id: target.id, return_to: "book", group_id: group.id }
 
     expect(response).to redirect_to(book_path(book, group_id: group.id))
     expect(entry.reload.bookshelf).to eq(target)
