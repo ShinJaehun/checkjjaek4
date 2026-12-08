@@ -15,6 +15,12 @@ export default class extends Controller {
     this.restorePageScroll()
   }
 
+  notePointer({ pointerType, target }) {
+    if (pointerType === "mouse" && target.closest(".order-modal-moves")) return
+
+    this.contentTarget.toggleAttribute("data-order-mouse-input", pointerType === "mouse")
+  }
+
   open() {
     if (this.dialogTarget.open) return
 
@@ -137,7 +143,7 @@ export default class extends Controller {
 
     const list = this.listTarget
     const { default: Sortable } = await import("sortablejs").catch(() => ({}))
-    if (!Sortable || !this.dialogTarget.open || !this.desktopQuery.matches || this.sortable ||
+    if (!Sortable || !this.element.isConnected || !this.dialogTarget.open || !this.desktopQuery.matches || this.sortable ||
         !this.hasListTarget || this.listTarget !== list) return
 
     this.sortable = Sortable.create(list, {
@@ -148,7 +154,8 @@ export default class extends Controller {
       ghostClass: "opacity-40",
       draggable: "[data-sortable]",
       filter: event => this.submission || event.target.closest("button") ||
-        event.type === "touchstart" || (event.pointerType && event.pointerType !== "mouse"),
+        event.type === "touchstart" || (event.pointerType && event.pointerType !== "mouse") ||
+        !this.contentTarget.hasAttribute("data-order-mouse-input"),
       preventOnFilter: false,
       onStart: () => {
         this.dragOrder = this.order()

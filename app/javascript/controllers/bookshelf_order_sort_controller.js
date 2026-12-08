@@ -15,6 +15,12 @@ export default class extends Controller {
     this.stopSortable()
   }
 
+  notePointer({ pointerType, target }) {
+    if (pointerType === "mouse" && target.closest(".order-modal-moves")) return
+
+    this.element.toggleAttribute("data-order-mouse-input", pointerType === "mouse")
+  }
+
   syncBreakpoint = async () => {
     if (!this.desktopQuery.matches) {
       this.stopSortable()
@@ -34,7 +40,8 @@ export default class extends Controller {
       dataIdAttr: "data-bookshelf-order-row",
       filter: (event) => this.element.hasAttribute("aria-busy") ||
         !!event.target.closest("button") ||
-        event.type === "touchstart" || (event.pointerType && event.pointerType !== "mouse"),
+        event.type === "touchstart" || (event.pointerType && event.pointerType !== "mouse") ||
+        !this.element.hasAttribute("data-order-mouse-input"),
       preventOnFilter: false,
       onMove: ({ related }) => !related.hasAttribute("data-bookshelf-order-fixed"),
       onStart: () => this.startDrag(),
@@ -98,6 +105,7 @@ export default class extends Controller {
   }
 
   resetOrder() {
+    this.element.removeAttribute("data-order-mouse-input")
     if (this.dragOrder) {
       this.stopSortable()
       this.syncBreakpoint()

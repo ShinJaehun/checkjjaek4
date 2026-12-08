@@ -15,8 +15,13 @@ RSpec.describe "Managing my groups", type: :system do
   let(:save) { I18n.t("groups.membership_order.save") }
   let(:close) { I18n.t("groups.membership_order.close") }
 
-  before do
-    driven_by :selenium, using: :headless_chrome, screen_size: [ 1024, 760 ]
+  before do |example|
+    driven_by :selenium, using: :headless_chrome, screen_size: [ 1024, 760 ] do |options|
+      if example.metadata[:desktop_mouse]
+        # Headless Chrome reports no native pointer even when Selenium sends mouse events.
+        options.add_argument("--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2")
+      end
+    end
     login_as reader, scope: :user
   end
 
@@ -25,11 +30,12 @@ RSpec.describe "Managing my groups", type: :system do
     Warden.test_reset!
   end
 
-  it "batches desktop drag and keyboard changes, locks the dialog during save, and refreshes the list" do
+  it "batches desktop drag and keyboard changes, locks the dialog during save, and refreshes the list", :desktop_mouse do
     resize_viewport(1024, 760)
     first, second, third = memberships
     first.group.update!(brand_color: "teal")
     visit groups_path
+    expect(page.evaluate_script("matchMedia('(pointer: fine) and (hover: hover) and (not (any-pointer: coarse))').matches")).to be(true)
     track_order_requests
     page.execute_script(<<~JS)
       document.addEventListener("turbo:before-fetch-request", event => {
@@ -43,11 +49,20 @@ RSpec.describe "Managing my groups", type: :system do
 
     first_row = dialog.find("[data-drag-ready] #{row(first)}")
     last_row = dialog.find(row(third))
+    heading = first_row.find("h4")
+    page.driver.browser.action.move_to(heading.native).perform
+    expect(dialog).to have_css("[data-drag-ready][data-order-mouse-input] #{row(first)}")
     expect(first_row.evaluate_script("getComputedStyle(this).cursor")).to eq("grab")
     expect(first_row.evaluate_script("getComputedStyle(this).userSelect")).to eq("none")
     expect(first_row.find("[data-membership-order-moves]", visible: :all).evaluate_script("getComputedStyle(this).opacity")).to eq("0")
 
-    page.driver.browser.action.click_and_hold(first_row.find("h4").native).move_by(8, 0)
+    page.execute_script("arguments[0].dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'pen' }))", heading)
+    moves = first_row.find("[data-membership-order-moves]")
+    expect(moves.evaluate_script("getComputedStyle(this).opacity")).to eq("1")
+    expect(moves.evaluate_script("getComputedStyle(this).pointerEvents")).to eq("auto")
+    expect(first_row.evaluate_script("getComputedStyle(this).cursor")).not_to eq("grab")
+
+    page.driver.browser.action.click_and_hold(heading.native).move_by(8, 0)
         .move_to(last_row.native, 0, last_row.native.rect.height / 3).pause(duration: 0.25).release.perform
     expect(dialog).to have_css("#{row(first)}:last-child [data-group-color='teal']")
     expect(page.evaluate_script("window.getSelection().toString()")).to eq("")
@@ -75,6 +90,54 @@ RSpec.describe "Managing my groups", type: :system do
     expect(find("#my-groups-manage")).to match_css(":focus")
     expect(saved_ids).to eq([ third.id, second.id, first.id ])
     expect(index_names).to eq([ third, second, first ].map { |membership| membership.group.name })
+  end
+
+  it "keeps group buttons available on a wide touch screen when a mouse is also used" do
+    resize_viewport(1024, 760)
+    browser = page.driver.browser
+    browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 1)
+    first, second, third = memberships
+    visit groups_path
+    dialog = open_dialog
+    card = dialog.find("[data-drag-ready] #{row(first)}")
+    moves = card.find("[data-membership-order-moves]")
+    expect(page.evaluate_script("matchMedia('(min-width: 768px) and (any-pointer: coarse)').matches")).to be(true)
+    expect(moves.evaluate_script("getComputedStyle(this).opacity")).to eq("1")
+
+    page.execute_script("arguments[0].dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }))", card.find("h4"))
+    expect(card.evaluate_script("getComputedStyle(this).cursor")).to eq("grab")
+    expect(moves.evaluate_script("getComputedStyle(this).pointerEvents")).to eq("auto")
+    expect(moves.evaluate_script("getComputedStyle(this).opacity")).to eq("1")
+
+    move(dialog, first, :down)
+    dialog.click_button(save)
+    expect(page).to have_no_css(dialog_selector)
+    expect(saved_ids).to eq([ second.id, first.id, third.id ])
+  ensure
+    browser&.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: false)
+  end
+
+  it "orders and saves groups with the buttons when SortableJS cannot load" do
+    resize_viewport(1024, 760)
+    browser = page.driver.browser
+    browser.execute_cdp("Network.enable")
+    browser.execute_cdp("Network.setBlockedURLs", urls: [ "*sortablejs*" ])
+    first, second, third = memberships
+    visit groups_path
+    dialog = open_dialog
+    expect(page.evaluate_async_script("import('sortablejs').then(() => arguments[0](false), () => arguments[0](true))")).to be(true)
+    card = dialog.find(row(first))
+    browser.action.move_to(card.find("h4").native).perform
+    expect(dialog).to have_no_css("[data-drag-ready]")
+    expect(card.evaluate_script("getComputedStyle(this).cursor")).not_to eq("grab")
+    expect(card.find("[data-membership-order-moves]").evaluate_script("getComputedStyle(this).opacity")).to eq("1")
+
+    move(dialog, first, :down)
+    dialog.click_button(save)
+    expect(page).to have_no_css(dialog_selector)
+    expect(saved_ids).to eq([ second.id, first.id, third.id ])
+  ensure
+    browser&.execute_cdp("Network.setBlockedURLs", urls: [])
   end
 
   it "moves groups on mobile, discards changes through each close action, and reloads the latest order" do

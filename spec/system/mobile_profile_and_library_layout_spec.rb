@@ -7,8 +7,13 @@ RSpec.describe "Mobile profile and library layout", type: :system do
     User.create!(name: "ReaderWithAnUnbrokenProfileName" * 3, email: "mobile-layout-reader@example.com", password: "password123!")
   end
 
-  before do
-    driven_by :selenium, using: :headless_chrome, screen_size: [ 390, 700 ]
+  before do |example|
+    driven_by :selenium, using: :headless_chrome, screen_size: [ 390, 700 ] do |options|
+      if example.metadata[:desktop_mouse]
+        # Headless Chrome reports no native pointer even when Selenium sends mouse events.
+        options.add_argument("--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2")
+      end
+    end
     page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: 320, height: 640, deviceScaleFactor: 1, mobile: false)
     login_as reader, scope: :user
   end
@@ -272,7 +277,7 @@ RSpec.describe "Mobile profile and library layout", type: :system do
     expect(menu).to match_css(":focus")
   end
 
-  it "applies desktop drag and keyboard moves in one save" do
+  it "applies desktop drag and keyboard moves in one save", :desktop_mouse do
     fixed = reader.default_bookshelf
     first = reader.bookshelves.create!(name: "First shelf")
     second = reader.bookshelves.create!(name: "Second shelf")
@@ -281,6 +286,7 @@ RSpec.describe "Mobile profile and library layout", type: :system do
     browser = page.driver.browser
     browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: 1024, height: 760, deviceScaleFactor: 1, mobile: false)
     visit path
+    expect(page.evaluate_script("matchMedia('(pointer: fine) and (hover: hover) and (not (any-pointer: coarse))').matches")).to be(true)
     track_bookshelf_order_requests
 
     find("[data-library-bookshelf-management] summary").click
@@ -294,10 +300,17 @@ RSpec.describe "Mobile profile and library layout", type: :system do
     expect(fixed_item).not_to match_css("[data-bookshelf-order-movable]")
     expect(fixed_item.evaluate_script("getComputedStyle(this).cursor")).not_to eq("grab")
     card = dialog.find("[data-bookshelf-order-drag-ready] #{first_row}")
+    name = card.find("[id^='order_name_']")
+    browser.action.move_to(name.native).perform
+    expect(dialog).to have_css("[data-bookshelf-order-drag-ready][data-order-mouse-input] #{first_row}")
     expect(card.evaluate_script("getComputedStyle(this).cursor")).to eq("grab")
     expect(card.evaluate_script("getComputedStyle(this).userSelect")).to eq("none")
     expect(card.evaluate_script("getComputedStyle(this.lastElementChild).opacity")).to eq("0")
-    name = card.find("[id^='order_name_']")
+    page.execute_script("arguments[0].dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'pen' }))", name)
+    expect(card.evaluate_script("getComputedStyle(this.lastElementChild).opacity")).to eq("1")
+    expect(card.evaluate_script("getComputedStyle(this.lastElementChild).pointerEvents")).to eq("auto")
+    expect(card.evaluate_script("getComputedStyle(this).cursor")).not_to eq("grab")
+
     browser.action.click_and_hold(name.native).move_by(8, 0)
            .move_to(last_row.native, 0, last_row.native.rect.height / 3).pause(duration: 0.25).release.perform
 
@@ -323,6 +336,60 @@ RSpec.describe "Mobile profile and library layout", type: :system do
     expect(reader.bookshelves.default_first.pluck(:id)).to eq([ fixed.id, last.id, second.id, first.id ])
     expect(page).to have_current_path(path)
     expect(page).to have_css("#library-selected-bookshelf-title", exact_text: second.name)
+  end
+
+  it "keeps bookshelf buttons available on a wide touch screen when a mouse is also used" do
+    fixed = reader.default_bookshelf
+    first = reader.bookshelves.create!(name: "First shelf")
+    second = reader.bookshelves.create!(name: "Second shelf")
+    browser = page.driver.browser
+    browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: 1024, height: 760, deviceScaleFactor: 1, mobile: false)
+    browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 1)
+    visit user_library_path(reader, bookshelf_id: first.id)
+
+    dialog = open_bookshelf_order_dialog
+    card = dialog.find("[data-bookshelf-order-drag-ready] [data-bookshelf-order-row='#{first.id}']")
+    moves = card.find(".order-modal-moves")
+    expect(page.evaluate_script("matchMedia('(min-width: 768px) and (any-pointer: coarse)').matches")).to be(true)
+    expect(moves.evaluate_script("getComputedStyle(this).opacity")).to eq("1")
+
+    heading = card.find("[id^='order_name_']")
+    page.execute_script("arguments[0].dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }))", heading)
+    expect(card.evaluate_script("getComputedStyle(this).cursor")).to eq("grab")
+    expect(moves.evaluate_script("getComputedStyle(this).pointerEvents")).to eq("auto")
+    expect(moves.evaluate_script("getComputedStyle(this).opacity")).to eq("1")
+
+    moves.click_button(I18n.t("bookshelves.actions.move_down"), enable_aria_label: true)
+    dialog.click_button(I18n.t("bookshelves.order.save"))
+    expect(page).to have_no_css("#library-bookshelf-order-dialog[open]")
+    expect(reader.bookshelves.default_first.pluck(:id)).to eq([ fixed.id, second.id, first.id ])
+  ensure
+    browser&.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: false)
+  end
+
+  it "orders and saves bookshelves with the buttons when SortableJS cannot load" do
+    first = reader.bookshelves.create!(name: "First shelf")
+    second = reader.bookshelves.create!(name: "Second shelf")
+    browser = page.driver.browser
+    browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: 1024, height: 760, deviceScaleFactor: 1, mobile: false)
+    browser.execute_cdp("Network.enable")
+    browser.execute_cdp("Network.setBlockedURLs", urls: [ "*sortablejs*" ])
+    visit user_library_path(reader, bookshelf_id: first.id)
+
+    dialog = open_bookshelf_order_dialog
+    expect(page.evaluate_async_script("import('sortablejs').then(() => arguments[0](false), () => arguments[0](true))")).to be(true)
+    card = dialog.find("[data-bookshelf-order-row='#{first.id}']")
+    browser.action.move_to(card.find("[id^='order_name_']").native).perform
+    expect(dialog).to have_no_css("[data-bookshelf-order-drag-ready]")
+    expect(card.evaluate_script("getComputedStyle(this).cursor")).not_to eq("grab")
+    expect(card.find(".order-modal-moves").evaluate_script("getComputedStyle(this).opacity")).to eq("1")
+
+    card.click_button(I18n.t("bookshelves.actions.move_down"), enable_aria_label: true)
+    dialog.click_button(I18n.t("bookshelves.order.save"))
+    expect(page).to have_no_css("#library-bookshelf-order-dialog[open]")
+    expect(reader.bookshelves.where(is_default: false).default_first.pluck(:id)).to eq([ second.id, first.id ])
+  ensure
+    browser&.execute_cdp("Network.setBlockedURLs", urls: [])
   end
 
   it "keeps the dialog open with the current order after a stale save" do
@@ -416,6 +483,12 @@ RSpec.describe "Mobile profile and library layout", type: :system do
 
     settings_button.click
     expect(find(open_dialog)).to have_field(name, with: second.name)
+  end
+
+  def open_bookshelf_order_dialog
+    find("[data-library-bookshelf-management] summary").click
+    click_button I18n.t("bookshelves.order.title")
+    find("#library-bookshelf-order-dialog[open]")
   end
 
   def track_bookshelf_order_requests

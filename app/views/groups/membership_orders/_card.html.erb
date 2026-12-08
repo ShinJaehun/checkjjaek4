@@ -1,8 +1,6 @@
 <%# locals: (group:, membership: nil, past_state: nil, excluded: false, first: false, last: false) %>
 <% can_move_to_excluded = excluded || past_state || @removable_group_ids.include?(group.id) %>
-<li class="relative flex min-w-0 items-center gap-2 overflow-hidden rounded-xl border border-stone-200 px-2 py-1.5 md:data-[sortable]:select-none
-           md:group-data-[drag-ready]/membership-order:data-[sortable]:cursor-grab
-           md:group-data-[drag-ready]/membership-order:data-[sortable]:active:cursor-grabbing"
+<li class="relative flex min-w-0 items-center gap-2 overflow-hidden rounded-xl border border-stone-200 px-2 py-1.5"
     data-managed-group-id="<%= group.id %>" data-order-rank="<%= @order_ranks.fetch(group.id) %>"
     <% if past_state %>data-past-group-id="<%= group.id %>"<% end %>
     <% if membership %>data-membership-id="<%= membership.id %>"<% end %>
@@ -28,7 +26,7 @@
 
   <div class="flex shrink-0 flex-col items-end gap-1">
     <% if membership %>
-      <div class="flex gap-1 md:pointer-events-none md:opacity-0 md:focus-within:pointer-events-auto md:focus-within:opacity-100"
+      <div class="order-modal-moves flex gap-1"
            data-membership-order-moves <%= "hidden" if excluded %>>
         <%= button_tag type: "button", disabled: first, class: "ui-button ui-button-secondary size-11 p-0",
                        data: { action: "group-membership-sort#move", membership_order_direction: "up", group_membership_sort_offset_param: -1 },
