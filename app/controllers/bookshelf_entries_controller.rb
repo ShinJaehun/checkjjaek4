@@ -120,7 +120,9 @@ class BookshelfEntriesController < ApplicationController
       set_bookshelf_entry
       authorize @bookshelf_entry, :move?
 
-      target = current_user.bookshelves.find(params[:bookshelf_id])
+      target = owned_bookshelf(params[:bookshelf_id])
+      raise BookshelfEntry::PlacementConflict unless params[:expected_bookshelf_id].to_s == @bookshelf_entry.bookshelf_id.to_s
+
       @bookshelf_entry.move_to_bookshelf!(target, before_entry: before_entry_for_move)
       target
     end
@@ -134,36 +136,46 @@ class BookshelfEntriesController < ApplicationController
       end
       format.any(:html, :turbo_stream) { redirect_to location, notice: }
     end
-  rescue ActiveRecord::RecordInvalid
-    message = @bookshelf_entry.errors.full_messages.to_sentence
+  rescue BookshelfEntry::PlacementConflict, ActiveRecord::RecordInvalid => error
+    conflict = error.is_a?(BookshelfEntry::PlacementConflict)
+    message = conflict ? t("bookshelf_entries.alerts.placement_conflict") : @bookshelf_entry.errors.full_messages.to_sentence
     respond_to do |format|
-      format.json { render json: { error: message }, status: :unprocessable_content }
-      format.any(:html, :turbo_stream) { redirect_to bookshelf_entry_move_redirect_path(@bookshelf_entry.bookshelf), alert: message }
+      format.json { render json: { error: message }, status: conflict ? :conflict : :unprocessable_content }
+      format.any(:html, :turbo_stream) do
+        redirect_to bookshelf_entry_move_redirect_path(@bookshelf_entry.bookshelf), alert: message, status: conflict ? :see_other : :found
+      end
     end
+  rescue ActiveRecord::RecordNotFound
+    raise unless request.format.json?
+
+    render json: { error: t("bookshelf_entries.alerts.placement_conflict") }, status: :not_found
   end
 
   def bulk_move
     target_bookshelf, moved_count = with_active_user_lock do
       authorize BookshelfEntry, :bulk_move?
 
-      target = current_user.bookshelves.find(params[:target_bookshelf_id])
+      target = owned_bookshelf(params[:target_bookshelf_id])
       count = BookshelfEntry.bulk_move_to_bookshelf!(entries: bulk_move_entries, target_bookshelf: target)
       [ target, count ]
     end
 
     redirect_to transfer_user_library_path(current_user, bulk_move_redirect_options(target_bookshelf)),
                 notice: t("bookshelf_entries.notices.bulk_moved", count: moved_count, bookshelf_name: target_bookshelf.name)
-  rescue ActiveRecord::RecordInvalid
+  rescue BookshelfEntry::PlacementConflict, ActiveRecord::RecordInvalid => error
+    conflict = error.is_a?(BookshelfEntry::PlacementConflict)
+    message = conflict ? "placement_conflict" : "bulk_move_failed"
     redirect_to transfer_user_library_path(current_user, bookshelf_organize_options || {}),
-                alert: t("bookshelf_entries.alerts.bulk_move_failed")
+                alert: t("bookshelf_entries.alerts.#{message}"), status: conflict ? :see_other : :found
   end
 
   def reorder
     bookshelf = with_active_user_lock do
-      bookshelf = current_user.bookshelves.find(params[:bookshelf_id])
+      bookshelf = owned_bookshelf(params[:bookshelf_id])
       authorize BookshelfEntry, :reorder?
 
-      BookshelfEntry.reorder_within!(bookshelf:, ordered_ids: params[:bookshelf_entry_ids])
+      BookshelfEntry.reorder_within!(bookshelf:, ordered_ids: params[:bookshelf_entry_ids],
+                                   previous_ids: params[:previous_bookshelf_entry_ids])
       bookshelf
     end
     options = { bookshelf_id: bookshelf.id, sort: "manual" }
@@ -172,10 +184,13 @@ class BookshelfEntriesController < ApplicationController
       format.json { head :no_content }
       format.any(:html, :turbo_stream) { redirect_to user_library_path(current_user, options), status: :see_other }
     end
-  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotFound
+  rescue BookshelfEntry::PlacementConflict, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotFound => error
+    conflict = error.is_a?(BookshelfEntry::PlacementConflict)
+    status = conflict ? :conflict : :unprocessable_content
+    message = conflict ? "placement_conflict" : "reorder_failed"
     respond_to do |format|
-      format.json { render json: { error: t("bookshelf_entries.alerts.reorder_failed") }, status: :unprocessable_content }
-      format.any(:html, :turbo_stream) { head :unprocessable_content }
+      format.json { render json: { error: t("bookshelf_entries.alerts.#{message}") }, status: }
+      format.any(:html, :turbo_stream) { head status }
     end
   end
 
@@ -202,7 +217,7 @@ class BookshelfEntriesController < ApplicationController
     source_id = params[:source_bookshelf_id].to_s
     return head :not_found unless source_id.match?(/\A[1-9]\d*\z/)
 
-    ids = bulk_destroy_entry_ids
+    ids = selected_entry_ids
     return head :not_found unless ids
 
     return_path = nil
@@ -234,15 +249,25 @@ class BookshelfEntriesController < ApplicationController
     params.fetch(:bookshelf_entry, {}).permit(:bookshelf_id, :status, sticker_definition_ids: [])
   end
 
-  def bulk_move_entries
-    requested_ids = Array(params[:bookshelf_entry_ids]).reject(&:blank?).map(&:to_i).uniq
-    entries_by_id = current_user.bookshelf_entries.where(id: requested_ids).index_by(&:id)
-    raise ActiveRecord::RecordNotFound if entries_by_id.size != requested_ids.size
+  def owned_bookshelf(id)
+    raise ActiveRecord::RecordNotFound unless id.to_s.match?(/\A[1-9][0-9]*\z/)
 
-    requested_ids.map { |id| entries_by_id.fetch(id) }
+    current_user.bookshelves.find(id)
   end
 
-  def bulk_destroy_entry_ids
+  def bulk_move_entries
+    source_id = params[:source_bookshelf_id]
+    ids = selected_entry_ids
+    raise BookshelfEntry::PlacementConflict unless ids && source_id.to_s.match?(/\A[1-9][0-9]*\z/)
+
+    source = current_user.bookshelves.find(source_id)
+    entries_by_id = current_user.bookshelf_entries.where(bookshelf: source, id: ids).index_by(&:id)
+    raise BookshelfEntry::PlacementConflict unless entries_by_id.size == ids.size
+
+    ids.map { |id| entries_by_id.fetch(id) }
+  end
+
+  def selected_entry_ids
     ids = params[:bookshelf_entry_ids]
     unless ids.is_a?(Array) && ids.present? && ids.all? { |id| id.to_s.match?(/\A[1-9][0-9]*\z/) }
       return nil

@@ -1316,6 +1316,7 @@ en:
       move_failed: "Could not confirm the move. The current saved state will be reloaded."
       remove_failed: "Could not confirm the removal. The current saved state will be reloaded."
       reorder_failed: "Could not confirm the book order was saved. The current saved order will be reloaded."
+      placement_conflict: "The bookshelf changed, so your request was not applied. Check the latest state and try again."
     statuses:
       wish: "Want to read"
       reading: "Reading"

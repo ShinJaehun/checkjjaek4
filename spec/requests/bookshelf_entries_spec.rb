@@ -417,7 +417,7 @@ RSpec.describe "BookshelfEntries", type: :request do
     sign_in user
 
     expect {
-      patch move_bookshelf_entry_path(entry), params: { bookshelf_id: target_bookshelf.id }
+      patch move_bookshelf_entry_path(entry), params: { expected_bookshelf_id: entry.bookshelf_id, bookshelf_id: target_bookshelf.id }
     }.not_to change(BookshelfEntry, :count)
 
     expect(response).to redirect_to(user_library_path(user, bookshelf_id: target_bookshelf.id))
@@ -431,7 +431,7 @@ RSpec.describe "BookshelfEntries", type: :request do
     target_bookshelf = user.bookshelves.create!(name: "책 상세 이동 대상", visibility: :private)
     sign_in user
 
-    patch move_bookshelf_entry_path(entry), params: { bookshelf_id: target_bookshelf.id, return_to: "book" }
+    patch move_bookshelf_entry_path(entry), params: { expected_bookshelf_id: entry.bookshelf_id, bookshelf_id: target_bookshelf.id, return_to: "book" }
 
     expect(response).to redirect_to(book_path(user_book))
     expect(entry.reload.bookshelf).to eq(target_bookshelf)
@@ -443,7 +443,7 @@ RSpec.describe "BookshelfEntries", type: :request do
     target_bookshelf = user.bookshelves.create!(name: "이동 대상", visibility: :private)
     sign_in user
 
-    patch move_bookshelf_entry_path(entry), params: { bookshelf_id: target_bookshelf.id, return_to: "library", sort: "title" }
+    patch move_bookshelf_entry_path(entry), params: { expected_bookshelf_id: entry.bookshelf_id, bookshelf_id: target_bookshelf.id, return_to: "library", sort: "title" }
 
     expect(response).to redirect_to(user_library_path(user, bookshelf_id: target_bookshelf.id, sort: "title"))
     expect(entry.reload.bookshelf).to eq(target_bookshelf)
@@ -457,6 +457,7 @@ RSpec.describe "BookshelfEntries", type: :request do
     sign_in user
 
     patch move_bookshelf_entry_path(entry), params: {
+      expected_bookshelf_id: entry.bookshelf_id,
       bookshelf_id: target_bookshelf.id,
       before_entry_id: before_entry.id,
       return_to: "library",
@@ -478,6 +479,7 @@ RSpec.describe "BookshelfEntries", type: :request do
     sign_in user
 
     patch move_bookshelf_entry_path(entry), params: {
+      expected_bookshelf_id: entry.bookshelf_id,
       bookshelf_id: target_bookshelf.id,
       before_entry_id: before_entry.id
     }
@@ -491,7 +493,7 @@ RSpec.describe "BookshelfEntries", type: :request do
     sign_in user
 
     expect {
-      patch move_bookshelf_entry_path(entry), params: { bookshelf_id: entry.bookshelf_id, before_entry_id: entry.id }, as: :json
+      patch move_bookshelf_entry_path(entry), params: { expected_bookshelf_id: entry.bookshelf_id, bookshelf_id: entry.bookshelf_id, before_entry_id: entry.id }, as: :json
     }.not_to change { entry.reload.attributes }
 
     expect(response).to have_http_status(:unprocessable_content)
@@ -511,11 +513,11 @@ RSpec.describe "BookshelfEntries", type: :request do
     sign_in user
 
     expect {
-      patch move_bookshelf_entry_path(entry), params: { bookshelf_id: target.id, before_entry_id: anchor.id }, as: :json
+      patch move_bookshelf_entry_path(entry), params: { expected_bookshelf_id: entry.bookshelf_id, bookshelf_id: target.id, before_entry_id: anchor.id }, as: :json
     }.not_to change { entry.reload.attributes }
 
-    expect(response).to have_http_status(:unprocessable_content)
-    expect(response.parsed_body["error"]).to be_present
+    expect(response).to have_http_status(:conflict)
+    expect(response.parsed_body).to eq("error" => I18n.t("bookshelf_entries.alerts.placement_conflict"))
     expect(anchor.reload.bookshelf).to eq(target)
     expect(target.bookshelf_entries.reload).to contain_exactly(anchor)
   end
@@ -529,12 +531,15 @@ RSpec.describe "BookshelfEntries", type: :request do
     sign_in user
 
     patch move_bookshelf_entry_path(entry), params: {
+      expected_bookshelf_id: entry.bookshelf_id,
       bookshelf_id: target_bookshelf.id,
       before_entry_id: before_entry.id,
       return_to: "library"
     }
 
     expect(response).to redirect_to(user_library_path(user, bookshelf_id: original_bookshelf.id, sort: "manual"))
+    expect(response).to have_http_status(:see_other)
+    expect(flash[:alert]).to eq(I18n.t("bookshelf_entries.alerts.placement_conflict"))
     expect(entry.reload.bookshelf).to eq(original_bookshelf)
     expect(target_bookshelf.bookshelf_entries).to be_empty
   end
@@ -544,7 +549,7 @@ RSpec.describe "BookshelfEntries", type: :request do
     target_bookshelf = user.bookshelves.create!(name: "잘못된 보기 이동 대상", visibility: :private)
     sign_in user
 
-    patch move_bookshelf_entry_path(entry), params: { bookshelf_id: target_bookshelf.id, return_to: "library", view: "unknown", sort: "unknown" }
+    patch move_bookshelf_entry_path(entry), params: { expected_bookshelf_id: entry.bookshelf_id, bookshelf_id: target_bookshelf.id, return_to: "library", view: "unknown", sort: "unknown" }
 
     expect(response).to redirect_to(user_library_path(user, bookshelf_id: target_bookshelf.id))
     expect(entry.reload.bookshelf).to eq(target_bookshelf)
@@ -560,7 +565,7 @@ RSpec.describe "BookshelfEntries", type: :request do
     target_bookshelf = user.bookshelves.create!(name: "책장 변경만 확인", visibility: :public)
     sign_in user
 
-    patch move_bookshelf_entry_path(entry), params: { bookshelf_id: target_bookshelf.id }
+    patch move_bookshelf_entry_path(entry), params: { expected_bookshelf_id: entry.bookshelf_id, bookshelf_id: target_bookshelf.id }
 
     entry.reload
     expect(entry.bookshelf_id).to eq(target_bookshelf.id)
@@ -570,12 +575,84 @@ RSpec.describe "BookshelfEntries", type: :request do
     expect(entry.user_book.sticker_definition_ids).to match_array(original_sticker_ids)
   end
 
+  it "rejects an outdated book-detail move and preserves the current placement" do
+    entry = user.bookshelf_entries.find_by!(book: user_book)
+    expected_id = entry.bookshelf_id
+    current = user.bookshelves.create!(name: "Current shelf")
+    destination = user.bookshelves.create!(name: "Destination")
+    entry.move_to_bookshelf!(current)
+    sign_in user
+
+    expect do
+      patch move_bookshelf_entry_path(entry), params: {
+        expected_bookshelf_id: expected_id, bookshelf_id: destination.id, return_to: "book", tab: "reading"
+      }
+    end.not_to change { user.bookshelf_entries.order(:id).map(&:attributes) }
+
+    expect(response).to redirect_to(book_path(user_book, tab: "reading"))
+    expect(response).to have_http_status(:see_other)
+    expect(flash[:alert]).to eq(I18n.t("bookshelf_entries.alerts.placement_conflict"))
+  end
+
+  it "requires a valid actual source even when the transfer panel context is present" do
+    entry = user.bookshelf_entries.find_by!(book: user_book)
+    target = user.bookshelves.create!(name: "Destination")
+    sign_in user
+
+    [ nil, "#{entry.bookshelf_id}x", [ entry.bookshelf_id ], target.id ].each do |expected_id|
+      expect do
+        patch move_bookshelf_entry_path(entry), as: :json, params: {
+          expected_bookshelf_id: expected_id, bookshelf_id: target.id, return_to: "library_transfer",
+          source_bookshelf_id: entry.bookshelf_id, target_bookshelf_id: target.id
+        }
+      end.not_to change { user.bookshelf_entries.order(:id).map(&:attributes) }
+
+      expect(response).to have_http_status(:conflict)
+      expect(response.parsed_body).to eq("error" => I18n.t("bookshelf_entries.alerts.placement_conflict"))
+    end
+  end
+
+  it "inserts against the current destination after additions and reordering" do
+    entry = user.bookshelf_entries.find_by!(book: user_book)
+    target = user.bookshelves.create!(name: "Changing destination")
+    anchor = user.bookshelf_entries.create!(bookshelf: target, book: Book.create!(title: "Anchor"))
+    other = user.bookshelf_entries.create!(bookshelf: target, book: Book.create!(title: "Other book"))
+    previous_ids = target.bookshelf_entries.order(:position, :id).pluck(:id)
+    BookshelfEntry.reorder_within!(bookshelf: target, ordered_ids: previous_ids.reverse, previous_ids:)
+    added = user.bookshelf_entries.create!(bookshelf: target, book: Book.create!(title: "New destination book"))
+    sign_in user
+
+    patch move_bookshelf_entry_path(entry), as: :json, params: {
+      expected_bookshelf_id: entry.bookshelf_id, bookshelf_id: target.id, before_entry_id: anchor.id
+    }
+
+    expect(response).to have_http_status(:ok)
+    expect(target.bookshelf_entries.order(:position, :id).pluck(:id)).to eq([ other.id, entry.id, anchor.id, added.id ])
+  end
+
+  it "reports a deleted insertion point as rejected without changing either bookshelf" do
+    entry = user.bookshelf_entries.find_by!(book: user_book)
+    target = user.bookshelves.create!(name: "Destination without anchor")
+    anchor = user.bookshelf_entries.create!(bookshelf: target, book: Book.create!(title: "Removed anchor"))
+    anchor.destroy!
+    sign_in user
+
+    expect do
+      patch move_bookshelf_entry_path(entry), as: :json, params: {
+        expected_bookshelf_id: entry.bookshelf_id, bookshelf_id: target.id, before_entry_id: anchor.id
+      }
+    end.not_to change { user.bookshelf_entries.order(:id).map(&:attributes) }
+
+    expect(response).to have_http_status(:not_found)
+    expect(response.parsed_body).to eq("error" => I18n.t("bookshelf_entries.alerts.placement_conflict"))
+  end
+
   it "does not move another user's shelf entry" do
     entry = book_friend.bookshelf_entries.find_by!(book: friend_book)
     target_bookshelf = user.bookshelves.create!(name: "내 이동 대상 책장", visibility: :public)
     sign_in user
 
-    patch move_bookshelf_entry_path(entry), params: { bookshelf_id: target_bookshelf.id }
+    patch move_bookshelf_entry_path(entry), params: { expected_bookshelf_id: entry.bookshelf_id, bookshelf_id: target_bookshelf.id }
 
     expect(response).to have_http_status(:not_found)
     expect(entry.reload.bookshelf).to eq(book_friend.default_bookshelf)
@@ -587,7 +664,7 @@ RSpec.describe "BookshelfEntries", type: :request do
     original_bookshelf = entry.bookshelf
     sign_in user
 
-    patch move_bookshelf_entry_path(entry), params: { bookshelf_id: other_bookshelf.id }
+    patch move_bookshelf_entry_path(entry), params: { expected_bookshelf_id: entry.bookshelf_id, bookshelf_id: other_bookshelf.id }
 
     expect(response).to have_http_status(:not_found)
     expect(entry.reload.bookshelf).to eq(original_bookshelf)
@@ -641,13 +718,13 @@ RSpec.describe "BookshelfEntries", type: :request do
       raise ActiveRecord::RecordInvalid.new(record)
     end
 
-    patch move_bookshelf_entry_path(entry), params: { bookshelf_id: target_bookshelf.id, return_to: "book" }
+    patch move_bookshelf_entry_path(entry), params: { expected_bookshelf_id: entry.bookshelf_id, bookshelf_id: target_bookshelf.id, return_to: "book" }
 
     expect(response).to redirect_to(book_path(user_book))
     expect(flash[:alert]).to be_present
 
     original = entry.attributes
-    patch move_bookshelf_entry_path(entry), params: { bookshelf_id: target_bookshelf.id, return_to: "book" },
+    patch move_bookshelf_entry_path(entry), params: { expected_bookshelf_id: entry.bookshelf_id, bookshelf_id: target_bookshelf.id, return_to: "book" },
           headers: { "Accept" => "application/json" }
     expect(response).to have_http_status(:unprocessable_content)
     expect(response.parsed_body).to eq("error" => "이동 실패")
@@ -661,7 +738,7 @@ RSpec.describe "BookshelfEntries", type: :request do
     sign_in user
 
     expect {
-      patch move_bookshelf_entry_path(entry), params: { bookshelf_id: target_bookshelf.id, return_to: "library_transfer" },
+      patch move_bookshelf_entry_path(entry), params: { expected_bookshelf_id: entry.bookshelf_id, bookshelf_id: target_bookshelf.id, return_to: "library_transfer" },
             headers: { "Accept" => "application/json" }
     }.not_to change(BookshelfEntry, :count)
     expect(response).to have_http_status(:ok)
@@ -676,7 +753,7 @@ RSpec.describe "BookshelfEntries", type: :request do
     )
 
     patch reorder_bookshelf_entries_path,
-          params: { bookshelf_id: target_bookshelf.id, bookshelf_entry_ids: [ entry.id, target_entry.id ] },
+          params: { bookshelf_id: target_bookshelf.id, previous_bookshelf_entry_ids: [ target_entry.id, entry.id ], bookshelf_entry_ids: [ entry.id, target_entry.id ] },
           headers: { "Accept" => "application/json" }
     expect(response).to have_http_status(:no_content)
     expect(target_bookshelf.bookshelf_entries.order(:position, :id).pluck(:id)).to eq([ entry.id, target_entry.id ])
@@ -690,6 +767,7 @@ RSpec.describe "BookshelfEntries", type: :request do
 
     patch reorder_bookshelf_entries_path, params: {
       bookshelf_id: entry.bookshelf_id,
+      previous_bookshelf_entry_ids: [ entry.id, second_entry.id ],
       bookshelf_entry_ids: [ second_entry.id, entry.id ]
     }
 
@@ -706,6 +784,7 @@ RSpec.describe "BookshelfEntries", type: :request do
 
     patch reorder_bookshelf_entries_path, params: {
       bookshelf_id: entry.bookshelf_id,
+      previous_bookshelf_entry_ids: [ entry.id, second_entry.id ],
       bookshelf_entry_ids: [ second_entry.id, entry.id ]
     }
 
@@ -720,6 +799,7 @@ RSpec.describe "BookshelfEntries", type: :request do
     sign_in user
 
     patch move_bookshelf_entry_path(entry), params: {
+      expected_bookshelf_id: entry.bookshelf_id,
       bookshelf_id: target_bookshelf.id,
       return_to: "library_transfer",
       source_bookshelf_id: source_bookshelf.id,
@@ -750,21 +830,22 @@ RSpec.describe "BookshelfEntries", type: :request do
     expect(first_entry.reload.position).to eq(3)
   end
 
-  it "skips entries that already belong to the target bookshelf during bulk move" do
+  it "makes a bulk move within the same bookshelf a no-op" do
     target_bookshelf = user.bookshelves.create!(name: "이미 있는 대상", visibility: :private)
-    existing_entry = user.bookshelf_entries.create!(book: Book.create!(title: "이미 대상", authors_text: "저자"), bookshelf: target_bookshelf)
-    moving_entry = user.bookshelf_entries.find_by!(book: user_book)
+    first = user.bookshelf_entries.create!(book: Book.create!(title: "이미 대상 1"), bookshelf: target_bookshelf)
+    second = user.bookshelf_entries.create!(book: Book.create!(title: "이미 대상 2"), bookshelf: target_bookshelf)
     sign_in user
 
-    patch bulk_move_bookshelf_entries_path, params: {
-      bookshelf_entry_ids: [ existing_entry.id, moving_entry.id ],
-      target_bookshelf_id: target_bookshelf.id
-    }
+    expect do
+      patch bulk_move_bookshelf_entries_path, params: {
+        bookshelf_entry_ids: [ second.id, first.id ],
+        source_bookshelf_id: target_bookshelf.id,
+        target_bookshelf_id: target_bookshelf.id
+      }
+    end.not_to change { target_bookshelf.bookshelf_entries.order(:id).map(&:attributes) }
 
-    expect(response).to redirect_to(transfer_user_library_path(user, target_bookshelf_id: target_bookshelf.id))
-    expect(target_bookshelf.bookshelf_entries.order(:position).pluck(:id)).to eq([ existing_entry.id, moving_entry.id ])
-    expect(existing_entry.reload.position).to eq(1)
-    expect(moving_entry.reload.position).to eq(2)
+    expect(response).to redirect_to(transfer_user_library_path(user, source_bookshelf_id: target_bookshelf.id, target_bookshelf_id: target_bookshelf.id))
+    expect(flash[:notice]).to eq(I18n.t("bookshelf_entries.notices.bulk_moved", count: 0, bookshelf_name: target_bookshelf.name))
   end
 
   it "opens the target bookshelf as source after mobile bulk move" do
@@ -793,12 +874,15 @@ RSpec.describe "BookshelfEntries", type: :request do
 
     patch bulk_move_bookshelf_entries_path, params: {
       bookshelf_entry_ids: [ entry.id, other_entry.id ],
+      source_bookshelf_id: original_bookshelf.id,
       target_bookshelf_id: target_bookshelf.id
     }
 
-    expect(response).to have_http_status(:not_found)
+    expect(response).to have_http_status(:see_other)
+    expect(flash[:alert]).to eq(I18n.t("bookshelf_entries.alerts.placement_conflict"))
     expect(entry.reload.bookshelf).to eq(original_bookshelf)
     expect(target_bookshelf.bookshelf_entries).to be_empty
+    expect(other_entry.reload.bookshelf).to eq(book_friend.default_bookshelf)
   end
 
   it "rejects bulk moving to another user's bookshelf" do
@@ -809,11 +893,54 @@ RSpec.describe "BookshelfEntries", type: :request do
 
     patch bulk_move_bookshelf_entries_path, params: {
       bookshelf_entry_ids: [ entry.id ],
+      source_bookshelf_id: original_bookshelf.id,
       target_bookshelf_id: other_bookshelf.id
     }
 
     expect(response).to have_http_status(:not_found)
     expect(entry.reload.bookshelf).to eq(original_bookshelf)
+  end
+
+  it "rejects bulk moving from another user's bookshelf" do
+    entry = book_friend.bookshelf_entries.find_by!(book: friend_book)
+    sign_in user
+
+    expect do
+      patch bulk_move_bookshelf_entries_path, params: {
+        bookshelf_entry_ids: [ entry.id ],
+        source_bookshelf_id: entry.bookshelf_id,
+        target_bookshelf_id: user.default_bookshelf.id
+      }
+    end.not_to change { entry.reload.attributes }
+
+    expect(response).to have_http_status(:not_found)
+  end
+
+  %w[moved deleted malformed missing_source].each do |scenario|
+    it "rejects the whole bulk move when the selection is #{scenario}" do
+      entry = user.bookshelf_entries.find_by!(book: user_book)
+      source = entry.bookshelf
+      target = user.bookshelves.create!(name: "Bulk destination")
+      changed = user.bookshelf_entries.create!(bookshelf: source, book: Book.create!(title: "Changed selection"))
+      ids = [ entry.id, changed.id ]
+      case scenario
+      when "moved" then changed.move_to_bookshelf!(target)
+      when "deleted" then changed.destroy!
+      when "malformed" then ids << "#{entry.id}x"
+      end
+      sign_in user
+
+      expect do
+        patch bulk_move_bookshelf_entries_path, params: {
+          return_to: "library_organize", source_bookshelf_id: (source.id unless scenario == "missing_source"),
+          target_bookshelf_id: target.id, bookshelf_entry_ids: ids
+        }, headers: { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+      end.not_to change { user.bookshelf_entries.order(:id).map(&:attributes) }
+
+      expect(response).to have_http_status(:see_other)
+      expect(response).to redirect_to(transfer_user_library_path(user, mode: "organize", source_bookshelf_id: (source.id unless scenario == "missing_source")))
+      expect(flash[:alert]).to eq(I18n.t("bookshelf_entries.alerts.placement_conflict"))
+    end
   end
 
   it "rejects reordering another user's bookshelf" do
@@ -823,6 +950,7 @@ RSpec.describe "BookshelfEntries", type: :request do
 
     patch reorder_bookshelf_entries_path, params: {
       bookshelf_id: bookshelf.id,
+      previous_bookshelf_entry_ids: [ entry.id ],
       bookshelf_entry_ids: [ entry.id ]
     }
 
@@ -836,6 +964,7 @@ RSpec.describe "BookshelfEntries", type: :request do
 
     patch reorder_bookshelf_entries_path, params: {
       bookshelf_id: entry.bookshelf_id,
+      previous_bookshelf_entry_ids: [ entry.id ],
       bookshelf_entry_ids: [ entry.id, other_entry.id ]
     }
 
@@ -852,6 +981,7 @@ RSpec.describe "BookshelfEntries", type: :request do
 
     patch reorder_bookshelf_entries_path, params: {
       bookshelf_id: entry.bookshelf_id,
+      previous_bookshelf_entry_ids: [ entry.id ],
       bookshelf_entry_ids: [ entry.id, other_entry.id ]
     }
 
@@ -862,11 +992,12 @@ RSpec.describe "BookshelfEntries", type: :request do
   it "rejects reordering when an entry id is missing" do
     entry = user.bookshelf_entries.find_by!(book: user_book)
     second_book = Book.create!(title: "누락 확인 책", authors_text: "저자")
-    user.bookshelf_entries.create!(book: second_book, bookshelf: entry.bookshelf)
+    second_entry = user.bookshelf_entries.create!(book: second_book, bookshelf: entry.bookshelf)
     sign_in user
 
     patch reorder_bookshelf_entries_path, params: {
       bookshelf_id: entry.bookshelf_id,
+      previous_bookshelf_entry_ids: [ entry.id, second_entry.id ],
       bookshelf_entry_ids: [ entry.id ]
     }
 
@@ -874,11 +1005,81 @@ RSpec.describe "BookshelfEntries", type: :request do
     expect(entry.reload.position).to eq(1)
 
     original_order = entry.bookshelf.bookshelf_entries.order(:position, :id).pluck(:id)
-    patch reorder_bookshelf_entries_path, params: { bookshelf_id: entry.bookshelf_id, bookshelf_entry_ids: [ entry.id ] },
+    patch reorder_bookshelf_entries_path, params: { bookshelf_id: entry.bookshelf_id, previous_bookshelf_entry_ids: original_order, bookshelf_entry_ids: [ entry.id ] },
           headers: { "Accept" => "application/json" }
     expect(response).to have_http_status(:unprocessable_content)
     expect(response.parsed_body).to eq("error" => I18n.t("bookshelf_entries.alerts.reorder_failed"))
     expect(entry.bookshelf.bookshelf_entries.order(:position, :id).pluck(:id)).to eq(original_order)
+  end
+
+  it "allows consecutive reorders and rejects a stale snapshot with the same members" do
+    entry = user.bookshelf_entries.find_by!(book: user_book)
+    shelf = entry.bookshelf
+    second = user.bookshelf_entries.create!(bookshelf: shelf, book: Book.create!(title: "Second book"))
+    third = user.bookshelf_entries.create!(bookshelf: shelf, book: Book.create!(title: "Third book"))
+    original = [ entry.id, second.id, third.id ]
+    next_order = original.rotate
+    saved = next_order.rotate
+    sign_in user
+
+    [ [ original, next_order ], [ next_order, saved ] ].each do |previous, ordered|
+      patch reorder_bookshelf_entries_path, as: :json, params: {
+        bookshelf_id: shelf.id, previous_bookshelf_entry_ids: previous, bookshelf_entry_ids: ordered
+      }
+      expect(response).to have_http_status(:no_content)
+      expect(shelf.bookshelf_entries.order(:position, :id).pluck(:id)).to eq(ordered)
+    end
+
+    [ next_order, saved ].each do |ordered|
+      expect do
+        patch reorder_bookshelf_entries_path, as: :json, params: {
+          bookshelf_id: shelf.id, previous_bookshelf_entry_ids: original, bookshelf_entry_ids: ordered
+        }
+      end.not_to change { shelf.bookshelf_entries.order(:id).map(&:attributes) }
+      expect(response).to have_http_status(:conflict)
+      expect(response.parsed_body).to eq("error" => I18n.t("bookshelf_entries.alerts.placement_conflict"))
+    end
+  end
+
+  %w[added removed moved].each do |change|
+    it "does not reorder when a book was #{change} after the list was loaded" do
+      entry = user.bookshelf_entries.find_by!(book: user_book)
+      shelf = entry.bookshelf
+      second = user.bookshelf_entries.create!(bookshelf: shelf, book: Book.create!(title: "Second member"))
+      original = [ entry.id, second.id ]
+      case change
+      when "added" then user.bookshelf_entries.create!(bookshelf: shelf, book: Book.create!(title: "New member"))
+      when "removed" then second.destroy!
+      when "moved" then second.move_to_bookshelf!(user.bookshelves.create!(name: "Another shelf"))
+      end
+      sign_in user
+
+      expect do
+        patch reorder_bookshelf_entries_path, as: :json, params: {
+          bookshelf_id: shelf.id, previous_bookshelf_entry_ids: original, bookshelf_entry_ids: original.reverse
+        }
+      end.not_to change { user.bookshelf_entries.order(:id).map(&:attributes) }
+      expect(response).to have_http_status(:conflict)
+    end
+  end
+
+  it "rejects missing, malformed or duplicated reorder IDs without changing positions" do
+    entry = user.bookshelf_entries.find_by!(book: user_book)
+    shelf = entry.bookshelf
+    second = user.bookshelf_entries.create!(bookshelf: shelf, book: Book.create!(title: "Second member"))
+    ids = [ entry.id, second.id ]
+    sign_in user
+
+    [ [ nil, ids ], [ ids, nil ], [ entry.id, ids ], [ ids, { id: entry.id } ],
+      [ [ "#{entry.id}x", second.id ], ids ], [ ids, [ "#{second.id}x", entry.id ] ],
+      [ [ entry.id, entry.id ], ids ], [ ids, [ second.id, second.id ] ] ].each do |previous, ordered|
+      expect do
+        patch reorder_bookshelf_entries_path, as: :json, params: {
+          bookshelf_id: shelf.id, previous_bookshelf_entry_ids: previous, bookshelf_entry_ids: ordered
+        }
+      end.not_to change { shelf.bookshelf_entries.order(:id).map(&:attributes) }
+      expect(response).to have_http_status(:unprocessable_content)
+    end
   end
 
   it "records a shelf entry status change once" do

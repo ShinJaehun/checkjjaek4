@@ -53,6 +53,20 @@ RSpec.describe BookshelfEntry, type: :model do
     expect(entry.position).to eq(2)
   end
 
+  it "compares the previous order by ID when two positions are tied" do
+    first = described_class.create!(user:, book:, position: 2)
+    second = described_class.create!(user:, book: Book.create!(title: "Same position"), position: 2)
+    shelf = first.bookshelf
+
+    expect do
+      described_class.reorder_within!(bookshelf: shelf, ordered_ids: [ second.id, first.id ], previous_ids: [ second.id, first.id ])
+    end.to raise_error(BookshelfEntry::PlacementConflict)
+    expect(shelf.bookshelf_entries.order(:id).pluck(:position)).to eq([ 2, 2 ])
+
+    described_class.reorder_within!(bookshelf: shelf, ordered_ids: [ second.id, first.id ], previous_ids: [ first.id, second.id ])
+    expect(shelf.bookshelf_entries.order(:position, :id).pluck(:id, :position)).to eq([ [ second.id, 1 ], [ first.id, 2 ] ])
+  end
+
   it "requires the entry user and bookshelf owner to match" do
     other_user = User.create!(name: "Other", email: "other-entry@example.com", password: "password123!", password_confirmation: "password123!")
     entry = described_class.new(user:, book:, bookshelf: other_user.default_bookshelf)
