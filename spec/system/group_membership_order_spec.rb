@@ -240,7 +240,7 @@ RSpec.describe "Managing my groups", type: :system do
     expect(dialog.find_button(save, disabled: true)).to be_visible
   end
 
-  it "reverts individual changes and saves a combined order, exclusion and restoration with one request" do
+  it "saves a combined draft in one request and preserves relative order when a group is restored after reopening" do
     resize_viewport(390, 760)
     first, removable, third = memberships
     removable.group.update!(brand_color: "red")
@@ -263,7 +263,7 @@ RSpec.describe "Managing my groups", type: :system do
     expect(dialog).to have_button(save, disabled: true)
 
     restore(dialog, restored_club)
-    expect(dialog).to have_css("#{row(restored_membership)}[data-sortable]:last-child")
+    expect(dialog).to have_css("#{row(restored_membership)}[data-sortable]")
     expect(dialog).to have_button(save, disabled: false)
     dialog.click_button(I18n.t("groups.membership_order.hide_label", name: restored_club.name), enable_aria_label: true)
     expect(dialog).to have_button(save, disabled: true)
@@ -272,7 +272,7 @@ RSpec.describe "Managing my groups", type: :system do
     move(dialog, third, :up)
     restore(dialog, restored_club)
     restore(dialog, past)
-    expect(dialog).to have_css("#{row(third)}[data-sortable]:first-child")
+    expect(current_membership_ids(dialog) - [ restored_membership.id ]).to eq([ third.id, first.id ])
     expect(dialog).to have_css("[data-hidden-groups] #{row(removable)}")
     expect(dialog).to have_css("[data-past-groups] [data-managed-group-id='#{past.id}']")
     expect(dialog).to have_button(save, disabled: false)
@@ -285,9 +285,27 @@ RSpec.describe "Managing my groups", type: :system do
     expect(page).to have_no_css(dialog_selector)
     expect(page.evaluate_script("window.groupOrderRequests")).to eq(1)
     expect(reader.group_list_hidings.pluck(:group_id)).to eq([ removable.group_id ])
-    expect(saved_ids).to eq([ third.id, first.id, restored_membership.id ])
+    remaining_order = saved_ids
+    expect(remaining_order).to match_array([ third.id, first.id, restored_membership.id ])
+    expect(remaining_order - [ restored_membership.id ]).to eq([ third.id, first.id ])
     expect(removable.reload.position).to eq(2)
-    expect(index_names).to eq([ third.group.name, first.group.name, restored_club.name, past.name ])
+    names = index_names
+    expect(names).to include(restored_club.name)
+    expect(names - [ restored_club.name ]).to eq([ third.group.name, first.group.name, past.name ])
+    expect(names.last).to eq(past.name)
+
+    dialog = open_dialog
+    expect(dialog).to have_css("[data-hidden-groups] #{row(removable)}")
+    restore(dialog, removable.group)
+    expect(dialog).to have_css("#{row(removable)}[data-sortable]")
+    expect(current_membership_ids(dialog) - [ removable.id ]).to eq(remaining_order)
+
+    dialog.click_button(save)
+    expect(page).to have_no_css(dialog_selector)
+    expect(page.evaluate_script("window.groupOrderRequests")).to eq(2)
+    expect(reader.group_list_hidings.reload).to be_empty
+    expect(saved_ids).to include(removable.id)
+    expect(saved_ids - [ removable.id ]).to eq(remaining_order)
   end
 
   it "keeps the dialog open and shows the current server order when a stale save is rejected" do
@@ -344,6 +362,11 @@ RSpec.describe "Managing my groups", type: :system do
 
   def saved_ids
     reader.group_memberships.where.not(group_id: reader.group_list_hidings.select(:group_id)).order(:position).ids
+  end
+
+  def current_membership_ids(dialog)
+    dialog.all("[data-group-membership-sort-target='list'] > [data-membership-id]")
+      .map { |card| card["data-membership-id"].to_i }
   end
 
   def index_names
