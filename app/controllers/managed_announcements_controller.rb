@@ -30,14 +30,24 @@ class ManagedAnnouncementsController < ApplicationController
   end
 
   def update
-    updated = with_management_lock do
+    result = with_management_lock do
       @announcement.with_lock do
         raise Pundit::NotAuthorizedError if @announcement.withdrawn?
 
-        @announcement.update(announcement_params)
+        submitted = params[:announcement]
+        next :conflict unless submitted.is_a?(ActionController::Parameters)
+
+        submitted = submitted.permit(:title, :body, :edit_version)
+        next :conflict if submitted.delete(:edit_version).to_s != @announcement.edit_version.to_s
+
+        @announcement.update(submitted)
       end
     end
-    if updated
+    case result
+    when :conflict
+      redirect_to polymorphic_path([ management_context, :managed, @announcement ]),
+                  alert: t("content_edit.conflict"), status: :see_other
+    when true
       redirect_to_management(:updated)
     else
       render :edit, formats: :html, status: :unprocessable_content

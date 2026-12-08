@@ -447,6 +447,7 @@
 - `/notifications` 진입 시 현재 사용자의 unread 알림을 read 처리
 - 알림 상단에서 `/announcements`로 이동한다. 통합 목록과 동아리별 공지 목록·상세는 `AnnouncementPolicy`의 현재 권한 범위를 적용한다. 시스템 공지의 목록·상세·열람 가능한 알림은 책짹 운영자라는 발신자명과 기존 책짹 로고를 표시한다.
 - 시스템·동아리 관리 내비게이션의 공지 관리 목록에서 작성·게시·철회한다. 작성 폼은 별도 작성·수정 화면과 공유하고 검증 오류는 목록에서 표시한다. 사용자용 동아리 공지 목록은 현재 동아리 브랜딩을 사용한다.
+- 공지 수정 화면은 `content-edit`로 공지 ID별 Web Lock을 획득한다. `ManagedAnnouncementsController`는 기존 사용자·동아리 관리 잠금과 재인가를 거쳐 공지 행 잠금 안에서 `edit_version`을 비교한다. 검증 실패는 수정 폼을 다시 렌더링하고 충돌은 관리 상세로 303 이동한다.
 - 최초 게시 트랜잭션에서 `AnnouncementDelivery`에 대상 ID를 저장한다. `AnnouncementNotificationJob`은 게시 commit 후와 운영 정기 실행에서 이를 배치 처리하고 `announcement_published` 알림과 배지를 갱신한다. 세부 정책은 [공지사항 명세](../specs/announcements.md)를 따름.
 - 책친구 요청 알림은 `/account/relationships?tab=received_book_friend_requests#received-book-friend-requests`로 연결
 - 책친구 신청 수락 알림은 원래 신청자에게 전달하고, 수락한 사용자의 이름·avatar와 프로필 링크를 표시함
@@ -671,6 +672,7 @@ Turbo 1차 적용 상태:
 
 - 좋아요는 count/button 영역만 갱신한다.
 - 댓글은 상세 페이지와 home/profile/book/group inline comments panel에서 panel과 count/action 영역을 갱신한다.
+- 인라인 댓글 수정은 `comment-edit`로 댓글 ID별 Web Lock을 획득한다. 기존 동아리·댓글 행 잠금과 재인가 안에서 `edit_version`을 비교한다. 422 응답은 제출한 폼을 다시 렌더링하고 기존 Web Lock을 이어받는다. 저장 성공은 요청한 패널을 교체하고, 충돌은 공통 flash와 함께 짹 상세로 303 리다이렉트한다.
 - 상세 페이지 ReJjaek 목록은 detail panel만 갱신한다.
 - flash는 stable wrapper 기반으로 일부 Turbo 성공 응답에서 갱신된다.
 - notification badge는 stable wrapper를 유지하며 수신자 전용 Turbo Stream으로 갱신한다. 연결이 없을 때는 서버 렌더링 수를 사용한다.

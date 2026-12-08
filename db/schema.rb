@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -69,6 +69,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000000) do
     t.integer "lock_version", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "edit_version", default: 0, null: false
     t.index ["author_id"], name: "index_announcements_on_author_id"
     t.index ["group_id"], name: "index_announcements_on_group_id"
     t.index ["published_at", "id"], name: "index_announcements_on_publication_order", order: :desc, where: "((published_at IS NOT NULL) AND (withdrawn_at IS NULL))"
@@ -183,6 +184,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000000) do
     t.bigint "jjaek_id", null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.bigint "edit_version", default: 0, null: false
     t.index ["hidden_at"], name: "index_comments_on_hidden_at"
     t.index ["jjaek_id"], name: "index_comments_on_jjaek_id"
     t.index ["user_id"], name: "index_comments_on_user_id"

@@ -40,4 +40,15 @@ RSpec.describe Comment, type: :model do
     expect(comment.content).to eq("Hidden comment")
     expect(comment.jjaek).to eq(jjaek)
   end
+
+  it "advances the edit version for stored content changes and preserves it through moderation" do
+    user = User.create!(name: "Reader", email: "comment-version@example.com", password: "password123!")
+    jjaek = user.jjaeks.create!(content: "Jjaek")
+    comment = jjaek.comments.create!(user:, content: "Original\ncomment")
+
+    expect { comment.update!(content: "Original\r\ncomment") }.not_to change(comment, :edit_version)
+    expect { comment.update!(content: "Updated comment") }.to change(comment, :edit_version).by(1)
+    expect { comment.update!(hidden_at: Time.current) }.not_to change(comment, :edit_version)
+    expect { comment.update!(hidden_at: nil) }.not_to change(comment, :edit_version)
+  end
 end

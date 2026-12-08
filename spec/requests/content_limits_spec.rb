@@ -82,7 +82,7 @@ RSpec.describe "Content limits", type: :request do
     expect(created.content).to eq(content)
     expect(response).to redirect_to(jjaek_path(source))
 
-    patch jjaek_comment_path(source, created), params: { comment: { content: "한" * 200 } }
+    patch jjaek_comment_path(source, created), params: { comment: { content: "한" * 200, edit_version: created.edit_version } }
     expect(response).to redirect_to(jjaek_path(source))
     expect(created.reload.content).to eq("한" * 200)
 
@@ -104,7 +104,7 @@ RSpec.describe "Content limits", type: :request do
     expect(warnings.first["hidden"]).to be_nil
     expect(field.at_css('[data-content-length-target="serverErrors"]').text.strip).to eq("")
 
-    patch jjaek_comment_path(source, created), params: { comment: { content: content + "!" } },
+    patch jjaek_comment_path(source, created), params: { comment: { content: content + "!", edit_version: created.edit_version } },
           headers: { "Accept" => "text/vnd.turbo-stream.html" }
     expect(response).to have_http_status(:unprocessable_content)
     expect(created.reload.content).to eq("한" * 200)

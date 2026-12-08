@@ -44,7 +44,8 @@ RSpec.describe "Announcements", type: :request do
     expect(response).to have_http_status(:see_other)
     get edit_admin_managed_announcement_path(announcement)
     expect(response).to have_http_status(:ok)
-    patch admin_managed_announcement_path(announcement), params: { announcement: { title: "Updated maintenance", body: "Content" } }
+    patch admin_managed_announcement_path(announcement),
+          params: { announcement: { title: "Updated maintenance", body: "Content", edit_version: announcement.edit_version } }
     expect(announcement.reload).to have_attributes(title: "Updated maintenance", status: :published)
     patch withdraw_admin_managed_announcement_path(announcement)
     patch publish_admin_managed_announcement_path(announcement)
@@ -89,6 +90,69 @@ RSpec.describe "Announcements", type: :request do
   end
 
   %i[system club].each do |scope|
+    it "keeps the latest #{scope} announcement and its first publication audience after a stale edit" do
+      group = club if scope == :club
+      author = group ? club_admin : operator
+      announcement = Announcement.create!(author:, group:, title: "Saved title", body: "Saved body")
+      management = group || :admin
+      path = polymorphic_path([ management, :managed, announcement ])
+      sign_in author
+
+      get edit_polymorphic_path([ management, :managed, announcement ])
+      version = Nokogiri::HTML(response.body).at_css("input[name='announcement[edit_version]']")["value"]
+      expect { announcement.publish! }.to have_enqueued_job(AnnouncementNotificationJob).with(announcement.id)
+      published_at = announcement.reload.published_at
+      recipients = announcement.announcement_deliveries.pluck(:recipient_id)
+      expect(recipients).to include(author.id)
+
+      patch path, params: { announcement: { title: "Latest title", edit_version: version } }
+      expect(response).to have_http_status(:see_other)
+      expect(announcement.reload).to have_attributes(title: "Latest title", edit_version: version.to_i + 1)
+
+      expect do
+        patch path, params: { announcement: { title: "Stale title", body: "Stale body", edit_version: version } },
+              headers: { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+      end.not_to have_enqueued_job(AnnouncementNotificationJob)
+
+      expect(response).to have_http_status(:see_other)
+      expect(response).to redirect_to(path)
+      follow_redirect!
+      expect(Nokogiri::HTML(response.body).at_css("#flash-messages [role='alert']").text).to include(I18n.t("content_edit.conflict"))
+      expect(response.body).to include("Latest title", "Saved body")
+      expect(response.body).not_to include("Stale title", "Stale body", 'name="announcement[edit_version]"')
+      expect(announcement.reload).to have_attributes(title: "Latest title", body: "Saved body", published_at:)
+      expect(announcement.announcement_deliveries.pluck(:recipient_id)).to match_array(recipients)
+      expect(Notification.announcement_published.where(notifiable: announcement)).to be_empty
+    end
+
+    it "rejects invalid #{scope} edit versions and keeps a current draft after validation fails" do
+      group = club if scope == :club
+      author = group ? club_admin : operator
+      announcement = Announcement.create!(author:, group:, title: "Saved title", body: "Saved body")
+      path = polymorphic_path([ group || :admin, :managed, announcement ])
+      sign_in author
+      version = announcement.edit_version.to_s
+
+      [ nil, {}, { edit_version: "0#{version}" }, { edit_version: [ version ] }, { edit_version: version.to_i + 1 } ].each do |submitted|
+        draft = submitted&.merge(title: "Rejected draft")
+        patch path, params: { announcement: draft }
+
+        expect(response).to have_http_status(:see_other)
+        expect(response).to redirect_to(path)
+        expect(flash[:alert]).to eq(I18n.t("content_edit.conflict"))
+        expect(announcement.reload).to have_attributes(title: "Saved title", edit_version: version.to_i)
+      end
+
+      patch path, params: { announcement: { title: "", body: "Draft to keep", edit_version: version } },
+            headers: { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      form = Nokogiri::HTML(response.body).at_css("form[action='#{path}']")
+      expect(form.at_css("textarea[name='announcement[body]']").text.strip).to eq("Draft to keep")
+      expect(form.at_css("input[name='announcement[edit_version]']")["value"]).to eq(version)
+      expect(announcement.reload).to have_attributes(body: "Saved body", edit_version: version.to_i)
+    end
+
     it "creates a #{scope} draft from the list and preserves the form and list on validation errors" do
       group = club if scope == :club
       author = group ? club_admin : operator

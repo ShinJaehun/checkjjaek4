@@ -49,7 +49,7 @@ export default class extends Controller {
   }
 
   guardSubmit(event) {
-    if (event.target.id === "jjaek-publish-form" && !this.editable) {
+    if (this.editableTargets.includes(event.target) && !this.editable) {
       event.preventDefault()
     }
   }

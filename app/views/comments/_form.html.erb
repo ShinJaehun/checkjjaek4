@@ -8,11 +8,13 @@
                   else
                     { namespace: "#{comments_panel_dom_id(jjaek, context: comments_context, profile_user: comments_profile_user, book: comments_book)}_#{dom_id(comment)}" }
                   end %>
+<% form_options[:data] = { action: "submit->comment-edit#guardSubmit:capture" } if edit_form %>
 
 <%= form_with model: [jjaek, comment], **form_options, class: "space-y-3" do |form| %>
   <%= hidden_field_tag :comments_context, comments_context, id: nil %>
   <%= hidden_field_tag :profile_user_id, comments_profile_user.id, id: nil if comments_profile_user.present? %>
   <%= hidden_field_tag :book_id, comments_book.id, id: nil if comments_book.present? %>
+  <%= form.hidden_field :edit_version if edit_form %>
 
   <%= render "shared/content_field", form: form, label_key: "comments.form.content", rows: 3 %>
 
