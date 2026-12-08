@@ -1,7 +1,7 @@
 class BookshelvesController < ApplicationController
   include LibraryBookshelfContext
 
-  before_action :set_bookshelf, only: %i[update destroy]
+  before_action :set_bookshelf, only: :update
 
   def create
     saved = with_active_user_lock do
@@ -33,29 +33,31 @@ class BookshelvesController < ApplicationController
   end
 
   def destroy
-    if @bookshelf.is_default? && @bookshelf.user_id == current_user.id
-      return redirect_to bookshelf_redirect_path(@bookshelf.id),
-                         alert: t("bookshelves.alerts.default_destroy_denied"),
-                         status: :see_other
+    result = with_active_user_lock do
+      @bookshelf = Bookshelf.find_by(id: params[:id])
+      next :stale_action unless @bookshelf
+      next :default_destroy_denied if @bookshelf.is_default? && @bookshelf.user_id == current_user.id
+
+      authorize @bookshelf
+      next :not_empty if @bookshelf.bookshelf_entries.exists?
+
+      @bookshelf.destroy ? :destroyed : :destroy_failed
     end
 
-    authorize @bookshelf
-
-    if @bookshelf.bookshelf_entries.exists?
-      return redirect_to bookshelf_redirect_path(@bookshelf.id),
-                         alert: t("bookshelves.alerts.not_empty"),
-                         status: :see_other
-    end
-
-    if @bookshelf.destroy
+    case result
+    when :destroyed
       redirect_to bookshelf_redirect_path(fallback_bookshelf_after_destroy&.id),
                   notice: t("bookshelves.notices.destroyed", bookshelf_name: @bookshelf.name),
                   status: :see_other
+    when :stale_action
+      redirect_to_stale_bookshelf
     else
       redirect_to bookshelf_redirect_path(@bookshelf.id),
-                  alert: @bookshelf.errors.full_messages.to_sentence.presence || t("bookshelves.alerts.destroy_failed"),
+                  alert: @bookshelf.errors.full_messages.to_sentence.presence || t("bookshelves.alerts.#{result}"),
                   status: :see_other
     end
+  rescue ActiveRecord::InvalidForeignKey
+    redirect_to bookshelf_redirect_path(@bookshelf.id), alert: t("bookshelves.alerts.destroy_failed"), status: :see_other
   end
 
   def reorder
@@ -74,6 +76,10 @@ class BookshelvesController < ApplicationController
     @bookshelf = Bookshelf.find_by(id: params[:id])
     return if @bookshelf
 
+    redirect_to_stale_bookshelf
+  end
+
+  def redirect_to_stale_bookshelf
     redirect_to user_library_path(current_user), alert: t("bookshelves.alerts.stale_action"), status: :see_other
   end
 

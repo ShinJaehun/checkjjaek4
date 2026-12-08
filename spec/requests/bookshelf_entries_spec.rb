@@ -670,6 +670,32 @@ RSpec.describe "BookshelfEntries", type: :request do
     expect(entry.reload.bookshelf).to eq(original_bookshelf)
   end
 
+  it "rejects single and bulk moves to a deleted destination without changing placements" do
+    entry = user.bookshelf_entries.find_by!(book: user_book)
+    destination = user.bookshelves.create!(name: "Deleted move destination")
+    destination_id = destination.id
+    sign_in user
+
+    delete bookshelf_path(destination_id)
+    expect(response).to have_http_status(:see_other)
+    expect(Bookshelf.exists?(destination_id)).to be(false)
+
+    expect do
+      patch move_bookshelf_entry_path(entry), as: :json, params: {
+        bookshelf_id: destination_id, expected_bookshelf_id: entry.bookshelf_id
+      }
+    end.not_to change { user.bookshelf_entries.order(:id).map(&:attributes) }
+    expect(response).to have_http_status(:not_found)
+    expect(response.parsed_body).to eq("error" => I18n.t("bookshelf_entries.alerts.placement_conflict"))
+
+    expect do
+      patch bulk_move_bookshelf_entries_path, params: {
+        target_bookshelf_id: destination_id, source_bookshelf_id: entry.bookshelf_id, bookshelf_entry_ids: [ entry.id ]
+      }
+    end.not_to change { user.bookshelf_entries.order(:id).map(&:attributes) }
+    expect(response).to have_http_status(:not_found)
+  end
+
   it "preserves the book show context and submitted stickers without saving an invalid update" do
     entry = user.bookshelf_entries.find_by!(book: user_book)
     target_bookshelf = user.bookshelves.create!(name: "실패 화면 선택 책장", visibility: :private)
