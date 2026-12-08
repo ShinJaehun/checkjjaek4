@@ -14,6 +14,26 @@
   padding-inline-start: 1.25rem;
 }
 
+.order-modal-sort[data-order-mouse-input]:is([data-bookshelf-order-drag-ready], [data-drag-ready]) {
+  @media (min-width: 768px) {
+    &:not([aria-busy], [inert]) :is([data-bookshelf-order-movable], [data-sortable]) {
+      cursor: grab;
+      user-select: none;
+
+      &:active {
+        cursor: grabbing;
+      }
+    }
+  }
+
+  @media (min-width: 768px) and (pointer: fine) and (hover: hover) and (not (any-pointer: coarse)) {
+    & .order-modal-moves:not(:focus-within) {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+}
+
 .bookshelf-shelf {
   --cover-height: 9rem;
   --shelf-side-depth: clamp(16px, 3vw, 28px);

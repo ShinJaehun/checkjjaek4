@@ -1,4 +1,5 @@
-<div id="group-membership-order-content" class="group/membership-order flex min-h-0 flex-col"
+<div id="group-membership-order-content" class="order-modal-sort flex min-h-0 flex-col"
+     data-action="pointerover->group-membership-sort#notePointer pointerdown->group-membership-sort#notePointer:capture"
      data-group-membership-sort-target="content" data-result="<%= result %>">
   <% unless result == :saved %>
     <% if result == :failed %>
