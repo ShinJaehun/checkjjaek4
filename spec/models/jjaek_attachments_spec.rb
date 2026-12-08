@@ -43,12 +43,25 @@ RSpec.describe Jjaek, "book attachments", type: :model do
 
   it "rolls back books, links, content, tags and visibility on a failed replacement" do
     jjaek.update!(content: "Original #tag")
+    version = jjaek.edit_version
     fresh_book = Book.new(title: "Must roll back")
     expect(jjaek.update_attached_books(books: [ fresh_book ], attributes: { content: "", visibility: :private_jjaek })).to be(false)
-    expect(jjaek.reload).to have_attributes(content: "Original #tag", visibility: "public_jjaek")
+    expect(jjaek.reload).to have_attributes(content: "Original #tag", visibility: "public_jjaek", edit_version: version)
     expect(jjaek.attached_books).to eq([ book ])
     expect(jjaek.tags.pluck(:name)).to eq([ "tag" ])
     expect(Book.exists?(title: fresh_book.title)).to be(false)
+  end
+
+  it "advances the version for a book-only edit and leaves it alone for reactions and touches" do
+    version = jjaek.edit_version
+    jjaek.likes.create!(user:)
+    jjaek.comments.create!(user:, content: "A comment")
+    jjaek.touch
+    expect(jjaek.reload.edit_version).to eq(version)
+    expect(jjaek.update_attached_books(books: [ book ])).to be(true)
+    expect(jjaek.reload.edit_version).to eq(version)
+    expect(jjaek.update_attached_books(books: [ other_book ])).to be(true)
+    expect(jjaek.reload.edit_version).to eq(version + 1)
   end
 
   it "allows five books and rejects six atomically" do

@@ -11,6 +11,7 @@ class BookNote < ApplicationRecord
   has_rich_text :body
 
   validate :validate_body
+  before_update :advance_edit_version
 
   scope :recent_first, -> { order(created_at: :desc, id: :desc) }
 
@@ -81,6 +82,10 @@ class BookNote < ApplicationRecord
   end
 
   private
+
+  def advance_edit_version
+    self.edit_version = edit_version_in_database + 1 if will_save_change_to_title? || body.will_save_change_to_body?
+  end
 
   def body_image_ids
     editable_body.fragment.find_all(IMAGE_SELECTOR).filter_map { |node| self.class.image_id(node[IMAGE_ATTRIBUTE]) }

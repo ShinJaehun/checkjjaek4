@@ -292,7 +292,7 @@ RSpec.describe "Admin Jjaek moderation", type: :request do
     expect(response.body).to include("시스템 관리자에 의해 숨겨진 짹입니다.", "스팸·광고", "AUTHOR_HIDDEN_BODY", "AUTHOR_HIDDEN_BOOK", "삭제")
     expect(response.body).not_to include("ADMIN ONLY NOTE")
     expect(response.body).not_to include(%(href="#{edit_jjaek_path(jjaek)}"))
-    patch jjaek_path(jjaek), params: { jjaek: { content: "CHANGED" } }
+    patch jjaek_path(jjaek), params: { jjaek: { edit_version: jjaek.edit_version, content: "CHANGED" } }
     expect(jjaek.reload.content).to eq("AUTHOR_HIDDEN_BODY")
 
     expect { delete jjaek_path(jjaek) }.to change(Jjaek, :count).by(-1)

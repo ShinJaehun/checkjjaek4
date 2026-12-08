@@ -23,7 +23,7 @@ RSpec.describe "Jjaeks", type: :request do
     selected_books = Nokogiri::HTML(response.body).css("#jjaek-attached-books input[name='selected_books[]']")
       .map { |input| input["value"] }
     expect(selected_books).to eq([ "", book.id.to_s ])
-    patch jjaek_path(legacy), params: { selected_books:, jjaek: { content: "Edited historical" } }
+    patch jjaek_path(legacy), params: { selected_books:, jjaek: { edit_version: legacy.edit_version, content: "Edited historical" } }
 
     expect(response).to have_http_status(:see_other)
     expect(legacy.reload).to have_attributes(content: "Edited historical", legacy_source_kind: "book")
@@ -507,7 +507,7 @@ RSpec.describe "Jjaeks", type: :request do
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq(I18n.t("auth.alerts.not_authorized"))
 
-      patch jjaek_path(visible_jjaek), params: { jjaek: { content: "UNAUTHORIZED_UPDATE" } }
+      patch jjaek_path(visible_jjaek), params: { jjaek: { edit_version: visible_jjaek.edit_version, content: "UNAUTHORIZED_UPDATE" } }
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq(I18n.t("auth.alerts.not_authorized"))
       expect(visible_jjaek.reload.content).to eq("VISIBLE_UNEDITABLE_TARGET")
@@ -518,7 +518,7 @@ RSpec.describe "Jjaeks", type: :request do
       sign_in viewer
 
       patch jjaek_path(editable_jjaek), params: {
-        jjaek: { content: "AFTER_NORMAL_UPDATE", visibility: :book_friends }
+        jjaek: { edit_version: editable_jjaek.edit_version, content: "AFTER_NORMAL_UPDATE", visibility: :book_friends }
       }
 
       expect(response).to redirect_to(jjaek_path(editable_jjaek))

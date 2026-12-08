@@ -21,16 +21,25 @@
      data-book-note-editor-image-limit-value="<%= BookNoteImage::MAX_PER_NOTE %>"
      data-book-note-editor-image-alt-value="<%= t("book_notes.image_alt") %>"
      data-book-note-editor-errors-value="<%= image_errors.to_json %>"
+     <% if book_note.persisted? %>
+       data-book-note-editor-edit-key-value="book-note:<%= book_note.id %>"
+       data-action="pagehide@window->book-note-editor#suspend pageshow@window->book-note-editor#resume turbo:load@document->book-note-editor#resume"
+     <% end %>
      <% if book_note.errors.any? %>
        data-book-note-editor-discard-path-value="<%= discard_path %>"
      <% end %>>
   <button type="button" class="ui-button ui-button-primary" aria-haspopup="dialog" aria-controls="book-note-editor"
           data-book-note-editor-target="opener" data-action="book-note-editor#open"><%= label %></button>
+  <% if book_note.persisted? %>
+    <p hidden role="alert" class="mt-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+       data-book-note-editor-target="editBlocked"><%= t("content_edit.locked") %></p>
+  <% end %>
 
   <dialog id="book-note-editor" class="book-note-dialog"
           aria-labelledby="book-note-editor-heading" data-book-note-editor-target="dialog"
           data-action="cancel->book-note-editor#close click->book-note-editor#backdrop">
     <%= form_with model: book_note, url:, class: "space-y-3", data: { action: editor_actions } do |form| %>
+      <%= form.hidden_field :edit_version, value: edit_version if book_note.persisted? %>
       <div class="book-note-paper space-y-4">
         <header class="space-y-3">
           <div class="flex items-start justify-between gap-3">
@@ -95,7 +104,8 @@
       </div>
       <div class="flex flex-wrap justify-end gap-2 px-1 pb-1">
         <button type="button" class="ui-button ui-button-secondary" data-action="book-note-editor#close"><%= t("book_notes.cancel") %></button>
-        <%= form.submit t("book_notes.save"), class: "ui-button ui-button-primary", data: { book_note_editor_target: "save" } %>
+        <%= form.submit t("book_notes.save"), class: "ui-button ui-button-primary",
+                        data: { book_note_editor_target: "save" } %>
       </div>
     <% end %>
   </dialog>

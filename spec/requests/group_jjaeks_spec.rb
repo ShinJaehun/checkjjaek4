@@ -186,7 +186,7 @@ RSpec.describe "Group Jjaeks", type: :request do
     jjaek = member.jjaeks.create!(group:, content: "Before")
     sign_in member
 
-    patch jjaek_path(jjaek), params: { jjaek: { content: "Blocked update" } }
+    patch jjaek_path(jjaek), params: { jjaek: { edit_version: jjaek.edit_version, content: "Blocked update" } }
     expect(jjaek.reload.content).to eq("Before")
 
     expect { delete jjaek_path(jjaek) }.to change(Jjaek, :count).by(-1)
@@ -207,7 +207,7 @@ RSpec.describe "Group Jjaeks", type: :request do
       post group_jjaeks_path(group), params: { jjaek: { content: "Blocked" } }
       post group_jjaeks_path(group), params: { selected_books: [ book.id ], jjaek: { content: "Blocked book" } }
     }.not_to change(Jjaek, :count)
-    patch jjaek_path(existing), params: { jjaek: { content: "Blocked edit" } }
+    patch jjaek_path(existing), params: { jjaek: { edit_version: existing.edit_version, content: "Blocked edit" } }
     expect(existing.reload.content).to eq("Preserved")
     expect { delete jjaek_path(existing) }.to change(Jjaek, :count).by(-1)
   end
@@ -487,6 +487,7 @@ RSpec.describe "Group Jjaeks", type: :request do
     patch jjaek_path(jjaek), params: {
       selected_books: [ book.id ],
       jjaek: {
+        edit_version: jjaek.edit_version,
         content: "Changed",
         visibility: :private_jjaek,
         group_id: other_group.id,
@@ -511,12 +512,12 @@ RSpec.describe "Group Jjaeks", type: :request do
     jjaek = create_jjaek_with_books(legacy_source_kind: "book", books: [ book ], user: member, group:, content: "Before")
     sign_in member
 
-    patch jjaek_path(jjaek), params: { jjaek: { content: "After" } }
+    patch jjaek_path(jjaek), params: { jjaek: { edit_version: jjaek.edit_version, content: "After" } }
 
     expect(jjaek.reload.content).to eq("After")
     expect(jjaek.attached_books).to eq([ book ])
 
-    patch jjaek_path(jjaek), params: { selected_books: [ other_book.id ], jjaek: { content: "After" } }
+    patch jjaek_path(jjaek), params: { selected_books: [ other_book.id ], jjaek: { edit_version: jjaek.edit_version, content: "After" } }
     expect(response).to redirect_to(jjaek_path(jjaek))
     expect(jjaek.reload.attached_books).to eq([ other_book ])
   end
@@ -527,7 +528,7 @@ RSpec.describe "Group Jjaeks", type: :request do
     jjaek = member.jjaeks.create!(group:, content: "Before")
     sign_in member
 
-    patch jjaek_path(jjaek), params: { selected_books: [ book.id ], jjaek: { content: "" } }
+    patch jjaek_path(jjaek), params: { selected_books: [ book.id ], jjaek: { edit_version: jjaek.edit_version, content: "" } }
 
     expect(response).to have_http_status(:unprocessable_content)
     expect(response.body).to include(%(name="jjaek[content]"))
@@ -549,7 +550,7 @@ RSpec.describe "Group Jjaeks", type: :request do
     expect(response).to have_http_status(:not_found)
 
     sign_in member
-    patch jjaek_path(jjaek), params: { jjaek: { content: "Former change" } }
+    patch jjaek_path(jjaek), params: { jjaek: { edit_version: jjaek.edit_version, content: "Former change" } }
 
     expect(response).to have_http_status(:not_found)
     expect(jjaek.reload.content).to eq("Before")

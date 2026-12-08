@@ -7,6 +7,7 @@ class JjaeksController < ApplicationController
   include BookSelection
 
   before_action :prepare_feed_response_format, only: %i[new edit show]
+  before_action :no_store, only: %i[edit update]
   before_action :set_jjaek, only: :show
   before_action :set_editable_jjaek, only: %i[edit update]
   before_action :set_destroy_jjaek, only: :destroy
@@ -61,6 +62,7 @@ class JjaeksController < ApplicationController
   end
 
   def edit
+    @edit_version = @jjaek.edit_version
     prepare_attached_books
   end
 
@@ -120,21 +122,22 @@ class JjaeksController < ApplicationController
   end
 
   def update
-    unless prepare_photo_changes
-      @jjaek.assign_attributes(update_jjaek_params)
-      prepare_attached_books
-      return render :edit, formats: :html, status: :unprocessable_content
-    end
-    updated = if @jjaek.group
+    @edit_version = params.require(:jjaek).slice(:edit_version).permit(:edit_version)[:edit_version].to_s
+    photos_prepared = prepare_photo_changes
+    result = if @jjaek.group
       @jjaek.group.with_lock do
         authorize @jjaek, :update?
-        save_jjaek_update
+        save_jjaek_update(photos_prepared:)
       end
     else
-      save_jjaek_update
+      save_jjaek_update(photos_prepared:)
     end
 
-    if updated
+    case result
+    when :conflict
+      clear_book_selection if @selected_book_keys
+      respond_to_jjaek_edit_conflict(jjaek_path(@jjaek, post_return_params))
+    when true
       clear_book_selection if @selected_book_keys
       respond_to_saved_jjaek(jjaek_path(@jjaek, post_return_params), notice: t("jjaeks.notices.updated"))
     else
@@ -167,6 +170,17 @@ class JjaeksController < ApplicationController
       head :no_content
     else
       redirect_to location, notice:, status: :see_other
+    end
+  end
+
+  def respond_to_jjaek_edit_conflict(location)
+    message = t("content_edit.conflict")
+    if request.headers["X-Jjaek-Composer"] == "true"
+      flash[:alert] = message
+      response.set_header("X-Jjaek-Conflict-Location", location)
+      head :conflict, content_type: "text/html"
+    else
+      redirect_to location, alert: message, status: :see_other
     end
   end
 
@@ -208,31 +222,32 @@ class JjaeksController < ApplicationController
     @selected_book_keys = @selected_books.map { |book| book.id.to_s }
   end
 
-  def save_jjaek_update
+  def save_jjaek_update(photos_prepared:)
     attributes = update_jjaek_params
-    if params.key?(:selected_books)
-      valid = prepare_book_selection(preserve_on_error: true, flash_on_error: false)
-      if !valid || (@jjaek.requote? && @selected_books.any?)
-        @jjaek.assign_attributes(attributes)
-        @jjaek.errors.add(:attached_books, :invalid, message: t("jjaek_books.invalid_selection"))
-        return false
-      end
-    else
-      prepare_attached_books
-    end
+    books_selected = params.key?(:selected_books)
+    books_valid = prepare_book_selection(preserve_on_error: true, flash_on_error: false) if books_selected
 
-    updated = @jjaek.with_lock do
+    result = @jjaek.with_lock do
       authorize @jjaek, :update?
+      next :conflict if @edit_version != @jjaek.edit_version.to_s
+
+      prepare_attached_books unless books_selected
+      if books_selected && (!books_valid || (@jjaek.requote? && @selected_books.any?))
+        @jjaek.errors.add(:attached_books, :invalid, message: t("jjaek_books.invalid_selection"))
+        next false
+      end
+      next false unless photos_prepared
+
       @photo_changes.save(@jjaek) do |blobs|
-        if params.key?(:selected_books) && !@jjaek.requote?
+        if books_selected && !@jjaek.requote?
           @jjaek.update_attached_books(books: @selected_books, attributes:, photos: blobs)
         else
           @jjaek.update_attached_books(attributes:, photos: blobs)
         end
       end
     end
-    @jjaek.assign_attributes(attributes) unless updated
-    updated
+    @jjaek.assign_attributes(attributes) if result == false
+    result
   end
 
   def jjaek_rate_limit_exceeded
@@ -447,7 +462,7 @@ class JjaeksController < ApplicationController
 
   def jjaek_params
     # JjaekPhotoChanges validates these separately; never mass assign them.
-    params.require(:jjaek).except(:photo_files, :remove_photo_ids)
+    params.require(:jjaek).except(:photo_files, :remove_photo_ids, :edit_version)
       .permit(:group_id, :content, :visibility, :quoted_jjaek_id, :target_user_id)
   end
 

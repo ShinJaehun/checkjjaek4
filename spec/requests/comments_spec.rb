@@ -313,7 +313,7 @@ RSpec.describe "Comments", type: :request do
               post jjaek_comments_path(jjaek), params: context_params.merge(comment: { content: "Synced comment" }), headers: stream_headers
             }.to change(jjaek.comments, :count).by(1)
           when "update"
-            patch jjaek_comment_path(jjaek, comment), params: context_params.merge(comment: { content: "Synced comment" }), headers: stream_headers
+            patch jjaek_comment_path(jjaek, comment), params: context_params.merge(comment: { content: "Synced comment", edit_version: comment.edit_version }), headers: stream_headers
             expect(comment.reload.content).to eq("Synced comment")
           when "destroy"
             expect {
@@ -386,7 +386,7 @@ RSpec.describe "Comments", type: :request do
             if operation == "create"
               post jjaek_comments_path(jjaek), params: context_params.merge(comment: { content: invalid_content }), headers: stream_headers
             else
-              patch jjaek_comment_path(jjaek, comment), params: context_params.merge(comment: { content: invalid_content }), headers: stream_headers
+              patch jjaek_comment_path(jjaek, comment), params: context_params.merge(comment: { content: invalid_content, edit_version: comment.edit_version }), headers: stream_headers
             end
           }.not_to change(jjaek.comments, :count)
 
@@ -417,7 +417,7 @@ RSpec.describe "Comments", type: :request do
 
       it "replaces the selected panel and flash without changing count or like targets" do
         patch jjaek_comment_path(jjaek, comment),
-              params: context_params.merge(comment: { content: "Updated in #{requested_context}" }), headers: stream_headers
+              params: context_params.merge(comment: { content: "Updated in #{requested_context}", edit_version: comment.edit_version }), headers: stream_headers
 
         expect(response).to have_http_status(:ok)
         expect(comment.reload.content).to eq("Updated in #{requested_context}")
@@ -435,13 +435,14 @@ RSpec.describe "Comments", type: :request do
       it "keeps submitted invalid content and errors in the selected panel alone" do
         invalid_content = "x" * 201
         patch jjaek_comment_path(jjaek, comment),
-              params: context_params.merge(comment: { content: invalid_content }), headers: stream_headers
+              params: context_params.merge(comment: { content: invalid_content, edit_version: comment.edit_version }), headers: stream_headers
 
         expect(response).to have_http_status(:unprocessable_content)
         expect(comment.reload.content).to eq("My comment")
         streams = Nokogiri::HTML.fragment(response.body).css("turbo-stream")
         expect(streams.map { |stream| [ stream["action"], stream["target"] ] }).to eq([ [ "replace", panel_id ] ])
         expect(streams.css("textarea").map { |field| field.text.strip }).to include(invalid_content)
+        expect(streams.at_css("input[name='comment[edit_version]']")["value"]).to eq(comment.edit_version.to_s)
         expect(response.body).to include(I18n.t("content_form.too_long", count: 200))
       end
     end
@@ -538,7 +539,7 @@ RSpec.describe "Comments", type: :request do
 
     expect {
       patch jjaek_comment_path(jjaek, comment),
-            params: { comment: { content: invalid_content } }, headers: { "Accept" => "text/html" }
+            params: { comment: { content: invalid_content, edit_version: comment.edit_version } }, headers: { "Accept" => "text/html" }
     }.not_to change(jjaek.comments, :count)
 
     expect(response).to have_http_status(:unprocessable_content)
@@ -615,7 +616,7 @@ RSpec.describe "Comments", type: :request do
   it "lets the author update their own comment" do
     sign_in user
 
-    patch jjaek_comment_path(jjaek, comment), params: { comment: { content: "Updated comment" } }
+    patch jjaek_comment_path(jjaek, comment), params: { comment: { content: "Updated comment", edit_version: comment.edit_version } }
 
     expect(response).to redirect_to(jjaek_path(jjaek))
     expect(comment.reload.content).to eq("Updated comment")
@@ -625,13 +626,55 @@ RSpec.describe "Comments", type: :request do
     sign_in user
 
     patch jjaek_comment_path(jjaek, comment),
-          params: { comment: { content: "Home updated" }, comments_context: "home" },
+          params: { comment: { content: "Home updated", edit_version: comment.edit_version }, comments_context: "home" },
           headers: { "Accept" => "text/vnd.turbo-stream.html" }
 
     expect(response).to have_http_status(:ok)
     expect(comment.reload.content).to eq("Home updated")
     expect(response.body).to include(%(target="comments_panel_home_jjaek_#{jjaek.id}"), "Home updated")
     expect(response.body).not_to include(%(target="comment_action_jjaek_#{jjaek.id}"))
+  end
+
+  it "rejects missing, malformed and future versions in the HTML fallback" do
+    sign_in user
+    path = jjaek_comment_path(jjaek, comment)
+    version = comment.edit_version.to_s
+
+    [ nil, {}, { edit_version: "0#{version}" }, { edit_version: [ version ] }, { edit_version: comment.edit_version + 1 } ].each do |submitted|
+      draft = submitted&.merge(content: "Rejected draft")
+      patch path, params: { comment: draft }
+
+      expect(response).to have_http_status(:see_other)
+      expect(response).to redirect_to(jjaek_path(jjaek, anchor: "comment_#{comment.id}"))
+      expect(flash[:alert]).to eq(I18n.t("content_edit.conflict"))
+      expect(comment.reload).to have_attributes(content: "My comment", edit_version: version.to_i)
+    end
+  end
+
+  it "rejects a stale Turbo update and redirects to the latest comment on the Jjaek detail page" do
+    sign_in user
+    headers = { "Accept" => "text/vnd.turbo-stream.html, text/html, application/xhtml+xml" }
+    version = comment.edit_version
+    comment.update!(content: "Latest comment")
+
+    expect do
+      patch jjaek_comment_path(jjaek, comment),
+            params: { comments_context: "home", comment: { content: "Discarded draft", edit_version: version } }, headers:
+    end.not_to change(Notification, :count)
+
+    expect(response).to have_http_status(:see_other)
+    expect(response).to redirect_to(jjaek_path(jjaek, anchor: "comment_#{comment.id}"))
+    expect(comment.reload).to have_attributes(content: "Latest comment", edit_version: version + 1)
+
+    follow_redirect!(headers:)
+    expect(response.media_type).to eq("text/html")
+    document = Nokogiri::HTML(response.body)
+    expect(document.at_css("#flash-messages [role='alert']").text).to include(I18n.t("content_edit.conflict"))
+    card = document.at_css("#comment_#{comment.id}")
+    expect(card.at_css("[data-comment-edit-target='display']").text).to eq("Latest comment")
+    expect(card.at_css("[data-comment-edit-target='form']")["class"].split).to include("hidden")
+    expect(card.at_css("input[name='comment[edit_version]']")["value"]).to eq(comment.edit_version.to_s)
+    expect(card.text).not_to include("Discarded draft")
   end
 
   it "does not allow another user to update the comment" do
@@ -1068,7 +1111,7 @@ RSpec.describe "Comments", type: :request do
       sign_in user
 
       patch jjaek_comment_path(group_jjaek, own_comment),
-            params: { comment: { content: "After update" }, comments_context: "group" },
+            params: { comment: { content: "After update", edit_version: own_comment.edit_version }, comments_context: "group" },
             headers: { "Accept" => "text/vnd.turbo-stream.html" }
 
       expect(response).to have_http_status(:ok)
@@ -1085,7 +1128,7 @@ RSpec.describe "Comments", type: :request do
       sign_in user
 
       patch jjaek_comment_path(group_jjaek, own_comment),
-            params: { comment: { content: "" }, comments_context: "group" },
+            params: { comment: { content: "", edit_version: own_comment.edit_version }, comments_context: "group" },
             headers: { "Accept" => "text/vnd.turbo-stream.html" }
 
       expect(response).to have_http_status(:unprocessable_content)

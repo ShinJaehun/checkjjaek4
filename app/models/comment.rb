@@ -9,6 +9,8 @@ class Comment < ApplicationRecord
 
   validates :content, presence: true, length: { maximum: 200 }
 
+  before_update :advance_edit_version, if: :will_save_change_to_content?
+
   scope :visible, -> { where(hidden_at: nil) }
 
   def hidden?
@@ -17,5 +19,11 @@ class Comment < ApplicationRecord
 
   def current_hide_action
     ModerationAction.current_hide_for(self)
+  end
+
+  private
+
+  def advance_edit_version
+    self.edit_version = edit_version_in_database + 1
   end
 end

@@ -40,6 +40,43 @@ RSpec.describe "Photo composition and gallery", type: :system do
     expect(page.evaluate_script("new FormData(document.getElementById('jjaek-publish-form')).getAll('jjaek[photo_files][]').filter(file => file.size > 0).length")).to eq(1)
   end
 
+  it "discards selected files and releases the lock when another editor saves first" do
+    jjaek = writer.jjaeks.create!(content: "Before the conflict")
+    path = edit_jjaek_path(jjaek)
+    visit path
+    fill_in "jjaek[content]", with: "Photo draft #reading"
+    choose_photo
+    expect_draft
+
+    second_tab = open_new_window
+    within_window(second_tab) do
+      visit path
+      expect(page).to have_text(I18n.t("content_edit.locked"))
+    end
+
+    jjaek.update!(content: "Saved elsewhere")
+    click_button I18n.t("jjaeks.actions.save")
+    expect(page).to have_current_path(jjaek_path(jjaek), ignore_query: true)
+    expect(page).to have_css("#flash-messages", text: I18n.t("content_edit.conflict"))
+    expect(page).to have_text("Saved elsewhere")
+    expect(page).to have_no_css("#jjaek-publish-form")
+    expect(jjaek.reload.content).to eq("Saved elsewhere")
+    expect(jjaek.photos).not_to be_attached
+
+    within_window(second_tab) do
+      visit path
+      find("#jjaek-publish-form:not([inert]) textarea").click
+      expect(page).to have_css("#jjaek-publish-form textarea:focus")
+      expect(page).to have_no_text(I18n.t("content_edit.locked"))
+    end
+    second_tab.close
+
+    page.execute_script("Turbo.visit(arguments[0])", path)
+    expect(page).to have_field("jjaek[content]", with: "Saved elsewhere")
+    expect(page).to have_no_css("[data-new-photo]")
+    expect(page.evaluate_script("document.querySelector('#jjaek-publish-form input[type=file][name]').files.length")).to eq(0)
+  end
+
   it "keeps photos and body through book search, cancel, return, Turbo visits and a failed publish" do
     visit root_path
     fill_in "jjaek[content]", with: "Photo draft #reading"

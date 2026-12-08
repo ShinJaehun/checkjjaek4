@@ -146,7 +146,7 @@ RSpec.describe "Content rate limits", type: :request do
     expect(response).to have_http_status(:too_many_requests)
     expect(response.body).to include("Unsent comment", I18n.t("comments.alerts.rate_limited"))
 
-    patch jjaek_comment_path(jjaek, own_comment), params: { comment: { content: "Edited" } }
+    patch jjaek_comment_path(jjaek, own_comment), params: { comment: { content: "Edited", edit_version: own_comment.edit_version } }
     expect(response).not_to have_http_status(:too_many_requests)
     expect(own_comment.reload.content).to eq("Edited")
 

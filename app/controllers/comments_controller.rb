@@ -50,20 +50,25 @@ class CommentsController < ApplicationController
   end
 
   def update
-    updated = if @jjaek.group
+    result = if @jjaek.group
       @jjaek.group.with_lock { update_locked_comment }
     else
       update_locked_comment
     end
+    if result == :conflict
+      redirect_to jjaek_path(@jjaek, anchor: helpers.dom_id(@comment)),
+                  alert: t("content_edit.conflict"), status: :see_other
+      return
+    end
 
-    if updated
-      prepare_comments_panel(comment: Comment.new(jjaek: @jjaek))
+    editing_comment = @comment if result == false
+    prepare_comments_panel(comment: Comment.new(jjaek: @jjaek), editing_comment:)
+    if result
       respond_to do |format|
         format.turbo_stream { flash.now[:notice] = t("comments.notices.updated") }
         format.html { redirect_to jjaek_path(@jjaek), notice: t("comments.notices.updated") }
       end
     else
-      prepare_comments_panel(comment: Comment.new(jjaek: @jjaek), editing_comment: @comment)
       respond_to do |format|
         format.turbo_stream { render :update, status: :unprocessable_content }
         format.html do
@@ -109,7 +114,14 @@ class CommentsController < ApplicationController
       @comment.jjaek = @jjaek.reload
       authorize @jjaek, :show?
       authorize @comment
-      @comment.update(comment_params)
+
+      submitted = params[:comment]
+      next :conflict unless submitted.is_a?(ActionController::Parameters)
+
+      submitted = submitted.permit(:content, :edit_version)
+      next :conflict if submitted.delete(:edit_version).to_s != @comment.edit_version.to_s
+
+      @comment.update(submitted)
     end
   end
 

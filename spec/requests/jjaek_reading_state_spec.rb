@@ -53,7 +53,7 @@ RSpec.describe "Current reading information on book jjaeks", type: :request do
     get jjaek_path(record)
     expect(reading_info).to include(sticker.name)
     second_book = Book.create!(title: "Second reading book")
-    patch jjaek_path(record), params: { selected_books: [ book.id, second_book.id ], jjaek: { content: record.content } }
+    patch jjaek_path(record), params: { selected_books: [ book.id, second_book.id ], jjaek: { edit_version: record.edit_version, content: record.content } }
     get jjaek_path(record)
     expect(reading_info).to be_empty
   end

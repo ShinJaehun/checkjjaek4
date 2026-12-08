@@ -64,7 +64,7 @@ RSpec.describe "Images in a reading note body", type: :request do
     expect(preview.css("img")).to be_empty
 
     third = upload_image
-    patch book_book_note_path(book, note), params: { book_note: { body: "#{figure(third)}New start#{figure(second)}End" } }
+    patch book_book_note_path(book, note), params: { book_note: { edit_version: note.edit_version, body: "#{figure(third)}New start#{figure(second)}End" } }
     expect(response).to have_http_status(:see_other)
     expect(note.reload.book_note_images).to contain_exactly(second, third)
     expect(first.reload).to be_purging
@@ -80,7 +80,7 @@ RSpec.describe "Images in a reading note body", type: :request do
       .to eq([ image_path(third, size: :body), image_path(second, size: :body) ])
     get image_path(second)
     expect(response).to have_http_status(:ok)
-    patch book_book_note_path(book, note), params: { book_note: { body: "Blocked update" } }
+    patch book_book_note_path(book, note), params: { book_note: { edit_version: note.edit_version, body: "Blocked update" } }
     expect(response).to redirect_to(root_path)
 
     owner.bookshelf_entries.create!(book:)
@@ -106,22 +106,54 @@ RSpec.describe "Images in a reading note body", type: :request do
       attach.call(*args, **kwargs)
     end
 
-    draft_params = { book_note: { title: "Draft title", body: "New text#{figure(new_image)}After" } }
+    draft_params = { book_note: { edit_version: note.edit_version, title: "Draft title", body: "New text#{figure(new_image)}After" } }
     patch book_book_note_path(book, note), params: draft_params
     expect(response).to have_http_status(:unprocessable_content)
     expect(note.reload.title).to eq("Saved title")
+    expect(note.edit_version).to eq(draft_params[:book_note][:edit_version])
     expect(note.body.to_plain_text).to eq("Old text")
     expect(original.reload).to be_attached
     expect(new_image.reload).to be_temporary
     expect(editor_draft.text).to eq("New textAfter")
     expect(editor_draft.at_css("figure")["data-trix-attachment"]).to include(image_path(new_image))
     expect(Nokogiri::HTML(response.body).at_css("input[name='book_note[title]']")["value"]).to eq("Draft title")
+    expect(Nokogiri::HTML(response.body).at_css("input[name='book_note[edit_version]']")["value"]).to eq(note.edit_version.to_s)
 
     fail_link = false
     patch book_book_note_path(book, note), params: draft_params
     expect(response).to have_http_status(:see_other)
     expect(original.reload).to be_purging
     expect(new_image.reload).to be_attached
+  end
+
+  it "keeps the latest images and leaves the discarded draft upload for temporary cleanup" do
+    sign_in owner
+    original = upload_image
+    post book_book_notes_path(book), params: { book_note: { title: "Reading", body: "Same text#{figure(original)}" } }
+    expect(response).to have_http_status(:see_other)
+    note = entry.user_book.book_notes.sole
+    path = book_book_note_path(book, note)
+    version = note.edit_version
+    latest = upload_image
+    draft = upload_image
+
+    patch path, params: { book_note: { edit_version: version, body: "Same text#{figure(original)}#{figure(latest)}" } }
+    expect(response).to have_http_status(:see_other)
+    expect(note.reload.edit_version).to eq(version + 1)
+
+    patch path, params: { book_note: { edit_version: version, body: "Draft text#{figure(draft)}" } }
+    expect(response).to have_http_status(:see_other)
+    expect(response).to redirect_to(path)
+    follow_redirect!
+    expect(response.body).to include(I18n.t("content_edit.conflict"))
+    expect(response.body).not_to include("Draft text", image_path(draft))
+    expect(Nokogiri::HTML(response.body).css(".book-note-body .trix-content img").map { |image| image["src"] })
+      .to eq([ image_path(original, size: :body), image_path(latest, size: :body) ])
+    expect(note.reload.body.to_plain_text).to eq("Same text")
+    expect(note.book_note_images).to contain_exactly(original, latest)
+    expect(original.reload).to be_attached
+    expect(latest.reload).to be_attached
+    expect(draft.reload).to be_temporary
   end
 
   it "rejects foreign, linked, expired and forged references and preserves the text and image limits" do

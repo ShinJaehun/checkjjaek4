@@ -12,6 +12,7 @@ class Announcement < ApplicationRecord
   scope :published, -> { where.not(published_at: nil).where(withdrawn_at: nil) }
   scope :recently_published, -> { order(published_at: :desc, id: :desc) }
 
+  before_update :advance_edit_version
   after_update :snapshot_notification_recipients, if: :saved_change_to_published_at?
   after_update_commit :enqueue_notifications, if: :saved_change_to_published_at?
 
@@ -43,6 +44,10 @@ class Announcement < ApplicationRecord
   end
 
   private
+
+  def advance_edit_version
+    self.edit_version = edit_version_in_database + 1 if will_save_change_to_title? || will_save_change_to_body?
+  end
 
   def valid_publication_transition
     if will_save_change_to_published_at? &&

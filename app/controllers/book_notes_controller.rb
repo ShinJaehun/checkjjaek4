@@ -7,6 +7,7 @@ class BookNotesController < ApplicationController
   def show
     set_book_note
     authorize @book_note
+    @edit_version = @book_note.edit_version
     prepare_note_view
     render :show, formats: :html
   end
@@ -16,7 +17,7 @@ class BookNotesController < ApplicationController
       set_user_book
       @new_book_note = @user_book.book_notes.build
       authorize @new_book_note
-      @new_book_note.update_content(book_note_params, user: current_user)
+      @new_book_note.update_content(book_note_params.slice(:title, :body), user: current_user)
     end
 
     if saved
@@ -33,14 +34,24 @@ class BookNotesController < ApplicationController
   end
 
   def update
-    saved = with_active_user_lock do
+    result = with_active_user_lock do
       set_user_book
       set_book_note
       authorize @book_note
-      @book_note.update_content(book_note_params, user: current_user)
+      submitted = book_note_params
+      attributes = submitted.slice(:title, :body)
+      @edit_version = submitted[:edit_version].to_s
+      @book_note.with_lock do
+        next :conflict if @edit_version != @book_note.edit_version.to_s
+
+        @book_note.update_content(attributes, user: current_user)
+      end
     end
 
-    if saved
+    case result
+    when :conflict
+      redirect_to note_path, alert: t("content_edit.conflict"), status: :see_other
+    when true
       redirect_to note_path, status: :see_other
     else
       @book_note_draft = @book_note
@@ -114,6 +125,6 @@ class BookNotesController < ApplicationController
   end
 
   def book_note_params
-    params.expect(book_note: %i[title body])
+    params.expect(book_note: %i[title body edit_version])
   end
 end

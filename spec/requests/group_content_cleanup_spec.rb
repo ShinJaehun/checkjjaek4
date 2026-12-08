@@ -272,7 +272,7 @@ RSpec.describe "Cleaning up own content after losing group access", type: :reque
     expect(response).to have_http_status(:not_found)
     get edit_jjaek_path(own_post)
     expect(response).to have_http_status(:not_found)
-    patch jjaek_path(own_post), params: { jjaek: { content: "UNAUTHORIZED EDIT" } }
+    patch jjaek_path(own_post), params: { jjaek: { edit_version: own_post.edit_version, content: "UNAUTHORIZED EDIT" } }
     expect(response).to have_http_status(:not_found)
     patch jjaek_comment_path(parent, own_comment), params: { comment: { content: "UNAUTHORIZED EDIT" } }
     expect(response).to have_http_status(:not_found)

@@ -47,7 +47,7 @@ RSpec.describe "Jjaeks basic flow", type: :request do
     it "updates the current user's jjaek" do
       sign_in user
 
-      patch jjaek_path(own_jjaek), params: { jjaek: { content: "Updated jjaek" } }
+      patch jjaek_path(own_jjaek), params: { jjaek: { edit_version: own_jjaek.edit_version, content: "Updated jjaek" } }
 
       expect(response).to redirect_to(jjaek_path(own_jjaek))
       expect(own_jjaek.reload.content).to eq("Updated jjaek")

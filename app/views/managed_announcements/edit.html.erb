@@ -1,7 +1,15 @@
-<section class="mx-auto w-full max-w-5xl space-y-5">
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+
+<section class="mx-auto w-full max-w-5xl space-y-5"
+         data-controller="content-edit" data-content-edit-key-value="announcement:<%= @announcement.id %>"
+         data-action="turbo:load@document->content-edit#activate pageshow@window->content-edit#activate pagehide@window->content-edit#suspend submit->content-edit#guardSubmit:capture">
   <% if @group %>
     <%= render "groups/management_header", group: @group, section: :announcements %>
   <% end %>
   <%= render "shared/back_link", path: polymorphic_path([management_context, :managed, Announcement]) %>
+  <p hidden role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+     data-content-edit-target="blocked"><%= t("content_edit.locked") %></p>
   <%= render "form", heading: t("announcements.management.edit"), announcement: @announcement %>
 </section>

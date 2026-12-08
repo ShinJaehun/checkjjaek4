@@ -76,7 +76,7 @@ RSpec.describe "Jjaek photos", type: :request do
     get response.headers.fetch("X-Jjaek-Saved-Location")
     expect(response.body).to include(I18n.t("jjaeks.notices.created"))
 
-    patch jjaek_path(saved), params: { jjaek: { content: "Acknowledged edit", remove_photo_ids: [ saved.photos.first.id ] } }, headers: headers
+    patch jjaek_path(saved), params: { jjaek: { edit_version: saved.edit_version, content: "Acknowledged edit", remove_photo_ids: [ saved.photos.first.id ] } }, headers: headers
     expect(response).to have_http_status(:no_content)
     expect(response.headers["X-Jjaek-Saved-Location"]).to eq(jjaek_path(saved))
     expect(saved.reload.content).to eq("Acknowledged edit")
@@ -101,17 +101,41 @@ RSpec.describe "Jjaek photos", type: :request do
   it "edits, appends in order and individually removes photos without changing books" do
     jjaek = create_photo_post
     first = jjaek.ordered_photos.first
-    patch jjaek_path(jjaek), params: { jjaek: { content: "Edited", photo_files: [ photo_upload, photo_upload ] } }
+    patch jjaek_path(jjaek), params: { jjaek: { edit_version: jjaek.edit_version, content: "Edited", photo_files: [ photo_upload, photo_upload ] } }
     expect(response).to have_http_status(:see_other)
     ids = jjaek.reload.ordered_photos.map(&:id)
     expect(ids.size).to eq(3)
     expect(ids.first).to eq(first.id)
-    patch jjaek_path(jjaek), params: { jjaek: { content: "Removed one", remove_photo_ids: [ ids.second.to_s ] } }
+    patch jjaek_path(jjaek), params: { jjaek: { edit_version: jjaek.edit_version, content: "Removed one", remove_photo_ids: [ ids.second.to_s ] } }
     expect(response).to have_http_status(:see_other)
     expect(jjaek.reload.ordered_photos.map(&:id)).to eq([ ids.first, ids.third ])
     expect(JjaekPhotoUpload.where(user: writer).count).to eq(3)
     get edit_jjaek_path(jjaek)
     expect(Nokogiri::HTML(response.body).css("[data-photo-id]").map { |node| node["data-photo-id"].to_i }).to eq([ ids.first, ids.third ])
+  end
+
+  it "rejects a stale photo removal after a photo-only update without queuing a purge" do
+    jjaek = create_photo_post
+    path = jjaek_path(jjaek)
+    version = jjaek.edit_version
+    original = jjaek.ordered_photos.first
+    patch path, params: { jjaek: { edit_version: version, photo_files: [ photo_upload ] } }
+    expect(response).to have_http_status(:see_other)
+    latest_photos = jjaek.reload.ordered_photos
+    expect(latest_photos.size).to eq(2)
+    expect(jjaek.edit_version).to eq(version + 1)
+
+    expect(PurgeJjaekPhotoJob).not_to receive(:perform_later)
+    patch path, params: { jjaek: { edit_version: version, content: "Stale draft", remove_photo_ids: [ original.id ] } }
+    expect(response).to have_http_status(:see_other)
+    expect(response).to redirect_to(path)
+    follow_redirect!
+    expect(response.body).to include(I18n.t("content_edit.conflict"))
+    expect(response.body).not_to include("Stale draft")
+    expect(jjaek.reload.content).to eq("Photo #reading")
+    expect(jjaek.ordered_photos).to eq(latest_photos)
+    expect(latest_photos.map(&:blob)).to all(be_persisted)
+    expect(JjaekPhotoUpload.where(user: writer).count).to eq(2)
   end
 
   it "handles photo parameters separately in create and update while still reporting forbidden attributes" do
@@ -127,6 +151,7 @@ RSpec.describe "Jjaek photos", type: :request do
       photo = jjaek.ordered_photos.first
 
       patch jjaek_path(jjaek), params: { jjaek: {
+        edit_version: jjaek.edit_version,
         content: "Updated", photo_files: [ photo_upload ], remove_photo_ids: [ photo.id.to_s ], user_id: reader.id
       } }
       expect(response).to have_http_status(:see_other)
@@ -173,10 +198,10 @@ RSpec.describe "Jjaek photos", type: :request do
     post jjaeks_path, params: { jjaek: { content: "Four", photo_files: Array.new(4) { photo_upload } } }
     jjaek = writer.jjaeks.last
     ids = jjaek.ordered_photos.map { |photo| photo.id.to_s }
-    patch jjaek_path(jjaek), params: { jjaek: { content: "Same four" } }
+    patch jjaek_path(jjaek), params: { jjaek: { edit_version: jjaek.edit_version, content: "Same four" } }
     expect(response).to have_http_status(:see_other)
     expect(jjaek.reload.photos.count).to eq(4)
-    patch jjaek_path(jjaek), params: { jjaek: { content: "Now zero", remove_photo_ids: ids } }
+    patch jjaek_path(jjaek), params: { jjaek: { edit_version: jjaek.edit_version, content: "Now zero", remove_photo_ids: ids } }
     expect(response).to have_http_status(:see_other)
     expect(jjaek.reload.photos).not_to be_attached
     expect(JjaekPhotoUpload.where(user: writer).count).to eq(4)
@@ -186,7 +211,7 @@ RSpec.describe "Jjaek photos", type: :request do
     first = create_photo_post
     second = create_photo_post
     foreign_id = second.ordered_photos.first.id
-    patch jjaek_path(first), params: { jjaek: { content: "Attack", remove_photo_ids: [ foreign_id.to_s ] } }
+    patch jjaek_path(first), params: { jjaek: { edit_version: first.edit_version, content: "Attack", remove_photo_ids: [ foreign_id.to_s ] } }
     expect(response).to have_http_status(:unprocessable_content)
     expect(first.reload.content).to eq("Photo #reading")
     expect(first.photos.count).to eq(1)
@@ -198,7 +223,7 @@ RSpec.describe "Jjaek photos", type: :request do
     photo = jjaek.ordered_photos.first
     book = Book.create!(title: "Must roll back")
     patch jjaek_path(jjaek), params: { selected_books: [ book.id ],
-      jjaek: { content: "", visibility: :public_jjaek, remove_photo_ids: [ photo.id.to_s ], photo_files: [ photo_upload ] } },
+      jjaek: { edit_version: jjaek.edit_version, content: "", visibility: :public_jjaek, remove_photo_ids: [ photo.id.to_s ], photo_files: [ photo_upload ] } },
       headers: { "X-Jjaek-Composer" => "true" }
     expect(response).to have_http_status(:unprocessable_content)
     expect(response.headers["X-Jjaek-Saved-Location"]).to be_nil
@@ -220,7 +245,7 @@ RSpec.describe "Jjaek photos", type: :request do
     expect(response.body).to include(I18n.t("jjaek_photos.daily_limit"))
     plain = writer.jjaeks.create!(content: "No photos")
     allow(JjaekPhotoUpload).to receive(:enabled?).and_return(false)
-    patch jjaek_path(plain), params: { jjaek: { content: "Still editable" } }
+    patch jjaek_path(plain), params: { jjaek: { edit_version: plain.edit_version, content: "Still editable" } }
     expect(response).to have_http_status(:see_other)
     post jjaeks_path, params: { jjaek: { content: "Paused", photo_files: [ photo_upload ] } }
     expect(response).to have_http_status(:unprocessable_content)
@@ -417,7 +442,7 @@ RSpec.describe "Jjaek photos", type: :request do
     quote = reader.jjaeks.create!(content: "My quote", quoted_jjaek: source)
     get jjaek_path(quote)
     expect(response.body).to include(jjaek_photo_path(source, source.ordered_photos.first, size: :card).gsub("&", "&amp;"))
-    patch jjaek_path(quote), params: { jjaek: { content: "My quote", photo_files: [ photo_upload ] } }
+    patch jjaek_path(quote), params: { jjaek: { edit_version: quote.edit_version, content: "My quote", photo_files: [ photo_upload ] } }
     expect(response).to have_http_status(:unprocessable_content)
     expect(quote.reload.photos).not_to be_attached
     source.update!(visibility: :private_jjaek)

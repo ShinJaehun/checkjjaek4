@@ -27,6 +27,18 @@ RSpec.describe BookNote, type: :model do
     end
   end
 
+  it "only advances the edit version for saved edits" do
+    note = user_book.book_notes.create!(title: "Title", body: "Body")
+    version = note.edit_version
+    expect(note.update_content({ title: "Title" }, user:)).to be(true)
+    expect(note.reload.edit_version).to eq(version)
+
+    expect(note.update_content({ title: "Draft", body: "" }, user:)).to be(false)
+    expect(note.reload).to have_attributes(title: "Title", edit_version: version)
+    expect(note.update_content({ title: "Revised title" }, user:)).to be(true)
+    expect(note.reload.edit_version).to eq(version + 1)
+  end
+
   it "rejects a submitted Action Text attachment or raw media even with visible text" do
     [ '<action-text-attachment sgid="untrusted"></action-text-attachment>',
       '<figure data-trix-attachment=\'{"contentType":"image/png","url":"https://example.test/cover.png"}\'></figure>',

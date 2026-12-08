@@ -50,7 +50,7 @@
   <% if @can_change_book_note %>
     <footer class="flex flex-wrap justify-end gap-2">
       <%= render "book_notes/editor", book_note: @book_note_draft || @book_note, book: @book,
-                 url: @note_path, discard_path: @note_path, label: t("book_notes.edit") %>
+                 url: @note_path, discard_path: @note_path, edit_version: @edit_version, label: t("book_notes.edit") %>
       <%= button_to t("book_notes.delete"), @note_path, method: :delete,
                     class: "ui-button ui-button-danger",
                     form: { data: { turbo_confirm: t("book_notes.confirm_delete") } } %>
