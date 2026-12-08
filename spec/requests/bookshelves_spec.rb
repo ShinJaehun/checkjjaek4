@@ -256,15 +256,19 @@ RSpec.describe "Bookshelves", type: :request do
       delete bookshelf_path(bookshelf)
     }.to change(user.bookshelves, :count).by(-1)
 
+    expect(response).to have_http_status(:see_other)
     expect(response).to redirect_to(user_library_path(user, bookshelf_id: default_bookshelf.id))
     expect(flash[:notice]).to include("빈 책장")
   end
 
-  it "redirects a stale destroy without another deletion" do
+  it "redirects a duplicate destroy without another deletion" do
     deleted = user.bookshelves.create!(name: "이미 삭제된 빈 책장")
     deleted_id = deleted.id
-    deleted.destroy!
     sign_in user
+
+    delete bookshelf_path(deleted_id)
+    expect(response).to have_http_status(:see_other)
+    expect(Bookshelf.exists?(deleted_id)).to be(false)
 
     expect {
       delete bookshelf_path(deleted_id)
@@ -295,6 +299,7 @@ RSpec.describe "Bookshelves", type: :request do
       delete bookshelf_path(bookshelf)
     }.not_to change(Bookshelf, :count)
 
+    expect(response).to have_http_status(:see_other)
     expect(response).to redirect_to(user_library_path(user, bookshelf_id: bookshelf.id))
     expect(flash[:alert]).to eq(I18n.t("bookshelves.alerts.default_destroy_denied"))
     expect(Bookshelf.exists?(bookshelf.id)).to be(true)
@@ -309,7 +314,7 @@ RSpec.describe "Bookshelves", type: :request do
     }.not_to change(Bookshelf, :count)
 
     expect(response).to redirect_to(root_path)
-    expect(flash[:alert]).not_to eq(I18n.t("bookshelves.alerts.stale_action"))
+    expect(flash[:alert]).to eq(I18n.t("auth.alerts.not_authorized"))
     expect(Bookshelf.exists?(bookshelf.id)).to be(true)
   end
 
@@ -324,10 +329,32 @@ RSpec.describe "Bookshelves", type: :request do
     }.to change(Bookshelf, :count).by(0)
       .and change(BookshelfEntry, :count).by(0)
 
+    expect(response).to have_http_status(:see_other)
     expect(response).to redirect_to(user_library_path(user, bookshelf_id: bookshelf.id))
     expect(flash[:alert]).to eq(I18n.t("bookshelves.alerts.not_empty"))
     expect(Bookshelf.exists?(bookshelf.id)).to be(true)
     expect(BookshelfEntry.exists?(entry.id)).to be(true)
+  end
+
+  it "rejects deletion from a page that showed the bookshelf before a book was added" do
+    bookshelf = user.bookshelves.create!(name: "삭제 화면을 연 책장")
+    book = Book.create!(title: "그사이 담은 책")
+    sign_in user
+
+    get user_library_path(user, bookshelf_id: bookshelf.id)
+    expect(bookshelf_destroy_form(response.body, bookshelf)).to be_present
+
+    post bookshelf_entries_path, params: { book_id: book.id, bookshelf_entry: { bookshelf_id: bookshelf.id } }
+    expect(response).to redirect_to(book_path(book))
+    entry = user.bookshelf_entries.find_by!(book:)
+
+    expect do
+      delete bookshelf_path(bookshelf)
+    end.not_to change { [ Bookshelf.count, entry.reload.attributes ] }
+
+    expect(response).to have_http_status(:see_other)
+    expect(response).to redirect_to(user_library_path(user, bookshelf_id: bookshelf.id))
+    expect(flash[:alert]).to eq(I18n.t("bookshelves.alerts.not_empty"))
   end
 
   it "renders a not-empty notice instead of destroy controls for a non-empty bookshelf" do
