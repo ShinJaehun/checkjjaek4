@@ -5,9 +5,13 @@ module Groups
         memberships.map(&:group) + past_groups
       end
 
-      def visible_membership_ids(excluded = hidden_group_ids)
+      def membership_ids
+        memberships.map(&:id)
+      end
+
+      def visible_membership_ids(ordered_ids: membership_ids, excluded: hidden_group_ids)
         hidden = excluded.to_set
-        memberships.reject { |membership| hidden.include?(membership.group_id) }.map(&:id)
+        ordered_ids - memberships.filter_map { |membership| membership.id if hidden.include?(membership.group_id) }
       end
 
       def excluded_group_ids
@@ -66,20 +70,21 @@ module Groups
           hide_groups = before.groups.index_by(&:id).values_at(*newly_excluded)
           raise GroupMembership::InvalidOrder unless hide_groups.all? { |group| GroupPolicy.new(@user, group).hide_from_list? }
 
-          expected_order = before.visible_membership_ids(excluded_ids)
-          raise GroupMembership::InvalidOrder unless ordered_ids.sort == expected_order.sort
+          current_order = before.membership_ids
+          raise GroupMembership::InvalidOrder unless ordered_ids.sort == current_order.sort
 
           hide_groups.each { |group| @user.group_list_hidings.create!(group:) }
           @user.group_list_hidings.where(group_id: restored).delete_all if restored.any?
-          if ordered_ids != expected_order
-            visible_groups = @current_groups.where.not(id: @user.group_list_hidings.select(:group_id))
-            GroupMembership.reorder_for!(user: @user, groups: visible_groups, ordered_ids:)
+          if ordered_ids != current_order
+            GroupMembership.reorder_for!(user: @user, groups: @current_groups, ordered_ids:)
           end
 
           after = state
           expected_hidden = (before.hidden_group_ids + newly_excluded - restored).sort
+          expected_visible = before.visible_membership_ids(ordered_ids:, excluded: excluded_ids)
           raise GroupMembership::InvalidOrder unless after.roster == before.roster &&
-            after.visible_membership_ids == ordered_ids && after.hidden_group_ids == expected_hidden
+            after.membership_ids == ordered_ids && after.visible_membership_ids == expected_visible &&
+            after.hidden_group_ids == expected_hidden
         end
       end
     end

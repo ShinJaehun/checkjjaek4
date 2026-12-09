@@ -361,7 +361,7 @@ Library 안에서 볼 수 있는 책장:
 - 비공개 동아리는 동아리 관리자와 active member가 목록과 기본 상세를 조회할 수 있다
 - 일반 사용자는 공개·승인·비공개 동아리를 생성할 수 있다
 - 공개 동아리는 즉시 active membership을 만들고, 승인 동아리는 pending 가입 요청을 만든다
-- 개인별 내 동아리 정렬은 `GroupPolicy::MembershipScope` 안에서 제외 후 표시되는 본인의 active membership만 대상으로 한다. 과거 동아리는 별도의 참여 이력 scope로 표시한다. `Groups::MembershipOrder`는 해당 범위 안의 본인 제외 설정에만 복원을 허용하며 새 제외에는 `GroupPolicy#hide_from_list?`를 적용한다. 잠금과 transaction 안에서 초안 기준 상태 및 전체 membership ID를 검증하며, position은 개인 표시 순서에만 적용한다
+- 개인별 내 동아리 순서 저장은 `GroupPolicy::MembershipScope`가 허용한 동아리에 대한 본인의 active membership 전체를 대상으로 하며, 목록에서 제외된 현재 membership도 포함한다. 내 동아리 목록에는 제외 설정을 적용하며, 과거 동아리는 별도의 참여 이력 scope로 표시한다. `Groups::MembershipOrder`는 해당 범위 안의 본인 제외 설정에만 복원을 허용하며 새 제외에는 `GroupPolicy#hide_from_list?`를 적용한다. 잠금과 transaction 안에서 초안 기준 상태 및 전체 membership ID를 검증하며, position은 개인 표시 순서에만 적용한다
 - 동아리 관리자만 자기 동아리의 pending membership을 active로 승인할 수 있다
 - 비공개 동아리 관리자만 membership이 없는 사용자를 `invited` 상태로 초대할 수 있다
 - 초대받은 당사자만 초대를 수락해 `active`로 바꾸거나 거절해 삭제할 수 있다

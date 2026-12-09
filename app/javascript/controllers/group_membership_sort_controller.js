@@ -251,7 +251,10 @@ export default class extends Controller {
 
   draftState() {
     const excluded = Array.from(this.excludedListTarget.children, card => card.dataset.managedGroupId)
-    return { membership_ids: this.order(), excluded_group_ids: excluded.sort() }
+    return {
+      membership_ids: this.rankedCurrent.map(card => card.dataset.membershipId),
+      excluded_group_ids: excluded.sort()
+    }
   }
 
   cards() {
