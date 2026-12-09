@@ -111,7 +111,22 @@ RSpec.describe "My content history", type: :request do
     expect(history_ids).to eq([ history_id(comment), history_id(post) ])
   end
 
-  it "keeps the club, search, sort, and page size when changing types and opening a comment" do
+  it "filters q from the logged parameters and path while still applying the search" do
+    term = "AUD-08 & search privacy"
+    matching_post = reader.jjaeks.create!(content: "Notes about #{term}")
+    reader.jjaeks.create!(content: "An unrelated post")
+    sign_in reader
+
+    get account_content_history_path, params: { q: term, query: "keep-query", search_q: "keep-search-q" }
+
+    expect(response).to have_http_status(:ok)
+    expect(history_ids).to eq([ history_id(matching_post) ])
+    logged_params = { "q" => "[FILTERED]", "query" => "keep-query", "search_q" => "keep-search-q" }
+    expect(request.filtered_parameters).to include(logged_params)
+    expect(Rack::Utils.parse_query(request.filtered_path.split("?", 2).last)).to eq(logged_params)
+  end
+
+  it "preserves club history filters through comment navigation and masks the return URL in logs" do
     group.group_memberships.create!(user: reader, status: :active)
     parent = other.jjaeks.create!(group:, content: "Club thread")
     comment = parent.comments.create!(user: reader, content: "Comment to open")
@@ -132,6 +147,7 @@ RSpec.describe "My content history", type: :request do
     expect_history_cards_to_match_rows
 
     form = document.at_css("form[action='#{path}']")
+    expect(form.at_css("input[type='submit']:not([name])")).to be_present
     expect(form.css("select[name='per_page'] option").map { |option| option["value"] }).to eq(%w[30 50 100])
     expect(form.at_css("select[name='per_page'] option[selected]")["value"]).to eq("50")
     expect(form.at_css("input[name='page']")).to be_nil
@@ -149,8 +165,14 @@ RSpec.describe "My content history", type: :request do
     expect(detail.fragment).to eq("comment_#{comment.id}")
     get "#{detail.path}?#{detail.query}"
     expect(response).to have_http_status(:ok)
+    expect(request.filtered_parameters.fetch("return_to")).to eq("[FILTERED]")
+    expect(Rack::Utils.parse_query(request.filtered_path.split("?", 2).last).fetch("return_to")).to eq("[FILTERED]")
     expect(document.at_css("##{detail.fragment}")).to be_present
-    expect(document.at_css("a[data-jjaek-back]")["href"]).to eq(next_page)
+    back_path = document.at_css("a[data-jjaek-back]")["href"]
+    expect(back_path).to eq(next_page)
+    get back_path
+    expect(response).to have_http_status(:ok)
+    expect(history_ids).to eq([ history_id(comment) ])
   end
 
   it "drops revoked private club records, including when the writer has a platform role" do
