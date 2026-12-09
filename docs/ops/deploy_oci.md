@@ -4,7 +4,7 @@
 
 Cloudflare (HTTPS) → Nginx (HTTPS) → `127.0.0.1:3000` → `checkjjaek_web:80` → PostgreSQL 16 `checkjjaek_db` 순서다. OCI Ubuntu 24.04 E2.1.Micro의 기존 Docker, Docker Compose, Nginx를 사용한다. Compose 프로젝트 이름은 `checkjjaek`이며 운영 파일은 `~/apps/checkjjaek/.env`, `~/apps/checkjjaek/compose.prod.yml`에 둔다. PostgreSQL의 5432 포트는 호스트에 게시하지 않는다.
 
-저장소의 `compose.prod.yml`과 `.env.example`을 운영 디렉터리로 복사하고, `.env.example`을 `.env`로 복사해 값을 채운다. `.env`는 `chmod 600 .env`로 보호한다. 비밀값, Cloudflare Origin 인증서의 개인키, DB 덤프는 Git에 넣지 않는다. `config/deploy.yml`의 Kamal 예제는 이 배포 경로에서 사용하지 않는다.
+저장소의 `compose.prod.yml`과 `.env.example`을 운영 디렉터리로 복사하고, `.env.example`을 `.env`로 복사해 값을 채운다. `.env`는 `chmod 600 .env`로 보호한다. 비밀값, Cloudflare Origin 인증서의 개인키, DB 덤프는 Git에 넣지 않는다.
 
 서버에 저장소 checkout이 있다면 그 디렉터리에서 최초 한 번 다음을 실행한다. 다른 컴퓨터에서 배포 파일을 준비한다면 같은 두 파일만 서버의 운영 디렉터리로 복사한다.
 

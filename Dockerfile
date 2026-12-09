@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # check=error=true
 
-# This Dockerfile is designed for production, not development. Use with Kamal or build'n'run by hand:
+# This Dockerfile builds the production image used by Docker Compose. To build and run it directly:
 # docker build -t checkjjaek4 .
 # docker run -d -p 80:80 -e RAILS_MASTER_KEY=<value from config/master.key> --name checkjjaek4 checkjjaek4
 
