@@ -134,7 +134,7 @@ RSpec.describe "Current and past personal group lists", type: :request do
   end
 
   it "refuses to remove a normally active group, including forged user IDs" do
-    save_list(membership_ids: [], excluded_group_ids: [ group.id ], user_id: owner.id)
+    save_list(membership_ids: [ membership.id ], excluded_group_ids: [ group.id ], user_id: owner.id)
     expect(response).to have_http_status(:unprocessable_content)
     expect(GroupListHiding.count).to eq(0)
   end
@@ -145,7 +145,7 @@ RSpec.describe "Current and past personal group lists", type: :request do
     owner.group_list_hidings.create!(group: inaccessible)
 
     [ [ group.id, inaccessible.id ], [ group.id, group.id ], [ group.id, "invalid" ] ].each do |excluded_ids|
-      save_list(membership_ids: [], excluded_group_ids: excluded_ids, user_id: owner.id)
+      save_list(membership_ids: [ membership.id ], excluded_group_ids: excluded_ids, user_id: owner.id)
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(user.group_list_hidings).to be_empty
@@ -174,6 +174,7 @@ RSpec.describe "Current and past personal group lists", type: :request do
       end
       post = user.jjaeks.create!(group:, content: "PRESERVED CONTENT")
       membership_ids = group.group_memberships.ids
+      current_ids = group.group_memberships.active.where(user:).ids
       event_ids = group.group_membership_events.ids
       moderation_ids = ModerationAction.ids
       owner.group_list_hidings.create!(group:)
@@ -190,7 +191,7 @@ RSpec.describe "Current and past personal group lists", type: :request do
       page = management_page
       button = page.at_css("[data-managed-group-id='#{group.id}'] button[data-exclude-group]:not([hidden])")
       expect(button["type"]).to eq("button")
-      save_list(membership_ids: [], excluded_group_ids: [ group.id ], version: page.at_css("input[name='version']")["value"])
+      save_list(membership_ids: current_ids, excluded_group_ids: [ group.id ], version: page.at_css("input[name='version']")["value"])
       expect(response).to redirect_to(groups_path)
       expect(user.group_list_hidings.exists?(group:)).to be(true)
       get groups_path
@@ -207,8 +208,7 @@ RSpec.describe "Current and past personal group lists", type: :request do
         expect(card.at_css("[data-field='current-status']")).to be_present
         expect(card.css("img, a, [data-group-members], [data-field='active-member-count']")).to be_empty
       end
-      visible_ids = GroupMembership.active.where(user:, group:).ids
-      save_list(membership_ids: visible_ids, excluded_group_ids: [], user_id: owner.id)
+      save_list(membership_ids: current_ids, excluded_group_ids: [], user_id: owner.id)
       expect(response).to redirect_to(groups_path)
       expect(user.group_list_hidings.exists?(group:)).to be(false)
       expect(owner.group_list_hidings.exists?(group:)).to be(true)
@@ -221,25 +221,36 @@ RSpec.describe "Current and past personal group lists", type: :request do
     end
   end
 
-  it "sorts visible current memberships only and rejects a list made stale by hiding" do
+  it "preserves positions when only exclusions change and rejects stale or incomplete drafts" do
     other = Group.create!(group_admin: owner, name: "Other", lifecycle_status: :active)
     other_membership = other.group_memberships.create!(user:, status: :active)
     membership.update!(moderation_status: :activity_suspended, position: 2)
+    full_order = [ membership.id, other_membership.id ]
     stale_version = management_page.at_css("input[name='version']")["value"]
-    save_list(membership_ids: [ other_membership.id ], excluded_group_ids: [ group.id ], version: stale_version)
-    expect(response).to redirect_to(groups_path)
-    page = management_page
-    ids = JSON.parse(page.at_css("input[name='draft']")["value"]).fetch("membership_ids")
-    expect(ids).to eq([ other_membership.id ])
-    save_list(membership_ids: [ membership.id, other_membership.id ], excluded_group_ids: [], version: stale_version)
-    expect(response).to have_http_status(:unprocessable_content)
-    save_list(membership_ids: [ membership.id, other_membership.id ], excluded_group_ids: [ group.id ])
-    expect(response).to have_http_status(:unprocessable_content)
-    expect(other_membership.reload.position).to be_nil
-    save_list(membership_ids: [ other_membership.id ], excluded_group_ids: [ group.id ])
+    save_list(membership_ids: full_order, excluded_group_ids: [ group.id ], version: stale_version)
     expect(response).to redirect_to(groups_path)
     expect(membership.reload.position).to eq(2)
     expect(other_membership.reload.position).to be_nil
+    page = management_page
+    ids = JSON.parse(page.at_css("input[name='draft']")["value"]).fetch("membership_ids")
+    expect(ids).to eq(full_order)
+    expect(page.at_css("[data-hidden-groups] [data-membership-id='#{membership.id}']")).to be_present
+
+    save_list(membership_ids: full_order.reverse, excluded_group_ids: [], version: stale_version)
+    expect(response).to have_http_status(:unprocessable_content)
+    save_list(membership_ids: [ other_membership.id ], excluded_group_ids: [])
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(user.group_list_hidings.pluck(:group_id)).to eq([ group.id ])
+    expect(membership.reload.position).to eq(2)
+    expect(other_membership.reload.position).to be_nil
+
+    save_list(membership_ids: full_order, excluded_group_ids: [])
+    expect(response).to redirect_to(groups_path)
+    expect(user.group_list_hidings).to be_empty
+    expect(membership.reload.position).to eq(2)
+    expect(other_membership.reload.position).to be_nil
+    get groups_path
+    expect(listed_paths).to eq([ group_path(group), group_path(other) ])
   end
 
   it "requires sign in for removing and restoring list entries" do
@@ -248,7 +259,7 @@ RSpec.describe "Current and past personal group lists", type: :request do
     user.group_list_hidings.create!(group:)
     version = management_page.at_css("input[name='version']")["value"]
     sign_out user
-    save_list(membership_ids: [ membership.id ], excluded_group_ids: [ shown_membership.group_id ], version:)
+    save_list(membership_ids: [ shown_membership.id, membership.id ], excluded_group_ids: [ shown_membership.group_id ], version:)
 
     expect(response).to redirect_to(new_user_session_path)
     expect(user.group_list_hidings.pluck(:group_id)).to eq([ group.id ])

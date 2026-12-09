@@ -116,20 +116,62 @@ RSpec.describe "Personal group membership order", type: :request do
 
   it "appends a new join and moves a left group behind current memberships" do
     sign_in user
-    save_draft(memberships.map(&:id))
+    first, leaving, hidden = memberships
+    hidden.update!(moderation_status: :activity_suspended)
+    save_draft([ hidden.id, first.id, leaving.id ], excluded_group_ids: [ hidden.group_id ])
+    expect(response).to redirect_to(groups_path)
     joining = Group.create!(group_admin: owner, name: "New public club", lifecycle_status: :active, created_at: 1.year.ago)
     post group_group_memberships_path(joining)
     expect(response).to redirect_to(group_path(joining))
+    joined_membership = joining.group_memberships.find_by!(user:)
+    expect(joined_membership.position).to be_nil
     get groups_path
-    expect(index_group_paths).to eq(memberships.map { |membership| group_path(membership.group) } + [ group_path(joining) ])
+    expect(index_group_paths).to eq([ group_path(first.group), group_path(leaving.group), group_path(joining) ])
 
-    delete group_group_membership_path(memberships.second.group, memberships.second)
+    delete group_group_membership_path(leaving.group, leaving)
 
     expect(response).to redirect_to(groups_path)
     get groups_path
-    expect(index_group_paths).to eq([ memberships.first, memberships.last ].map { |membership| group_path(membership.group) } + [ group_path(joining), group_path(memberships.second.group_id) ])
-    get groups_membership_order_path, headers: { "Turbo-Frame" => "group-membership-order-frame" }
-    expect(modal_membership_ids).not_to include(memberships.second.id)
+    expect(index_group_paths).to eq([ group_path(first.group), group_path(joining), group_path(leaving.group_id) ])
+    open_management
+    expect(modal_membership_ids).to eq([ hidden.id, first.id, joined_membership.id ])
+  end
+
+  it "keeps multiple excluded memberships in their slots through a reorder and eligibility recovery" do
+    first, second, third = memberships
+    fourth, fifth = %w[Fourth Fifth].map do |name|
+      club = Group.create!(group_admin: owner, name:, lifecycle_status: :active)
+      club.group_memberships.create!(user:, status: :active)
+    end
+    original_order = [ first, second, third, fourth, fifth ]
+    original_order.each_with_index { |membership, index| membership.update!(position: (index + 1) * 2) }
+    GroupMemberships::SuspendActivity.new(second, actor: owner, public_reason: "other").call!
+    fourth.group.update!(operation_suspended_at: Time.current)
+    sign_in user
+
+    save_draft(original_order.map(&:id), excluded_group_ids: [ second.group_id, fourth.group_id ])
+    expect(response).to redirect_to(groups_path)
+    ordered_ids = [ fifth.id, second.id, third.id, fourth.id, first.id ]
+    save_draft(ordered_ids)
+
+    expect(response).to redirect_to(groups_path)
+    expect(user.group_memberships.order(:position).pluck(:id, :position)).to eq(ordered_ids.zip(1..5))
+    expect(user.group_list_hidings.pluck(:group_id)).to contain_exactly(second.group_id, fourth.group_id)
+    open_management
+    expect(modal_membership_ids).to eq(ordered_ids)
+    get groups_path
+    expect(index_group_paths).to eq([ fifth, third, first ].map { |membership| group_path(membership.group) })
+
+    GroupMemberships::RestoreActivity.new(second, actor: owner, public_reason: "Restored").call!
+    get groups_path
+    expect(index_group_paths).to eq([ fifth, second, third, first ].map { |membership| group_path(membership.group) })
+    expect(user.group_list_hidings.pluck(:group_id)).to eq([ fourth.group_id ])
+
+    fourth.group.update!(operation_suspended_at: nil)
+    get groups_path
+    expect(index_group_paths).to eq([ fifth, second, third, fourth, first ].map { |membership| group_path(membership.group) })
+    expect(user.group_list_hidings).to be_empty
+    expect(user.group_memberships.order(:position).pluck(:id, :position)).to eq(ordered_ids.zip(1..5))
   end
 
   it "uses the saved order across three-card desktop pages while editing all clubs in one dialog" do
@@ -240,7 +282,7 @@ RSpec.describe "Personal group membership order", type: :request do
       raise ActiveRecord::RecordInvalid.new(to_restore)
     end
 
-    save_draft([ first_visible.id, to_restore.id ], excluded_group_ids: [ to_hide.group_id ])
+    save_draft([ first_visible.id, to_restore.id, to_hide.id ], excluded_group_ids: [ to_hide.group_id ])
 
     expect(response).to have_http_status(:unprocessable_content)
     expect(response.body).to include(I18n.t("groups.membership_order.failed"))
@@ -257,7 +299,7 @@ RSpec.describe "Personal group membership order", type: :request do
       last_visible.update!(moderation_status: :activity_suspended)
     end
 
-    save_draft([ first_visible.id, last_visible.id ], excluded_group_ids: [ to_hide.group_id ])
+    save_draft([ first_visible.id, last_visible.id, to_hide.id ], excluded_group_ids: [ to_hide.group_id ])
 
     expect(response).to have_http_status(:unprocessable_content)
     expect(user.group_list_hidings).to be_empty

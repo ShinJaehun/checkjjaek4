@@ -48,7 +48,7 @@ module Groups
       @order_past_states = state.past_states
       @order_ranks = state.groups.map(&:id).each_with_index.to_h
       @order_version = state.version(current_user.id)
-      @order_draft = { membership_ids: state.visible_membership_ids, excluded_group_ids: state.excluded_group_ids }
+      @order_draft = { membership_ids: state.membership_ids, excluded_group_ids: state.excluded_group_ids }
       groups = state.groups
       @order_profile_image_group_ids = policy_scope(Group).where(id: groups.map(&:id)).pluck(:id).to_set
       ActiveRecord::Associations::Preloader.new(
