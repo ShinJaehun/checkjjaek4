@@ -24,6 +24,7 @@ chmod 600 ~/apps/checkjjaek/.env
 | `CHECKJJAEK4_DATABASE_PASSWORD` | 필수. PostgreSQL `checkjjaek4` 역할과 Rails의 네 DB 공통 암호 |
 | `CHECKJJAEK4_DATABASE_HOST` | 선택. Compose 내부 DB 서비스 이름, 기본 `db` |
 | `SECRET_KEY_BASE` 또는 `RAILS_MASTER_KEY` | 둘 중 하나 필수. 기존 암호화 credentials를 쓴다면 master key 제공 |
+| `KAKAO_REST_API_KEY` | 선택. 지정하지 않으면 Rails credentials의 `kakao.rest_api_key` 사용 |
 | `RESEND_API_KEY` | 필수. Resend SMTP 인증 키. 웹 컨테이너에만 전달하며 Git에 저장하지 않음 |
 | `RAILS_LOG_LEVEL`, `RAILS_MAX_THREADS`, `WEB_CONCURRENCY` | 선택. 기본 `info`, `5`, `1`; OCI E2 Micro에서 확인한 스레드 설정 |
 | `OCI_STORAGE_ACCESS_KEY_ID`, `OCI_STORAGE_SECRET_ACCESS_KEY`, `OCI_STORAGE_REGION`, `OCI_STORAGE_ENDPOINT` | 필수. 이미지 버킷이 공유하는 OCI S3 호환 인증 및 연결 설정 |
