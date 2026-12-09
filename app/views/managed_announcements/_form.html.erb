@@ -6,11 +6,15 @@
     <%= form.hidden_field :edit_version if announcement.persisted? %>
     <div class="space-y-2">
       <%= form.label :title, class: "block text-sm font-medium text-stone-700" %>
-      <%= form.text_field :title, required: true, maxlength: 200, class: "w-full rounded-xl border border-stone-300 px-3 py-2" %>
+      <%= form.text_field :title, required: true, maxlength: 200, aria: validation_error_aria(form, :title),
+                          class: "w-full rounded-xl border border-stone-300 px-3 py-2" %>
+      <%= form_error_messages(validation_error_messages(form, :title, &:message), class: "text-sm text-red-700") %>
     </div>
     <div class="space-y-2">
       <%= form.label :body, class: "block text-sm font-medium text-stone-700" %>
-      <%= form.text_area :body, rows: 8, required: true, class: "w-full rounded-xl border border-stone-300 px-3 py-2" %>
+      <%= form.text_area :body, rows: 8, required: true, aria: validation_error_aria(form, :body),
+                         class: "w-full rounded-xl border border-stone-300 px-3 py-2" %>
+      <%= form_error_messages(validation_error_messages(form, :body, &:message), class: "text-sm text-red-700") %>
     </div>
     <%= form.submit t("announcements.management.save"), class: "ui-button ui-button-primary" %>
   <% end %>
