@@ -39,6 +39,15 @@ class ApplicationController < ActionController::Base
     end
   end
 
+  def with_relationship_user_locks(target)
+    User.with_relationship_locks(current_user, target) do
+      pundit_reset!
+      raise Pundit::NotAuthorizedError unless current_user.active_account? && !current_user.suspended?
+
+      yield
+    end
+  end
+
   def feed_page_request?
     request.get? && request.format.turbo_stream? &&
       request.headers["X-Feed-Pagination"] == "true" && params[:cursor].present?

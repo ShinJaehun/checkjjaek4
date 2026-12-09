@@ -128,6 +128,14 @@ class User < ApplicationRecord
 
   scope :active_accounts, -> { where(withdrawn_at: nil) }
 
+  def self.with_relationship_locks(actor, target)
+    transaction do
+      # Use the same order for either direction and reload both accounts under lock.
+      [ actor, target ].uniq.sort_by(&:id).each { |user| user.lock!("FOR NO KEY UPDATE") }
+      yield
+    end
+  end
+
   def withdrawn?
     withdrawn_at.present?
   end

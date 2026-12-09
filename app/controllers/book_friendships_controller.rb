@@ -4,16 +4,19 @@ class BookFriendshipsController < ApplicationController
   before_action :set_user
 
   def create
-    friendship = current_user.requested_book_friendships.build(addressee: @user)
-    authorize friendship
+    friendship = with_relationship_user_locks(@user) do
+      candidate = current_user.requested_book_friendships.build(addressee: @user)
+      authorize candidate
+      next if BookFriendship.between(current_user, @user)
 
-    if BookFriendship.between(current_user, @user)
-      redirect_to redirect_target, alert: t("book_friendships.alerts.already_exists")
-      return
+      candidate.save
+      candidate
     end
 
-    if friendship.save
-      Notification.notify_book_friendship_requested(friendship)
+    if friendship.nil?
+      redirect_to redirect_target, alert: t("book_friendships.alerts.already_exists")
+    elsif friendship.persisted?
+      ActiveRecord.after_all_transactions_commit { Notification.notify_book_friendship_requested(friendship) }
       redirect_to redirect_target, notice: t("book_friendships.notices.created")
     else
       redirect_to redirect_target, alert: friendship.errors.full_messages.to_sentence

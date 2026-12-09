@@ -4,9 +4,8 @@ class FollowsController < ApplicationController
   before_action :set_user
 
   def create
-    # Serialize this follower's requests without blocking foreign-key checks for reciprocal follows.
-    follow = current_user.with_lock("FOR NO KEY UPDATE") do
-      authorize @user.reload, :follow?
+    follow = with_relationship_user_locks(@user) do
+      authorize @user, :follow?
       record = current_user.active_follows.find_or_initialize_by(followee: @user)
       record.save unless record.persisted?
       record

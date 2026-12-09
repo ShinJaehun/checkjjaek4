@@ -50,13 +50,15 @@ class GroupMembershipsController < ApplicationController
   end
 
   def invite
-    saved = @group.with_lock do
-      authorize @membership, :invite?
-      next false unless @membership.save
+    saved = with_relationship_user_locks(@membership.user) do
+      @group.with_lock do
+        authorize @membership, :invite?
+        next false unless @membership.save
 
-      event = record_membership_event!(:invited)
-      Notifications::GroupMembershipNotifier.schedule(event:, recipient_ids: [ event.user_id ])
-      true
+        event = record_membership_event!(:invited)
+        Notifications::GroupMembershipNotifier.schedule(event:, recipient_ids: [ event.user_id ])
+        true
+      end
     end
 
     if saved

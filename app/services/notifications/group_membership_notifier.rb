@@ -37,7 +37,12 @@ module Notifications
       recipient = User.find_by(id: recipient_id)
       return unless recipient
 
-      Notification.notify_once(recipient:, actor: event.actor, action: notification_action, notifiable: event)
+      attributes = { recipient:, actor: event.actor, action: notification_action, notifiable: event }
+      if notification_action == :group_membership_invited
+        Notification.notify_once_for_active_accounts(**attributes)
+      else
+        Notification.notify_once(**attributes)
+      end
     rescue ActiveRecord::RecordNotUnique
       raise unless Notification.exists?(
         recipient_id:,

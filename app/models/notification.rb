@@ -68,12 +68,20 @@ class Notification < ApplicationRecord
   end
 
   def self.notify_book_friendship_requested(book_friendship)
-    notify_once(
+    notify_once_for_active_accounts(
       recipient: book_friendship.addressee,
       actor: book_friendship.requester,
       action: :book_friendship_requested,
       notifiable: book_friendship
     )
+  end
+
+  def self.notify_once_for_active_accounts(recipient:, actor:, action:, notifiable:)
+    User.with_relationship_locks(actor, recipient) do
+      if actor.active_account? && recipient.active_account?
+        notify_once(recipient:, actor:, action:, notifiable:)
+      end
+    end
   end
 
   def self.notify_book_friendship_accepted(book_friendship)
