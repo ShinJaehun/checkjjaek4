@@ -151,6 +151,18 @@ RSpec.describe "Announcements", type: :request do
       expect(form.at_css("textarea[name='announcement[body]']").text.strip).to eq("Draft to keep")
       expect(form.at_css("input[name='announcement[edit_version]']")["value"]).to eq(version)
       expect(announcement.reload).to have_attributes(body: "Saved body", edit_version: version.to_i)
+
+      patch path, params: { announcement: { title: "Draft title to keep", body: "", edit_version: version } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      form = Nokogiri::HTML(response.body).at_css("form[action='#{path}']")
+      title_field = form.at_css("input[name='announcement[title]']")
+      body_field = form.at_css("textarea[name='announcement[body]']")
+      expect(title_field["value"]).to eq("Draft title to keep")
+      expect(title_field.keys).not_to include("aria-invalid", "aria-describedby")
+      expect(body_field.text.strip).to be_empty
+      expect(body_field["aria-invalid"]).to eq("true")
+      expect(form.css("[id='#{body_field['aria-describedby']}']").map(&:text)).to eq([ I18n.t("errors.messages.blank") ])
     end
 
     it "creates a #{scope} draft from the list and preserves the form and list on validation errors" do
@@ -167,7 +179,15 @@ RSpec.describe "Announcements", type: :request do
 
       get path
       page = Nokogiri::HTML(response.body)
-      expect(page.at_css("form[action='#{path}'] input[name='announcement[title]']")).to be_present
+      form = page.at_css("form[action='#{path}']")
+      title_field = form.at_css("input[name='announcement[title]']")
+      body_field = form.at_css("textarea[name='announcement[body]']")
+      expect(title_field["maxlength"]).to eq("200")
+      [ title_field, body_field ].each do |field|
+        expect(field.keys).to include("required")
+        expect(field.keys).not_to include("aria-invalid", "aria-describedby")
+        expect(form.at_css("label[for='#{field['id']}']")).to be_present
+      end
       expect(page.at_css("main a[href='#{new_path}']")).to be_nil
 
       too_long_title = "x" * 201
@@ -179,9 +199,15 @@ RSpec.describe "Announcements", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
       errored_page = Nokogiri::HTML(response.body)
       form = errored_page.at_css("form[action='#{path}']")
-      expect(form.at_css("input[name='announcement[title]']")["value"]).to eq(too_long_title)
-      expect(form.at_css("textarea[name='announcement[body]']").text.strip).to eq(body)
-      expect(form.parent.text).to include(I18n.t("errors.messages.too_long", count: 200))
+      title_field = form.at_css("input[name='announcement[title]']")
+      body_field = form.at_css("textarea[name='announcement[body]']")
+      title_error = I18n.t("errors.messages.too_long", count: 200)
+      expect(title_field["value"]).to eq(too_long_title)
+      expect(title_field["aria-invalid"]).to eq("true")
+      expect(form.css("[id='#{title_field['aria-describedby']}']").map(&:text)).to eq([ title_error ])
+      expect(body_field.text.strip).to eq(body)
+      expect(body_field.keys).not_to include("aria-invalid", "aria-describedby")
+      expect(form.previous_element.text).to include(title_error)
       expect(errored_page.at_css("tbody").text).to include(previous.title)
       expect(errored_page.at_css("#managed-announcement-cards").text).to include(previous.title)
 

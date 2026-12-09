@@ -33,10 +33,13 @@ module ApplicationHelper
     { invalid: (true if error_ids.any?), describedby: (descriptions.join(" ") if descriptions.any?) }.compact
   end
 
-  def validation_error_messages(form)
-    form.object.errors.group_by_attribute.flat_map do |attribute, errors|
+  def validation_error_messages(form, attribute = nil)
+    grouped_errors = form.object.errors.group_by_attribute
+    grouped_errors = grouped_errors.slice(attribute) if attribute
+
+    grouped_errors.flat_map do |field, errors|
       errors.map.with_index do |error, index|
-        tag.span(yield(error), id: validation_error_id(form, attribute, index))
+        tag.span(yield(error), id: validation_error_id(form, field, index))
       end
     end
   end
