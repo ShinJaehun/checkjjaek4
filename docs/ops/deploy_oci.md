@@ -361,6 +361,10 @@ server {
 
 `X-Forwarded-For`를 복원된 `$remote_addr` 한 값으로 재설정해 외부 요청이 보낸 값을 이어 붙이지 않는다. Rails의 `request.remote_ip`는 이 값을 이용한다. 적용 전 `sudo nginx -t`로 검사한다. Cloudflare 우회 직접 접속과 임의의 `CF-Connecting-IP` 헤더가 원본 IP로 인정되지 않는지 확인한다.
 
+Rails는 내 글 모아보기 GET 검색의 `q` 값과 상세 화면으로 이동할 때 전달하는 `return_to` 값 전체를 요청 파라미터와 요청 시작 URL 로그에서 마스킹한다. Rails 8.1.4.1의 시작 URL 필터는 쿼리 키의 원문을 비교하므로 `%71`처럼 파라미터 이름 자체를 인코딩하면 값이 URL 로그에 남을 수 있다. 운영의 `RAILS_LOG_LEVEL` 기본값은 `info`이며, `debug`에서는 Active Record가 검색어를 SQL 또는 바인드 값으로 기록할 수 있다.
+
+위 Nginx 예시에는 `access_log`나 `log_format`을 지정하지 않는다. 운영 서버의 적용 설정에서 Nginx access log가 `$request`, `$request_uri`, `$args` 등 쿼리 문자열을 포함하는 값을 기록하는지 확인한다. Cloudflare 로그를 수집한다면 요청 URI나 쿼리 문자열 필드도 확인한다. 배포 후 실제 검색어 대신 테스트용 문자열로 검색하고 상세 화면을 열어 각 로그와 수집 대상에 문자열이 남는지 점검한다.
+
 ## 장애와 운영 검증
 
 ```bash
