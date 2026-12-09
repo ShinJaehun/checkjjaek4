@@ -193,10 +193,6 @@ class User < ApplicationRecord
     book_friendship_with(other_user)&.accepted?
   end
 
-  def incoming_book_friend_requests
-    received_book_friendships.pending.includes(:requester)
-  end
-
   def default_bookshelf
     bookshelves.find_by(is_default: true)
   end

@@ -1394,7 +1394,6 @@ ko:
     show:
       expand_description: "더 보기"
       collapse_description: "접기"
-      group_destination: "%{name} 동아리에 게시됩니다."
       saving_state: "저장 중…"
       saved_state: "저장되었습니다."
       save_state_failed: "저장하지 못했습니다. 선택을 복구했습니다. 다시 시도해 주세요."
