@@ -66,15 +66,6 @@ module ContentPresentationHelper
     metadata
   end
 
-  def content_kind_badge_classes(kind)
-    case kind.to_s
-    when "general", "group_general" then "bg-sky-100 text-sky-800"
-    when "requote" then "bg-violet-100 text-violet-800"
-    when "comments" then "bg-amber-100 text-amber-900"
-    else "bg-stone-100 text-stone-700"
-    end
-  end
-
   def content_status_badge_classes(status)
     case status.to_s
     when "active" then "bg-emerald-100 text-emerald-800"

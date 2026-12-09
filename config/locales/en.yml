@@ -1376,7 +1376,6 @@ en:
     show:
       expand_description: "Show more"
       collapse_description: "Show less"
-      group_destination: "This will be posted to %{name}."
       saving_state: "Saving…"
       saved_state: "Saved."
       save_state_failed: "Could not save. Your selections have been restored. Please try again."

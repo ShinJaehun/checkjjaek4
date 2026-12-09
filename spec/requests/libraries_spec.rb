@@ -211,7 +211,7 @@ RSpec.describe "Libraries", type: :request do
       expect(order_dialog.at_css("li:first-child button")).to be_nil
       form = controller.at_css(%([data-bookshelf-management-modal-target="createPanel"] form[action="#{bookshelves_path}"]))
       expect(form).to be_present
-      expect(form.at_css('input[name="return_to"][value="library"]')).to be_present
+      expect(form.at_css('input[name="return_to"]')).to be_nil
       visibility_radios = form.css('input[type="radio"][name="bookshelf[visibility]"]')
       expect(visibility_radios.map { |radio| radio["value"] }).to eq(%w[public book_friends private])
       expect(visibility_radios.select { |radio| radio.has_attribute?("checked") }.map { |radio| radio["value"] }).to eq([ "public" ])

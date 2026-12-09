@@ -1,7 +1,6 @@
 <section class="space-y-4">
   <% bookshelves = Array(local_assigns[:bookshelves]) %>
   <% library_tab_options = @library_notes_page_number ? { library_tab: "bookshelves", notes_page: @library_notes_page_number } : {} %>
-  <% return_to = "library" %>
   <% bookshelf_entry_counts = local_assigns[:bookshelf_entry_counts] || {} %>
   <% bookshelf_sort = local_assigns[:bookshelf_sort] || "recent" %>
   <% bookshelf_sort_enabled = local_assigns[:show_move_control] && bookshelf_sort == "manual" && selected_bookshelf.present? %>
@@ -133,7 +132,6 @@
                modal_mode: bookshelf_management_modal_mode,
                new_bookshelf: new_bookshelf,
                managed_bookshelf: managed_bookshelf,
-               return_to: return_to,
                selected_bookshelf: selected_bookshelf,
                bookshelf_sort: bookshelf_sort,
                bookshelf_visibility_options: bookshelf_visibility_options,

@@ -48,12 +48,6 @@ module JjaeksHelper
     end
   end
 
-  def book_post_group_options(groups)
-    groups.map do |group|
-      [ group.name, group.id, { "data-destination-message" => t("books.show.group_destination", name: group.name) } ]
-    end
-  end
-
   def jjaek_option_card_classes
     "ui-choice ui-choice-card"
   end

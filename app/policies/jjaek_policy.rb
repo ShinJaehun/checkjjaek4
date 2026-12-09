@@ -62,14 +62,6 @@ class JjaekPolicy < ApplicationPolicy
     view_hidden_content? || view_hidden_placeholder?
   end
 
-  def view_moderation_internal_note?(moderation_action)
-    return false unless moderation_action.present?
-    return false if record.user_id == user&.id
-    return true if view_admin_inventory?
-
-    moderation_action.group_authority? && view_group_moderation_history?
-  end
-
   def view_group_moderation_history?
     return false unless user.present? && !user.global_admin?
     return false unless record.group.present? && record.group.group_admin_id == user.id
