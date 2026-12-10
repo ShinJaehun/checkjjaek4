@@ -210,7 +210,7 @@ module JjaeksHelper
   end
 
   def book_navigation_params
-    path = validated_jjaek_return_path(request.fullpath)
+    path = current_jjaek_return_path
     tab = "reading" if controller_path == "users/libraries" && action_name == "transfer" && @user == current_user
     { return_to: path, tab: }.compact
   end
