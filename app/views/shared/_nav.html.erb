@@ -1,7 +1,4 @@
 <header class="border-b border-stone-200 bg-white/80 backdrop-blur" data-controller="mobile-navigation">
-  <% if user_signed_in? %>
-    <%= turbo_stream_from current_user, :notifications %>
-  <% end %>
   <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-y-3 px-5 py-4 lg:flex-nowrap<%= ' max-sm:px-3' if user_signed_in? %>">
     <%= link_to root_path, class: "mr-auto shrink-0" do %>
       <%= image_tag "logo/logo_black_mini.png", alt: "책짹4", width: 75, height: 50,

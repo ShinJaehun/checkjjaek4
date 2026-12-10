@@ -74,26 +74,23 @@ RSpec.describe "Notifications", type: :request do
     expect(response.body).not_to include(post.content, comment.content)
   end
 
-  it "does not mark a notification arriving during the entry badge broadcast as read" do
+  it "shows an unread badge for a notification arriving after the inbox is marked as read" do
     post = actor.jjaeks.create!(target_user: recipient, content: "First notification")
     existing = Notification.create!(recipient:, actor:, action: :profile_jjaek_created, notifiable: post)
     arriving_post = actor.jjaeks.create!(target_user: recipient, content: "Arriving notification")
     other = Notification.create!(recipient: actor, actor: recipient, action: :profile_jjaek_created, notifiable: arriving_post)
     arriving = nil
     sign_in recipient
-    allow(Notification).to receive(:broadcast_badge_to).and_call_original
-    allow(Notification).to receive(:broadcast_badge_to).with(recipient) do
-      next if arriving
-
-      # Assign before saving so the arriving notification's own broadcast does not deliver again.
-      arriving = Notification.new(recipient:, actor:, action: :profile_jjaek_created, notifiable: arriving_post)
-      arriving.save!
+    allow_any_instance_of(NotificationsController).to receive(:mark_notifications_as_read).and_wrap_original do |original, *args|
+      original.call(*args)
+      arriving = Notification.create!(recipient:, actor:, action: :profile_jjaek_created, notifiable: arriving_post)
     end
 
     get notifications_path
 
     expect(existing.reload.read_at).to be_present
     expect(arriving.reload.read_at).to be_nil
+    expect(parse_html.at_css("#notification-badge").text.strip).to eq("1")
     expect(other.reload.read_at).to be_nil
     expect(parse_html.css("article").size).to eq(1)
     expect(parse_html.at_css("article")["class"]).not_to include("opacity-60")
@@ -135,20 +132,6 @@ RSpec.describe "Notifications", type: :request do
     expect(container).not_to be_nil
     expect(badge).not_to be_nil
     expect(badge.text.strip).to eq("1")
-  end
-
-  it "subscribes each signed-in user only to their own notification stream" do
-    sign_in recipient
-    get root_path
-    recipient_stream = parse_html.at_css("turbo-cable-stream-source")&.[]("signed-stream-name")
-
-    sign_in actor
-    get root_path
-    actor_stream = parse_html.at_css("turbo-cable-stream-source")&.[]("signed-stream-name")
-
-    expect(recipient_stream).to be_present
-    expect(actor_stream).to be_present
-    expect(actor_stream).not_to eq(recipient_stream)
   end
 
   it "renders the notification badge container when there are no unread notifications" do
@@ -569,32 +552,18 @@ RSpec.describe "Notifications", type: :request do
     expect(articles.map { |article| article["class"] }).to all(include("opacity-60"))
   end
 
-  it "broadcasts the remaining unread count after reading only the current user's notifications" do
+  it "clears the rendered badge after reading only the current user's notifications" do
     jjaek = actor.jjaeks.create!(target_user: recipient, content: "PROFILE_NOTIFICATION", visibility: :book_friends)
     notification = Notification.notify_profile_jjaek_created(jjaek)
     other_user = User.create!(name: "Other", email: "other-notifications@example.com", password: "password123!", password_confirmation: "password123!")
     other_notification = Notification.create!(recipient: other_user, actor:, action: :profile_jjaek_created, notifiable: jjaek)
     sign_in recipient
 
-    expect(Turbo::StreamsChannel).to receive(:broadcast_update_to).with(
-      recipient, :notifications,
-      target: "notification-badge-container",
-      partial: "shared/notification_badge",
-      locals: { unread_count: 0 }
-    ).once
-
     get notifications_path
 
     expect(notification.reload.read_at).to be_present
     expect(other_notification.reload.read_at).to be_nil
     expect(parse_html.at_css("#notification-badge-container #notification-badge")).to be_nil
-  end
-
-  it "does not broadcast when opening a list with no unread notifications" do
-    sign_in recipient
-    expect(Turbo::StreamsChannel).not_to receive(:broadcast_update_to)
-
-    get notifications_path
   end
 
   it "renders newly unread notifications clearly before marking them read" do

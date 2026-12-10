@@ -51,7 +51,6 @@ class NotificationsController < ApplicationController
     return if unread_ids.empty?
 
     now = Time.current
-    updated_count = unread.where(id: unread_ids).update_all(read_at: now, updated_at: now)
-    Notification.broadcast_badge_to(current_user) if updated_count.positive?
+    unread.where(id: unread_ids).update_all(read_at: now, updated_at: now)
   end
 end

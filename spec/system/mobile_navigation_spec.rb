@@ -19,7 +19,6 @@ RSpec.describe "Responsive navigation", type: :system do
 
     expect(page).to have_css("header #notification-badge-container #notification-badge", text: "1", visible: true)
     expect(page).to have_css("header #notification-badge-container", count: 1, visible: :all)
-    expect(page).to have_css("header turbo-cable-stream-source", count: 1, visible: :all)
     expect(find("header a[href='#{notifications_path}']")["data-turbo-prefetch"]).to eq("false")
     search_button = "header button[aria-controls='global-book-search-dialog']"
     expect(page).to have_css("#{search_button}[aria-haspopup='dialog'][aria-label='#{I18n.t("book_search.nav")}'] svg", visible: true)

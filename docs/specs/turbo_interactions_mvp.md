@@ -166,7 +166,7 @@ Turbo Stream을 여러 곳에서 쓰기 시작하면 flash도 독립 갱신 대�
 
 ### notification badge
 
-상태: foundation 완료 / 이후 알림 기능에서 실시간 갱신 구현
+상태: navbar 서버 렌더링 적용 완료
 
 notification badge는 partial과 stable wrapper를 사용한다.
 
@@ -175,10 +175,7 @@ notification badge는 partial과 stable wrapper를 사용한다.
 - nav에 stable `#notification-badge-container` wrapper를 항상 렌더한다.
 - unread count가 0이어도 `#notification-badge-container`는 DOM에 남는다.
 - unread count가 있으면 기존 `#notification-badge`와 count가 wrapper 안에 표시된다.
-- 알림 생성 commit과 `/notifications` 진입 시 실제 읽음 상태 변경 뒤 수신자 전용 ActionCable + Turbo Stream으로 배지를 갱신한다. 연결이 끊기거나 페이지를 다시 열어도 서버 렌더링으로 현재 unread count를 표시한다.
-
-notification badge는 current_user의 unread count 기준이다.  
-따라서 댓글/다시짹 작성자의 현재 화면에서 직접 갱신하면 안 된다.
+- navbar를 서버에서 렌더링할 때만 현재 사용자의 unread count를 집계한다.
 
 현재 `GET /notifications`는 알림 목록 진입 시 unread id를 저장한 뒤 같은 요청 안에서 자동 read 처리한다.
 따라서 이 정책을 유지하는 동안 별도 `read_all` Turbo action은 우선순위가 낮다.
@@ -308,7 +305,7 @@ Turbo 1차 완료 기준:
 - 댓글 작성/삭제는 상세 페이지와 home/profile/book inline comments panel에서 panel과 count/action 영역을 갱신한다.
 - 피드와 상세의 통합 다시짹 동작은 독립 HTML 목록으로 연결된다.
 - flash는 stable wrapper 기반으로 일부 Turbo 성공 응답에서 update된다.
-- notification badge는 stable wrapper foundation을 갖추었고, 이후 알림 기능에서 수신자 전용 실시간 갱신이 구현되었다.
+- notification badge는 navbar 서버 렌더링 시 현재 사용자의 미읽음 개수를 표시한다.
 - relationships hub의 핵심 관계 action은 탭 건수와 선택 목록의 panel replace 구조를 갖는다.
 - 책 검색 결과 add-to-shelf 성공 케이스는 result card replace 구조를 갖는다.
 - HTML fallback이 유지된다.

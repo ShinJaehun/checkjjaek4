@@ -378,6 +378,6 @@ docker compose -p checkjjaek --env-file .env -f compose.prod.yml run --rm web bi
 docker compose -p checkjjaek --env-file .env -f compose.prod.yml run --rm web bin/rails runner 'abort unless Rails.cache.read("ops:cache-check") == "ok"; Rails.cache.delete("ops:cache-check")'
 ```
 
-캐시는 Solid Cache, Queue는 Puma의 Solid Queue supervisor, Cable은 `config/cable.yml`의 `solid_cable`/cable DB를 사용한다. 웹 로그에서 Queue 시작 오류와 DB 접속 오류를 확인하고, 운영 화면에서 실제 알림 또는 Turbo 실시간 갱신을 확인한다. Solid Cache는 별도 cache DB를 사용하므로 Rate Limit 카운터도 프로세스 간 공유된다. 위 명령은 같은 키를 두 번의 별도 `rails runner` 실행에서 쓰고 읽어 공유 캐시 접속을 검증한다.
+캐시는 Solid Cache, Queue는 Puma의 Solid Queue supervisor, Cable은 `config/cable.yml`의 `solid_cable`/cable DB를 사용한다. 웹 로그에서 Queue 시작 오류와 DB 접속 오류를 확인한다. 미읽음 알림이 있는 계정으로 홈을 새로고침해 navbar 배지 개수를 확인하고, 알림 목록에 진입하면 읽음 처리된 개수가 배지에 반영되는지 확인한다. Solid Cache는 별도 cache DB를 사용하므로 Rate Limit 카운터도 프로세스 간 공유된다. 위 명령은 같은 키를 두 번의 별도 `rails runner` 실행에서 쓰고 읽어 공유 캐시 접속을 검증한다.
 
 인증 요청 Rate Limit은 `request.remote_ip`에 의존한다. 서로 다른 외부 네트워크의 통제된 요청에 대해 Nginx access log의 복원된 `$remote_addr`와 Rails request log의 IP가 각각 일치하는지 확인한다. 같은 IP에서 테스트 계정으로 로그인 제한을 초과시켜 HTTP 429를 확인하고, 다른 IP의 테스트 요청에는 같은 제한이 전파되지 않는지 확인한다. 운영 사용자의 IP나 이메일 원문을 검증 로그에 따로 남기지 않는다.
