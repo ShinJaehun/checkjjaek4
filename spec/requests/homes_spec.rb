@@ -17,6 +17,7 @@ RSpec.describe "Homes", type: :request do
       get root_path
 
       expect(response).to have_http_status(:ok)
+      expect(Nokogiri::HTML(response.body).at_css("html")["lang"]).to eq("ko")
       main = Nokogiri::HTML(response.body).at_css("main")
       expect(main.at_css("h1")).to be_nil
       expect(main.text).not_to include(
