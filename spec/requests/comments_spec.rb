@@ -71,8 +71,7 @@ RSpec.describe "Comments", type: :request do
     sign_in user
     allow(Notification).to receive(:find_or_create_by!).with(hash_including(action: :comment_created))
       .and_raise(ActiveRecord::RecordInvalid.new(Notification.new))
-    expect(Rails.logger).to receive(:error)
-      .with(/Comment notification persistence failed comment_id=\d+ error=ActiveRecord::RecordInvalid/).and_call_original
+    allow(Rails.logger).to receive(:error).and_call_original
 
     expect {
       post jjaek_comments_path(jjaek),
@@ -80,9 +79,14 @@ RSpec.describe "Comments", type: :request do
            headers: { "Accept" => "text/vnd.turbo-stream.html" }
     }.to change(jjaek.comments, :count).by(1)
 
+    saved = jjaek.comments.find_by!(user:, content: "Saved despite notification failure")
     expect(response).to have_http_status(:ok)
+    expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+    expect(response.body).to include(%(target="comments_panel_jjaek_#{jjaek.id}"))
     expect(response.body).to include("Saved despite notification failure", I18n.t("comments.notices.created"))
     expect(Notification.where(action: :comment_created, actor: user)).to be_empty
+    expect(Rails.logger).to have_received(:error)
+      .with("Content notification persistence failed action=comment_created notifiable_id=#{saved.id} error=ActiveRecord::RecordInvalid").once
   end
 
   it "replaces only the comments panel on turbo stream comment creation" do
@@ -558,6 +562,7 @@ RSpec.describe "Comments", type: :request do
   it "replaces only the comments panel on turbo stream comment creation failure" do
     jjaek.update!(content: "JJAKE_CARD_FAILURE_ONLY_BODY")
     sign_in user
+    expect(Notification).not_to receive(:find_or_create_by!)
 
     expect {
       post jjaek_comments_path(jjaek),

@@ -357,6 +357,27 @@ RSpec.describe "Jjaeks", type: :request do
       expect(notification.notifiable).to eq(Jjaek.last)
     end
 
+    it "redirects after creating a profile-context jjaek when its notification cannot be saved" do
+      sign_in viewer
+      allow(Notification).to receive(:find_or_create_by!).with(hash_including(action: :profile_jjaek_created))
+        .and_raise(ActiveRecord::RecordNotSaved)
+      allow(Rails.logger).to receive(:error).and_call_original
+
+      expect {
+        post jjaeks_path, params: {
+          jjaek: { target_user_id: original_author.id, content: "Saved profile jjaek", visibility: :book_friends }
+        }
+      }.to change(viewer.jjaeks, :count).by(1)
+
+      saved = viewer.jjaeks.find_by!(target_user: original_author, content: "Saved profile jjaek")
+      expect(response).to have_http_status(:see_other)
+      expect(response).to redirect_to(root_path)
+      expect(flash[:notice]).to eq(I18n.t("jjaeks.notices.created"))
+      expect(Notification.where(notifiable: saved)).to be_empty
+      expect(Rails.logger).to have_received(:error)
+        .with("Content notification persistence failed action=profile_jjaek_created notifiable_id=#{saved.id} error=ActiveRecord::RecordNotSaved").once
+    end
+
     it "does not create a self-targeted profile-context jjaek or notification" do
       sign_in viewer
       jjaek_count = Jjaek.count
@@ -396,6 +417,27 @@ RSpec.describe "Jjaeks", type: :request do
       expect(notification.notifiable).to eq(Jjaek.last)
     end
 
+    it "acknowledges a composer requote when its notification cannot be saved" do
+      sign_in viewer
+      original
+      allow(Notification).to receive(:find_or_create_by!).with(hash_including(action: :requote_created))
+        .and_raise(ActiveRecord::StatementInvalid, "Notification database error")
+      allow(Rails.logger).to receive(:error).and_call_original
+
+      expect {
+        post jjaeks_path, params: { jjaek: { quoted_jjaek_id: original.id, content: "Saved requote", visibility: :book_friends } },
+          headers: { "X-Jjaek-Composer" => "true", "Accept" => "text/vnd.turbo-stream.html, text/html" }
+      }.to change(viewer.jjaeks, :count).by(1)
+
+      saved = viewer.jjaeks.find_by!(quoted_jjaek: original, content: "Saved requote")
+      expect(response).to have_http_status(:no_content)
+      expect(response.headers["X-Jjaek-Saved-Location"]).to eq(jjaek_path(saved))
+      expect(flash[:notice]).to eq(I18n.t("jjaeks.notices.created"))
+      expect(Notification.where(notifiable: saved)).to be_empty
+      expect(Rails.logger).to have_received(:error)
+        .with("Content notification persistence failed action=requote_created notifiable_id=#{saved.id} error=ActiveRecord::StatementInvalid").once
+    end
+
     it "does not create a notification when requoting your own jjaek" do
       own_original = viewer.jjaeks.create!(content: "OWN_REQUOTE_SOURCE", visibility: :public_jjaek)
       sign_in viewer
@@ -429,6 +471,7 @@ RSpec.describe "Jjaeks", type: :request do
     it "rerenders the new requote form when a requote is invalid" do
       sign_in viewer
       original
+      expect(Notification).not_to receive(:find_or_create_by!)
 
       expect {
         post jjaeks_path, params: {
