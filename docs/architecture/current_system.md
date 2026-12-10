@@ -446,7 +446,7 @@
 - 가입 신청 취소는 사건 시점 Group admin에게 신청자 이름으로, 내보내기는 대상 회원에게 운영 주체 이름으로 알림. `joined`와 자발적 `left`는 운영 이력만 남김
 - 동아리 이용 제한·해제는 실제 `ModerationAction`의 Group/User attribution과 공개 사유로 대상 회원에게 commit 후 알림. 해제 후 회원 자격은 자동 복구되지 않으며, 삭제된 ban row 없이도 표시·목적지를 결정함
 - 비공개 동아리 초대·수락·거절·취소 Notification은 사건 시점의 invitee 또는 Group admin을 수신자로 확정하고 실제 actor를 표시함. 취소의 내부 event type은 `invitation_revoked`이며, 초대·취소는 `/groups`, 수락·거절은 현재 회원 관리 권한에 따라 회원 관리 또는 안전한 Group 목록으로 연결
-- unread count를 navbar에 서버 렌더링으로 표시하고, Notification 생성 commit 및 실제 읽음 상태 변경 뒤 수신자 전용 ActionCable + Turbo Streams로 배지만 갱신
+- navbar를 서버에서 렌더링할 때만 현재 사용자의 unread count를 조회해 배지에 표시
 - `/notifications` 진입 시 현재 사용자의 unread 알림을 read 처리
 - 알림 상단에서 `/announcements`로 이동한다. 통합 목록과 동아리별 공지 목록·상세는 `AnnouncementPolicy`의 현재 권한 범위를 적용한다. 시스템 공지의 목록·상세·열람 가능한 알림은 책짹 운영자라는 발신자명과 기존 책짹 로고를 표시한다.
 - 시스템·동아리 관리 내비게이션의 공지 관리 목록에서 작성·게시·철회한다. 작성 폼은 별도 작성·수정 화면과 공유하고 검증 오류는 목록에서 표시한다. 사용자용 동아리 공지 목록은 현재 동아리 브랜딩을 사용한다.
@@ -678,7 +678,7 @@ Turbo 1차 적용 상태:
 - 인라인 댓글 수정은 `comment-edit`로 댓글 ID별 Web Lock을 획득한다. 기존 동아리·댓글 행 잠금과 재인가 안에서 `edit_version`을 비교한다. 422 응답은 제출한 폼을 다시 렌더링하고 기존 Web Lock을 이어받는다. 저장 성공은 요청한 패널을 교체하고, 충돌은 공통 flash와 함께 짹 상세로 303 리다이렉트한다.
 - 상세 페이지 ReJjaek 목록은 detail panel만 갱신한다.
 - flash는 stable wrapper 기반으로 일부 Turbo 성공 응답에서 갱신된다.
-- notification badge는 stable wrapper를 유지하며 수신자 전용 Turbo Stream으로 갱신한다. 연결이 없을 때는 서버 렌더링 수를 사용한다.
+- notification badge는 navbar 서버 렌더링 시 표시하며, 미읽음 개수가 0이면 wrapper만 렌더링한다.
 - relationships hub의 핵심 관계 action은 탭 건수와 선택 목록을 포함한 `relationships-panel`을 갱신한다. 마지막 페이지 소멸 시 유효한 페이지로 303 redirect한다.
 - 책 검색 결과의 `서재에 담기` 성공 케이스는 해당 result card만 갱신한다.
 - bookshelf 관련 Turbo화는 현재 HTML fallback 흐름을 유지하며, 구현된 DnD와 별도로 검토한다.

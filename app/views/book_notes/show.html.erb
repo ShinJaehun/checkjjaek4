@@ -42,7 +42,7 @@
           controller: "photo-gallery",
           action: "keydown@document->photo-gallery#keydown turbo:before-cache@document->photo-gallery#close"
         } if images.any?) do %>
-      <div class="trix-content"><%= book_note_body_html(@book_note, images:) %></div>
+      <div class="trix-content" data-turbo-prefetch="false"><%= book_note_body_html(@book_note, images:) %></div>
       <%= render "shared/photo_gallery", image_alt: t("book_notes.image_alt") if images.any? %>
     <% end %>
   </article>

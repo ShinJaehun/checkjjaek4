@@ -31,7 +31,7 @@
         </article>
       <% end %>
     </section>
-    <%= render "shared/pagination", page: @notification_page if @notification_page.total_pages > 1 %>
+    <%= render "shared/pagination", page: @notification_page, turbo_prefetch: false if @notification_page.total_pages > 1 %>
   <% else %>
     <section class="rounded-[2rem] border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-500 shadow-sm">
       <%= t("notifications.empty") %>

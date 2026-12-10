@@ -55,6 +55,18 @@ RSpec.describe "Personal reading notes", type: :request do
     expect(Jjaek.count).to eq(jjaek_count)
   end
 
+  it "disables Turbo prefetch for links in the reading note body" do
+    note.update!(body: '<a href="/notifications">Notifications</a>')
+    sign_in owner
+
+    get book_book_note_path(book, note)
+
+    expect(response).to have_http_status(:ok)
+    body = Nokogiri::HTML(response.body).at_css(".book-note-body .trix-content")
+    expect(body["data-turbo-prefetch"]).to eq("false")
+    expect(body.at_css("a")["href"]).to eq(notifications_path)
+  end
+
   it "does not create a note or UserBook for an unregistered book" do
     sign_in owner
 
