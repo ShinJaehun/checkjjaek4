@@ -1,4 +1,4 @@
-class PurgeJjaekPhotoJob < ApplicationJob
+class PurgeJjaekPhotoJob < ImagePurgeJob
   retry_on StandardError, wait: :polynomially_longer, attempts: :unlimited
 
   def perform(blob_id)
@@ -6,7 +6,10 @@ class PurgeJjaekPhotoJob < ApplicationJob
     return unless blob && blob.metadata["jjaek_photo"] == true
 
     ImageProcessingLock.synchronize do
-      blob.with_lock do
+      ActiveStorage::Blob.transaction do
+        blob = ActiveStorage::Blob.lock.find_by(id: blob_id)
+        next unless blob
+
         unless blob.attachments.exists?
           # Delete objects BEFORE rows. Failed OCI deletion retains keys for retry
           # and keeps their bytes in the budget. Tracked variants live separately.

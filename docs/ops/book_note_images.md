@@ -23,6 +23,7 @@ bin/rails runner 'puts BookNoteImage.joins(:blob).group("active_storage_blobs.se
 ## 정리와 장애 확인
 
 - Solid Queue가 매시 55분에 `CleanupBookNoteImagesJob`을 실행한다. 이 작업은 만료·중단·삭제 대기 이미지의 ID를 `PurgeBookNoteImageJob`으로 넘긴다. 노트·계정 삭제는 주소 접근을 즉시 차단하고 객체는 정리 작업에서 회수한다.
+- 저장소 장애 동안 삭제 Job은 무기한 재시도한다. 같은 이미지 ID의 Job이 대기·실행 중이거나 재시도가 예약되어 있으면 정기 작업은 신규 등록을 생략한다.
 - 삭제 Job의 실패 내역과 `BookNoteImage.purgeable` 건수를 확인한다. 오류가 있으면 버킷 권한, 연결, 저장소 상태를 점검한다. 원본과 생성된 본문용 Variant의 삭제가 성공할 때까지 `book_note_images`의 소유자별 예약과 객체 키를 보존한다. DB 행을 수동으로 먼저 삭제하면 재시도와 용량 추적이 끊긴다.
 - 삭제 Job은 정리 대상 이미지의 행을 잠근 뒤 공용 이미지 처리 잠금 안에서 Variant 목록을 확보한다. 객체 삭제는 공용 잠금을 해제한 뒤 수행하며, 해당 이미지의 행 잠금은 정리 transaction이 끝날 때까지 유지한다.
 - 저장량은 앱에서 추적하는 최적화 원본 기준이다. 본문용 Variant와 삭제된 객체의 이전 버전을 포함하면 OCI 사용량과 차이가 날 수 있다. 앱의 만료 조건과 별개로 활성 객체를 일괄 만료시키는 규칙은 피한다.

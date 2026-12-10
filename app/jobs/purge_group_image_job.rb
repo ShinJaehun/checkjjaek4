@@ -1,4 +1,4 @@
-class PurgeGroupImageJob < ApplicationJob
+class PurgeGroupImageJob < ImagePurgeJob
   retry_on StandardError, wait: :polynomially_longer, attempts: :unlimited
 
   def perform(blob_id)
@@ -6,7 +6,10 @@ class PurgeGroupImageJob < ApplicationJob
     return unless blob && blob.metadata["group_image"] == true
 
     ImageProcessingLock.synchronize do
-      blob.with_lock do
+      ActiveStorage::Blob.transaction do
+        blob = ActiveStorage::Blob.lock.find_by(id: blob_id)
+        next unless blob
+
         unless blob.attachments.exists?
           blob.variant_records.includes(image_attachment: :blob).each do |variant|
             variant.image.blob.delete if variant.image.attached?

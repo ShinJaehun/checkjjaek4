@@ -44,8 +44,9 @@
 - 현재 보관 수는 사용자 소유 Jjaek의 실제 `photos` 첨부 수다. 숨김 사진도 포함한다.
   삭제/tombstone에서 첨부가 제거되며 비공개 및 삭제된 URL은 새 요청에서 현재 policy를 다시 검사한다.
 - 원본 Blob row를 게시 transaction 전에 만들어 프로세스 중단에도 object key를 보존한다.
-  정리 job은 파일을 먼저 지우고 행을 지운다. 실패하면 키와 bytes를 유지하며 재시도한다.
+  정리 job은 파일을 먼저 지우고 행을 지운다. 실패하면 키와 bytes를 유지하며 무기한 재시도한다.
   hourly cleanup은 하루 이상 된 미첨부 원본을 회수한다. 일일 성공 이력은 삭제하지 않는다.
+  같은 Blob ID의 삭제 Job이 대기·실행 중이거나 재시도 예약 상태면 신규 등록을 생략한다.
 - 카드 640px/확대 1600px Variant는 처음 요청에서 생성해 같은 OCI 사진 버킷에 보관하고 재사용한다.
   기존 원본도 첫 카드 요청에서 640px Variant를 얻는다. 이미 저장된 800px Variant는 기존 원본 정리 때 회수한다.
   tracked Variant와 아바타는 위 1GB 원본 budget에 포함하지 않는다. OCI 버킷 지표/실제 object 목록으로

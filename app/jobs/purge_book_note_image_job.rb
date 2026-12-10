@@ -1,4 +1,4 @@
-class PurgeBookNoteImageJob < ApplicationJob
+class PurgeBookNoteImageJob < ImagePurgeJob
   retry_on StandardError, wait: :polynomially_longer, attempts: :unlimited
 
   def perform(image_id)
