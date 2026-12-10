@@ -171,6 +171,38 @@ RSpec.describe "Notifications", type: :request do
     expect(notification_link["data-turbo-prefetch"]).to eq("false")
   end
 
+  it "disables Turbo prefetch when returning from a jjaek to notifications" do
+    post = actor.jjaeks.create!(target_user: recipient, content: "Notification post")
+    sign_in recipient
+
+    get jjaek_path(post, return_to: notifications_path)
+
+    back_link = parse_html.at_css("a[data-back-link='true']")
+    expect(back_link["href"]).to eq(notifications_path)
+    expect(back_link["data-turbo-prefetch"]).to eq("false")
+  end
+
+  it "disables Turbo prefetch when returning from announcements to notifications" do
+    sign_in recipient
+
+    get announcements_path
+
+    back_link = parse_html.at_css("a[data-back-link='true']")
+    expect(back_link["href"]).to eq(notifications_path)
+    expect(back_link["data-turbo-prefetch"]).to eq("false")
+  end
+
+  it "does not disable Turbo prefetch on a back link to another destination" do
+    post = actor.jjaeks.create!(target_user: recipient, content: "Profile post")
+    sign_in recipient
+
+    get jjaek_path(post, return_to: root_path)
+
+    back_link = parse_html.at_css("a[data-back-link='true']")
+    expect(back_link["href"]).to eq(root_path)
+    expect(back_link["data-turbo-prefetch"]).to be_nil
+  end
+
   it "shows the current user's notification list" do
     jjaek = actor.jjaeks.create!(target_user: recipient, content: "PROFILE_NOTIFICATION", visibility: :book_friends)
     Notification.notify_profile_jjaek_created(jjaek)
@@ -525,9 +557,13 @@ RSpec.describe "Notifications", type: :request do
 
     next_page = page.at_css("a[href='#{notifications_path(page: 2)}']")
     expect(next_page).to be_present
+    expect(next_page["data-turbo-prefetch"]).to eq("false")
     get next_page["href"]
 
     expect(response).to have_http_status(:ok)
+    previous_page = parse_html.at_css("a[href='#{notifications_path(page: 1)}']")
+    expect(previous_page).to be_present
+    expect(previous_page["data-turbo-prefetch"]).to eq("false")
     articles = parse_html.css("article")
     expect(articles.css("a").map { |link| link["href"] }).to eq(paths.drop(20))
     expect(articles.map { |article| article["class"] }).to all(include("opacity-60"))

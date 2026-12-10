@@ -6,9 +6,11 @@
   <div class="flex gap-3">
     <%= link_to t("pagination.previous"),
                 url_for(query_params.merge(page_param.to_s => page.previous_page)),
+                data: { turbo_prefetch: local_assigns[:turbo_prefetch] },
                 class: "underline" if page.previous_page %>
     <%= link_to t("pagination.next"),
                 url_for(query_params.merge(page_param.to_s => page.next_page)),
+                data: { turbo_prefetch: local_assigns[:turbo_prefetch] },
                 class: "underline" if page.next_page %>
   </div>
 </nav>
