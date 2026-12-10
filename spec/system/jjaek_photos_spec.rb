@@ -44,7 +44,10 @@ RSpec.describe "Photo composition and gallery", type: :system do
     jjaek = writer.jjaeks.create!(content: "Before the conflict")
     path = edit_jjaek_path(jjaek)
     visit path
-    fill_in "jjaek[content]", with: "Photo draft #reading"
+    expect_turbo_ready
+    expect(page).to have_css("#jjaek-publish-form:not([inert]) textarea")
+    fill_in "jjaek[content]", with: "Photo draft #reading", fill_options: { clear: :backspace }
+    expect(page).to have_field("jjaek[content]", with: "Photo draft #reading")
     choose_photo
     expect_draft
 
