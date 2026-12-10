@@ -83,7 +83,7 @@ class Notification < ApplicationRecord
     return unless jjaek.target_user.present?
     return unless JjaekPolicy.new(jjaek.target_user, jjaek).show?
 
-    notify_once(
+    notify_content_once(
       recipient: jjaek.target_user,
       actor: jjaek.user,
       action: :profile_jjaek_created,
@@ -101,12 +101,7 @@ class Notification < ApplicationRecord
     end
     return unless JjaekPolicy.new(recipient, jjaek).show?
 
-    actor = comment.user
-    begin
-      notify_once(recipient:, actor:, action: :comment_created, notifiable: comment)
-    rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved, ActiveRecord::StatementInvalid => error
-      Rails.logger.error("Comment notification persistence failed comment_id=#{comment.id} error=#{error.class}")
-    end
+    notify_content_once(recipient:, actor: comment.user, action: :comment_created, notifiable: comment)
   end
 
   def self.notify_requote_created(requote)
@@ -116,7 +111,7 @@ class Notification < ApplicationRecord
     return unless JjaekPolicy.new(recipient, requote.quoted_jjaek).visible_for_interaction?
     return unless JjaekPolicy.new(recipient, requote).visible_for_interaction?
 
-    notify_once(
+    notify_content_once(
       recipient:,
       actor: requote.user,
       action: :requote_created,
@@ -134,6 +129,14 @@ class Notification < ApplicationRecord
       notifiable:
     )
   end
+
+  def self.notify_content_once(recipient:, actor:, action:, notifiable:)
+    notify_once(recipient:, actor:, action:, notifiable:)
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved, ActiveRecord::StatementInvalid => error
+    Rails.logger.error("Content notification persistence failed action=#{action} notifiable_id=#{notifiable.id} error=#{error.class}")
+    nil
+  end
+  private_class_method :notify_content_once
 
   def unread?
     read_at.nil?

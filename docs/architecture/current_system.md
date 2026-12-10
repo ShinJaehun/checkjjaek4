@@ -455,6 +455,7 @@
 - 책친구 요청 알림은 `/account/relationships?tab=received_book_friend_requests#received-book-friend-requests`로 연결
 - 책친구 신청 수락 알림은 원래 신청자에게 전달하고, 수락한 사용자의 이름·avatar와 프로필 링크를 표시함
 - profile-context Jjaek 알림은 관련 Jjaek 상세로 연결함. 댓글·ReJjaek 알림은 현재 해당 글을 읽을 수 있을 때 상세로 연결하고, 권한이 사라지면 원문·동아리 정보를 표시하지 않는 안내와 안전한 경로를 사용함
+- 프로필 짹·다시짹·댓글의 알림은 콘텐츠 저장 성공 후 생성한다. 명세에 정한 알림 저장 예외는 서버 로그에 기록하고 콘텐츠의 성공 응답을 반환한다. 세부 기준은 [알림 명세](../specs/notifications_mvp.md)를 따름
 - User 계정·Group 운영 정지/복구와 Jjaek·Comment 숨김/복구는 이번 조치의 `ModerationAction`을 참조하는 알림을 핵심 transaction commit 뒤 best-effort로 전달하며, group 수신자는 조치 시점 active membership으로 확정
 - GroupMembership 활동 정지·복구도 대상 회원에게 실제 `ModerationAction`을 참조하는 알림을 commit 뒤 전달하며, 운영진 권한 표시·공개 사유와 현재 Group 접근 권한에 따른 링크를 사용
 - moderation 알림은 실제 actor를 audit/알림에 보존하되 사용자 화면에는 운영 주체와 공개 사유만 표시하고, 클릭 시 현재 policy를 다시 적용해 접근 불가 대상은 안전한 화면으로 연결
