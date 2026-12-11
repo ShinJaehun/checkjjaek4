@@ -1,11 +1,14 @@
 # A17 사진 운영
 
-코드 구현의 운영 인계 문서다. 이 작업에서 migration·RSpec·브라우저·OCI 검증을 실행하지 않았다.
-정책과 AC는 [A17 명세](../specs/jjaek_photos_a17.md), 기본 배포는 [OCI 운영 배포](deploy_oci.md)를 따른다.
+짹 사진의 설정, 저장소와 정리 작업을 운영하는 절차다. 기능 정책과 확인 기준은 [A17 명세](../specs/jjaek_photos_a17.md)를 따른다.
+
+## A17 구현 당시 인계 기록
+
+최초 구현 인계 시점에는 migration·RSpec·브라우저·OCI 검증을 실행하지 않았다. 당시 `bin/rails db:migrate`로 `jjaek_photo_uploads`를 만들고 schema 파일을 갱신하는 안내는 개발 환경용이었다. 현재 운영에서는 배포 대상 이미지의 migration 적용 여부를 확인하고 OCI 배포 절차를 따른다. [OCI 운영 배포](deploy_oci.md)
 
 ## 배포 설정
 
-1. OCI에 공개 접근·공개 PAR이 없는 사진 전용 버킷을 준비한다. 공통 `OCI_STORAGE_*` 설정을 사용하며
+1. 짹 사진과 독서 노트 이미지에 사용하는 비공개 버킷을 준비한다. 공개 접근·공개 PAR을 사용하지 않는다. 공통 `OCI_STORAGE_*` 설정을 사용하며
    해당 principal에 사진 버킷의 object 읽기/쓰기/삭제 권한을 부여한다.
    사진 경로에 CDN 공개 캐시를 붙이지 않는다.
 2. 운영 `.env`에 `OCI_PHOTO_BUCKET`을 추가한다. 저장소 `.env.example`과 `compose.prod.yml`을 함께 반영한다.
@@ -18,18 +21,14 @@
    | `JJAEK_PHOTO_RETAINED_LIMIT` | `50` |
    | `JJAEK_PHOTO_STORAGE_LIMIT_BYTES` | `1073741824` |
 
-3. `bin/rails db:migrate`로 `jjaek_photo_uploads`를 추가한다. schema 파일도 이 명령의 결과로 갱신한다.
-   기존 Active Storage 테이블과 아바타 Blob은 이동하지 않는다.
-   `draw_routes` 변경은 부팅 설정이므로 개발 서버도 재시작한다. 운영은 구 웹 컨테이너를 완전히 교체해
-   기본 Active Storage 공개 라우트가 남은 프로세스와 혼용하지 않는다.
+3. 운영 배포에서는 `20261115000000_create_jjaek_photo_uploads`의 적용 여부를 확인하고 배포 런북의 사전 pull·백업·`db:prepare`·웹 재생성 순서를 따른다. 기존 Active Storage 테이블과 아바타 Blob은 이동하지 않는다. 기본 Active Storage 공개 라우트가 남아 있는 구 웹 컨테이너는 새 컨테이너로 완전히 교체한다. [OCI 업데이트 절차](deploy_oci.md#ghcr-게시와-일반-업데이트)
 4. Nginx의 실제 서비스 server에 `client_max_body_size 25m;`을 반영한다.
    4×5MB와 multipart 여유를 포함하며 Cloudflare의 업로드 제한도 함께 확인한다.
 5. `/jjaeks/*/photos/*`, `/users/*/avatar_image`는 Cookie 인증과 `Cache-Control: private, no-store`를 그대로 전달한다.
    Cloudflare Cache Everything/edge cache override와 Nginx proxy cache 대상에서 제외한다.
    이미지 proxy buffering으로 불필요한 메모리/임시파일을 누적하지 않도록 해당 location 설정을 점검한다.
    익명 요청과 관계 변경 뒤 재요청을 원본/Variant 모두 검사하며 `CF-Cache-Status: HIT`가 없어야 한다.
-6. Solid Queue worker와 hourly `CleanupJjaekPhotosJob`이 실행되는지 확인한다.
-   `PurgeJjaekPhotoJob`의 실패/재시도와 큐 지연을 모니터링한다.
+6. Solid Queue worker와 매시 35분 `CleanupJjaekPhotosJob`의 실행을 확인한다. `PurgeJjaekPhotoJob`의 실패·재시도와 큐 지연을 확인한다.
 
 ## 업로드와 용량 계산
 
@@ -71,19 +70,28 @@ worker 구조를 별도 검토해야 한다. 대기 요청은 Puma thread를 차
 아바타는 기존 128/512px를 별도 인증 경로로 제공하며 signed Blob 입력은 아바타 변경 API에서 받지 않는다.
 공개 기본 아바타 asset은 그대로 사용한다. 과거의 Active Storage 아바타 URL은 더 이상 제공되지 않는다.
 
-## 최소 검증 명령
+## 로컬 회귀 검증
 
-Ruby/Bundler가 설정된 개발 환경에서 사용자가 실행한다.
+기존 request·service·system spec은 사진 첨부·수정·제거, 형식과 한도, 접근 권한, 저장 실패 시 데이터 보존과 Turbo 초안 복귀를 다룬다. 삭제 Job spec은 테스트 저장소와 테스트용 Solid Queue에서 대기·실행·재시도 상태의 중복 등록 방지, 저장소 장애 뒤 재시도와 회수를 검증한다.
+
+아래 명령은 Ruby/Bundler와 테스트 DB를 준비한 로컬 환경에서 실행한다. 실제 실행 결과는 검증한 릴리스와 함께 기록한다.
 
 ```bash
-bin/rails db:migrate
 bundle exec rspec spec/requests/jjaek_photos_spec.rb spec/services/jjaek_photo_changes_spec.rb
 bundle exec rspec spec/system/jjaek_photos_spec.rb
 bundle exec rspec spec/requests/jjaeks_basic_flow_spec.rb spec/requests/account/settings_spec.rb spec/helpers/users_helper_spec.rb spec/system/avatar_preview_spec.rb
+bundle exec rspec spec/jobs/image_purge_job_spec.rb
 git diff --check
 ```
 
 브라우저에서는 사진 1~4장 배치·2000px 축소·개별 제거·수정, 책 선택 취소/복귀·Turbo 왕복·검증 실패의 초안,
 모바일 swipe/PC 키보드·확대 번호·아바타를 확인한다. 서로 다른 계정으로 전체 공개/책친구/나만 보기/동아리/
 프로필 대화, 관계 해제·membership 종료·숨김·삭제 후 같은 원본/Variant URL의 재요청을 확인한다.
-운영 OCI에서 실제 object 생성/삭제·Variant 재사용·헤더·큐 재시도와 VM RSS를 확인한 후 배포 검증을 기록한다.
+
+## OCI와 운영 Solid Queue 확인
+
+- 배포한 이미지와 `jjaek_photo_uploads` migration 적용 상태를 확인한다. 테스트용 사진을 올리고 조회해 OCI 버킷의 원본·Variant 생성과 재사용을 확인한다. 삭제 후 인증 URL이 차단되고 실제 원본·Variant가 회수되는지 확인한다.
+- 운영 Nginx·Cloudflare를 거친 원본·Variant 요청으로 응답 헤더, 비공개 캐시 설정, 권한 변경 후 재요청의 차단을 확인한다. cold Variant 요청에서 VM RSS와 지연을 확인한다.
+- 운영 Solid Queue에서 주기적 정리 실행, 동일 Blob의 중복 등록 방지, 저장소 오류 이후의 재시도와 회수를 확인한다. 테스트 Queue의 결과와 운영의 작업·객체 상태를 별도로 기록한다.
+
+운영 확인 결과는 실제 검증한 이미지 SHA와 함께 기록한다. 이번 문서 개정에서는 OCI와 운영 Solid Queue를 검증하지 않았다.

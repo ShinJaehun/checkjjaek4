@@ -69,24 +69,67 @@ done
 
 기존 `CI`는 pull request와 main push에서 그대로 실행한다. `Publish GHCR image`는 **main push의 CI 전체가 성공한 경우에만** CI에서 검사한 정확한 커밋을 `sha-<commit SHA>` 태그로 게시한다. `latest`를 운영에 사용하지 않는다. GitHub Actions의 패키지 쓰기 권한이 필요하다.
 
-업데이트 전 현재 `.env`의 `APP_IMAGE` 값을 기록하고, 아래 백업을 수행한다. 백업 뒤 웹을 중지한 상태에서 새 SHA 태그로 `.env`의 `APP_IMAGE` 한 줄만 바꾸고 다음을 실행한다. 이미지 태그가 변경되어도 PostgreSQL의 Compose 볼륨은 유지된다.
+### 서비스 중지 전 확인
+
+1. GitHub Actions에서 배포할 main push의 **40자리 commit SHA**와 `CI` 전체 성공을 확인한다. 그 실행에 연결된 `Publish GHCR image`의 게시 성공과 GHCR 패키지의 `sha-<commit SHA>` 태그를 확인한다. 게시 단계의 이미지 digest를 패키지에 표시된 digest와 대조해 SHA·태그·digest를 기록한다.
+2. 대상 릴리스에서 Compose나 환경변수 구성이 바뀌면 새 `compose.prod.yml`과 대상 환경 설정을 운영 파일과 별도로 준비한다. 아래 `OPS_TARGET_COMPOSE_FILE`과 `OPS_TARGET_ENV_FILE`에 준비한 파일을 지정해 설정 검증, 사전 pull과 `db:migrate:status`에 사용한다. FIN-03을 처음 반영할 때도 대상 Compose의 `web`이 `KAKAO_REST_API_KEY`를 전달하는지 확인한다. 키를 지정하지 않으면 기존 credentials의 `kakao.rest_api_key`를 사용한다. 기존 DB와 볼륨을 가리키는지 확인하고, 환경 파일은 권한 `600`으로 보호하며 값을 출력하지 않는다.
+   대상 `web` 이미지를 미리 pull한다. 명령 앞의 `APP_IMAGE`는 해당 명령의 Compose 변수만 바꾸므로 운영 `.env`와 현재 웹 컨테이너에 영향이 없다. 운영 호스트의 GHCR 읽기 권한과 pull 성공을 확인하고, pull된 이미지에서 게시 digest를 확인한다. 하나라도 일치하지 않거나 확인에 실패하면 서비스를 중지하기 전에 해결한다.
 
 ```bash
+set -euo pipefail
 cd ~/apps/checkjjaek
+OPS_TARGET_SHA='<main CI의 40자리 commit SHA>'
+OPS_TARGET_DIGEST='sha256:<GHCR에 게시된 이미지 digest의 64자리 해시>'
+[[ "$OPS_TARGET_SHA" =~ ^[0-9a-f]{40}$ && "$OPS_TARGET_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+OPS_IMAGE_REPO=ghcr.io/shinjaehun/checkjjaek4
+OPS_TARGET_IMAGE="$OPS_IMAGE_REPO:sha-$OPS_TARGET_SHA"
+# 설정 변경 시 아래 경로를 별도로 준비한 대상 파일로 바꾼다.
+OPS_TARGET_ENV_FILE=.env
+OPS_TARGET_COMPOSE_FILE=compose.prod.yml
+
+APP_IMAGE="$OPS_TARGET_IMAGE" docker compose -p checkjjaek --env-file "$OPS_TARGET_ENV_FILE" -f "$OPS_TARGET_COMPOSE_FILE" config --quiet
+APP_IMAGE="$OPS_TARGET_IMAGE" docker compose -p checkjjaek --env-file "$OPS_TARGET_ENV_FILE" -f "$OPS_TARGET_COMPOSE_FILE" pull web
+docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$OPS_TARGET_IMAGE" \
+  | grep -Fx -- "$OPS_IMAGE_REPO@$OPS_TARGET_DIGEST"
+OPS_TARGET_IMAGE_ID=$(docker image inspect --format '{{.Id}}' "$OPS_TARGET_IMAGE")
+```
+
+3. 현재 `.env`의 `APP_IMAGE`와 실제 운영 컨테이너의 이미지 참조·로컬 ID·registry digest를 대조하고, 실제 실행 중인 이미지와 호환 Compose·환경 설정으로 복귀할 수 있는지 확인한다. `.env`와 실제 실행 이미지가 다르면 원인을 확인한 뒤 백업 기준을 실제 실행 이미지로 잡는다. 복귀 이미지의 확보 기준은 [백업과 복원](#백업과-복원)을 따른다.
+4. 현재 운영 DB에 대해 대상 이미지의 `db:migrate:status`로 적용 version과 pending 목록을 확인한다. `server`를 실행하지 않으므로 웹 entrypoint의 `db:prepare`는 실행되지 않는다. 운영 릴리스가 아래 전환보다 앞서거나 해당 version이 pending이면 [migration별 배포 예외](#migration별-배포-예외)와 해당 전환 리허설을 먼저 확인한다. SHA 문자열의 순서로 적용 여부를 판단할 수 없다.
+
+```bash
+APP_IMAGE="$OPS_TARGET_IMAGE" docker compose -p checkjjaek --env-file "$OPS_TARGET_ENV_FILE" -f "$OPS_TARGET_COMPOSE_FILE" \
+  run --rm --no-deps --pull never web bin/rails db:migrate:status
+```
+
+### 중지 후 업데이트
+
+1. 기존 운영 Compose와 `.env`로 웹을 중지하고 모든 쓰기를 중단한 뒤, 배포 직전의 [네 DB 백업](#쓰기-중단과-네-db-백업)과 [OCI 이미지 객체 보존](#oci-이미지-객체-보존)을 같은 복원 지점으로 확인한다. 두 확인을 마칠 때까지 설정 교체·migration·웹 재개를 보류한다.
+2. 백업 확인 후, 설정이 바뀐 경우에만 사전 검증한 Compose와 환경 파일을 운영 경로에 반영한다. 운영 `.env`의 `APP_IMAGE`를 확인한 SHA 태그로 맞추고, 사전 pull을 수행한 Bash 세션에서 아래 명령으로 설정과 로컬 이미지 ID를 확인한 뒤 `db:prepare`를 실행한다. 예외 전환이 포함되면 여기서 멈추고 재개 전 검증을 수행한다. 기존 PostgreSQL 볼륨을 사용한다.
+
+```bash
+export APP_IMAGE="$OPS_TARGET_IMAGE"
 docker compose -p checkjjaek --env-file .env -f compose.prod.yml config --quiet
-docker compose -p checkjjaek --env-file .env -f compose.prod.yml pull web
-docker compose -p checkjjaek --env-file .env -f compose.prod.yml run --rm web bin/rails db:prepare
-docker compose -p checkjjaek --env-file .env -f compose.prod.yml up -d web
+[[ "$(docker image inspect --format '{{.Id}}' "$APP_IMAGE")" == "$OPS_TARGET_IMAGE_ID" ]] || exit 1
+docker compose -p checkjjaek --env-file .env -f compose.prod.yml run --rm --no-deps --pull never web bin/rails db:prepare
+```
+
+3. DB 준비와 전환 검증이 끝나면 동일 이미지로 웹을 시작한다. 시작 시 entrypoint도 `db:prepare`를 실행한다. 실행 중인 이미지 ID와 `/up`을 확인한다.
+
+```bash
+[[ "$(docker image inspect --format '{{.Id}}' "$APP_IMAGE")" == "$OPS_TARGET_IMAGE_ID" ]] || exit 1
+docker compose -p checkjjaek --env-file .env -f compose.prod.yml up -d --no-deps --pull never web
 docker compose -p checkjjaek --env-file .env -f compose.prod.yml ps
+[[ "$(docker inspect --format '{{.Image}}' checkjjaek_web)" == "$OPS_TARGET_IMAGE_ID" ]] || exit 1
 curl -fsS http://127.0.0.1:3000/up
 ```
 
-재시작만 필요한 경우 `docker compose -p checkjjaek --env-file .env -f compose.prod.yml restart web`을 사용한다. 문제가 생기면 DB와 호환되는 이전 `APP_IMAGE`에 한해 `pull web`, `up -d web`으로 복귀한다. 코드만 이전으로 되돌려도 이미 적용된 DB migration은 되돌아가지 않는다. 통합 짹 전환은 아래 예외 절차를 반드시 따른다.
+재시작만 필요한 경우 `docker compose -p checkjjaek --env-file .env -f compose.prod.yml restart web`을 사용한다. 배포 실패 시 이전 이미지·Compose·환경 설정이 **현재 DB 스키마와 데이터, 이미지 저장소 및 현재 개인정보 처리 정책**과 호환됨을 확인한 경우에만 이미지 교체로 복귀할 수 있다. 기록한 이전 이미지 ID를 확인하고 `.env`와 현재 shell의 `APP_IMAGE`를 같은 값으로 맞춘 뒤 위 `up -d --no-deps --pull never web`으로 재생성하고 `/up`을 확인한다. 이미 적용한 migration과 데이터는 그대로 남는다. 호환성이 깨졌으면 웹을 중단한 채 전환별 기준에 따라 호환 릴리스로 수정 배포하거나 배포 직전 백업을 복원한다.
 
 ## OCI Object Storage 환경변수 전환과 동아리 이미지 분리
 
 1. 공개 접근과 공개 PAR이 없는 동아리 이미지 전용 버킷을 준비한다. 기존 S3 호환 인증 주체에 새 버킷의 객체 목록 조회·읽기·쓰기·삭제 권한을 부여한다.
-2. 운영 `.env`에서 아래 네 항목의 **이름만** 바꾸고 `OCI_GROUP_IMAGE_BUCKET`에 새 버킷 이름을 추가한다. `OCI_AVATAR_BUCKET`과 `OCI_PHOTO_BUCKET`은 기존 설정값을 사용한다.
+2. 대상 릴리스용 환경 파일에서 아래 네 항목의 **이름만** 바꾸고 `OCI_GROUP_IMAGE_BUCKET`에 새 버킷 이름을 추가한다. `OCI_AVATAR_BUCKET`과 `OCI_PHOTO_BUCKET`은 기존 설정값을 사용한다.
 
    | 기존 이름 | 새 이름 |
    | --- | --- |
@@ -95,7 +138,7 @@ curl -fsS http://127.0.0.1:3000/up
    | `OCI_AVATAR_REGION` | `OCI_STORAGE_REGION` |
    | `OCI_AVATAR_ENDPOINT` | `OCI_STORAGE_ENDPOINT` |
 
-3. 새 `compose.prod.yml`과 `APP_IMAGE`를 함께 반영한다. `docker compose -p checkjjaek --env-file .env -f compose.prod.yml config --quiet`을 실행한 뒤 일반 업데이트 절차로 웹 컨테이너를 재생성한다.
+3. 해당 릴리스의 Compose와 환경 파일을 일반 업데이트 절차에 따라 검증하고 반영한다. [일반 업데이트](#ghcr-게시와-일반-업데이트)
 4. 테스트용 동아리에서 대표·배너 이미지를 업로드하고 허용된 화면을 열어 원본과 Variant가 새 버킷에 생성되는지 확인한다. 비공개 동아리의 비회원은 이미지 URL에 접근할 수 없어야 한다. 두 이미지를 제거한 뒤 정리 작업이 원본과 Variant를 회수하는지, 기존 동아리 이미지·아바타·짹 사진은 계속 표시되는지 확인한다.
 
 동아리 이미지·짹 사진·독서 노트 이미지의 정기 회수와 무기한 재시도는 계속 실행된다.
@@ -104,12 +147,16 @@ Queue DB에서 Job 클래스와 직렬화된 대상 ID를 기준으로 대기·�
 
 전환 전 동아리 이미지는 Blob에 기록된 `oci_photos`에서 계속 읽고 변환하고 삭제한다. 기존 객체와 Blob 행은 일괄 이동하지 않으며, 사진 버킷 접근 권한을 유지한다. 이전 릴리스로 복귀하려면 당시 Compose와 환경변수 이름도 함께 복구해야 한다. 새 버킷을 참조하는 Blob이 생긴 뒤에는 이전 이미지가 해당 Blob을 처리할 수 없으므로 새 서비스를 읽을 수 있는 릴리스로 수정 배포한다.
 
-## 통합 짹 migration 배포 예외
+## Migration별 배포 예외
+
+아래 전환이 pending인 운영 릴리스에서는 실제 운영 백업을 사용하는 별도 환경에서 먼저 전환과 복구를 검증한다. 운영에서 전환할 때는 [일반 업데이트](#ghcr-게시와-일반-업데이트)의 사전 pull과 배포 직전 백업을 완료하고, `db:prepare` 뒤 검증할 때까지 웹과 모든 쓰기를 멈춘다. 여러 전환을 건너뛰는 경우 대상 이미지가 포함한 pending migration을 순서대로 적용하고 각각의 결과를 검증한다.
+
+### 통합 짹 전환
 
 통합 이전 이미지로 **이미지만 바꾸는 rollback을 하지 않는다**. 백필·구형 컬럼 제거는 되돌릴 수 없으며,
 rename만 되돌려도 구버전 호환이 회복되지 않는다. 배포 직전의 네 DB와 호환 GHCR 이미지를 함께 복구한다.
 
-1. 아래 별도 환경 리허설을 먼저 완료한다. 기존 운영에는 `jjaek_recommendations`가 없어도 정상이다.
+1. [통합 짹 리허설](#통합-짹-리허설)을 먼저 완료한다. 기존 운영에는 `jjaek_recommendations`가 없어도 정상이다.
    기존 추천 연결 생성(`20261103000000`) → 통합 백필(`20261106000000`) →
    rename(`20261107000000`) → 구형 컬럼 제거(`20261108000000`) 순서로 적용한다.
    기존 migration을 편집하거나 이미 적용한 version을 임의로 기록하지 않는다.
@@ -117,18 +164,29 @@ rename만 되돌려도 구버전 호환이 회복되지 않는다. 배포 직전
    아래 절차로 배포 직전 네 DB와 기존 이미지 정보를 백업하고 웹을 재개하지 않는다.
 3. 전환 전 Jjaek·첨부 책·댓글·좋아요·태그·알림·moderation과 다시짹의 ID·시각·관계·공개 범위,
    기존 book_id와 추천 연결 순서를 대조 자료로 확보한다. 혼합 충돌·5권 초과는 임의 정리하지 말고 중단한다.
-4. 새 SHA 이미지로 `.env`의 `APP_IMAGE`만 변경하고 일반 업데이트의 `pull web`,
-   `run --rm web bin/rails db:prepare`까지만 수행한다. 웹과 내장 작업은 계속 중단한다.
+4. 사전 pull한 새 SHA 이미지로 일반 업데이트의 `db:prepare`까지만 수행한다. 웹과 내장 작업은 계속 중단한다.
    백필과 DDL은 잠금을 사용하므로 무중단 전환이 아니다.
 5. 재개 전에 관계·ID·시각과 첨부 순서를 대조한다. 최종 테이블은 `jjaek_book_attachments`이며
    `book_id`/`recommendation`/`book_attachments_migrated`는 Jjaek에서 제거된다.
    `legacy_source_kind`와 첨부의 `visible_on_tombstone`이 과거 의미를 보존하는지 확인한다.
-   A의 비공개 전환·snapshot, B/C의 원문 식별 정보 제거·독립 토론, 두 사람 전용 접근도 확인한다.
+   A의 비공개 전환과 삭제 안내, B/C의 원문 식별 정보 제거·독립 토론, 두 사람 전용 접근도 확인한다. 삭제 원문 작성자 이름은 아래 익명화 기준을 적용한다.
 6. 검증 성공 후에만 웹을 재개한다. 실패하면 중단 상태를 유지하고 아래 빈 DB 복원 절차로
    배포 직전 네 DB와 기존 이미지를 함께 복구한다. migration down이나 구버전 이미지 단독 시작은 복구 절차가 아니다.
 
 잠금 시간·WAL/디스크 여유·OCI E2 Micro 1GB의 메모리는 리허설에서 측정한다. 출력 제거는 잠금이나 지연 해결의 근거가 아니다.
 쓰기 재개 후 백업을 복원하면 백업 이후 데이터는 유실된다. 실제 복원 검증 없이 무손실 복구를 보장하지 않는다.
+
+### UserBook 독서 기록 전환
+
+- `20261120000000`은 기존 배치의 사용자·책별 상태와 시각을 `user_books`로 옮기고, 스티커 테이블 이름을 `user_book_stickers`로 바꿔 독서 기록에 연결한다. `bookshelf_entries.status`와 기존 스티커의 배치 참조를 제거하고, 배치 삭제 시 `book_activities`가 보존되도록 FK를 `ON DELETE SET NULL`로 바꾼다. 독서 기록은 배치보다 오래 남을 수 있어 `down`은 `ActiveRecord::IrreversibleMigration`을 발생시킨다. 기존 컬럼과 스티커 테이블을 사용하는 이미지는 전환된 DB와 호환되지 않는다. [독서 기록 migration](../../db/migrate/20261120000000_move_reading_records_to_user_books.rb)
+- 사전 리허설에서 사용자·책별 배치의 중복 여부와 스티커 연결을 확인한다. 전환 뒤 배치 ID·책장·순서가 그대로이고 독서 상태·시각·스티커가 대응하는 `UserBook`에 연결되었는지 대조한다. 리허설의 테스트용 책을 꺼냈다가 다시 담아 독서 기록·스티커와 이전 활동 보존, 새 배치의 활동 기록을 확인한다.
+- 구버전으로 돌아가야 하면 전환 직전의 네 DB와 그 백업 시점에 호환되는 이미지를 함께 복원한다. 그 백업이 아래 익명화 이전이면 외부 공개 전에 익명화가 적용된 호환 릴리스까지 다시 전환한다.
+
+### 삭제 원문 작성자 이름 제거
+
+- `20261128000000`은 원문 연결이 끊기고 삭제 시각이 있는 다시짹의 `quoted_source_author_name`을 `NULL`로 만든다. 스키마를 변경하지 않으며, 지운 이름을 되살릴 수 없어 `down`은 `ActiveRecord::IrreversibleMigration`을 발생시킨다. 이전 앱은 이름을 다시 저장하거나 복원된 이름을 표시할 수 있으므로 스키마가 맞더라도 운영 복귀 대상으로 사용할 수 없다. [작성자 이름 제거 migration](../../db/migrate/20261128000000_clear_deleted_requote_source_author_names.rb)
+- 사전 리허설에서는 전환 대상 건수만 확인하고 이름을 로그나 대조 자료에 남기지 않는다. 전환 후 `quoted_jjaek_id IS NULL AND quoted_source_deleted_at IS NOT NULL AND quoted_source_author_name IS NOT NULL`인 행이 0건인지 확인한다. 리허설에서 삭제 표시와 기존 A/B/C 공개 범위가 유지되고, 새로 원문을 삭제해도 이름이 저장되거나 표시되지 않는지 확인한다. [다시짹 명세](../specs/requotes_mvp.md#source-상태와-기존-rejjaek)
+- 익명화 이전 백업 복원은 [복원 검증과 서비스 재개](#복원-검증과-서비스-재개)의 절차를 따른다. 현재 DB를 유지한 채 앱만 수정 배포하는 경우에도 익명화 동작을 보존한 호환 릴리스를 사용한다.
 
 ## 백업과 복원
 
@@ -141,6 +199,8 @@ rename만 되돌려도 구버전 호환이 회복되지 않는다. 배포 직전
 모두 종료하고, 백업부터 배포 또는 복구 완료까지 쓰기를 막는다. 네 덤프는 순차 실행되므로 하나의 DB 간 공통 snapshot이 아니다.
 모든 쓰기가 멈춘 기간에만 논리적으로 일관된 네 DB 백업이 된다. 예약 작업이 다시 연결하지 않도록 별도로 확인한다.
 
+같은 복원 지점의 primary·cache·queue·cable 덤프를 한 세트로 보관한다. 이 세트에 실제 실행한 앱의 SHA 태그·이미지 ID·registry digest를 기록한다. 설정을 교체하기 전에 기존 운영 Compose와 `.env`도 같은 복원 지점에 대응하도록 접근이 제한된 위치에 보존한다. `.env`의 권한은 `600`으로 유지하고 비밀값을 로그나 Git에 남기지 않는다. 동일 이미지를 GHCR에서 확보할 수 있는지 확인한다. 로컬 이미지 아카이브도 보관하는 경우 SHA 태그가 실행한 이미지 ID를 가리키는지 확인한 후 `docker image save`로 저장하고, 아카이브의 checksum을 같은 백업 세트에 기록한다.
+
 ```bash
 set -euo pipefail
 umask 077
@@ -151,6 +211,8 @@ OPS_BACKUP_DIR="$HOME/backups/checkjjaek/$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$OPS_BACKUP_DIR"
 docker inspect --format '{{.Config.Image}}' checkjjaek_web > "$OPS_BACKUP_DIR/APP_IMAGE"
 docker inspect --format '{{.Image}}' checkjjaek_web > "$OPS_BACKUP_DIR/IMAGE_ID"
+docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$(cat "$OPS_BACKUP_DIR/IMAGE_ID")" \
+  > "$OPS_BACKUP_DIR/IMAGE_REPO_DIGESTS"
 OPS_IMAGE=$(cat "$OPS_BACKUP_DIR/APP_IMAGE")
 [[ "$OPS_IMAGE" =~ ^ghcr\.io/shinjaehun/checkjjaek4:sha-[0-9a-f]{40}$ ]] || exit 1
 compose stop web
@@ -171,7 +233,7 @@ for OPS_DB in "${OPS_DBS[@]}"; do
   compose exec -T db pg_restore --file=/dev/null < "$OPS_BACKUP_DIR/$OPS_DB.dump"
 done
 date -u +%FT%TZ > "$OPS_BACKUP_DIR/FINISHED_AT_UTC"
-(cd "$OPS_BACKUP_DIR" && sha256sum APP_IMAGE IMAGE_ID STARTED_AT_UTC FINISHED_AT_UTC databases.tsv *.dump *.list *.bytes *.extensions.tsv > SHA256SUMS)
+(cd "$OPS_BACKUP_DIR" && sha256sum APP_IMAGE IMAGE_ID IMAGE_REPO_DIGESTS STARTED_AT_UTC FINISHED_AT_UTC databases.tsv *.dump *.list *.bytes *.extensions.tsv > SHA256SUMS)
 (cd "$OPS_BACKUP_DIR" && sha256sum -c SHA256SUMS)
 ```
 
@@ -180,8 +242,11 @@ date -u +%FT%TZ > "$OPS_BACKUP_DIR/FINISHED_AT_UTC"
 복사 중 변조·손상을 확인한다. `--list`와 SQL 출력 전체 읽기는 아카이브의 해독 가능성을 확인할 뿐 실제 DB 복원·제약 검증을 대신하지 않는다.
 덤프와 기록을 서버 밖의 보호된 위치에도 복사하고 checksum을 다시 확인한다. 비밀값을 출력하거나 Git에 보관하지 않는다.
 
-일반 백업만 했다면 백업 확인 후 웹을 재개할 수 있다. 업데이트 직전이라면 중단 상태를 유지한다.
-DB 덤프에는 OCI Object Storage의 아바타 파일이 포함되지 않으므로 E10의 별도 보존·복구 절차도 따른다.
+### OCI 이미지 객체 보존
+
+OCI Object Storage의 아바타·동아리 이미지·짹 사진·독서 노트 이미지 원본과 Variant는 DB 덤프에 포함되지 않는다. 배포 직전에는 네 DB를 덤프하는 것과 같은 쓰기 중단 구간에, 그 DB의 Blob이 참조하는 서비스·버킷·키의 객체를 별도 이미지 백업이나 복원 가능한 보존본에서 확보할 수 있는지 확인한다. 복원에 사용할 앱 릴리스도 해당 저장 서비스를 지원해야 한다. DB만 복원하면 백업 후 이미 삭제된 객체는 돌아오지 않는다. [사진 운영](jjaek_photos.md) · [독서 노트 이미지 운영](book_note_images.md)
+
+일반 백업만 했다면 네 DB와 OCI 객체의 복원 가능성을 확인한 후 웹을 재개할 수 있다. 업데이트 직전이라면 두 확인을 마친 뒤에도 설정 반영과 migration 검증이 끝날 때까지 중단 상태를 유지한다.
 
 ### 복원 준비 — 아직 DB를 삭제하지 않는 확인 지점
 
@@ -193,6 +258,7 @@ DB 덤프에는 OCI Object Storage의 아바타 파일이 포함되지 않으므
 
 아래의 백업 경로를 실제 값으로 바꾼다. 이 예시는 같은 PostgreSQL 16 클러스터의 네 DB와 기존 `checkjjaek4` 역할을 사용한다.
 DB 이름이 다른 덤프, 다른 소유자/역할, 추가 tablespace·확장 기능이 있으면 이 절차를 그대로 진행하지 말고 별도 환경에서 먼저 조정·검증한다.
+동일 GHCR 이미지를 구할 수 없으면 백업의 checksum과 일치하는 로컬 아카이브를 불러와 기록된 SHA 태그와 이미지 ID를 맞춘다. 네 DB와 호환되는 Compose·환경 설정을 사용한다. 익명화 이전 백업이라면 DB 삭제에 앞서 익명화까지 전환할 호환 릴리스도 확보한다.
 
 ```bash
 set -euo pipefail
@@ -209,9 +275,12 @@ export APP_IMAGE="$(cat "$OPS_BACKUP_DIR/APP_IMAGE")"
 compose config --quiet
 compose stop web
 compose up -d db
-compose pull web
+OPS_BACKUP_IMAGE_ID=$(cat "$OPS_BACKUP_DIR/IMAGE_ID")
+if [[ "$(docker image inspect --format '{{.Id}}' "$APP_IMAGE" 2>/dev/null || true)" != "$OPS_BACKUP_IMAGE_ID" ]]; then
+  compose pull web
+fi
 OPS_RESTORED_IMAGE_ID=$(docker image inspect --format '{{.Id}}' "$APP_IMAGE")
-[[ "$OPS_RESTORED_IMAGE_ID" == "$(cat "$OPS_BACKUP_DIR/IMAGE_ID")" ]] || exit 1
+[[ "$OPS_RESTORED_IMAGE_ID" == "$OPS_BACKUP_IMAGE_ID" ]] || exit 1
 for OPS_DB in "${OPS_DBS[@]}"; do
   test -s "$OPS_BACKUP_DIR/$OPS_DB.dump"
   compose exec -T db pg_restore --list < "$OPS_BACKUP_DIR/$OPS_DB.dump" > "$OPS_BACKUP_DIR/$OPS_DB.restore.list"
@@ -225,7 +294,7 @@ compose exec -T db psql -X -U checkjjaek4 -d postgres -v ON_ERROR_STOP=1 -c \
 ```
 
 **중단 지점:** 호스트·Compose 프로젝트·DB 컨테이너·네 DB 이름, 백업 시각·완료 여부·전체 checksum,
-DB 생성 TOC 항목, 이전 이미지의 실제 pull 성공을 확인한다. `databases.tsv`의 소유자와 TOC의 객체 소유자가
+DB 생성 TOC 항목, 복원용 이미지의 실제 확보와 ID 일치를 확인한다. `databases.tsv`의 소유자와 TOC의 객체 소유자가
 기존 역할과 일치하는지 확인한다. 덤프는 역할 자체를 만들지 않으므로 필요한 역할이 없으면 중단한다.
 현재 Compose의 `POSTGRES_USER=checkjjaek4`는 초기화 시 superuser로 생성되지만 이미 존재하는 볼륨의 실제 권한을 확인해야 한다.
 `*.extensions.tsv`와 `pg_available_extension_versions`를 대조해 같은 확장 버전·라이브러리가 준비되어 있는지도 확인한다.
@@ -268,22 +337,23 @@ done
 
 - 네 DB의 소유자·encoding·locale·확장 버전·DB별 설정/ACL이 백업과 일치한다.
 - 네 DB의 schema와 `schema_migrations`가 백업 시점에 맞으며, 새 이미지가 추가했던 테이블·외래키가 남아 있지 않다.
-  통합 이전 백업이라면 새 첨부 테이블이 없어야 한다. 구형 DB를 새 모델로 먼저 조회하지 않는다.
+  `20261107000000` 적용 전 백업이라면 `jjaek_book_attachments`가 없어야 한다. 구형 DB를 새 모델로 먼저 조회하지 않는다.
 - 기본 데이터 건수뿐 아니라 ID·시각·첨부/인용 관계·댓글·좋아요·알림 등을 배포 직전 대조 자료와 비교한다.
+- 복원된 Blob이 참조하는 서비스·버킷·키의 객체를 읽을 수 있는지 확인한다. 객체를 별도로 복원했다면 키와 대상 서비스가 DB 기록과 일치하는지 대조한다.
 - 백업 시점과 호환되는 이미지로 `bin/rails db:migrate:status`와 읽기 검증을 수행한다. 이 명령은 DB를 준비하는 명령이 아니다.
   예상치 못한 pending migration이 있으면 웹 entrypoint가 실행하기 전에 중단한다.
 
 ```bash
 # 복원 준비에서 export한 기존 APP_IMAGE를 사용하는 같은 세션이다.
-compose run --rm --no-deps web bin/rails db:migrate:status
+compose run --rm --no-deps --pull never web bin/rails db:migrate:status
 ```
 
-운영자가 `.env`의 `APP_IMAGE` 한 줄도 복원한 태그로 바꾼다. 현재 shell의 export만 바꾸면 다음 로그인에서
-새 태그로 다시 시작할 수 있다. 태그와 복원 DB의 호환성을 재확인한 뒤에만 서비스를 재개한다.
-웹 entrypoint는 시작 시 `db:prepare`를 실행하므로 새 이미지를 선택한 상태로 시작하면 안 된다.
+**익명화 이전 백업인 경우** 복원된 DB 검증을 마친 뒤에도 웹과 작업을 중단 상태로 유지한다. 격리된 리허설에서 새 원문 삭제 시 이름을 저장하거나 표시하지 않는 호환 릴리스를 검증한다. 운영 쓰기를 재개하기 전에 그 이미지의 `db:prepare`로 `20261128000000`을 포함한 pending migration을 적용한다. 운영 DB에서 해당 version 적용과 남은 이름 0건을 확인한 뒤 재개한다. 복원된 이름을 로그·덤프 비교 자료에 출력하지 않는다. [삭제 원문 작성자 이름 제거](#삭제-원문-작성자-이름-제거)
+
+최종 재개 릴리스의 SHA 태그를 `.env`와 현재 shell의 `APP_IMAGE`에 모두 반영한다. 이미지 ID와 복원 DB의 호환성, 예상치 못한 pending migration이 없는지 확인하고 웹을 재개한다. 웹 entrypoint는 시작 시 `db:prepare`를 실행한다.
 
 ```bash
-compose up -d web
+compose up -d --no-deps --pull never web
 compose ps
 curl -fsS http://127.0.0.1:3000/up
 ```
@@ -299,6 +369,8 @@ curl -fsS http://127.0.0.1:3000/up
 위 운영 명령의 경로·Compose 함수·고정 대상도 리허설용으로 바꿔야 하며 운영 값을 그대로 복사해 실행하지 않는다.
 운영 메일/작업 실행과 Object Storage 쓰기도 차단한다. 이 문서 작업에서는 환경을 구축하거나 리허설을 실행하지 않는다.
 
+### 통합 짹 리허설
+
 1. 기존 운영 네 DB 백업과 호환 이전 이미지를 확보한다. 위 아카이브 검증 후 별도 환경의 빈 DB로 복원한다.
    기존 DB에 추천 연결 테이블이 없는 경우를 포함하고, 빈 DB의 전체 migration 경로도 기존 migration spec으로 확인한다.
 2. 전환 전 자료를 남긴다. 알려진 운영 수량은 짹 50개(단일 book_id 30개)·댓글 18개·좋아요 24개지만,
@@ -311,7 +383,7 @@ curl -fsS http://127.0.0.1:3000/up
    새 테이블로 rename되었다. Jjaek의 세 구형 컬럼은 없어지고 기존 ID·본문·댓글·좋아요·태그·알림·moderation 관계가 남는다.
    이전 book_id와 일치한 첨부만 `visible_on_tombstone=true`이며 과거 `legacy_source_kind`/snapshot 의미가 보존된다.
 5. 별도 검증 데이터에서 댓글 보존 tombstone의 기존 책은 표시되고 통합 이후 첨부는 삭제 후 노출되지 않는지 확인한다.
-   A는 원문 삭제 후 본인 전용·snapshot 보존, B/C는 원문 식별 정보 제거·독립 본문/댓글/좋아요 보존을 확인한다.
+   A는 원문 삭제 후 본인 전용 전환·원문 종류와 삭제 시각 보존·삭제 안내, B/C는 원문 식별 정보 제거·독립 본문/댓글/좋아요 보존을 확인한다. 삭제 원문 이름은 익명화가 적용된 릴리스에서 확인한다.
    살아 있는 원문 접근 상실·복구와 프로필 대화의 당사자/제3자 접근을 HTML·Turbo에서 확인한다.
 6. 새 이미지로 기본 작성·첨부 0/1/5권·수정/제거·서재 독립성, 검색/발견/책 상세/관리자,
    선택 완료/취소/Back·초안·모바일 페이지 링크/추가 버튼을 확인한다. 기존 권한 테스트를 약화하지 않는다.
@@ -320,6 +392,10 @@ curl -fsS http://127.0.0.1:3000/up
    필요한 보조 DB·큐 상태도 확인하며, 다시 새 이미지로 전환할 수 있는지 확인한다.
 8. 백업 위치·시각·이미지 SHA·비교 결과·소요 시간·실패 시 중단/복구 절차를 기록한다.
    이 확인 없이는 운영 전환이나 무손실 복구를 보장하지 않는다.
+
+### 독서 기록·익명화 리허설
+
+같은 격리 환경에서 배포 직전 네 DB를 복원하고, [독서 기록 전환](#userbook-독서-기록-전환)과 [삭제 원문 작성자 이름 제거](#삭제-원문-작성자-이름-제거)의 적용 여부와 대조 항목을 확인한다. 여러 전환이 pending이면 함께 리허설한다. 이전 백업으로의 복원도 검증하되, 익명화 이전 데이터는 외부 공개 없이 검증하고 운영 재개에는 익명화가 적용된 결과만 사용한다.
 
 ## Nginx, Cloudflare, 실제 IP
 

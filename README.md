@@ -62,6 +62,8 @@
 - `Book`
 - `Bookshelf`
 - `BookshelfEntry`
+- `UserBook`
+- `BookNote`
 - `Jjaek`
 - `BookActivity`
 - `Follow`
@@ -93,7 +95,7 @@
 
 사용자가 자기 책 목록과 독서 상태를 쌓는 전체 독서 공간입니다.
 
-현재 구현에서는 `/users/:user_id/library` 화면이 서재 화면입니다. 서재는 별도 DB 모델이 아니라 화면과 라우팅 개념이며, 내부 데이터는 `Bookshelf`와 `BookshelfEntry`가 담당합니다.
+현재 구현에서는 `/users/:user_id/library` 화면이 서재 화면입니다. 별도의 `Library` 모델 없이 `Bookshelf`와 `BookshelfEntry`로 책장과 배치를, `UserBook`으로 사용자별 독서 기록을 관리합니다.
 
 ---
 
@@ -113,22 +115,19 @@
 
 ### 서재 항목
 
-사용자가 특정 책을 자기 서재의 특정 책장에 담아 둔 기록입니다.
+`BookshelfEntry`는 사용자가 특정 책을 어느 책장에 담았는지와 그 책장 안에서의 순서를 기록합니다. 책장에서 꺼내면 배치를 제거하고, 다시 담을 때는 해당 책의 기존 `UserBook`을 연결합니다.
 
-현재 구현에서는 `BookshelfEntry`가 이 역할을 합니다. `BookshelfEntry`는 다음 정보를 가집니다.
+---
 
-- 사용자
-- 책
-- 책장
-- 대표 상태
-- 책장 안 위치
-- 스티커 목록
+### 독서 기록
+
+`UserBook`은 사용자와 책 조합별 독서 기록입니다. 대표 상태를 저장하고 `UserBookSticker`로 스티커를, `BookNote`로 독서 노트를 연결합니다. 책장에서 꺼내도 독서 기록은 보존됩니다.
 
 ---
 
 ### 대표 상태
 
-한 서재 항목이 가지는 기본 독서 상태입니다.
+사용자가 한 책에 대해 `UserBook`에 저장하는 기본 독서 상태입니다.
 
 현재 구현에서는 다음 3개를 사용합니다.
 
@@ -153,7 +152,13 @@
 - 추천받았어요
 - 추천하고 싶어요
 
-대표 상태는 1개만 가질 수 있지만, 스티커는 여러 개를 붙일 수 있습니다.
+`UserBookSticker`를 통해 한 독서 기록에 여러 스티커를 붙일 수 있습니다.
+
+---
+
+### 독서 노트
+
+`BookNote`는 본인만 볼 수 있는 개인 노트입니다. 한 `UserBook`에 여러 노트를 작성할 수 있으며, 제목은 선택 사항이고 본문은 Action Text에 저장합니다. 책을 꺼낸 뒤에도 기존 노트를 읽을 수 있고, 다시 담으면 편집할 수 있습니다.
 
 ---
 
@@ -183,9 +188,11 @@
 
 ### 책활동
 
-책활동은 개인 서재에 책을 처음 담은 사건을 `BookActivity`로 기록해 홈·프로필 피드에 표시합니다. 재등록, 상태·스티커 변경과 책장 이동은 활동을 만들지 않으며, 과거 상태·스티커 변경 활동도 피드에서 제외합니다.
+책을 처음 담거나 책장에서 꺼낸 뒤 다시 담으면 새 배치에 `added_to_shelf` 유형의 `BookActivity`를 한 건 기록합니다. 독서 상태나 스티커가 실제로 바뀌면 한 번의 저장에 `bookshelf_entry_updated` 활동을 한 건 기록합니다. 상태와 스티커를 함께 바꿔도 한 건입니다. 이미 담긴 책의 중복 등록, 책장 이동, 변경 없는 독서 기록 저장은 활동을 만들지 않습니다.
 
-조회 시 현재 관계와 현재 책장의 공개 범위를 함께 적용합니다. 활동 자체에 별도 공개 범위를 저장하지 않습니다. 현재 상태는 `BookshelfEntry`와 `BookshelfEntrySticker`가 담당하며, 상세 기준은 [BookActivity 명세](docs/specs/book_activity_mvp.md)를 따릅니다.
+홈·프로필 피드는 현재 배치에 연결된 추가 활동만 표시합니다. 책 상세의 `책친구의 독서 활동`은 열람이 허용된 추가 활동과 상태·스티커 변경 활동을 표시합니다. 책을 꺼내면 이전 활동은 기록으로 남고 화면에서는 숨겨지며, 다시 담아도 이전 활동은 표시되지 않습니다.
+
+조회 시 현재 관계와 현재 책장의 공개 범위를 함께 적용합니다. 활동 자체에 별도 공개 범위를 저장하지 않습니다. 현재 상태는 `UserBook`에, 스티커 연결은 `UserBookSticker`에 저장합니다. [BookActivity 명세](docs/specs/book_activity_mvp.md)
 
 ---
 
@@ -274,30 +281,23 @@
 - 저자순
 - 상태순
 
+본인 서재의 `독서 노트` 탭에서 자신의 노트를 모아 볼 수 있습니다. [서재 화면 명세](docs/specs/library_screen.md)
+
 ---
 
-### 5. 책장 이동 모드
+### 5. 책 옮기기와 여러 책 정리
 
-책장 간 이동은 기본 서재 화면과 분리된 전용 이동 모드에서 처리합니다.
-
-이동 모드 주소는 다음과 같습니다.
+본인 서재의 `책장 관리` 메뉴에서 아래 전용 화면으로 들어갑니다.
 
 ```text
 /users/:user_id/library/transfer
 ```
 
-책장 이동 모드의 방향은 다음과 같습니다.
+- 중간·큰 화면의 `책 옮기기`는 책장이 2개 이상일 때 사용할 수 있습니다. 위쪽과 아래쪽에 표시된 두 책장 사이에서 책을 드래그합니다. 대상 목록에 놓으면 지정한 위치에, 헤더에 놓으면 책장 끝에 추가됩니다.
+- `여러 책 정리`는 PC와 모바일에서 사용할 수 있습니다. 책장이 하나여도 여러 권을 선택해 한꺼번에 꺼낼 수 있고, 다른 책장이 있으면 선택한 책을 그 책장 끝으로 옮길 수 있습니다.
+- 기본 서재 화면에서 같은 책장 안의 책 순서를 바꾸려면 수동 정렬(`sort=manual`)을 사용합니다.
 
-- 본인만 접근할 수 있습니다.
-- 책장이 2개 이상일 때 사용할 수 있습니다.
-- 중간/큰 화면에서는 출발 책장과 대상 책장을 나란히 다룹니다.
-- 책 카드를 드래그해서 다른 책장으로 옮길 수 있습니다.
-- 대상 책장 안 특정 위치에 끼워 넣을 수 있습니다.
-- 대상 책장 헤더에 드롭하면 책장 끝에 추가됩니다.
-- 작은 화면에서는 드래그 대신 선택 모드와 하단 이동 버튼을 사용합니다.
-- 같은 책장 안 수동 정렬은 `sort=manual`에서 처리합니다.
-
-기본 서재 화면은 책을 읽고 관리하는 곳이고, 이동 모드는 책장 정리에 집중하는 곳입니다. 두 화면의 역할을 분리해 서재 화면이 너무 복잡해지지 않도록 했습니다.
+[책장 UI 명세](docs/specs/bookshelf_ui.md)
 
 ---
 
@@ -315,6 +315,8 @@
 | 본인 | 전체 서재, 전체 짹, 모든 작성 진입 |
 
 프로필 화면은 서재 관리 화면이 아닙니다. 책장 탭, 책장 정렬, 책장 관리, 책 이동 UI는 프로필이 아니라 서재 화면에서 제공합니다.
+
+자기 프로필에서 개인 공간의 자기 짹·다시짹·댓글을 모아 볼 수 있습니다. 동아리의 자기 기록은 해당 동아리 상세에서 확인합니다.
 
 ---
 
@@ -393,8 +395,11 @@
 - 프로필 문맥 짹 작성
 - 댓글 작성
 - 다시짹 작성
+- 공지 최초 게시
 
 알림 화면에 들어가면 읽지 않은 알림이 읽음 처리됩니다. 알림은 원본 도메인 모델을 대체하지 않고, 사용자가 상호작용을 발견할 수 있도록 돕는 inbox 역할을 합니다.
+
+알림 상단의 `공지사항`에서 게시된 시스템 공지와 현재 읽을 수 있는 동아리 공지를 확인할 수 있습니다.
 
 ---
 
@@ -407,7 +412,7 @@
 | 주요 UI 기술 | Webpacker, Turbolinks | Importmap, Turbo, Stimulus, Tailwind |
 | 권한 | CanCanCan, Rolify | Pundit |
 | 글 모델 | `Post` 중심 | `Jjaek` 중심 |
-| 책 문맥 | `Book`에 polymorphic post 연결 | 서재는 `BookshelfEntry`, 짹의 책 연결은 `JjaekBookAttachment` |
+| 책 문맥 | `Book`에 polymorphic post 연결 | 책장 배치는 `BookshelfEntry`, 개인 독서 기록은 `UserBook`, 짹의 책 연결은 `JjaekBookAttachment` |
 | 사진/메시지 | `Photo`, `Message`에 post 연결 | 현재 MVP 범위 밖 |
 | 그룹 | 구현되어 있음 | Group·membership·운영 lifecycle·moderation 구현 |
 | 팔로우 | 사용자 follow | 소식받기 `Follow` |
@@ -415,8 +420,8 @@
 | 해시태그 | `Tag`와 post 연결 | 향후 확장 후보 |
 | 서재 | 약함 | 핵심 도메인 |
 | 책장 | 없음 또는 제한적 | `Bookshelf`로 구현 |
-| 독서 상태 | post 문맥에 가까움 | `BookshelfEntry.status` |
-| 스티커 | 없음 | `StickerDefinition`, `BookshelfEntrySticker` |
+| 독서 상태 | post 문맥에 가까움 | `UserBook.status` |
+| 스티커 | 없음 | `StickerDefinition`, `UserBookSticker` |
 | 피드 이벤트 | Post 중심 | `Jjaek` + `BookActivity` 합성 |
 
 ---
@@ -476,7 +481,9 @@ app
 │   ├── book.rb
 │   ├── bookshelf.rb
 │   ├── bookshelf_entry.rb
-│   ├── bookshelf_entry_sticker.rb
+│   ├── user_book.rb
+│   ├── user_book_sticker.rb
+│   ├── book_note.rb
 │   ├── sticker_definition.rb
 │   ├── jjaek.rb
 │   ├── jjaek_book_attachment.rb
@@ -507,9 +514,11 @@ docs
 | `User` | 사용자 계정과 관계의 중심 |
 | `Book` | 외부 검색 기반 도서 데이터 |
 | `Bookshelf` | 사용자의 책장 |
-| `BookshelfEntry` | 사용자가 특정 책을 어떤 책장에 어떤 상태로 담았는지 나타내는 기록 |
-| `BookshelfEntrySticker` | 서재 항목과 스티커의 연결 |
+| `BookshelfEntry` | 사용자의 책장 배치와 책장 안 순서 |
+| `UserBook` | 사용자·책별 독서 기록과 대표 상태 |
+| `UserBookSticker` | 사용자·책별 독서 기록과 스티커의 연결 |
 | `StickerDefinition` | 스티커 종류 정의 |
+| `BookNote` | `UserBook`에 연결된 본인 전용 노트. 선택 제목과 Action Text 본문을 저장 |
 | `Jjaek` | 책 0~5권을 첨부할 수 있는 글. 개인·동아리·프로필 문맥과 다시짹 관계 관리 |
 | `JjaekBookAttachment` | 짹과 책의 연결 및 첨부 순서 |
 | `BookActivity` | 책 관련 활동을 피드에 보여주기 위한 이벤트 |
@@ -530,7 +539,7 @@ docs
 | `/books/:id` | 책 상세 |
 | `/users/:id` | 사용자 프로필 |
 | `/users/:user_id/library` | 사용자 서재 |
-| `/users/:user_id/library/transfer` | 책장 이동 모드 |
+| `/users/:user_id/library/transfer` | 책 옮기기와 여러 책 정리 |
 | `/account/relationships` | 관계 관리 |
 | `/notifications` | 알림 |
 | `/jjaeks/:id` | 짹 상세 |
@@ -557,7 +566,7 @@ docs
 
 ### 현재 상태와 피드 이벤트를 분리한다
 
-현재 독서 상태는 `BookshelfEntry`가 담당하고, 피드에 보여줄 활동은 `BookActivity`가 담당합니다. 피드 이벤트가 현재 상태의 source of truth가 되지 않도록 합니다.
+현재 독서 상태는 `UserBook`에 저장하고, 피드에 보여줄 활동은 `BookActivity`에 기록합니다. 피드 이벤트가 현재 상태의 source of truth가 되지 않도록 합니다.
 
 ### Group은 현재 구현, Classroom은 후속 개발
 
@@ -599,7 +608,13 @@ Classroom의 교사·학생 계정과 교실 콘텐츠의 경계는
 - `docs/specs/notifications_mvp.md`
 - `docs/specs/book_search_mvp.md`
 - `docs/specs/library_screen.md`
+- [독서 노트 명세](docs/specs/book_notes.md)
+- [공지사항 명세](docs/specs/announcements.md)
+- [내 글 모아보기 명세](docs/specs/my_content_history.md)
 - `docs/testing/rspec_strategy.md`
+- [OCI 운영 배포 런북](docs/ops/deploy_oci.md)
+- [독서 노트 이미지 운영 런북](docs/ops/book_note_images.md)
+- [짹 사진 운영 런북](docs/ops/jjaek_photos.md)
 
 ---
 

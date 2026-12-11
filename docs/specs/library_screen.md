@@ -4,21 +4,7 @@
 
 Library Screen은 사용자의 전체 서재를 보여주고 관리하기 위한 전용 화면이다.
 
-Bookshelf 기능은 다음 범위까지 확장되었고, 현재 책장 구조와 관리 기능의 주 화면은 Library Screen이다.
-
-현재 구현된 Bookshelf UI 범위:
-
-- 책장 탭
-- 책장별 책 목록 표시
-- Book 상세의 select 기반 책 이동
-- Library 전용 `/users/:user_id/library/transfer` 화면의 DnD 책 이동 (self 전용)
-- 일반 책장 생성
-- 일반 책장 수정/삭제
-- 책장 색상 `color_key`
-- 책장 위/아래 순서 변경
-- 책장 안 책 목록 정렬
-
-따라서 프로필은 공개 요약 화면으로 가볍게 유지하고, 사용자의 책장/책 목록 관리 기능은 Library Screen에서 제공한다.
+프로필은 공개 요약 화면으로 유지하고, 책장·책 목록 관리의 진입점은 Library Screen에서 제공한다. 정렬과 관리 조작의 세부 동작은 [책장 UI 명세](bookshelf_ui.md)를 따른다.
 
 ---
 
@@ -32,7 +18,7 @@ Library는 사용자의 전체 서재 화면이다.
 
 - `Library`는 새 DB 모델이 아니다.
 - `Library`는 화면/라우팅 개념이다.
-- 내부 데이터 모델은 기존 `Bookshelf`와 `BookshelfEntry`를 그대로 사용한다.
+- 책장과 배치는 `Bookshelf`와 `BookshelfEntry`, 대표 상태·스티커·독서 노트는 사용자와 책의 조합별 `UserBook`을 통해 조회한다.
 
 ### Bookshelf
 
@@ -47,7 +33,7 @@ Bookshelf는 Library 안의 책장이다.
 
 ### BookshelfEntry
 
-BookshelfEntry는 사용자가 특정 책을 자신의 서재에 담은 기록이다.
+BookshelfEntry는 사용자가 특정 책을 어느 책장에 담았는지와 그 책장 안의 순서를 기록한다.
 
 현재 정책대로 하나의 `BookshelfEntry`는 하나의 `Bookshelf`에만 속한다.
 
@@ -63,7 +49,7 @@ BookshelfEntry는 사용자가 특정 책을 자신의 서재에 담은 기록�
 - 책 상태와 스티커를 수정하면 현재 배치의 `UserBook`에 저장한다.
 - Library 안에서 책을 다른 책장으로 옮길 때 `BookshelfEntry`의 `bookshelf_id`를 변경한다.
 - 서재에서 책을 제거할 때 `BookshelfEntry`를 삭제하고 `UserBook`의 상태·스티커·독서 노트와 활동 이력을 보존한다.
-- PC 이동 모드에서는 카드 우측 상단 버튼으로 한 권을 꺼낸다. 모바일 이동 모드에서는 선택한 책의 목적지 대화 상자에서 한 권 이상을 꺼낸다. 두 경우 모두 확인 후 실행한다. 세부 UI는 `docs/specs/bookshelf_ui.md`를 따른다.
+- 책 정보 카드에서 한 권을, `여러 책 정리`에서 선택한 책을 확인 후 꺼낼 수 있다. [책 옮기기와 여러 책 정리](bookshelf_ui.md#책-옮기기와-여러-책-정리)
 
 ---
 
@@ -157,35 +143,19 @@ Library Screen은 Bookshelf UI의 주 화면이다.
 
 ### 책 목록 정렬
 
-기존 sort query parameter 정책을 유지한다.
+선택한 책장의 헤더에서 책 목록 정렬을 바꾼다. 책장 탭을 전환할 때는 현재 `sort`를 유지한다.
 
 ```text
 /users/:user_id/library?bookshelf_id=3&sort=title
 ```
 
-지원 값:
-
-- `manual`
-- `recent`
-- `title`
-- `author`
-- `status`
-
-정책:
-
-- 본인 서재는 `manual`, 타인 서재는 `recent`를 기본값으로 사용한다. 허용되지 않은 `sort` 값에도 같은 기본값을 적용한다.
-- 책장 탭 이동과 책장 생성·수정의 검증 실패 시 현재 정렬을 유지한다.
+지원 값, 기본값과 검증 실패 시 정렬 보존은 [책 카드 정렬](bookshelf_ui.md#책-카드-정렬)을 따른다. 같은 책장 안에서 사용자 지정순을 바꾸면 각 조작을 즉시 저장한다. [책장 안 책 순서 변경](bookshelf_ui.md#책장-안-책-순서-변경)
 
 ### 책 이동
 
-self는 자신의 `BookshelfEntry`를 자신의 다른 Bookshelf로 이동할 수 있다.
+본인은 `책장 관리` 메뉴의 `책 옮기기`와 `여러 책 정리`에서 현재 책장의 작업을 시작한다. 두 진입점은 `/users/:user_id/library/transfer`를 사용한다. 중간·큰 화면의 `책 옮기기`는 책장이 두 개 이상일 때 사용할 수 있다. `여러 책 정리`는 PC·모바일에서 현재 책장 하나를 열며(`mode=organize`), 책장이 하나여도 선택한 책을 꺼낼 수 있다. [책 옮기기와 여러 책 정리](bookshelf_ui.md#책-옮기기와-여러-책-정리)
 
-Book 상세에서는 select로 이동하고, Library에서는 self 전용 `/users/:user_id/library/transfer` 화면의 DnD로 이동한다. 기본 Library 카드에는 이동 select/form을 표시하지 않는다. 상세 UI 기준은 `docs/specs/bookshelf_ui.md`를 따른다.
-
-- 이동은 중복 생성이 아니다.
-- 기존 `BookshelfEntry.bookshelf_id`만 변경한다.
-- 다른 사용자의 BookshelfEntry는 이동할 수 없다.
-- 다른 사용자의 Bookshelf로 이동할 수 없다.
+개별 책은 책 상세의 `나의 독서 → 책장 관리`에서도 라디오 선택으로 옮길 수 있다. 이동은 본인의 기존 `BookshelfEntry` 배치를 본인의 다른 책장으로 변경한다. [책 상세 이동 UI와 권한](bookshelf_ui.md#book-상세-라디오-배지-모달-기반-책-이동)
 
 ### 책장 생성
 
@@ -214,11 +184,7 @@ self는 빈 일반 Bookshelf를 삭제할 수 있다.
 
 ### 책장 순서 변경
 
-self는 `책장 관리 → 책장 순서 변경` 모달에서 위·아래 버튼이나 PC 드래그로 일반 Bookshelf의 순서를 바꿀 수 있다. `저장`을 눌러 전체 순서를 저장하면 모달이 닫히고 현재 책장 탭을 유지한 채 목록이 갱신된다.
-
-- 기본 책장은 항상 첫 번째이며 이동할 수 없다.
-- 일반 책장은 `position` 기준으로 정렬한다.
-- 위·아래 버튼과 드래그는 모달 안의 배치만 변경한다. 저장하지 않고 닫으면 변경된 배치를 폐기한다.
+본인은 `책장 관리 → 책장 순서 변경` 모달에서 일반 책장 전체 순서를 바꾸고 `저장`을 눌러 한 번에 저장한다. 기본 책장은 첫 번째에 고정된다. 모달 조작, 취소와 실패 시 복구는 [일반 책장 순서 변경 UI](bookshelf_ui.md#일반-책장-순서-변경-ui)를 따른다.
 
 ---
 
@@ -271,6 +237,7 @@ Library 안에서 볼 수 있는 책장은 Bookshelf visibility 정책을 따른
 self만 가능한 기능:
 
 - 책 이동
+- 한 권 꺼내기와 여러 책 정리
 - 책장 생성
 - 책장 수정
 - 책장 삭제
@@ -296,7 +263,7 @@ self만 가능한 기능:
 - 책장 수정/삭제 form
 - 책장 순서 변경 버튼
 - 책 목록 정렬 UI
-- 책 이동 select
+- 책 이동 조작
 
 ---
 
@@ -326,7 +293,7 @@ BookActivity는 현재 관계와 현재 책장의 visibility를 함께 적용하
 현재 구현은 다음 상태다.
 
 1. `/users/:user_id/library` route와 `Users::LibrariesController#show`가 Library Screen을 제공한다.
-2. Library Screen은 책장 탭, 책장별 책 목록, 책장 생성/수정/삭제, 색상, 순서 변경, 책 목록 정렬을 제공하며, 책장 간 DnD 이동은 self 전용 transfer 화면에서 제공한다.
+2. Library Screen은 책장 탭, 책장별 책 목록과 정렬, 책장 관리와 본인 독서 노트 탭을 제공한다. 본인 전용 transfer 화면에서 `책 옮기기`와 `여러 책 정리`를 제공한다.
 3. Library Screen 접근은 `self / accepted book_friend`에게만 허용한다.
 4. `stranger / follow`가 Library Screen에 접근하면 프로필 화면으로 redirect된다.
 5. 프로필 화면은 요약 화면으로 정리되었고, 책장 탭/정렬/관리/책 이동 UI를 제공하지 않는다.

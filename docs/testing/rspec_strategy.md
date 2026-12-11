@@ -48,8 +48,9 @@ Coverage 수치 자체를 목표로 삼지 않는다.
 ### 1순위
 - 인증 이후 기본 진입 흐름
 - Pundit policy / policy_scope 핵심 분기
-- Book 생성/재사용과 BookshelfEntry 생성/재사용 흐름
-- UserBook 상태·스티커 저장과 책장 배치 제거·재등록 시 보존 규칙
+- `Book` 생성·재사용과 `BookshelfEntry` 배치 생성·재사용, 책장 안 순서
+- `UserBook` 상태와 `UserBookSticker` 연결 저장, 배치 제거·재등록 시 독서 기록 보존
+- `BookNote`의 소유자 조회와 책장 배치 제거·재등록에 따른 편집 권한. [독서 노트 명세](../specs/book_notes.md)
 - Jjaek 생성 / 수정 / 삭제 / 조회 request 흐름
 - ReJjaek 공개 범위 규칙
 - ReJjaek 조회 시 원문 접근 권한 재검사 규칙
@@ -88,8 +89,8 @@ Coverage 수치 자체를 목표로 삼지 않는다.
 - 입력값 검증
 
 예시:
-- UserBook 상태 규칙
-- UserBook과 UserBookSticker 중복 방지
+- `UserBook` 대표 상태 규칙과 사용자·책 조합의 중복 방지
+- `UserBookSticker`의 독서 기록·스티커 연결 중복 방지
 - Jjaek visibility / ReJjaek 규칙
 - Book 검색 결과 매핑 규칙
 

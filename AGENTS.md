@@ -64,6 +64,8 @@ Rails 프로젝트에 공통인 spec-driven 개발 절차, 역할 분담, 승인
 `docs/architecture/current_system.md`를 기준으로 판단한다.
 
 - 여러 책장과 새 책 담기 시 책장 선택은 현재 구현 범위다.
+- `BookshelfEntry`는 책장 배치와 책장 안 순서를 관리한다. `UserBook`은 사용자·책별 독서 기록과 대표 상태를 관리하며 `UserBookSticker`로 스티커를 연결한다.
+- `BookNote`는 `UserBook`에 연결된 본인 전용 독서 노트다. 노트 조회와 편집 권한은 [독서 노트 명세](docs/specs/book_notes.md)를 따른다.
 - Group과 moderation은 현재 구현된 기능이다. 세부 상태와 권한은 현재 시스템 문서와
   관련 Group·moderation canonical spec을 따른다.
 - Classroom은 후속 개발 대상이다. Group에서 확립된 콘텐츠 접근 정책을 재사용할 수
@@ -132,7 +134,9 @@ ReJjaek의 상세 생성·조회·visibility·수정·삭제 정책을 이 문�
 
 우선 검증 대상은 다음과 같다.
 
-- `Book`, `BookshelfEntry`, `BookshelfEntrySticker`
+- `Book`, `BookshelfEntry`의 책장 배치와 순서
+- `UserBook`, `UserBookSticker`의 독서 상태와 스티커 보존
+- `BookNote`의 소유자 조회와 책장 배치에 따른 편집 권한
 - 검색 결과 import 흐름
 - `Jjaek`, 개인·동아리 ReJjaek
 - Group과 moderation의 상태 전이 및 감사 경계

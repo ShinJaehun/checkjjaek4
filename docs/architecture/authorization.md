@@ -262,6 +262,11 @@ Library 안에서 볼 수 있는 책장:
 - `app/policies/jjaek_policy.rb`
 - `app/models/jjaek.rb`
 
+### 내 글 모아보기
+
+- 현재 로그인 계정의 짹·다시짹·댓글만 조회한다. `/account/content_history`는 개인 공간, `/groups/:group_id/my_content_history`는 경로에 지정된 동아리로 범위를 제한한다.
+- 현재 읽기 권한을 적용하며 댓글은 부모 짹, 다시짹은 살아 있는 인용 원문의 읽기 범위도 확인한다. 관리자 조사 권한과 과거 동아리에서 자기 콘텐츠를 삭제할 수 있는 제한 화면은 조회 범위를 넓히지 않는다. [내 글 모아보기 조회 정책](../specs/my_content_history.md#확정-정책)
+
 ---
 
 ## FeedScope
@@ -315,6 +320,13 @@ Library 안에서 볼 수 있는 책장:
 - `app/policies/comment_policy.rb`
 - `app/policies/like_policy.rb`
 - `app/policies/jjaek_policy.rb`
+
+---
+
+## 공지사항 권한
+
+- `AnnouncementPolicy`는 활성 계정에 게시된 시스템 공지의 열람을 허용한다. 동아리 공지는 `GroupPolicy#read_announcements?`가 적용하는 일반 콘텐츠 읽기 범위를 따르며 통합·동아리별 목록과 상세에 같은 열람 기준을 적용한다. [공지 열람 정책](../specs/announcements.md#열람과-브랜딩)
+- 시스템 공지는 활성 global admin이, 동아리 공지는 운영 중이며 운영 정지가 없는 동아리의 현재 관리자가 관리한다. 해당 범위의 작성 중·철회 공지는 관리 경로에서 확인한다. [공지 관리 정책](../specs/announcements.md#작성과-게시)
 
 ---
 
