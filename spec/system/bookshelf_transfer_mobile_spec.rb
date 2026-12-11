@@ -367,6 +367,39 @@ RSpec.describe "Bookshelf transfer", type: :system do
     find_connected_transfer(sortable_count: 2)
   end
 
+  it "updates the desktop scroll buttons independently for each shelf picker" do
+    driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ]
+    page.current_window.resize_to(1280, 900)
+    10.times do |index|
+      user.bookshelves.create!(name: "Transfer shelf #{index + 1}", visibility: :private)
+    end
+    visit transfer_user_library_path(user, source_bookshelf_id: first_entry.bookshelf_id, target_bookshelf_id: target_shelf.id)
+
+    source_nav = find("nav[aria-label='#{I18n.t("users.library.transfer.choose_source")}']")
+    target_nav = find("nav[aria-label='#{I18n.t("users.library.transfer.choose_target")}']")
+    source_picker = source_nav.ancestor("[data-controller='horizontal-scroll']")
+    target_picker = target_nav.ancestor("[data-controller='horizontal-scroll']")
+    previous_label = I18n.t("users.profile.bookshelf_scroll.previous")
+    next_label = I18n.t("users.profile.bookshelf_scroll.next")
+
+    source_picker.click_button next_label, enable_aria_label: true
+    expect(source_picker).to have_button(previous_label, disabled: false, enable_aria_label: true)
+    expect(target_picker).to have_button(previous_label, disabled: true, enable_aria_label: true)
+    target_picker.click_button next_label, enable_aria_label: true
+    expect(target_picker).to have_button(previous_label, disabled: false, enable_aria_label: true)
+
+    page.current_window.resize_to(390, 700)
+    expect(page).to have_button(next_label, count: 2, disabled: true, visible: :hidden, enable_aria_label: true)
+    page.current_window.resize_to(1280, 900)
+    [ source_picker, target_picker ].each do |picker|
+      expect(picker).to have_button(next_label, disabled: false, enable_aria_label: true)
+    end
+
+    page.execute_script("arguments[0].querySelectorAll('a:nth-child(n + 3)').forEach(tab => tab.remove())", source_nav)
+    expect(source_picker).to have_no_css("button")
+    expect(target_picker).to have_button(next_label, disabled: false, enable_aria_label: true)
+  end
+
   it "keeps two shelf lists and drag handles on desktop" do
     driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ]
     page.driver.browser.manage.window.resize_to(1280, 900)

@@ -1,6 +1,7 @@
 <%
   panel_role = local_assigns.fetch(:panel_role)
   target_panel = panel_role == :target
+  transfer_mode = !@organizing_bookshelf
   title_id = "library-transfer-#{panel_role}-title"
   title_label = "#{t("users.library.transfer.#{panel_role}_label")}, #{bookshelf.name}"
   if target_panel
@@ -22,11 +23,28 @@
 %>
 
 <section class="mt-2 animate-[fade-slide-in_180ms_ease-out] space-y-0">
-  <div class="relative z-10 mx-[calc(0.25rem+1px)] hidden md:block">
-    <nav class="flex items-end gap-1 overflow-x-auto pt-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+  <div class="relative z-10 mx-[calc(0.25rem+1px)] hidden <%= transfer_mode ? 'items-center gap-1 md:flex' : 'md:block' %>"
+       <% if transfer_mode %>data-controller="horizontal-scroll"<% end %>>
+    <% if transfer_mode %>
+      <button type="button"
+              class="hidden flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-stone-200 bg-white/90 text-xs font-semibold text-stone-500 shadow-sm disabled:opacity-40"
+              data-horizontal-scroll-target="previous"
+              data-action="horizontal-scroll#scrollLeft"
+              disabled
+              aria-label="<%= t("users.profile.bookshelf_scroll.previous") %>">
+        &lt;
+      </button>
+    <% end %>
+
+    <nav class="flex items-end gap-1 overflow-x-auto pt-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden <%= 'relative min-w-0 flex-1' if transfer_mode %>"
+         <% if transfer_mode %>
+           data-horizontal-scroll-target="scroller"
+           data-action="scroll->horizontal-scroll#updateControls"
+         <% end %>
          aria-label="<%= t("users.library.transfer.#{@organizing_bookshelf ? 'mobile_source_label' : "choose_#{panel_role}"}") %>">
       <% bookshelves.each do |candidate| %>
         <% selected = candidate == bookshelf %>
+        <% tab_data = transfer_mode && selected ? { horizontal_scroll_target: "selected" } : {} %>
         <% path =
           if target_panel
             transfer_path_for(source_bookshelf: paired_bookshelf, target_bookshelf: candidate, changed: "target")
@@ -40,12 +58,24 @@
                       ("max-w-48" unless selected),
                       (selected ? "relative z-20" : "relative z-0"),
                       bookshelf_tab_class(candidate, selected: selected)
-                    ].compact do %>
+                    ].compact,
+                    data: tab_data do %>
           <span class="<%= selected ? "whitespace-nowrap" : "min-w-0 truncate" %>"><%= candidate.name %></span>
           <span class="shrink-0 <%= bookshelf_tab_count_class(candidate, selected: selected) %>">(<%= bookshelf_entry_counts.fetch(candidate.id, 0) %>)</span>
         <% end %>
       <% end %>
     </nav>
+
+    <% if transfer_mode %>
+      <button type="button"
+              class="hidden flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-stone-200 bg-white/90 text-xs font-semibold text-stone-500 shadow-sm disabled:opacity-40"
+              data-horizontal-scroll-target="next"
+              data-action="horizontal-scroll#scrollRight"
+              disabled
+              aria-label="<%= t("users.profile.bookshelf_scroll.next") %>">
+        &gt;
+      </button>
+    <% end %>
   </div>
 
   <%# The outer margin replaces the removed border and padding so the shelf width stays the same. %>
