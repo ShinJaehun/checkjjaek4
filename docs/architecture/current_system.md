@@ -172,7 +172,7 @@
 
 - 사용자별 전체 서재 화면
 - Library는 새 DB 모델이 아니라 화면/라우팅 개념이다
-- 내부 데이터 모델은 기존 `Bookshelf`와 `BookshelfEntry`를 그대로 사용한다
+- 책장과 배치는 `Bookshelf`와 `BookshelfEntry`, 독서 상태·스티커·노트는 `UserBook`과 연결된 기록을 사용한다
 - self / accepted book_friend만 접근할 수 있다
 - global admin 자격 자체로는 접근할 수 없으며 타인의 private 책장도 볼 수 없다
 - stranger / follow-only가 접근하면 프로필 화면으로 redirect된다
@@ -184,30 +184,26 @@
 - 기본 Library의 책장 전환 UI는 선택 책장을 바꾸는 탐색만 담당한다
 - 기본 Library의 작은 화면에서는 `details` 기반 책장 선택기가 현재 책장의 이름·책 수·색상을 보여 준다. 펼치면 PC 탭의 색상 스타일을 재사용하는 링크로 현재 정렬을 유지하며 책장을 바꿀 수 있다
 - 기본 Library의 중간/큰 화면에서는 기존 책장 탭을 표시한다
-- 기본 Library에는 책장 간 Drag and Drop 이동 UI를 두지 않는다
-- select 기반 책장 이동은 Book 상세 화면에서 제공한다
-- 본인 Library의 기본 책 목록 정렬은 `manual`이고, visitor / book_friend 등 타인이 보는 Library의 기본 정렬은 `recent`이다
-- 책장 안 책 순서 변경은 `sort=manual`에서만 활성화되며, `BookshelfEntry.position`과 `PATCH /bookshelf_entries/reorder`를 사용한다
-- owner의 `manual` 정렬에서 PC 마우스 드래그는 즉시 저장한다. 모바일은 표지를 약 350ms 길게 누르면 책이 선택되며, 같은 책장 안에서 드래그하거나 하단 보조창의 위·아래 버튼으로 이동해 즉시 저장한다. Shift+Enter로 선택할 수 있고, 손가락을 떼거나 드래그한 뒤에도 선택은 유지된다
-- 기본 Library의 SortableJS는 실제 입력에 따라 설정을 고르고 화면 폭만 바뀌면 인스턴스를 유지한다. 드래그 도중 폭이 바뀌거나 제스처가 취소되면 직전 순서로 돌린다. 저장 중에는 추가 정렬을 막고 실패 시 직전 순서를 표시한 뒤 서버에서 다시 읽는다
-- 표지는 `manual` 정렬에서 SortableJS drag source다. 나머지 버튼, 폼 요소와 정보 카드 내부는 drag 대상에서 제외한다
+- 책 상세의 `나의 독서 → 책장 관리` 모달은 책장이 여러 개일 때 현재 책장을 기본 선택한 `.ui-choice` 라디오로 이동 대상을 받는다. [책 상세 이동 UI](../specs/bookshelf_ui.md#book-상세-라디오-배지-모달-기반-책-이동)
+- 본인 서재의 기본 책 정렬은 `manual`, 타인 서재의 기본값은 `recent`다. [책 카드 정렬](../specs/bookshelf_ui.md#책-카드-정렬)
+- 일반 책장 전체 순서는 모달의 `저장`으로 `PATCH /bookshelves/reorder`에 제출해 `Bookshelf.position`에 반영한다. [일반 책장 순서 변경 UI](../specs/bookshelf_ui.md#일반-책장-순서-변경-ui)
+- 책장 안 책 순서는 본인의 `sort=manual` 목록에서 바꿀 수 있으며, 각 조작을 `PATCH /bookshelf_entries/reorder`로 즉시 저장해 `BookshelfEntry.position`에 반영한다. [책장 안 책 순서 변경](../specs/bookshelf_ui.md#책장-안-책-순서-변경)
 - 표지를 클릭하면 `book-modal`이 제목·저자·출판사와 허용된 `UserBook`의 상태·스티커를 담은 정보 카드를 연다. 상세 버튼은 본인 책의 `나의 독서` 탭과 기존 편집 흐름으로 연결한다
 - Library UX는 책장 tab/index를 사전 index 또는 바인더 tab처럼 보이게 하고, 선택된 책장과 책 목록 영역을 `Bookshelf.color_key` 기반 accent로 약하게 연결한다
 - 책장 tab/index는 horizontal scroll로 탐색하며, 실제 overflow가 있을 때만 좌우 버튼을 표시하고 양 끝에서는 해당 방향을 비활성화한다. overflow가 없으면 버튼용 여백도 남기지 않으며, 탭·화면 크기 변경과 Turbo 재연결 시 상태를 갱신하고 선택된 tab을 자동으로 화면 안에 보이게 한다
 - 기본 Library는 선택된 탭 색상의 얇은 외곽선과 은은한 그림자로 색상 헤더와 나무 서가를 감싼다. 헤더는 `bookshelf_header_class`와 `bookshelf_visibility_badge`를 재사용해 왼쪽에 책장 이름과 기존 집계의 책 수, 그 아래 공개 범위 배지를 표시한다. 기본 Library는 오른쪽에 정렬을 표시한다
-- 새 책장 생성과 선택된 일반 책장 설정은 `책장 관리` 메뉴에서 기존 사전 렌더링 모달을 연다. 모달을 닫으면 메뉴 버튼으로 초점이 돌아간다
+- 새 책장 생성은 `책장 관리` 메뉴에서, 일반 책장 편집은 선택한 책장 헤더의 `설정`에서 공통 `bookshelf-management-modal`을 연다. [서재 관리 UI](../specs/bookshelf_ui.md#library-관리-ui-분리)
 - 책장 생성·설정 모달의 공개 범위는 짹 작성 폼과 같은 아이콘·선택 스타일의 라디오 카드로 표시하고, 검증 실패 응답은 제출된 선택을 다시 표시한다
 - 본인 서재는 `/`로 구분한 `책장 / 독서 노트` 텍스트 링크를 제공하고 `library_tab`으로 선택한 목록을 렌더링한다. 서재와 책 상세는 노트 제목·본문 미리보기·작성 시각을 표시하는 공통 노트 카드를 사용한다. 서재 카드 하단에는 책 정보도 표시한다
-- 책장 화면 상단에서 탐색과 `책 찾기`·`책장 관리`를 좌우로 배치하며 좁은 폭에서는 줄바꿈한다. `책장 관리` 메뉴에 `새 책장`, PC 전용 `책 옮기기`, `여러 책 정리`, 일반 책장의 `현재 책장 설정`이 있다
+- 책장 화면 상단에서 탐색과 `책 찾기`·`책장 관리`를 좌우로 배치하며 좁은 폭에서는 줄바꿈한다. [서재 탭과 관리 진입점](../specs/library_screen.md#서재-탭)
 - 기본 책장 “내 책장”은 삭제할 수 없다
 - 일반 책장은 비어 있을 때만 삭제할 수 있고, 책이 들어 있는 책장은 삭제 버튼 대신 안내 문구를 보여준다
 - `BookshelvesController#destroy`는 책 담기·이동과 같은 `with_active_user_lock` 안에서 책장을 조회하고 권한·기본 여부·빈 상태를 확인한 뒤 삭제한다. 성공 안내는 트랜잭션이 끝난 뒤 반환한다
-- Library 카드 안에는 책장 이동 select/form을 두지 않는다
 
-### 4-1. 책 옮기기와 여러 권 정리 (/users/:user_id/library/transfer)
+### 4-1. 책 옮기기와 여러 책 정리 (/users/:user_id/library/transfer)
 
 - owner만 접근할 수 있다
-- 서재 상단의 두 진입점은 현재 책장 ID를 전달한다. 책장이 두 개 미만이면 `책 옮기기`는 서재로 돌아가며, `여러 권 정리`는 책장 하나에서도 열린다
+- 서재 상단의 두 진입점은 현재 책장 ID를 전달한다. 책장이 두 개 미만이면 `책 옮기기`는 서재로 돌아가며, `여러 책 정리`는 책장 하나에서도 열린다
 - 작은 화면은 md 미만, 중간 화면은 md 이상 lg 미만, 큰 화면은 lg 이상으로 나눈다
 - PC `책 옮기기`에서는 위쪽에 출발 책장, 아래쪽에 이동 대상 책장을 표시하고 두 목록을 하나의 SortableJS group으로 연결한다
 - 기본 Library와 PC `책 옮기기`는 공통 책장 헤더와 같은 외곽선·그림자, 서가형 표지와 정보 카드를 사용한다. 이동 화면의 대상 헤더는 책장 끝에 추가하는 드롭 영역이다
@@ -218,7 +214,7 @@
 - target list 안에 drop하면 `PATCH /bookshelf_entries/:id/move`에 `before_entry_id`를 함께 보내 해당 위치에 삽입한다
 - target header에 drop하면 `before_entry_id` 없이 target 책장 끝에 append한다
 - 모바일에서 기존 `책 옮기기` URL을 열면 출발 책장의 `여러 책 정리`로 연결한다. 책장이 하나면 서재에서 `여러 책 정리`로 진입할 수 있다
-- `여러 권 정리`는 `mode=organize`에서 현재 책장 하나를 선택 상태로 표시한다. 표지나 체크박스로 고른 책은 기존 대화 상자에서 `PATCH /bookshelf_entries/bulk_move`로 이동하거나 `DELETE /bookshelf_entries/bulk_destroy`로 꺼낸다. 책장 탭·드롭다운 전환 시 선택을 비우며, 종료하면 현재 책장의 일반 서재로 돌아간다
+- `여러 책 정리`는 `mode=organize`에서 현재 책장 하나를 선택 상태로 표시한다. 표지나 체크박스로 고른 책은 기존 대화 상자에서 `PATCH /bookshelf_entries/bulk_move`로 이동하거나 `DELETE /bookshelf_entries/bulk_destroy`로 꺼낸다. 책장 탭·드롭다운 전환 시 선택을 비우며, 종료하면 현재 책장의 일반 서재로 돌아간다
 - 모바일의 책장 간 이동은 `여러 책 정리`에서 일괄 처리하며 완료 후 현재 책장을 다시 연다
 - bulk move는 선택된 entry id 순서를 보존하며, 대상 책장 끝에 append한다
 - 단일·일괄 이동은 사용자 행 잠금 안에서 요청의 출발 책장과 현재 배치를 검증한다. 일괄 이동은 선택 전체를 검증한 뒤 처리하며 동일 책장 이동은 no-op이다
@@ -260,7 +256,7 @@
 - 현재 회원인 내 동아리 카드는 관리자 아바타·이름과 활성 일반 회원 아바타 최대 3개·전체 일반 회원 수를 표시하며 각 아바타는 프로필로 연결함. `GroupListContext#prepare_group_card_members`가 현재 목록의 Group별로 관리자·pending·invited를 제외하고 window count와 가입 시각·ID 순위를 함께 조회함. 순위 3위까지의 membership과 사용자·avatar만 일괄 preload하고 count·preview를 partial local로 전달해 카드별 추가 쿼리를 방지함. 상세 화면의 최대 5명 미리보기는 유지함
 - 내 동아리의 개인 순서는 nullable `GroupMembership.position`으로 보존함. `GroupMembership.displayed_for`가 기존 `GroupPolicy::MembershipScope` 안에서 본인의 현재 active membership을 position 오름차순·NULL 마지막·동아리 최신 생성순으로 조회함. `GroupsController#index`의 일괄 조회와 전체 순서를 유지하고, 하나의 그리드에서 `group_carousel_controller.js`가 `matchMedia`로 모바일 1개·md 2개·lg 3개씩 표시함. 서버 HTML의 초기 표시는 PC 기준 3개이며 너비 변경 시 현재 카드·포커스를 보존하고 페이지 수·탐색 컨트롤을 갱신함. 0·1개에는 캐러셀을 만들지 않고 한 페이지면 컨트롤을 숨김
 - “내 동아리 관리” 모달은 `GET /groups/membership_order`로 최신 목록을 불러옴. `group_membership_sort_controller.js`가 순서·제외·복원을 초안으로 관리하고 동일 경로의 PATCH 한 번으로 제출함. `Groups::MembershipOrder`는 User → Group → membership 순서로 잠근 뒤 기준 상태와 권한을 검증하고 제외·복원과 기존 `GroupMembership.reorder_for!`의 순서 저장을 하나의 transaction으로 처리함. 실패 시 현재 목록과 오류를 HTTP 422로 표시하고, 성공하면 `GroupListContext`와 기존 내 동아리 partial로 화면 목록을 갱신함
-- 서버 초기 초안과 Stimulus의 `rankedCurrent`는 제외된 현재 membership을 포함한 전체 순서를 `membership_ids`로 전달함. 재정렬한 카드는 표시 중인 항목의 자리에만 반영하고, `excluded_group_ids`로 표시 여부를 관리함. 전체 순서가 바뀌면 `GroupMembership.reorder_for!`가 전체 정렬 대상의 `position`을 1부터 저장하므로 제외된 membership의 자리도 새 번호를 받을 수 있음. 제외·복원만 바뀌면 기존 `position`을 유지함. 다시 연 모달과 자격 회복으로 자동 복귀한 카드는 저장된 전체 순서를 따름. 세부 기준은 [동아리 명세](../specs/groups_mvp.md#modified-내-동아리와-개인별-목록-관리)를 따름
+- 서버 초기 초안과 Stimulus의 `rankedCurrent`는 제외된 현재 membership을 포함한 전체 순서를 `membership_ids`로 전달함. `excluded_group_ids`는 표시 여부를 관리함. position 재부여와 수동·자동 복귀의 세부 기준은 [동아리 명세](../specs/groups_mvp.md#전체-순서-저장과-자동-복귀)를 따름
 - 일반 `/groups/:id`와 `/admin/groups/:id`의 타이틀은 이름·종류 badge·현재 상태 badge 아래에 관리자 avatar와 최대 5명의 active 일반 회원 avatar, 관리자 제외 일반 회원 수를 표시함. 관리자와 회원 preview avatar는 두 화면 모두 일반 사용자 프로필로 연결함. admin 상세의 회원 현황도 active 참여 인원에서 관리자를 제외하며, 생성 시각은 타이틀에서 표시하지 않음
 - 일반 사용자의 새 동아리는 승인 대기로 생성되며 global admin 승인 후 active로 운영됨. global admin이 직접 생성하면 즉시 active로 시작함
 - 신규 신청은 일반 소개와 별도의 개설 목적을 제출하고 global admin 승인 목록에서 확인함

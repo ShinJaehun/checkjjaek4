@@ -12,7 +12,8 @@ Bookshelf UI는 사용자가 Library 화면에서 책장을 확인하고 관리�
 - 상태/스티커 노출 정책
 - 새 책 서재 담기 시 대상 책장 선택 UI
 - Book 상세 라디오 배지 모달 기반 책 이동
-- 책장 관리 화면
+- 책 옮기기와 여러 책 정리
+- 책 목록 정렬과 책장 안 책 순서 변경
 - 일반 책장 생성 UI
 - 일반 책장 수정/삭제 UI
 - 책장 `color_key` 표시와 선택
@@ -196,7 +197,7 @@ follow-only와 stranger는 프로필의 public 책 목록 요약만 볼 수 있�
 
 - Library 책 카드에는 책장 이동 select/form을 표시하지 않는다.
 - 책장 간 이동은 `/users/:user_id/library/transfer` 책장 관리 화면에서 제공한다. PC 일반 모드에서는 Drag and Drop으로 이동할 수 있다.
-- Book 상세 화면에서 현재 사용자의 해당 책 BookshelfEntry가 있으면 현재 책장 이름을 보여주고, 책장이 2개 이상일 때 책장 이동 버튼으로 라디오 배지 모달을 열어 옮길 수 있다.
+- Book 상세 화면에서 본인의 `BookshelfEntry`가 있으면 현재 책장 이름과 `책장 관리` 버튼을 표시한다. 책장이 2개 이상이면 이 모달에서 라디오 배지로 이동 대상을 선택할 수 있다.
 - 이동 모달의 라디오 배지에는 자신의 Bookshelf만 표시한다.
 - 현재 책장이 기본 선택값이다.
 - 다른 책장을 선택하고 이동 버튼을 누르면 기존 `BookshelfEntry.bookshelf_id`를 변경한다.
@@ -246,9 +247,9 @@ follow-only와 stranger는 프로필의 public 책 목록 요약만 볼 수 있�
 책 이동이 성공하면 원래 책장에서는 해당 책이 사라진다.
 드래그로 단일 이동한 경우에는 관리 화면의 UI source / target 조합을 유지한다.
 
-### 현재 구현: 책 옮기기와 여러 권 정리
+### 책 옮기기와 여러 책 정리
 
-두 작업은 `/users/:user_id/library/transfer`를 공유한다. `책 옮기기`는 책장이 두 개 이상일 때 사용할 수 있다. `여러 권 정리`는 `mode=organize`로 현재 책장 하나를 열고, 책장이 하나여도 일괄 꺼내기를 제공한다.
+두 작업은 `/users/:user_id/library/transfer`를 공유한다. `책 옮기기`는 책장이 두 개 이상일 때 사용할 수 있다. `여러 책 정리`는 `mode=organize`로 현재 책장 하나를 열고, 책장이 하나여도 일괄 꺼내기를 제공한다.
 
 구현된 동작:
 
@@ -358,8 +359,7 @@ controller 역할은 분리한다.
 - `bookshelf_entries_sort_controller`: 기본 Library의 단일 list manual reorder
 
 아직 하지 않는 것:
- 
-- 책장 인덱스 자체 순서 변경
+
 - hover 중 전체 bookshelf section 교체
 - Turbo Frame으로 책장 영역 전체 교체
 - 책장별 상시 미리보기 UI 또는 책장별 미리보기 확장 화면
@@ -499,7 +499,7 @@ validation 실패 시 책장 생성 form에 오류를 표시한다.
 책장 순서 변경 UI는 본인 Library의 `책장 관리` 메뉴에서 여는 전용 모달이며, PC와 모바일에서 모든 책장을 저장된 순서대로 표시한다.
 
 - 기본 책장 “내 책장”은 항상 첫 번째이며 이동할 수 없다.
-- 일반 책장은 `position ASC, id ASC`로 정렬한다.
+- 일반 책장은 저장된 `Bookshelf.position`과 `id`의 오름차순으로 표시한다.
 - 새 일반 책장은 마지막 `position`으로 생성한다.
 - 위·아래 버튼은 이전 또는 다음 일반 책장과 화면의 위치를 바꾼다.
 - 첫 번째 일반 책장의 위 버튼과 마지막 일반 책장의 아래 버튼은 비활성화한다.
@@ -626,6 +626,7 @@ stranger/follow-only는 Library에 접근할 수 없으며 프로필로 redirect
 
 지원 값:
 
+- `manual`: 책장 안 사용자 지정순
 - `recent`: 기존 `recent_first` 흐름
 - `title`: 책 제목순
 - `author`: 저자순

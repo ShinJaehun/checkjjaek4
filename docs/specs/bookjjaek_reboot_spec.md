@@ -276,10 +276,9 @@ Jjaek의 공개 범위는 아래 3개만 둔다.
 ReJjaek은 새 Jjaek이지만,
 원문 권한을 절대 넘어서면 안 된다.
 
-개인·동아리 다시짹 A/B/C의 공유 경로와 원문 삭제 후 처리는
-`docs/specs/group_sharing_requotes.md`, 다시짹 목록 조회와 노출 범위는
-`docs/specs/requotes_mvp.md`를 canonical 기준으로 본다. 아래 삭제 후 private 전환과
-개인 영역 중복 제한은 개인 다시짹 A에 적용하며 동아리 인용 B/C에 일반화하지 않는다.
+개인·동아리 다시짹 A/B/C의 공유 경로는 [동아리 공유·다시짹 명세](group_sharing_requotes.md)를 따른다.
+원문 삭제 후 처리와 목록 노출 범위의 세부 기준은 [다시짹 명세](requotes_mvp.md)를 따른다.
+개인 영역의 중복 제한은 개인 다시짹 A에 적용한다.
 
 ### 기본 규칙
 
@@ -292,22 +291,13 @@ ReJjaek은 새 Jjaek이지만,
 7. ReJjaek 조회 시에도 원문 접근 권한을 다시 검사한다.
 8. 원문이 삭제되지 않았지만 private_jjaek/book_friends 변경이나 관계 변경으로 현재 사용자에게 보이지 않으면,
    해당 사용자에게는 ReJjaek도 비노출한다. 이 경우 ReJjaek을 자동으로 private_jjaek으로 전환하지 않는다.
-9. 개인 다시짹 A의 원문이 hard delete되거나 댓글을 보존하는 tombstone이 되면 ReJjaek은 삭제하지 않고 private_jjaek으로 전환한다.
-   다른 사용자 홈 피드, 프로필, 책 상세, 검색 결과, 상세 접근에서는 노출하지 않는다.
-   ReJjaek 작성자 본인의 홈 피드/프로필/상세에서는 보일 수 있다.
-10. 개인 다시짹 A의 hard delete된 원문 quoted block 위치에는 작성자 본인에게만
-    “원문이 삭제되어 나만 볼 수 있습니다.” 안내를 표시한다.
-    안내에는 원문 작성자 표시 이름, 원문 종류(짹/책짹), 원문 삭제 시각만 남긴다.
-    원문 본문, 책 제목/메타데이터, 원문 내용 snapshot, avatar snapshot은 저장하거나 표시하지 않는다.
-11. 개인 다시짹 A는 공개 화면에 “삭제된 원문입니다” placeholder를 표시하지 않는다.
-12. 초기 MVP에서는 구현 단순성과 권한 일관성을 위해
+9. 원문 삭제 후 개인 다시짹 A는 다시짹 작성자만 볼 수 있는 글로 남는다. 삭제된 원문의 작성자 이름을 지우고 화면에는 원문이 삭제됐다는 사실만 표시한다. [원문 상태와 다시짹 정책](requotes_mvp.md#source-상태와-기존-rejjaek)
+10. 초기 MVP에서는 구현 단순성과 권한 일관성을 위해
    ReJjaek이 다른 ReJjaek을 다시 인용하는 **중첩 ReJjaek**은 허용하지 않는다.
-13. 개인 영역에서 한 사용자는 같은 원문 Jjaek을 한 번만 ReJjaek할 수 있다.
+11. 개인 영역에서 한 사용자는 살아 있는 같은 원문 Jjaek을 한 번만 ReJjaek할 수 있다.
     동일 사용자 + 동일 원문 중복 ReJjaek 요청은 새 ReJjaek을 만들지 않는다.
     다른 사용자가 같은 원문을 ReJjaek하는 것은 허용한다.
-14. 원문 hard delete로 인해 기존 개인 ReJjaek이 deleted-source private 상태가 된 경우는 별도 상태이며,
-    살아 있는 원문에 대한 중복 ReJjaek 제한과 구분한다.
-15. ReJjaek의 1차 작성 진입 UX는 아래 `ReJjaek 1차 UX` 기준을 따른다.
+12. ReJjaek의 1차 작성 진입 UX는 아래 `ReJjaek 1차 UX` 기준을 따른다.
     이를 별도 모델로 곧바로 분리하지는 않으며,
     우선 `Jjaek`의 `quoted_jjaek` 문맥으로 유지한다.
 
