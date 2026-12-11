@@ -1,5 +1,7 @@
 # SQL 성능 감사와 단계별 최적화 계획
 
+이 문서는 2026-11-02에 수집한 개발 DB 측정값과 `9de9814` 기준의 개선 후보를 보존하는 역사 기록이다. 본문의 SQL·EXPLAIN 결과와 우선순위는 당시 환경과 판단에 해당한다.
+
 ## 상태와 조사 범위
 
 - 조사일: 2026-11-02. 브랜치: `perf/query-optimization`, 기준 HEAD: `9de9814`.
@@ -94,6 +96,8 @@
 - **수정 범위·필요 테스트:** 우선 concern과 controller 연관 준비. `comment_moderation_display_spec`, `group_comment_moderation_spec`, `comments_spec`, `group_memberships_spec` 등에서 HTML/Turbo·권한별 이력·빈 panel·마지막 댓글 삭제를 보존하고 댓글 수 대비 감사 조회 횟수를 확인한다. 페이지 분리는 별도 request/UI 테스트가 필요하다.
 
 ### 8. P1 — 알림 inbox 전체 이력 로딩·읽음 ID 배열·다형 연관 후속 조회
+
+**후속 반영.** `c6242aa`에서 알림함 목록을 페이지당 최대 20개로 제한하고, 진입 시점의 미읽음 전체를 읽음 처리하는 경계를 유지했다. 확인된 범위는 페이지 조회 구현이다. 변경 뒤의 로컬 성능 재측정과 운영 환경의 조회 비용 검증 결과는 확인되지 않았다. [알림 명세](../specs/notifications_mvp.md#읽음-처리)
 
 - **파일·메서드/화면:** [NotificationsController#index/#mark_notifications_as_read](../../app/controllers/notifications_controller.rb), [NotificationPolicy::Scope](../../app/policies/notification_policy.rb), [NotificationsHelper](../../app/helpers/notifications_helper.rb), [Notification.broadcast_badge_to](../../app/models/notification.rb). `/notifications`와 badge.
 - **구조적 문제:** 수신자 전체 알림을 `recent.to_a`로 로드한 뒤 unread ID를 Ruby 배열에 모아 `UPDATE ... id IN (...)`한다. `includes(:notifiable, actor: ...)`는 다형 객체 자체만 준비하므로 comment의 jjaek, 다시짹의 source/Group, event의 Group 및 policy의 관계 확인은 추가 조회가 된다. 현재 정렬은 created_at만이고 기존 `(recipient_id, read_at, created_at)`는 read_at 조건 없는 전체 inbox 최신순과 정확히 맞지 않는다. unread badge COUNT에는 이 인덱스의 선두 조건을 쓸 수 있다.
