@@ -59,21 +59,6 @@
                  bookshelf_entry_counts: @profile_bookshelf_entry_counts,
                  picker_label: t("users.library.transfer.mobile_source_label"),
                  path_for_bookshelf: ->(bookshelf) { transfer_user_library_path(@user, mode: "organize", source_bookshelf_id: bookshelf.id) } %>
-    <% else %>
-      <%= form_with url: transfer_user_library_path(@user),
-                    method: :get,
-                    class: "px-1 py-1 md:hidden" do %>
-        <%= hidden_field_tag :target_bookshelf_id, @target_bookshelf.id %>
-        <%= hidden_field_tag :changed, "source" %>
-        <%= label_tag :source_bookshelf_id, t("users.library.transfer.mobile_source_label"), class: "sr-only" %>
-        <%= select_tag :source_bookshelf_id,
-                       options_for_select(
-                         @profile_bookshelves.map { |bookshelf| [ "#{bookshelf.name} (#{@profile_bookshelf_entry_counts.fetch(bookshelf.id, 0)})", bookshelf.id ] },
-                         @source_bookshelf.id
-                       ),
-                       class: "w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-base font-semibold text-stone-900 shadow-sm",
-                       data: { action: "change->bookshelf-transfer#submitSourceSelect", bookshelf_transfer_source_select: true } %>
-      <% end %>
     <% end %>
 
     <%= render "users/libraries/transfer_bookshelf_panel",

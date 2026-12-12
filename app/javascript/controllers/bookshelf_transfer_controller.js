@@ -151,10 +151,6 @@ export default class extends Controller {
     }
   }
 
-  submitSourceSelect(event) {
-    event.currentTarget.form.requestSubmit()
-  }
-
   syncSelection() {
     const selectedIds = this.selectedEntryIds()
 
