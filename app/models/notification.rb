@@ -71,7 +71,7 @@ class Notification < ApplicationRecord
   end
 
   def self.notify_book_friendship_accepted(book_friendship)
-    notify_once(
+    notify_once_for_active_accounts(
       recipient: book_friendship.requester,
       actor: book_friendship.addressee,
       action: :book_friendship_accepted,

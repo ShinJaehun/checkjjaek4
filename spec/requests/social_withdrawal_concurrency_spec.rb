@@ -13,6 +13,11 @@ RSpec.describe "Concurrent social creation and account withdrawal", type: :reque
   let(:create_action) { :create }
   let(:create_params) { {} }
   let(:expected_membership_events) { [] }
+  let(:notification_request) do
+    path = create_path
+    params = create_params
+    ->(session) { session.post(path, params:) }
+  end
 
   after do
     Array(@requests).each do |thread|
@@ -92,11 +97,10 @@ RSpec.describe "Concurrent social creation and account withdrawal", type: :reque
   end
 
   shared_examples "notification delivery serialized with withdrawal" do
-    it "skips the notification when withdrawal commits after creation and before delivery" do
+    it "skips the notification when withdrawal commits after the write and before delivery" do
       write_session = signed_in_session(actor)
       withdrawal_session = signed_in_session(withdrawing_user)
-      path = create_path
-      params = create_params
+      send_request = notification_request
       before_delivery = Queue.new
       resume_delivery = Queue.new
       allow(notification_dispatcher).to receive(notification_method).and_wrap_original do |original, *args, **kwargs|
@@ -105,14 +109,15 @@ RSpec.describe "Concurrent social creation and account withdrawal", type: :reque
         original.call(*args, **kwargs)
       end
 
-      creation = start_request(write_session) { |session| session.post(path, params:) }
+      write = start_request(write_session, &send_request)
       Timeout.timeout(15) { before_delivery.pop }
       expect(records.count).to eq(1)
       expect(Timeout.timeout(15) { withdraw(withdrawal_session).status }).to eq(303)
+      expect(withdrawing_user.reload).to be_withdrawn
       expect(withdrawn_user_notifications).to be_empty
 
       resume_delivery << true
-      expect(Timeout.timeout(15) { creation.value.status }).to eq(302)
+      expect(Timeout.timeout(15) { write.value.status }).to eq(302)
       expect(records).to be_empty
       expect(withdrawn_user_notifications).to be_empty
       expect(GroupMembershipEvent.where(user: reader, actor:).pluck(:event_type)).to eq(expected_membership_events)
@@ -121,8 +126,7 @@ RSpec.describe "Concurrent social creation and account withdrawal", type: :reque
     it "makes withdrawal wait for notification storage and then removes the notification" do
       write_session = signed_in_session(actor)
       withdrawal_session = signed_in_session(withdrawing_user)
-      path = create_path
-      params = create_params
+      send_request = notification_request
       delivery_pid = Queue.new
       resume_delivery = Queue.new
       delivered_id = Queue.new
@@ -137,7 +141,7 @@ RSpec.describe "Concurrent social creation and account withdrawal", type: :reque
         original.call
       end
 
-      creation = start_request(write_session) { |session| session.post(path, params:) }
+      write = start_request(write_session, &send_request)
       blocker = Timeout.timeout(15) { delivery_pid.pop }
       expect(records.count).to eq(1)
       withdrawal = start_request(withdrawal_session) { |session| withdraw(session) }
@@ -145,9 +149,10 @@ RSpec.describe "Concurrent social creation and account withdrawal", type: :reque
       wait_for_blocked_connection(waiter:, blocker:)
 
       resume_delivery << true
-      created, withdrawn = Timeout.timeout(15) { [ creation.value, withdrawal.value ] }
-      expect(created.status).to eq(302)
+      written, withdrawn = Timeout.timeout(15) { [ write.value, withdrawal.value ] }
+      expect(written.status).to eq(302)
       expect(withdrawn.status).to eq(303)
+      expect(withdrawing_user.reload).to be_withdrawn
       expect(Notification.exists?(delivered_id.pop(true))).to be(false)
       expect(records).to be_empty
       expect(withdrawn_user_notifications).to be_empty
@@ -256,6 +261,29 @@ RSpec.describe "Concurrent social creation and account withdrawal", type: :reque
     let(:pair_count) { 1 }
 
     include_examples "reciprocal creation without deadlock"
+  end
+
+  context "with a book friendship acceptance" do
+    let(:actor) { owner }
+    let(:friendship) { BookFriendship.create!(requester: reader, addressee: owner) }
+    let(:records) { BookFriendship.accepted_only.where(id: friendship.id) }
+    let(:notification_dispatcher) { Notification }
+    let(:notification_method) { :notify_book_friendship_accepted }
+    let(:notification_request) do
+      path = user_book_friendship_path(reader)
+      params = { friendship_id: friendship.id, friendship_status: "pending" }
+      ->(session) { session.patch(path, params:) }
+    end
+
+    context "when the requester withdraws" do
+      include_examples "notification delivery serialized with withdrawal"
+    end
+
+    context "when the addressee withdraws" do
+      let(:withdrawing_user) { owner }
+
+      include_examples "notification delivery serialized with withdrawal"
+    end
   end
 
   context "with a private group invitation" do
