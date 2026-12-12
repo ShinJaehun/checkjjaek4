@@ -283,15 +283,22 @@ OPS_RESTORED_IMAGE_ID=$(docker image inspect --format '{{.Id}}' "$APP_IMAGE")
 [[ "$OPS_RESTORED_IMAGE_ID" == "$OPS_BACKUP_IMAGE_ID" ]] || exit 1
 for OPS_DB in "${OPS_DBS[@]}"; do
   test -s "$OPS_BACKUP_DIR/$OPS_DB.dump"
-  compose exec -T db pg_restore --list < "$OPS_BACKUP_DIR/$OPS_DB.dump" > "$OPS_BACKUP_DIR/$OPS_DB.restore.list"
-  awk -v name="$OPS_DB" '$4 == "DATABASE" && $5 == "-" && $6 == name { found = 1 } END { exit !found }' \
-    "$OPS_BACKUP_DIR/$OPS_DB.restore.list"
+  compose exec -T db pg_restore --list --create < "$OPS_BACKUP_DIR/$OPS_DB.dump" > "$OPS_BACKUP_DIR/$OPS_DB.restore.list"
+  awk -v name="$OPS_DB" '
+    $0 == ";     dbname: " name { archive_name_matches = 1 }
+    $4 == "DATABASE" && $5 == "-" && $6 == name { database_entry_matches = 1 }
+    END { exit !(archive_name_matches && database_entry_matches) }
+  ' "$OPS_BACKUP_DIR/$OPS_DB.restore.list"
   compose exec -T db pg_restore --file=/dev/null < "$OPS_BACKUP_DIR/$OPS_DB.dump"
 done
 cat "$OPS_BACKUP_DIR/APP_IMAGE" "$OPS_BACKUP_DIR/IMAGE_ID" "$OPS_BACKUP_DIR/databases.tsv"
 compose exec -T db psql -X -U checkjjaek4 -d postgres -v ON_ERROR_STOP=1 -c \
   "SELECT version(); SELECT rolname, rolsuper, rolcreatedb FROM pg_roles WHERE rolname = 'checkjjaek4'; SELECT name, version FROM pg_available_extension_versions ORDER BY name, version; SELECT datname, usename, application_name, state FROM pg_stat_activity WHERE datname IN ('checkjjaek4_production','checkjjaek4_production_cache','checkjjaek4_production_queue','checkjjaek4_production_cable');"
 ```
+
+PostgreSQL 16의 기본 `pg_restore --list` 출력에는 DB 생성용 `DATABASE` 항목이 빠진다.
+`--list --create`는 이 항목을 목록에 포함하며, 목록 출력만 수행한다. 각 덤프의 `DATABASE` 항목을 확인하고
+목록 머리말의 `dbname:` 전체 값도 대조한다. 이렇게 하면 예상 이름으로 시작하지만 공백 뒤에 다른 문자가 붙은 DB도 거부한다.
 
 **중단 지점:** 호스트·Compose 프로젝트·DB 컨테이너·네 DB 이름, 백업 시각·완료 여부·전체 checksum,
 DB 생성 TOC 항목, 복원용 이미지의 실제 확보와 ID 일치를 확인한다. `databases.tsv`의 소유자와 TOC의 객체 소유자가
