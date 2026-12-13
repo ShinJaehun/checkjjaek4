@@ -1218,7 +1218,7 @@ ko:
       group_membership_removed: "동아리 운영진이 %{group_name}에서 회원님을 내보냈습니다."
   requotes:
     actions:
-      view_count: "다시짹 %{count}개 보기"
+      view_count: "다시짹 %{count}회 보기"
     restricted:
       context_html: "%{author_name}님이 %{source_author_name}님의 %{source_kind}을 %{group_name}에 다시짹"
       notice: "접근 권한이 없는 동아리에서 작성된 다시짹입니다."
@@ -1503,8 +1503,8 @@ ko:
         one: "좋아요 1개"
         other: "좋아요 %{count}개"
       requotes:
-        one: "다시짹 1개"
-        other: "다시짹 %{count}개"
+        one: "다시짹 1회"
+        other: "다시짹 %{count}회"
     moderation:
       hidden_by_system_admin: "시스템 관리자에 의해 숨겨진 짹입니다."
       hidden_by_group_admin: "동아리 관리자에 의해 숨겨진 짹입니다."

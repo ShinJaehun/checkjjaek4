@@ -15,6 +15,9 @@ RSpec.describe "Requotes", type: :request do
   describe "unified requote action" do
     it "shows the count and icon without avatars on home, profile, book, and detail cards" do
       source = create_jjaek_with_books(legacy_source_kind: "book", books: [ book ], user: original_author, content: "COUNT_LINK_SOURCE")
+      source.comments.create!(user: viewer, content: "Card summary comment")
+      entry = original_author.bookshelf_entries.create!(book:)
+      entry.user_book.update!(status: :reading)
       users = 6.times.map do |index|
         User.create!(name: "Requoter #{index}", email: "avatar-requoter-#{index}@example.com", password: "password123!")
       end
@@ -29,11 +32,13 @@ RSpec.describe "Requotes", type: :request do
       empty_source = original_author.jjaeks.create!(content: "NO_REQUOTES_SOURCE")
       sign_in original_author
 
-      [ root_path, user_path(original_author), book_path(book), jjaek_path(source) ].each do |path|
+      [ root_path, user_path(original_author), book_path(book, tab: "jjaeks"), jjaek_path(source) ].each do |path|
         get path
 
         page = Nokogiri::HTML(response.body)
         card = page.at_css("article#jjaek_#{source.id}")
+        expect(card.text).to include(I18n.t("jjaeks.meta.comments", count: 1))
+        expect(card.at_css("[data-current-reading-state]").text).to include(I18n.t("bookshelf_entries.statuses.reading"))
         menu = card.at_css("details[data-controller='requote-menu']")
         summary = menu.at_css("summary")
         expect(summary.text.strip).to eq(I18n.t("jjaeks.meta.requotes", count: 7))
@@ -115,7 +120,10 @@ RSpec.describe "Requotes", type: :request do
     it "shows an author a limited approval-group card alongside a readable requote in standalone HTML" do
       source = create_jjaek_with_books(legacy_source_kind: "book", books: [ book ], user: original_author, content: "AUTHOR_BOOK_SOURCE")
       group = Group.create!(lifecycle_status: :active, group_admin: viewer, name: "Approval readers", group_type: :approval_group)
-      readable = viewer.jjaeks.create!(quoted_jjaek: source, content: "READABLE_OPINION")
+      shelf = viewer.bookshelves.create!(name: "Shared reading", visibility: :book_friends)
+      entry = viewer.bookshelf_entries.create!(book:, bookshelf: shelf)
+      entry.user_book.update!(status: :reading)
+      readable = create_legacy_book_requote(user: viewer, book:, quoted_jjaek: source, content: "READABLE_OPINION")
       readable.comments.create!(user: viewer, content: "Comment")
       readable.comments.create!(user: viewer, content: "Hidden comment", hidden_at: Time.current)
       readable.likes.create!(user: viewer)
@@ -141,6 +149,7 @@ RSpec.describe "Requotes", type: :request do
         readable_card = page.at_css("article#jjaek_#{readable.id}")
         expect(readable_card).to be_present
         expect(readable_card.text).to include(I18n.t("jjaeks.meta.comments", count: 2))
+        expect(readable_card.at_css("[data-current-reading-state]").text).to include(I18n.t("bookshelf_entries.statuses.reading"))
         like = readable_card.at_css("#like_action_jjaek_#{readable.id} button")
         expect(like["aria-description"]).to eq(I18n.t("jjaeks.meta.likes", count: 2))
         expect(like["aria-pressed"]).to eq("true")

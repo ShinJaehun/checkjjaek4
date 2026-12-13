@@ -60,9 +60,7 @@ module ProfileContext
     @profile_activity_items = @feed_page.items
     @jjaeks = @profile_activity_items.grep(Jjaek)
     @book_activities = @profile_activity_items.grep(BookActivity)
-    prepare_jjaek_card_summaries_for(@jjaeks)
-    prepare_current_reading_states_for(@jjaeks)
-    prepare_visible_requote_counts_for(@jjaeks)
+    prepare_jjaek_feed_cards_for(@jjaeks)
     prepare_group_share_destinations_for(@jjaeks)
     @show_profile_activity = @show_jjaeks || current_user == @user || @profile_activity_items.any?
   end

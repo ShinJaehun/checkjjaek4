@@ -21,10 +21,8 @@ module BookShowContext
         return_to: view_context.validated_jjaek_return_path(params[:return_to]), cursor: @feed_page.next_cursor, tab: "jjaeks")
     end
     @jjaeks = @feed_page.items
-    prepare_current_reading_states_for(@jjaeks)
+    prepare_jjaek_feed_cards_for(@jjaeks)
     prepare_book_friend_activities unless feed_only
-    prepare_jjaek_card_summaries_for(@jjaeks)
-    prepare_visible_requote_counts_for(@jjaeks)
     prepare_group_share_destinations_for(@jjaeks)
   end
 

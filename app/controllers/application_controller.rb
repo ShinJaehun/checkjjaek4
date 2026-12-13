@@ -92,6 +92,12 @@ class ApplicationController < ActionController::Base
     redirect_to new_user_session_path, alert: message, status: :see_other
   end
 
+  def prepare_jjaek_feed_cards_for(jjaeks)
+    prepare_jjaek_card_summaries_for(jjaeks)
+    prepare_current_reading_states_for(jjaeks)
+    prepare_visible_requote_counts_for(jjaeks)
+  end
+
   def prepare_current_reading_states_for(jjaeks)
     records = Array(jjaeks).reject(&:deleted?)
     ActiveRecord::Associations::Preloader.new(records:, associations: :attached_books).call

@@ -102,7 +102,7 @@
 - 등록된 책은 아래에 `나의 독서`와 `책짹` 탭을 제공한다. `BookShowContext`가 명시적 선택과 진입 문맥, 폼 실패를 반영하고 `book-detail` Stimulus가 현재 URL과 패널을 갱신한다. 나의 독서는 책장·상태·스티커·노트, 책짹은 작성 버튼·첨부 짹 목록·`책친구의 독서 활동`을 제공한다
 - 책 상세 목록은 `Book#attached_jjaeks`에 개인 `BookScope` 또는 명시적인 동아리 문맥의 `GroupContentScope`를 적용한다. 서재 등록 여부로 읽기·작성 권한을 바꾸지 않으며 여러 권 첨부 시 각 책에 같은 짹이 한 번씩 표시된다
 - `books/:id`의 첨부 짹 목록에는 ReJjaek을 직접 포함하지 않는다
-- 원본 짹 카드의 visible ReJjaek count는 유지한다
+- 원본 짹 카드의 다시짹 횟수는 유지한다
 - ReJjaek 목록 조회 기준은 `docs/specs/requotes_mvp.md`를 본다
 - 서재 미등록 책과 외부 검색 책 미리보기에도 현재 Pundit 작성 권한 안에서 통합 짹 폼을 제공한다. 현재 책 1권을 기본 첨부하며 제거·다른 책 추가로 0~5권을 선택한다
 - 현재 사용자의 `BookshelfEntry`가 있을 때만 상태/스티커 편집 컨텍스트가 열림
@@ -350,7 +350,7 @@
 - active 공개 동아리의 Jjaek은 로그인 사용자가 membership 없이 기존 개인 ReJjaek 흐름으로 가져올 수 있음
 - 승인·비공개·inactive·pending 동아리 원문의 개인 피드 외부 ReJjaek은 허용하지 않음. 전체 공개 개인 원문은 작성 가능한 동아리마다 의견을 붙여 공유할 수 있고, 동아리 원문은 같은 동아리의 읽기·쓰기 권한을 갖춘 회원이 인용할 수 있음. 다른 동아리 원문과 이미 다시짹한 글의 인용은 금지함
 - 세 경로의 사용자 표시 용어는 다시짹이다. 카드의 통합 동작은 조회·A·B·C 중 둘 이상이 가능할 때 메뉴를 표시하고, 하나만 가능할 때 기존 경로로 바로 연결한다. B와 C의 메뉴 항목은 `동아리에 다시짹`이다. B의 작성 화면은 동아리 선택을 제공하며 C는 확정된 동아리를 카드로 보여준다. 카드 헤더와 알림은 접근 가능한 출처·목적지 문맥을 표시한다.
-- 일반 독자의 원문 다시짹 개수와 목록은 연결된 개인·동아리 다시짹 중 현재 읽을 수 있는 항목만 포함함. 원문 작성자는 읽을 수 없는 유효 동아리 다시짹도 개수와 접근 제한 카드로 확인함. 공개 조회가 가능한 승인 동아리만 작성자·원문 종류·동아리 이름을 표시하고, 비공개 동아리의 제한 카드는 익명으로 표시함. 목록 조회는 새 다시짹 작성 권한과 별개이며, 동아리 원문에도 같은 개수·목록 링크를 제공함
+- 일반 독자의 다시짹 횟수와 목록은 연결된 개인·동아리 다시짹 중 현재 읽을 수 있는 항목만 포함함. 원문 작성자는 읽을 수 없는 유효 동아리 다시짹도 다시짹 횟수와 접근 제한 카드로 확인함. 공개 조회가 가능한 승인 동아리만 작성자·원문 종류·동아리 이름을 표시하고, 비공개 동아리의 제한 카드는 익명으로 표시함. 목록 조회는 새 다시짹 작성 권한과 별개이며, 동아리 원문 카드에도 다시짹 횟수와 목록 링크를 제공함
 - 동아리 관리자의 타인 댓글·Jjaek 삭제는 구현되지 않음
 - 동아리 hard delete, 이메일·링크 초대, 신고 queue와 별도 platform moderator 역할·dashboard는 구현되지 않음
 - 현재 동아리 관리자는 `/groups/:id/content`에서 자기 동아리의 Jjaek·Comment thread를 검색·필터·정렬·페이지네이션하는 콘텐츠 관리 화면을 사용함. `Groups::ContentsController#index`는 `GroupPolicy#view_content_inventory?`로 active/inactive 동아리의 현재 관리자만 허용하고, 운영 정지 중에도 기존 read boundary 안의 조회는 유지하며 pending 동아리는 거부함
@@ -666,7 +666,7 @@ BooksController#show
 - ReJjaek visibility 제약 상세는 `docs/architecture/jjaek_visibility.md`를 본다
 - A·B·C 공유 경로와 원문 삭제 후 처리 기준은 `docs/specs/group_sharing_requotes.md`를 본다
 - ReJjaek 목록 조회 기준은 `docs/specs/requotes_mvp.md`를 본다
-- 원본 카드의 통합 다시짹 진입점에는 반복 화살표와, 조회 가능한 일반/제한 카드가 있으면 그 수를 표시한다. 피드와 상세 카드가 같은 진입점을 사용한다.
+- 원본 카드의 통합 다시짹 진입점에는 반복 화살표를 표시한다. 조회 가능한 일반/제한 카드가 있으면 다시짹 횟수도 표시한다. 피드와 상세 카드가 같은 진입점을 사용한다.
 
 Turbo 1차 적용 상태:
 
@@ -686,14 +686,15 @@ Turbo 1차 적용 상태:
 
 - 홈·프로필 혼합 활동과 `/groups`·동아리 상세·책 상세(개인/동아리)의 Jjaek 목록은
   `FeedPage`를 사용한다. 현재 policy scope에 서명된 timestamp/type/id cursor를 적용하며 소스당 최대 21개,
-  화면당 최대 20개만 반환한다. 독서 상태와 visible requote count는 표시 페이지에만 준비한다.
+  화면당 최대 20개만 반환한다. 표시 페이지의 짹만 공통 카드 준비 메서드에 전달해 카드 요약, 독서 상태, 다시짹 횟수를 준비한다.
 - `feeds` partial과 `infinite-scroll` Stimulus controller가 IntersectionObserver로 다음 링크를 요청한다.
   GET·cursor·Turbo Stream 형식·`X-Feed-Pagination: true`를 모두 만족할 때만 공통 `feed_page_request?`가
   추가 조회로 판별해 카드 append·로딩 안내 replace를 반환한다. 중복 요청·종료·오류 재시도를 처리한다.
   대상 다섯 화면의 `prepare_feed_response_format`은 나머지 Turbo Stream 형식 요청을 HTML로 렌더한다.
   일반 방문·폼 리다이렉트·HTML 다음 링크는 기존 전체 화면을 제공하며 avatar preload는 유지한다.
 - 다시짹 목록은 기존 일반/제한 scope의 ID 합집합을 count·정렬·20개 단위 번호형 페이지 처리한 뒤
-  해당 ID만 hydrate한다. index와 detail-only Turbo panel은 같은 페이지 경계를 쓰며 제한 카드 정책을 유지한다.
+  해당 ID만 hydrate한다. 현재 페이지에서 본문을 읽을 수 있는 짹만 공통 카드 준비 메서드에 전달한다.
+  index와 detail-only Turbo panel은 같은 페이지 경계를 쓰며 제한 카드 정책을 유지한다.
 - 책 검색(A11)은 기존 로컬 DB/Kakao API 페이지별 조회와 이전/다음 링크를 유지한다.
 - 정책·cursor의 동시 변경 한계와 검증 기준은 `docs/specs/group_activity_feed.md` A12 및 `docs/specs/requotes_mvp.md` A04를 따른다.
 
