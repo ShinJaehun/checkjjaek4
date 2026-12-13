@@ -22,10 +22,12 @@ class CommentsController < ApplicationController
   end
 
   def create
-    saved = @jjaek.with_reaction_lock do
-      @comment = Comment.new(comment_params.merge(jjaek: @jjaek, user: current_user))
-      authorize @comment
-      @comment.save
+    saved = with_active_user_lock do
+      @jjaek.with_reaction_lock do
+        @comment = Comment.new(comment_params.merge(jjaek: @jjaek, user: current_user))
+        authorize @comment
+        @comment.save
+      end
     end
 
     if saved

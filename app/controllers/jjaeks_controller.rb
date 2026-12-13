@@ -193,20 +193,25 @@ class JjaeksController < ApplicationController
   end
 
   def with_create_context_lock(&block)
-    unless @quoted_jjaek
-      return @group.with_lock(&block) if @group
-
-      return yield
-    end
-
-    # Acquire User references before Group and the source so the insert's FK checks cannot reverse that order.
-    with_active_user_lock do
-      target_user&.lock!("FOR KEY SHARE")
+    with_create_user_locks do
       if @group
-        @group.with_lock { @quoted_jjaek.with_lock(&block) }
-      else
+        @group.with_lock { @quoted_jjaek ? @quoted_jjaek.with_lock(&block) : yield }
+      elsif @quoted_jjaek
         @quoted_jjaek.with_reaction_lock(&block)
+      else
+        yield
       end
+    end
+  end
+
+  def with_create_user_locks(&block)
+    target = target_user
+    return with_active_user_lock(&block) unless target
+
+    with_relationship_user_locks(target) do
+      # Acceptance and removal lock the friendship row without locking the users.
+      BookFriendship.lock("FOR SHARE").between(current_user, target)
+      yield
     end
   end
 
