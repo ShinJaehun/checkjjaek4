@@ -2,6 +2,8 @@ require "rails_helper"
 require "timeout"
 
 RSpec.describe "Concurrent personal reading changes and account withdrawal", type: :request do
+  include PostgresLockHelpers
+
   self.use_transactional_tests = false
 
   let(:password) { "password123!" }
@@ -116,17 +118,5 @@ RSpec.describe "Concurrent personal reading changes and account withdrawal", typ
 
   def withdraw(session)
     session.delete(account_withdrawal_path, params: { account_withdrawal: { current_password: password } })
-  end
-
-  def wait_for_blocked_connection(waiter:, blocker:)
-    User.uncached do
-      User.connection_pool.with_connection do |connection|
-        Timeout.timeout(15) do
-          until connection.select_value("SELECT #{Integer(blocker)} = ANY(pg_blocking_pids(#{Integer(waiter)}))")
-            Thread.pass
-          end
-        end
-      end
-    end
   end
 end
