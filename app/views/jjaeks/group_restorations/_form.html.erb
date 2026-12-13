@@ -3,12 +3,16 @@
               url: jjaek_group_restorations_path(@jjaek, @return_context_params),
               method: :post,
               class: "mt-6 space-y-4" do |form| %>
+  <%= hidden_field_tag :expected_action_id, @current_hide_action.id %>
+
   <div class="space-y-2">
     <%= form.label :public_reason, t("jjaeks.moderation.group_admin.restore_reason"), class: "block text-sm font-medium text-stone-800" %>
     <%= form.text_area :public_reason,
                        required: true,
                        rows: 3,
+                       aria: validation_error_aria(form, :public_reason),
                        class: "w-full rounded-xl border border-stone-300 px-3 py-2" %>
+    <%= render "shared/moderation_restoration_reason_errors", form: %>
   </div>
 
   <%= render "shared/moderation_internal_note_field", form: form,

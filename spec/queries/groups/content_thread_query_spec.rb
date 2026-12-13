@@ -33,8 +33,8 @@ RSpec.describe Groups::ContentThreadQuery do
 
     Jjaeks::Hide.new(root, actor: group_admin, public_reason: "other").call!
     Comments::Hide.new(comment, actor: group_admin, public_reason: "other").call!
-    Jjaeks::Restore.new(root, actor: group_admin, public_reason: "Resolved").call!
-    Comments::Restore.new(comment, actor: group_admin, public_reason: "Resolved").call!
+    Jjaeks::Restore.new(root, expected_action_id: root.current_hide_action&.id, actor: group_admin, public_reason: "Resolved").call!
+    Comments::Restore.new(comment, expected_action_id: comment.current_hide_action&.id, actor: group_admin, public_reason: "Resolved").call!
     Jjaeks::Hide.new(root, actor: platform_admin, public_reason: "other").call!
     Comments::Hide.new(comment, actor: platform_admin, public_reason: "other").call!
 
@@ -50,8 +50,8 @@ RSpec.describe Groups::ContentThreadQuery do
 
     Jjaeks::Hide.new(root, actor: platform_admin, public_reason: "other").call!
     Comments::Hide.new(comment, actor: platform_admin, public_reason: "other").call!
-    Jjaeks::Restore.new(root, actor: platform_admin, public_reason: "Resolved").call!
-    Comments::Restore.new(comment, actor: platform_admin, public_reason: "Resolved").call!
+    Jjaeks::Restore.new(root, expected_action_id: root.current_hide_action&.id, actor: platform_admin, public_reason: "Resolved").call!
+    Comments::Restore.new(comment, expected_action_id: comment.current_hide_action&.id, actor: platform_admin, public_reason: "Resolved").call!
     Jjaeks::Hide.new(root, actor: group_admin, public_reason: "other").call!
     Comments::Hide.new(comment, actor: group_admin, public_reason: "other").call!
 

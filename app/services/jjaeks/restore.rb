@@ -2,11 +2,13 @@ module Jjaeks
   class Restore
     class Error < StandardError; end
     class InvalidState < Error; end
+    class StaleAction < InvalidState; end
 
-    def initialize(jjaek, actor:, public_reason:, internal_note: nil)
+    def initialize(jjaek, actor:, public_reason:, expected_action_id:, internal_note: nil)
       @jjaek = jjaek
       @actor = actor
       @public_reason = public_reason
+      @expected_action_id = expected_action_id
       @internal_note = internal_note
     end
 
@@ -23,6 +25,7 @@ module Jjaeks
         else
           raise InvalidState
         end
+        raise StaleAction unless expected_action_id.to_s == current_hide.id.to_s
 
         jjaek.update!(hidden_at: nil)
         action = ModerationAction.create!(
@@ -42,6 +45,6 @@ module Jjaeks
 
     private
 
-    attr_reader :jjaek, :actor, :public_reason, :internal_note
+    attr_reader :jjaek, :actor, :public_reason, :expected_action_id, :internal_note
   end
 end

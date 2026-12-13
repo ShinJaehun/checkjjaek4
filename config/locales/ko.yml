@@ -1,4 +1,8 @@
 ko:
+  moderation:
+    stale_restoration: "제재 상태가 변경되었습니다. 현재 조치를 다시 확인해 주세요."
+    restoration_reason_blank: "복구 사유를 입력해 주세요."
+
   date:
     day_names:
       - 일요일

@@ -2,11 +2,13 @@ module Comments
   class Restore
     class Error < StandardError; end
     class InvalidState < Error; end
+    class StaleAction < InvalidState; end
 
-    def initialize(comment, actor:, public_reason:, internal_note: nil)
+    def initialize(comment, actor:, public_reason:, expected_action_id:, internal_note: nil)
       @comment = comment
       @actor = actor
       @public_reason = public_reason
+      @expected_action_id = expected_action_id
       @internal_note = internal_note
     end
 
@@ -23,6 +25,7 @@ module Comments
         else
           raise InvalidState
         end
+        raise StaleAction unless expected_action_id.to_s == current_hide.id.to_s
 
         comment.update!(hidden_at: nil)
         action = ModerationAction.create!(
@@ -42,6 +45,6 @@ module Comments
 
     private
 
-    attr_reader :comment, :actor, :public_reason, :internal_note
+    attr_reader :comment, :actor, :public_reason, :expected_action_id, :internal_note
   end
 end

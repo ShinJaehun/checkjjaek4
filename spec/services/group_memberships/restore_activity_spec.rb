@@ -19,11 +19,11 @@ RSpec.describe GroupMemberships::RestoreActivity do
       expect(recipient_ids).to eq([ member.id ])
     end
 
-    expect(described_class.new(membership, actor: group_admin, public_reason: "Resolved").call!).to eq(membership)
+    expect(described_class.new(membership, expected_action_id: suspension.id, actor: group_admin, public_reason: "Resolved").call!).to eq(membership)
   end
 
   it "restores activity with a separate audit action linked to the suspension" do
-    described_class.new(membership, actor: group_admin, public_reason: "Resolved", internal_note: "Reviewed").call!
+    described_class.new(membership, expected_action_id: suspension.id, actor: group_admin, public_reason: "Resolved", internal_note: "Reviewed").call!
 
     restore = ModerationAction.order(:id).last
     expect(membership.reload).to be_moderation_status_normal
@@ -44,19 +44,19 @@ RSpec.describe GroupMemberships::RestoreActivity do
 
   it "rejects duplicate restore and rolls back an invalid audit action" do
     expect {
-      described_class.new(membership, actor: group_admin, public_reason: "").call!
+      described_class.new(membership, expected_action_id: suspension.id, actor: group_admin, public_reason: "").call!
     }.to raise_error(ActiveRecord::RecordInvalid)
     expect(membership.reload).to be_activity_suspended
 
-    described_class.new(membership, actor: group_admin, public_reason: "Resolved").call!
-    expect { described_class.new(membership, actor: group_admin, public_reason: "Again").call! }.to raise_error(described_class::InvalidState)
+    described_class.new(membership, expected_action_id: suspension.id, actor: group_admin, public_reason: "Resolved").call!
+    expect { described_class.new(membership, expected_action_id: suspension.id, actor: group_admin, public_reason: "Again").call! }.to raise_error(described_class::InvalidState)
   end
 
   it "does not schedule an alert when the reversal audit is invalid" do
     expect(Notifications::ModerationNotifier).not_to receive(:schedule)
 
     expect {
-      described_class.new(membership, actor: group_admin, public_reason: "").call!
+      described_class.new(membership, expected_action_id: suspension.id, actor: group_admin, public_reason: "").call!
     }.to raise_error(ActiveRecord::RecordInvalid)
 
     expect(membership.reload).to be_activity_suspended
@@ -67,7 +67,7 @@ RSpec.describe GroupMemberships::RestoreActivity do
     global_admin = User.create!(name: "Global actor", email: "restore-global-actor@example.com", password: "password123!", global_admin: true)
 
     expect {
-      described_class.new(membership, actor: global_admin, public_reason: "Blocked").call!
+      described_class.new(membership, expected_action_id: suspension.id, actor: global_admin, public_reason: "Blocked").call!
     }.to raise_error(described_class::InvalidState)
     expect(membership.reload).to be_activity_suspended
   end

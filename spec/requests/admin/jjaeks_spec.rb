@@ -101,7 +101,7 @@ RSpec.describe "Admin Jjaek moderation", type: :request do
     expect(response.body).not_to include("ADMIN ONLY", "운영 이력", %(href="#{new_admin_jjaek_restoration_path(own_jjaek)}"))
 
     expect {
-      post admin_jjaek_restorations_path(own_jjaek), params: { moderation_action: { public_reason: "Self restore" } }
+      post admin_jjaek_restorations_path(own_jjaek), params: { expected_action_id: own_jjaek.current_hide_action&.id, moderation_action: { public_reason: "Self restore" } }
     }.not_to change(ModerationAction, :count)
     expect(own_jjaek.reload).to be_hidden
   end
@@ -121,11 +121,12 @@ RSpec.describe "Admin Jjaek moderation", type: :request do
     expect(response.body).not_to include("복구 사유")
 
     expect {
-      post admin_jjaek_restorations_path(jjaek), params: { moderation_action: { public_reason: "" } }
+      post admin_jjaek_restorations_path(jjaek), params: { expected_action_id: jjaek.current_hide_action&.id, moderation_action: { public_reason: "" } }
     }.not_to change(ModerationAction, :count)
     expect(jjaek.reload).to be_hidden
 
     post admin_jjaek_restorations_path(jjaek), params: {
+      expected_action_id: jjaek.current_hide_action&.id,
       moderation_action: { public_reason: "검토 결과 공개 가능", internal_note: "RESTORE INTERNAL" }
     }
 
@@ -146,10 +147,10 @@ RSpec.describe "Admin Jjaek moderation", type: :request do
     jjaek = author.jjaeks.create!(group:, content: "COMBINED HISTORY TARGET")
 
     Jjaeks::Hide.new(jjaek, actor: group_admin, public_reason: "other", internal_note: "GROUP HIDE NOTE").call!
-    Jjaeks::Restore.new(jjaek, actor: group_admin, public_reason: "Group restore", internal_note: "GROUP RESTORE NOTE").call!
+    Jjaeks::Restore.new(jjaek, expected_action_id: jjaek.current_hide_action&.id, actor: group_admin, public_reason: "Group restore", internal_note: "GROUP RESTORE NOTE").call!
     group_admin.update!(global_admin: true)
     Jjaeks::Hide.new(jjaek, actor: admin, public_reason: "spam_advertising", internal_note: "PLATFORM HIDE NOTE").call!
-    Jjaeks::Restore.new(jjaek, actor: admin, public_reason: "Platform restore", internal_note: "PLATFORM RESTORE NOTE").call!
+    Jjaeks::Restore.new(jjaek, expected_action_id: jjaek.current_hide_action&.id, actor: admin, public_reason: "Platform restore", internal_note: "PLATFORM RESTORE NOTE").call!
     sign_in admin
 
     get jjaek_path(jjaek)
@@ -266,7 +267,7 @@ RSpec.describe "Admin Jjaek moderation", type: :request do
   it "returns a restored platform-hidden jjaek to ordinary visibility" do
     jjaek = author.jjaeks.create!(content: "RESTORED PLATFORM BODY")
     Jjaeks::Hide.new(jjaek, actor: admin, public_reason: "other").call!
-    Jjaeks::Restore.new(jjaek, actor: admin, public_reason: "Visible again").call!
+    Jjaeks::Restore.new(jjaek, expected_action_id: jjaek.current_hide_action&.id, actor: admin, public_reason: "Visible again").call!
     viewer.active_follows.create!(followee: author)
     sign_in viewer
 

@@ -25,13 +25,13 @@ RSpec.describe Comments::Restore do
       expect(recipient_ids).to eq([ author.id ])
     end
 
-    expect(described_class.new(comment_target, actor: admin, public_reason: "Resolved").call!).to eq(comment_target)
+    expect(described_class.new(comment_target, expected_action_id: comment_target.current_hide_action&.id, actor: admin, public_reason: "Resolved").call!).to eq(comment_target)
   end
 
   it "restores with a separate reason and reversal link" do
     hide = hide!
 
-    described_class.new(comment_target, actor: admin, public_reason: "Reviewed", internal_note: "Restore note").call!
+    described_class.new(comment_target, expected_action_id: comment_target.current_hide_action&.id, actor: admin, public_reason: "Reviewed", internal_note: "Restore note").call!
 
     expect(comment_target.reload).not_to be_hidden
     expect(comment_target.moderation_actions.action_type_restore.sole).to have_attributes(
@@ -44,7 +44,7 @@ RSpec.describe Comments::Restore do
     author.update!(global_admin: true)
 
     expect {
-      described_class.new(comment_target, actor: admin, public_reason: "Blocked").call!
+      described_class.new(comment_target, expected_action_id: comment_target.current_hide_action&.id, actor: admin, public_reason: "Blocked").call!
     }.to raise_error(described_class::InvalidState)
 
     expect(comment_target.reload).to be_hidden
@@ -53,16 +53,16 @@ RSpec.describe Comments::Restore do
   end
 
   it "rejects visible and already restored comments and preserves cycles" do
-    expect { described_class.new(comment_target, actor: admin, public_reason: "Nope").call! }.to raise_error(described_class::InvalidState)
+    expect { described_class.new(comment_target, expected_action_id: comment_target.current_hide_action&.id, actor: admin, public_reason: "Nope").call! }.to raise_error(described_class::InvalidState)
 
     hide_a = hide!
-    described_class.new(comment_target, actor: admin, public_reason: "Restore A").call!
+    described_class.new(comment_target, expected_action_id: hide_a.id, actor: admin, public_reason: "Restore A").call!
     hide_b = hide!(actor: admin)
-    described_class.new(comment_target, actor: admin, public_reason: "Restore B").call!
+    described_class.new(comment_target, expected_action_id: hide_b.id, actor: admin, public_reason: "Restore B").call!
 
     expect(comment_target.reload).not_to be_hidden
     expect(comment_target.moderation_actions.action_type_restore.order(:id).map(&:reversal_of)).to eq([ hide_a, hide_b ])
-    expect { described_class.new(comment_target, actor: admin, public_reason: "Duplicate").call! }.to raise_error(described_class::InvalidState)
+    expect { described_class.new(comment_target, expected_action_id: hide_b.id, actor: admin, public_reason: "Duplicate").call! }.to raise_error(described_class::InvalidState)
   end
 
   it "allows the current group admin to restore a group hide after author promotion" do
@@ -72,7 +72,7 @@ RSpec.describe Comments::Restore do
     hide = Comments::Hide.new(comment, actor: group_admin, public_reason: "other").tap(&:call!).then { comment.current_hide_action }
     author.update!(global_admin: true)
 
-    described_class.new(comment, actor: group_admin, public_reason: "Resolved").call!
+    described_class.new(comment, expected_action_id: comment.current_hide_action&.id, actor: group_admin, public_reason: "Resolved").call!
 
     expect(comment.reload).not_to be_hidden
     expect(comment.moderation_actions.action_type_restore.sole).to have_attributes(moderation_authority: "group", reversal_of: hide)
@@ -84,7 +84,7 @@ RSpec.describe Comments::Restore do
     comment = author.jjaeks.create!(group:, content: "Source").comments.create!(user: author, content: "Comment")
     hide = Comments::Hide.new(comment, actor: admin, public_reason: "other").tap(&:call!).then { comment.current_hide_action }
 
-    expect { described_class.new(comment, actor: group_admin, public_reason: "Blocked").call! }.to raise_error(described_class::InvalidState)
+    expect { described_class.new(comment, expected_action_id: comment.current_hide_action&.id, actor: group_admin, public_reason: "Blocked").call! }.to raise_error(described_class::InvalidState)
     expect(hide.reload).to be_platform_authority
     expect(comment.reload).to be_hidden
   end

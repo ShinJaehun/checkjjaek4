@@ -68,7 +68,10 @@ RSpec.describe "Sensitive request parameter logging", type: :request do
       public_reason = "Account review completed"
       internal_note = "Internal review details"
 
-      post admin_user_account_restorations_path(reader), params: { moderation_action: { public_reason:, internal_note: } }
+      post admin_user_account_restorations_path(reader), params: {
+        expected_action_id: suspension.id,
+        moderation_action: { public_reason:, internal_note: }
+      }
 
       expect(response).to redirect_to(admin_user_path(reader))
       expect(ModerationAction.find_by!(reversal_of: suspension)).to have_attributes(public_reason:, internal_note:)

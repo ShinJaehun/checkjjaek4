@@ -749,6 +749,11 @@ teacher의 자기 Classroom 관리 기능이 반드시 완성되어야 한다.
 - Jjaek·Comment hide/restore의 행위 당시 `moderation_authority` snapshot
 - 복구는 원 조치 row를 변경하지 않고 별도 row로 추가하며 `reversal_of`로 원 조치와 연결
 
+계정 정지, 짹·댓글 숨김, 동아리 운영 정지 및 회원 활동 정지의 복구 폼은 관리자가 확인한 원조치 ID를
+`expected_action_id`로 제출한다. 서비스는 기존 행 잠금 안에서 현재 미복구 조치를 조회하고 제출 ID가
+일치할 때만 복구한다. 누락되거나 잘못된 ID 또는 이전 조치의 ID로는 상태·이력·알림을 변경하지 않는다.
+현재 조치를 확인할 수 있는 복구 화면에는 “제재 상태가 변경되었습니다. 현재 조치를 다시 확인해 주세요.”라고 안내한다.
+
 가역적 moderation은 현재 상태만 저장하지 않는다. 모든 제재와 복구를 append-only history로 보존하고,
 현재 유효한 상태와 과거 전체 audit를 구분한다. 대상 당사자에게는 기본적으로 현재 상태와 공개 사유만 제공한다.
 내부 운영 메모와 과거 전체 audit는 허용된 운영 권한자에게만 제공한다. global admin은 전체 platform moderation

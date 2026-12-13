@@ -1,4 +1,8 @@
 en:
+  moderation:
+    stale_restoration: "The sanction has changed. Review the current action before continuing."
+    restoration_reason_blank: "Enter a reason for the restoration."
+
   date:
     formats:
       book_publication: "%Y. %-m. %-d."

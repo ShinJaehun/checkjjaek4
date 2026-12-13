@@ -1,6 +1,7 @@
 module Admin
   class CommentRestorationsController < ApplicationController
     include GroupContentReturnContext
+    include ModerationRestorationFeedback
 
     before_action :prepare_page
 
@@ -9,13 +10,14 @@ module Admin
     def create
       action_params = moderation_action_params
       @moderation_action.assign_attributes(action_params)
-      Comments::Restore.new(@comment, actor: current_user, **action_params).call!
+      Comments::Restore.new(@comment, actor: current_user, expected_action_id: params[:expected_action_id], **action_params).call!
 
       redirect_to @return_path, notice: t("comments.moderation.notices.restored")
-    rescue Comments::Restore::Error, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
+    rescue Comments::Restore::Error, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => error
       @comment.reload
       @current_hide_action = @comment.current_hide_action
-      @error_message = t("comments.moderation.alerts.restore_failed")
+      message = error.is_a?(Comments::Restore::StaleAction) ? "moderation.stale_restoration" : "comments.moderation.alerts.restore_failed"
+      @error_message = restoration_error_message(error, fallback: message, form_available: @current_hide_action)
       render :new, status: :unprocessable_content
     end
 

@@ -63,11 +63,11 @@ RSpec.describe "Group Jjaek moderation", type: :request do
     target = author.jjaeks.create!(group:, content: "History target")
 
     Jjaeks::Hide.new(target, actor: group_admin, public_reason: "other", internal_note: "FIRST GROUP NOTE").call!
-    Jjaeks::Restore.new(target, actor: group_admin, public_reason: "First restore", internal_note: "").call!
+    Jjaeks::Restore.new(target, expected_action_id: target.current_hide_action&.id, actor: group_admin, public_reason: "First restore", internal_note: "").call!
     Jjaeks::Hide.new(target, actor: group_admin, public_reason: "spam_advertising", internal_note: "SECOND GROUP NOTE").call!
-    Jjaeks::Restore.new(target, actor: group_admin, public_reason: "Second restore", internal_note: "RESTORE GROUP NOTE").call!
+    Jjaeks::Restore.new(target, expected_action_id: target.current_hide_action&.id, actor: group_admin, public_reason: "Second restore", internal_note: "RESTORE GROUP NOTE").call!
     Jjaeks::Hide.new(target, actor: global_admin, public_reason: "service_disruption", internal_note: "PLATFORM HIDE NOTE").call!
-    Jjaeks::Restore.new(target, actor: global_admin, public_reason: "Platform restore", internal_note: "PLATFORM RESTORE NOTE").call!
+    Jjaeks::Restore.new(target, expected_action_id: target.current_hide_action&.id, actor: global_admin, public_reason: "Platform restore", internal_note: "PLATFORM RESTORE NOTE").call!
 
     get jjaek_path(target)
 
@@ -265,7 +265,7 @@ RSpec.describe "Group Jjaek moderation", type: :request do
     }.not_to change(ModerationAction, :count)
     expect(new_target.reload).not_to be_hidden
 
-    post jjaek_group_restorations_path(hidden_before_closure), params: { moderation_action: { public_reason: "Resolved" } }
+    post jjaek_group_restorations_path(hidden_before_closure), params: { expected_action_id: hidden_before_closure.current_hide_action&.id, moderation_action: { public_reason: "Resolved" } }
     expect(hidden_before_closure.reload).not_to be_hidden
   end
 
@@ -314,6 +314,7 @@ RSpec.describe "Group Jjaek moderation", type: :request do
     expect(hide.reload).to be_group_authority
 
     post jjaek_group_restorations_path(target), params: {
+      expected_action_id: target.current_hide_action&.id,
       moderation_action: { public_reason: "Resolved", internal_note: "Not accepted" }
     }
 
@@ -362,7 +363,7 @@ RSpec.describe "Group Jjaek moderation", type: :request do
     expect(response.body).not_to include(%(id="group_moderation_history"))
 
     sign_in group_admin
-    post jjaek_group_restorations_path(target), params: { moderation_action: { public_reason: "Visible again" } }
+    post jjaek_group_restorations_path(target), params: { expected_action_id: target.current_hide_action&.id, moderation_action: { public_reason: "Visible again" } }
 
     sign_in author
     get jjaek_path(target)
@@ -401,7 +402,7 @@ RSpec.describe "Group Jjaek moderation", type: :request do
 
     [ global_hide, own_target, other_target, pending_target, suspended_target ].each do |target|
       expect {
-        post jjaek_group_restorations_path(target), params: { moderation_action: { public_reason: "Blocked" } }
+        post jjaek_group_restorations_path(target), params: { expected_action_id: target.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
       }.not_to change(ModerationAction, :count)
       expect(target.reload).to be_hidden
     end
@@ -417,7 +418,7 @@ RSpec.describe "Group Jjaek moderation", type: :request do
 
     Jjaeks::Hide.new(target, actor: group_admin, public_reason: "other").call!
     expect {
-      post jjaek_group_restorations_path(target), params: { moderation_action: { public_reason: "" } }
+      post jjaek_group_restorations_path(target), params: { expected_action_id: target.current_hide_action&.id, moderation_action: { public_reason: "" } }
     }.not_to change(ModerationAction, :count)
     expect(target.reload).to be_hidden
   end

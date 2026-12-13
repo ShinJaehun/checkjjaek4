@@ -3,6 +3,8 @@
               url: admin_group_operation_restorations_path(@group, @return_params),
               method: :post,
               class: "mt-6 space-y-4" do |form| %>
+  <%= hidden_field_tag :expected_action_id, @current_operation_suspension.id %>
+
   <div class="space-y-2">
     <%= form.label :public_reason,
                    t("admin.groups.operation_moderation.forms.restore.public_reason"),
@@ -10,8 +12,9 @@
     <%= form.text_area :public_reason,
                        required: true,
                        rows: 3,
-                       aria: { describedby: "operation_public_reason_hint" },
+                       aria: validation_error_aria(form, :public_reason, describedby: "operation_public_reason_hint"),
                        class: "w-full rounded-xl border border-stone-300 px-3 py-2" %>
+    <%= render "shared/moderation_restoration_reason_errors", form: %>
     <p id="operation_public_reason_hint" class="text-xs text-stone-500">
       <%= t("admin.groups.operation_moderation.forms.restore.public_reason_hint") %>
     </p>

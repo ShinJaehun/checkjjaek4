@@ -11,11 +11,11 @@ RSpec.describe "Admin group operation actions", type: :request do
 
     get new_admin_group_operation_restoration_path(group)
     expect(response).to redirect_to(root_path)
-    post admin_group_operation_restorations_path(group), params: { moderation_action: { public_reason: "Resolved" } }
+    post admin_group_operation_restorations_path(group), params: { expected_action_id: group.current_operation_suspension_action&.id, moderation_action: { public_reason: "Resolved" } }
     expect(response).to redirect_to(root_path)
     expect(group.reload).to be_operation_suspended
 
-    Groups::RestoreOperation.new(group, actor: admin, public_reason: "Resolved").call!
+    Groups::RestoreOperation.new(group, expected_action_id: group.current_operation_suspension_action&.id, actor: admin, public_reason: "Resolved").call!
     get new_admin_group_operation_suspension_path(group)
     expect(response).to redirect_to(root_path)
     post admin_group_operation_suspensions_path(group), params: { moderation_action: { public_reason: "other" } }
@@ -29,7 +29,7 @@ RSpec.describe "Admin group operation actions", type: :request do
 
     get new_admin_group_operation_restoration_path(group)
     expect(response).to redirect_to(root_path)
-    post admin_group_operation_restorations_path(group), params: { moderation_action: { public_reason: "Resolved" } }
+    post admin_group_operation_restorations_path(group), params: { expected_action_id: group.current_operation_suspension_action&.id, moderation_action: { public_reason: "Resolved" } }
     expect(response).to redirect_to(root_path)
 
     Groups::SuspendOperation.new(group, actor: admin, public_reason: "other").call!
@@ -74,6 +74,7 @@ RSpec.describe "Admin group operation actions", type: :request do
 
   it "shows the current suspension on restoration and keeps context after failure" do
     Groups::SuspendOperation.new(group, actor: admin, public_reason: "other", internal_note: "Original note").call!
+    suspension = group.current_operation_suspension_action
     sign_in admin
     return_params = { q: "Readers", status: "suspended", page: "3" }
     new_path = new_admin_group_operation_restoration_path(group, return_params)
@@ -91,7 +92,7 @@ RSpec.describe "Admin group operation actions", type: :request do
     expect(page.at_css("form[action='#{create_path}'] textarea[name='moderation_action[public_reason]']")).to be_present
     expect(page.at_css("a[href='#{detail_path}']")).to be_present
 
-    post create_path, params: { moderation_action: { public_reason: "", internal_note: "Validation note" } }
+    post create_path, params: { expected_action_id: suspension.id, moderation_action: { public_reason: "", internal_note: "Validation note" } }
     expect(response).to have_http_status(:unprocessable_content)
     expect(ModerationAction.where(target: group, action_type: :restore_group_operation)).to be_empty
     validation_page = Nokogiri::HTML(response.body)
@@ -104,7 +105,7 @@ RSpec.describe "Admin group operation actions", type: :request do
     failing_service = instance_double(Groups::RestoreOperation)
     allow(Groups::RestoreOperation).to receive(:new).and_return(failing_service)
     allow(failing_service).to receive(:call!).and_raise(Groups::RestoreOperation::InvalidState)
-    post create_path, params: { moderation_action: { public_reason: "Retry after review", internal_note: "Keep this note" } }
+    post create_path, params: { expected_action_id: suspension.id, moderation_action: { public_reason: "Retry after review", internal_note: "Keep this note" } }
 
     expect(response).to have_http_status(:unprocessable_content)
     page = Nokogiri::HTML(response.body)
@@ -139,6 +140,7 @@ RSpec.describe "Admin group operation actions", type: :request do
     expect(scheduled.first).to eq([ suspension, [ group_admin.id ] ])
 
     post admin_group_operation_restorations_path(group, return_params), params: {
+      expected_action_id: group.current_operation_suspension_action&.id,
       moderation_action: { public_reason: "Review complete", internal_note: "Verified" }
     }
     expect(response).to redirect_to(admin_group_path(group, return_params))

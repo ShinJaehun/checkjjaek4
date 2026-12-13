@@ -10,18 +10,20 @@
              jjaek: @jjaek,
              comment_label: t("comments.moderation.comment_to_restore") %>
 
-  <section class="mt-6">
-    <h2 class="mb-3 text-lg font-semibold text-stone-900"><%= t("comments.moderation.current_hide") %></h2>
-    <div class="rounded-2xl bg-amber-50 p-4 text-sm text-amber-950" data-current-hide-action-id="<%= @current_hide_action.id %>">
-      <%= render "jjaeks/moderation_history_entry", action: @current_hide_action %>
-    </div>
-  </section>
-
-  <% if @error_message.present? %>
-    <p class="mt-5 rounded-2xl bg-red-50 p-4 text-sm text-red-700"><%= @error_message %></p>
+  <% if @current_hide_action&.group_authority? %>
+    <section class="mt-6">
+      <h2 class="mb-3 text-lg font-semibold text-stone-900"><%= t("comments.moderation.current_hide") %></h2>
+      <div class="rounded-2xl bg-amber-50 p-4 text-sm text-amber-950" data-current-hide-action-id="<%= @current_hide_action.id %>">
+        <%= render "jjaeks/moderation_history_entry", action: @current_hide_action %>
+      </div>
+    </section>
   <% end %>
 
-  <%= render "form" %>
+  <% if @error_message.present? %>
+    <p role="alert" class="mt-5 rounded-2xl bg-red-50 p-4 text-sm text-red-700"><%= @error_message %></p>
+  <% end %>
+
+  <%= render "form" if @current_hide_action&.group_authority? %>
   <%= link_to t("comments.moderation.cancel"),
               @return_path,
               class: "mt-5 inline-block text-sm font-medium text-stone-600 underline" %>

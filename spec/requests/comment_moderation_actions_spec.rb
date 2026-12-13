@@ -151,6 +151,7 @@ RSpec.describe "Comment moderation actions", type: :request do
 
     expect {
       post restore_create_path, params: {
+        expected_action_id: hide.id,
         moderation_action: { public_reason: "Reviewed and restored", internal_note: "Platform comment restore note" }
       }
     }.to change(ModerationAction, :count).by(1)
@@ -256,6 +257,7 @@ RSpec.describe "Comment moderation actions", type: :request do
     expect(page.at_css("form[action='#{restore_create_path}'] textarea[name='moderation_action[public_reason]']")).to be_present
 
     post restore_create_path, params: {
+      expected_action_id: hide.id,
       moderation_action: { public_reason: "Group review complete", internal_note: "Group comment restore note" }
     }
 
@@ -419,6 +421,7 @@ RSpec.describe "Comment moderation actions", type: :request do
     expect(page.text).to include("동아리 관리자", "Group-only comment note")
 
     post admin_jjaek_comment_restorations_path(jjaek, comment), params: {
+      expected_action_id: comment.current_hide_action&.id,
       moderation_action: { public_reason: "Platform override" }
     }
 
@@ -439,7 +442,7 @@ RSpec.describe "Comment moderation actions", type: :request do
     expect(response).to redirect_to(root_path)
     get new_admin_jjaek_comment_restoration_path(jjaek, hidden)
     expect(response).to redirect_to(root_path)
-    post admin_jjaek_comment_restorations_path(jjaek, hidden), params: { moderation_action: { public_reason: "Blocked" } }
+    post admin_jjaek_comment_restorations_path(jjaek, hidden), params: { expected_action_id: hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     expect(response).to redirect_to(root_path)
 
     own_visible = jjaek.comments.create!(user: admin, content: "PLATFORM SELF VISIBLE COMMENT")
@@ -452,7 +455,7 @@ RSpec.describe "Comment moderation actions", type: :request do
     expect(response).to redirect_to(root_path)
     get new_admin_jjaek_comment_restoration_path(jjaek, own_hidden)
     expect(response).to redirect_to(root_path)
-    post admin_jjaek_comment_restorations_path(jjaek, own_hidden), params: { moderation_action: { public_reason: "Blocked" } }
+    post admin_jjaek_comment_restorations_path(jjaek, own_hidden), params: { expected_action_id: own_hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     expect(response).to redirect_to(root_path)
 
     expect(comment.reload).not_to be_hidden
@@ -488,7 +491,7 @@ RSpec.describe "Comment moderation actions", type: :request do
     get new_admin_jjaek_comment_restoration_path(jjaek, promoted_hidden)
     expect(response).to redirect_to(root_path)
     expect {
-      post admin_jjaek_comment_restorations_path(jjaek, promoted_hidden), params: { moderation_action: { public_reason: "Blocked" } }
+      post admin_jjaek_comment_restorations_path(jjaek, promoted_hidden), params: { expected_action_id: promoted_hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     }.not_to change(ModerationAction, :count)
     expect(response).to redirect_to(root_path)
     expect(promoted_hidden.reload).to be_hidden
@@ -512,7 +515,7 @@ RSpec.describe "Comment moderation actions", type: :request do
       expect(response).to redirect_to(root_path)
       get new_jjaek_comment_group_restoration_path(jjaek, group_hidden)
       expect(response).to redirect_to(root_path)
-      post jjaek_comment_group_restorations_path(jjaek, group_hidden), params: { moderation_action: { public_reason: "Blocked" } }
+      post jjaek_comment_group_restorations_path(jjaek, group_hidden), params: { expected_action_id: group_hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
       expect(response).to redirect_to(root_path)
     end
 
@@ -529,11 +532,11 @@ RSpec.describe "Comment moderation actions", type: :request do
     end
     get new_jjaek_comment_group_restoration_path(jjaek, own_hidden)
     expect(response).to redirect_to(root_path)
-    post jjaek_comment_group_restorations_path(jjaek, own_hidden), params: { moderation_action: { public_reason: "Blocked" } }
+    post jjaek_comment_group_restorations_path(jjaek, own_hidden), params: { expected_action_id: own_hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     expect(response).to redirect_to(root_path)
     get new_jjaek_comment_group_restoration_path(jjaek, platform_hidden)
     expect(response).to redirect_to(root_path)
-    post jjaek_comment_group_restorations_path(jjaek, platform_hidden), params: { moderation_action: { public_reason: "Blocked" } }
+    post jjaek_comment_group_restorations_path(jjaek, platform_hidden), params: { expected_action_id: platform_hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     expect(response).to redirect_to(root_path)
 
     group_admin.update!(global_admin: true)
@@ -543,7 +546,7 @@ RSpec.describe "Comment moderation actions", type: :request do
     expect(response).to redirect_to(root_path)
     get new_jjaek_comment_group_restoration_path(jjaek, group_hidden)
     expect(response).to redirect_to(root_path)
-    post jjaek_comment_group_restorations_path(jjaek, group_hidden), params: { moderation_action: { public_reason: "Blocked" } }
+    post jjaek_comment_group_restorations_path(jjaek, group_hidden), params: { expected_action_id: group_hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     expect(response).to redirect_to(root_path)
   end
 
@@ -560,7 +563,7 @@ RSpec.describe "Comment moderation actions", type: :request do
     expect(response).to redirect_to(root_path)
     get new_jjaek_comment_group_restoration_path(jjaek, hidden_before_closure)
     expect(response).to have_http_status(:ok)
-    post jjaek_comment_group_restorations_path(jjaek, hidden_before_closure), params: { moderation_action: { public_reason: "Resolved" } }
+    post jjaek_comment_group_restorations_path(jjaek, hidden_before_closure), params: { expected_action_id: hidden_before_closure.current_hide_action&.id, moderation_action: { public_reason: "Resolved" } }
     expect(response).to redirect_to(anchored_jjaek_path(hidden_before_closure))
     expect(ModerationAction.find_by!(reversal_of: hide)).to be_group_authority
 
@@ -593,7 +596,7 @@ RSpec.describe "Comment moderation actions", type: :request do
     expect(response).to redirect_to(root_path)
     get new_jjaek_comment_group_restoration_path(suspended_jjaek, suspended_hidden)
     expect(response).to redirect_to(root_path)
-    post jjaek_comment_group_restorations_path(suspended_jjaek, suspended_hidden), params: { moderation_action: { public_reason: "Blocked" } }
+    post jjaek_comment_group_restorations_path(suspended_jjaek, suspended_hidden), params: { expected_action_id: suspended_hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     expect(response).to redirect_to(root_path)
   end
 
@@ -620,6 +623,7 @@ RSpec.describe "Comment moderation actions", type: :request do
     allow(restore_service).to receive(:call!).and_raise(Comments::Restore::InvalidState)
 
     post admin_jjaek_comment_restorations_path(jjaek, comment), params: {
+      expected_action_id: comment.current_hide_action&.id,
       moderation_action: { public_reason: "Retry platform comment restore", internal_note: "Keep platform comment restore note" }
     }
 
@@ -655,6 +659,7 @@ RSpec.describe "Comment moderation actions", type: :request do
     allow(restore_service).to receive(:call!).and_raise(Comments::Restore::InvalidState)
 
     post jjaek_comment_group_restorations_path(jjaek, comment), params: {
+      expected_action_id: comment.current_hide_action&.id,
       moderation_action: { public_reason: "Retry group comment restore", internal_note: "Keep group comment restore note" }
     }
 

@@ -22,10 +22,10 @@
   <% end %>
 
   <% if @error_message.present? %>
-    <p class="mt-5 rounded-2xl bg-red-50 p-4 text-sm text-red-700"><%= @error_message %></p>
+    <p role="alert" class="mt-5 rounded-2xl bg-red-50 p-4 text-sm text-red-700"><%= @error_message %></p>
   <% end %>
 
-  <%= render "form" %>
+  <%= render "form" if @current_suspension_action %>
   <%= link_to t("admin.users.moderation.cancel"),
               admin_user_path(@user),
               class: "mt-5 inline-block text-sm font-medium text-stone-600 underline" %>

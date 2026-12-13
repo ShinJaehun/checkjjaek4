@@ -14,7 +14,7 @@ RSpec.describe Groups::RestoreOperation do
       expect(recipient_ids).to eq([ group_admin.id ])
     end
 
-    expect(described_class.new(group, actor: admin, public_reason: "Resolved").call!).to eq(group)
+    expect(described_class.new(group, expected_action_id: group.current_operation_suspension_action&.id, actor: admin, public_reason: "Resolved").call!).to eq(group)
   end
 
   it "atomically records a reversal and restores only operation state" do
@@ -23,7 +23,7 @@ RSpec.describe Groups::RestoreOperation do
     Groups::SuspendOperation.new(group, actor: admin, public_reason: "other").call!
     original = group.current_operation_suspension_action
 
-    described_class.new(group, actor: admin, public_reason: "Resolved after review", internal_note: "Checked").call!
+    described_class.new(group, expected_action_id: group.current_operation_suspension_action&.id, actor: admin, public_reason: "Resolved after review", internal_note: "Checked").call!
     reversal = ModerationAction.find_by!(reversal_of: original)
 
     expect(group.reload).to be_operation_active
@@ -36,12 +36,12 @@ RSpec.describe Groups::RestoreOperation do
 
   it "rejects a normal group and rolls back when the reversal audit is invalid" do
     expect {
-      described_class.new(group, actor: admin, public_reason: "No suspension").call!
+      described_class.new(group, expected_action_id: group.current_operation_suspension_action&.id, actor: admin, public_reason: "No suspension").call!
     }.to raise_error(described_class::InvalidState)
 
     Groups::SuspendOperation.new(group, actor: admin, public_reason: "other").call!
     expect {
-      described_class.new(group, actor: admin, public_reason: "").call!
+      described_class.new(group, expected_action_id: group.current_operation_suspension_action&.id, actor: admin, public_reason: "").call!
     }.to raise_error(ActiveRecord::RecordInvalid)
     expect(group.reload).to be_operation_suspended
     expect(ModerationAction.where(target: group, action_type: :restore_group_operation)).to be_empty
@@ -51,7 +51,7 @@ RSpec.describe Groups::RestoreOperation do
     Groups::SuspendOperation.new(group, actor: admin, public_reason: "other").call!
 
     expect {
-      described_class.new(group, actor: group_admin, public_reason: "Resolved").call!
+      described_class.new(group, expected_action_id: group.current_operation_suspension_action&.id, actor: group_admin, public_reason: "Resolved").call!
     }.to raise_error(described_class::InvalidState)
 
     expect(group.reload).to be_operation_suspended
@@ -61,7 +61,7 @@ RSpec.describe Groups::RestoreOperation do
   it "supports repeated suspend and restore cycles and resolves only the current suspension" do
     Groups::SuspendOperation.new(group, actor: admin, public_reason: "repeated_policy_violations").call!
     first = group.current_operation_suspension_action
-    described_class.new(group, actor: admin, public_reason: "First resolved").call!
+    described_class.new(group, expected_action_id: group.current_operation_suspension_action&.id, actor: admin, public_reason: "First resolved").call!
     expect(group.current_operation_suspension_action).to be_nil
 
     Groups::SuspendOperation.new(group, actor: admin, public_reason: "facilitating_violations").call!
@@ -69,7 +69,7 @@ RSpec.describe Groups::RestoreOperation do
     expect(second).not_to eq(first)
     expect(second.public_reason).to eq("facilitating_violations")
 
-    described_class.new(group, actor: admin, public_reason: "Second resolved").call!
+    described_class.new(group, expected_action_id: group.current_operation_suspension_action&.id, actor: admin, public_reason: "Second resolved").call!
     expect(group.current_operation_suspension_action).to be_nil
     expect(ModerationAction.where(target: group, action_type: :restore_group_operation).count).to eq(2)
   end

@@ -162,7 +162,7 @@ RSpec.describe "Personal group membership order", type: :request do
     get groups_path
     expect(index_group_paths).to eq([ fifth, third, first ].map { |membership| group_path(membership.group) })
 
-    GroupMemberships::RestoreActivity.new(second, actor: owner, public_reason: "Restored").call!
+    GroupMemberships::RestoreActivity.new(second, expected_action_id: second.current_activity_suspension_action&.id, actor: owner, public_reason: "Restored").call!
     get groups_path
     expect(index_group_paths).to eq([ fifth, second, third, first ].map { |membership| group_path(membership.group) })
     expect(user.group_list_hidings.pluck(:group_id)).to eq([ fourth.group_id ])

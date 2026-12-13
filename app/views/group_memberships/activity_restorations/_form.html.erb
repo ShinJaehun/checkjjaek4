@@ -3,9 +3,13 @@
               url: group_group_membership_activity_restorations_path(@group, @membership),
               method: :post,
               class: "mt-6 space-y-4" do |form| %>
+  <%= hidden_field_tag :expected_action_id, @current_activity_suspension.id %>
+
   <div>
     <%= form.label :public_reason, t("group_memberships.moderation.public_reason"), class: "block text-sm font-medium text-stone-700" %>
-    <%= form.text_area :public_reason, rows: 3, required: true, class: "mt-2 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm" %>
+    <%= form.text_area :public_reason, rows: 3, required: true, aria: validation_error_aria(form, :public_reason),
+                       class: "mt-2 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm" %>
+    <%= render "shared/moderation_restoration_reason_errors", form: %>
   </div>
   <div>
     <%= form.label :internal_note, t("group_memberships.moderation.internal_note"), class: "block text-sm font-medium text-stone-700" %>

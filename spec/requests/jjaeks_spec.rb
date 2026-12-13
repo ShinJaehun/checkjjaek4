@@ -1109,7 +1109,7 @@ RSpec.describe "Jjaeks", type: :request do
         expect(card.at_css(%(a[href="#{group_path(source_group)}"]))).to be_nil
       end
 
-      Jjaeks::Restore.new(source, actor: admin, public_reason: "Restored").call!
+      Jjaeks::Restore.new(source, expected_action_id: source.current_hide_action&.id, actor: admin, public_reason: "Restored").call!
       sign_in admin
       get jjaek_path(personal_requote)
       card = Nokogiri::HTML(response.body).at_css("article#jjaek_#{personal_requote.id}")
@@ -1142,8 +1142,8 @@ RSpec.describe "Jjaeks", type: :request do
         expect(card.at_css("a[href='#{user_path(original_author)}'] img.h-5.w-5")).to be_nil
       end
 
-      Jjaeks::Restore.new(source, actor: admin, public_reason: "Restored").call!
-      Jjaeks::Restore.new(share, actor: admin, public_reason: "Restored").call!
+      Jjaeks::Restore.new(source, expected_action_id: source.current_hide_action&.id, actor: admin, public_reason: "Restored").call!
+      Jjaeks::Restore.new(share, expected_action_id: share.current_hide_action&.id, actor: admin, public_reason: "Restored").call!
       sign_in viewer
       get jjaek_path(share)
       expect(response.body).to include("HIDDEN_PERSONAL_SOURCE")

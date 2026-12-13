@@ -1,5 +1,7 @@
 module Admin
   class UserAccountRestorationsController < ApplicationController
+    include ModerationRestorationFeedback
+
     before_action :prepare_page
 
     def new; end
@@ -7,13 +9,14 @@ module Admin
     def create
       action_params = moderation_action_params
       @moderation_action.assign_attributes(action_params)
-      Users::RestoreAccount.new(@user, actor: current_user, **action_params).call!
+      Users::RestoreAccount.new(@user, actor: current_user, expected_action_id: params[:expected_action_id], **action_params).call!
 
       redirect_to admin_user_path(@user), notice: t("admin.users.notices.restored")
-    rescue Users::RestoreAccount::Error, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
+    rescue Users::RestoreAccount::Error, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => error
       @user.reload
       @current_suspension_action = @user.current_suspension_action
-      @error_message = t("admin.users.alerts.restore_failed")
+      message = error.is_a?(Users::RestoreAccount::StaleAction) ? "moderation.stale_restoration" : "admin.users.alerts.restore_failed"
+      @error_message = restoration_error_message(error, fallback: message, form_available: @current_suspension_action)
       render :new, status: :unprocessable_content
     end
 
