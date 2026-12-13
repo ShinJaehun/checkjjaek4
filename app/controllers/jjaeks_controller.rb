@@ -225,7 +225,7 @@ class JjaeksController < ApplicationController
   def save_jjaek_update(photos_prepared:)
     attributes = update_jjaek_params
     books_selected = params.key?(:selected_books)
-    books_valid = prepare_book_selection(preserve_on_error: true, flash_on_error: false) if books_selected
+    books_valid = prepare_book_selection(flash_on_error: false) if books_selected
 
     result = @jjaek.with_lock do
       authorize @jjaek, :update?
@@ -329,7 +329,7 @@ class JjaeksController < ApplicationController
 
     valid_selection = true
     if params.key?(:selected_books)
-      valid_selection = prepare_book_selection(preserve_on_error: true, flash_on_error: false)
+      valid_selection = prepare_book_selection(flash_on_error: false)
     else
       @selected_books = []
       @selected_book_keys = []

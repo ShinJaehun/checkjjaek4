@@ -130,8 +130,16 @@ RSpec.describe "Unified Jjaek composition", type: :request do
   end
 
   it "rejects malformed, missing, duplicate and oversized selections without partial data" do
-    extra = 4.times.map { |i| Book.create!(title: "Extra #{i}").id }
-    [ [ { id: book.id } ], { id: book.id }, [ " " ], [ book.id, book.id ], [ book.id, "999999999" ], [ book.id, other_book.id, *extra ] ].each do |selection|
+    oversized_selection = [ book.id, other_book.id, *4.times.map { |i| Book.create!(title: "Extra #{i}").id } ]
+    selections = [
+      [ [ { id: book.id } ], [] ],
+      [ { id: book.id }, [] ],
+      [ [ " " ], [] ],
+      [ [ book.id, other_book.id, book.id ], [] ],
+      [ [ book.id, "999999999" ], [ book.id ] ],
+      [ oversized_selection, oversized_selection ]
+    ]
+    selections.each do |selection, restored_ids|
       expect {
         post jjaeks_path, params: { selected_books: selection, jjaek: { content: "Invalid" } }
       }.not_to change { [ Book.count, Jjaek.count, JjaekBookAttachment.count ] }
@@ -141,6 +149,8 @@ RSpec.describe "Unified Jjaek composition", type: :request do
       expect(page.at_css("#jjaek-publish-form #jjaek-book-errors[role='alert']").text.strip).not_to be_empty
       expect(page.at_css("#flash-messages").text.strip).to be_empty
       expect(page.at_css("#jjaek-publish-form [data-content-length-target='serverErrors']").text.strip).to be_empty
+      expect(page.css("#jjaek-attached-books input[name='selected_books[]']").map { |input| input["value"] })
+        .to eq([ "", *restored_ids.map(&:to_s) ])
     end
   end
 
