@@ -116,7 +116,7 @@ class Jjaek < ApplicationRecord
         if blob_ids.any?
           photos.detach
           ActiveRecord.after_all_transactions_commit do
-            blob_ids.each { |id| PurgeJjaekPhotoJob.perform_later(id) }
+            blob_ids.each { |id| PurgeJjaekPhotoJob.enqueue_cleanup(id) }
           end
         end
       else
@@ -218,7 +218,7 @@ class Jjaek < ApplicationRecord
   end
 
   def purge_photo_blobs
-    Array(@photo_blob_ids).each { |id| PurgeJjaekPhotoJob.perform_later(id) }
+    Array(@photo_blob_ids).each { |id| PurgeJjaekPhotoJob.enqueue_cleanup(id) }
   end
 
   def photos_must_be_valid

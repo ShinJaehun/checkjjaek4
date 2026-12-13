@@ -93,7 +93,7 @@ class JjaekPhotoChanges
       end
       removed_blob_ids = removed.map(&:blob_id)
       ActiveRecord.after_all_transactions_commit do
-        removed_blob_ids.each { |id| PurgeJjaekPhotoJob.perform_later(id) }
+        removed_blob_ids.each { |id| PurgeJjaekPhotoJob.enqueue_cleanup(id) }
       end
       saved = true
     end
@@ -113,7 +113,7 @@ class JjaekPhotoChanges
       file.close!
       # Successful attachments survive; failed uploads keep their blob row until
       # purge succeeds, so retries and the storage budget can still see them.
-      PurgeJjaekPhotoJob.perform_later(blob.id) unless blob.attachments.exists?
+      PurgeJjaekPhotoJob.enqueue_cleanup(blob.id) unless blob.attachments.exists?
     end
   end
 

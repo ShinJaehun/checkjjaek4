@@ -201,7 +201,7 @@ class Group < ApplicationRecord
   end
 
   def purge_branding_image_blobs
-    Array(@branding_image_blob_ids).each { |id| PurgeGroupImageJob.perform_later(id) }
+    Array(@branding_image_blob_ids).each { |id| PurgeGroupImageJob.enqueue_cleanup(id) }
   end
 
   def restore_eligible_list_entries

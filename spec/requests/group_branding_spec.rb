@@ -68,6 +68,50 @@ RSpec.describe "Group branding", type: :request do
     end
   end
 
+  it "keeps the branding update when Active Job returns false for a purge enqueue" do
+    upload_branding
+    profile = group.profile_image_attachment
+    cover = group.cover_image_attachment
+    old_blobs = [ profile.blob, cover.blob ]
+    old_blobs.each { |blob| blob.update!(created_at: 25.hours.ago) }
+    adapter = ActiveJob::QueueAdapters::TestAdapter.new
+    allow(PurgeGroupImageJob).to receive(:queue_adapter).and_return(adapter)
+    allow(adapter).to receive(:enqueue).and_wrap_original do |enqueue, job|
+      raise ActiveJob::EnqueueError, "Queue unavailable" if job.arguments == [ profile.blob_id ]
+
+      enqueue.call(job)
+    end
+    allow(Rails.logger).to receive(:error).and_call_original
+
+    patch group_path(group), params: { group: {
+      profile_image_attachment_id: profile.id, profile_image_file: image_upload,
+      cover_image_attachment_id: cover.id, remove_cover_image: "1", brand_color: "teal"
+    } }
+
+    expect(response).to redirect_to(group_path(group))
+    expect(group.reload.brand_color).to eq("teal")
+    replacement = group.profile_image_attachment
+    expect(replacement.blob_id).not_to eq(profile.blob_id)
+    expect(group.cover_image).not_to be_attached
+    expect(adapter.enqueued_jobs.map { |job| job.fetch(:args) }).to eq([ [ cover.blob_id ] ])
+    old_blobs.each do |blob|
+      expect(blob.reload.attachments).to be_empty
+      expect(blob.service.exist?(blob.key)).to be(true)
+    end
+    expect(Rails.logger).to have_received(:error).with(
+      "Image purge enqueue failed job=PurgeGroupImageJob blob_id=#{profile.blob_id} error=ActiveJob::EnqueueError"
+    )
+
+    allow(adapter).to receive(:enqueue).and_call_original
+    adapter.perform_enqueued_jobs = true
+    CleanupGroupImagesJob.perform_now
+    old_blobs.each do |blob|
+      expect(ActiveStorage::Blob.exists?(blob.id)).to be(false)
+      expect(blob.service.exist?(blob.key)).to be(false)
+    end
+    expect(group.reload.profile_image_attachment).to eq(replacement)
+  end
+
   it "gives information and branding separate PATCH forms while preserving the single application form" do
     sign_in admin
     get edit_group_path(group)

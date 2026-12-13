@@ -1,6 +1,22 @@
 class ImagePurgeJob < ApplicationJob
   around_enqueue :enqueue_unless_purge_pending
 
+  def self.enqueue_cleanup(blob_id)
+    perform_later(blob_id) do |job|
+      # Deduplication also returns false, without an enqueue error.
+      log_enqueue_failure(blob_id, job.enqueue_error) if job.enqueue_error
+    end
+  rescue ActiveJob::EnqueueError, SolidQueue::Job::EnqueueError,
+         ActiveRecord::ConnectionNotEstablished, ActiveRecord::StatementInvalid => error
+    log_enqueue_failure(blob_id, error)
+    false
+  end
+
+  def self.log_enqueue_failure(blob_id, error)
+    Rails.logger.error("Image purge enqueue failed job=#{name} blob_id=#{blob_id} error=#{error.class}")
+  end
+  private_class_method :log_enqueue_failure
+
   private
 
   def enqueue_unless_purge_pending
