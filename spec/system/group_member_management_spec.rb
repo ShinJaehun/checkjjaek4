@@ -92,6 +92,77 @@ RSpec.describe "Responsive group member management", type: :system do
     end
   end
 
+  it "keeps admin transfer cards and long names within the available width" do
+    driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ]
+    admin = User.create!(name: "VeryLongClubAdminName" * 8, email: "transfer-layout-admin@example.com", password: "password123!")
+    long_name_member = User.create!(name: "VeryLongClubMemberName" * 8, email: "transfer-layout-long@example.com", password: "password123!")
+    short_name_member = User.create!(name: "Reader", email: "transfer-layout-short@example.com", password: "password123!")
+    group = Group.create!(lifecycle_status: :active, group_admin: admin, name: "Readers", group_type: :public_group)
+    [ long_name_member, short_name_member ].each { |member| group.group_memberships.create!(user: member, status: :active) }
+    login_as admin, scope: :user
+
+    visit new_group_admin_transfer_path(group)
+
+    admin_name = find("[data-group-action-context] span[title]")
+    expect(admin_name[:title]).to eq(admin.name)
+    long_card = find("[data-admin-transfer-candidate]", text: long_name_member.name)
+    short_card = find("[data-admin-transfer-candidate]", text: short_name_member.name)
+    browser = page.driver.browser
+
+    begin
+      [ 320, 1280 ].each do |width|
+        browser.execute_cdp("Emulation.setDeviceMetricsOverride", width:, height: 900, deviceScaleFactor: 1, mobile: false)
+        expect(admin_name.evaluate_script(<<~JS)).to be(true), "Current admin name does not fit at #{width}px"
+          (() => {
+            const row = this.parentElement
+            const avatar = row.querySelector("img").getBoundingClientRect()
+            const name = this.getBoundingClientRect()
+            const style = getComputedStyle(this)
+            return avatar.width === 32 && avatar.right <= name.left && name.width > 0 &&
+              name.right <= row.getBoundingClientRect().right && style.whiteSpace === "nowrap" &&
+              style.textOverflow === "ellipsis" && this.scrollWidth > this.clientWidth
+          })()
+        JS
+
+        [ long_card, short_card ].each do |card|
+          layout = card.evaluate_script(<<~JS)
+            (() => {
+              const bounds = this.getBoundingClientRect()
+              const list = this.parentElement.getBoundingClientRect()
+              const form = this.closest("form").getBoundingClientRect()
+              const name = this.querySelector("span[title]")
+              const controls = this.querySelectorAll("input[type=radio], img, [data-membership-role], [data-membership-status]")
+              const [radio, avatar, ...badges] = Array.from(controls, element => element.getBoundingClientRect())
+              const inside = (box, container) => box.left >= container.left && box.right <= container.right
+              const style = getComputedStyle(name)
+              return {
+                fits: inside(list, form) && inside(bounds, list) && radio.width === 16 && avatar.width === 40 &&
+                  name.clientWidth > 0 && badges.length === 2 &&
+                  [radio, avatar, name.getBoundingClientRect(), ...badges].every(box => inside(box, bounds)),
+                ellipsis: style.whiteSpace === "nowrap" && style.textOverflow === "ellipsis",
+                truncated: name.scrollWidth > name.clientWidth
+              }
+            })()
+          JS
+          expect(layout).to eq("fits" => true, "ellipsis" => true, "truncated" => (card == long_card)),
+            "Transfer card does not fit at #{width}px"
+        end
+      end
+
+      long_radio = long_card.find("input[type='radio']")
+      short_radio = short_card.find("input[type='radio']")
+      expect(long_card[:for]).to eq(long_radio[:id])
+      expect(long_card.find("span[title]")[:title]).to eq(long_name_member.name)
+      short_card.click
+      expect(short_radio).to be_checked
+      long_card.click
+      expect(long_radio).to be_checked
+      expect(short_radio).not_to be_checked
+    ensure
+      browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+    end
+  end
+
   it "keeps the role and activity badges together below the name on mobile" do
     driven_by :selenium, using: :headless_chrome, screen_size: [ 320, 900 ]
     page.current_window.resize_to(320, 900)

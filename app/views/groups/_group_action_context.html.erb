@@ -1,3 +1,4 @@
+<% truncate_admin_name = local_assigns.fetch(:truncate_admin_name, false) %>
 <div class="mt-5 rounded-2xl border border-stone-200 bg-stone-50 p-4 text-sm text-stone-800" data-group-action-context>
   <p class="font-semibold"><%= group.name %></p>
   <div class="mt-3 flex flex-wrap gap-2">
@@ -8,7 +9,9 @@
     <p class="text-xs font-medium text-stone-500"><%= t("groups.group_admin_label") %></p>
     <div class="mt-2 flex items-center gap-2">
       <%= user_avatar_image(group.group_admin, size: 128, alt: group.group_admin.name, class: "h-8 w-8 shrink-0 rounded-full object-cover") %>
-      <span class="font-medium text-stone-800"><%= group.group_admin.name %></span>
+      <%= tag.span group.group_admin.name,
+                   class: class_names("font-medium text-stone-800", "min-w-0 truncate" => truncate_admin_name),
+                   title: (group.group_admin.name if truncate_admin_name) %>
     </div>
   </div>
 </div>
