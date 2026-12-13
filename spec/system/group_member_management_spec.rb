@@ -46,6 +46,52 @@ RSpec.describe "Responsive group member management", type: :system do
     expect(GroupMembership.exists?(membership.id)).to be(false)
   end
 
+  it "keeps desktop member actions on the same row when a long name is truncated" do
+    driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ]
+    admin = User.create!(name: "Club admin", email: "desktop-member-admin@example.com", password: "password123!")
+    group = Group.create!(lifecycle_status: :active, group_admin: admin, name: "Readers", group_type: :public_group)
+    long_name_member = User.create!(name: "VeryLongClubMemberName" * 8, email: "desktop-long-member@example.com", password: "password123!")
+    short_name_member = User.create!(name: "Reader", email: "desktop-short-member@example.com", password: "password123!")
+    long_name_membership = group.group_memberships.create!(user: long_name_member, status: :active)
+    short_name_membership = group.group_memberships.create!(user: short_name_member, status: :active)
+    GroupMemberships::SuspendActivity.new(long_name_membership, actor: admin, public_reason: "Club rule").call!
+    login_as admin, scope: :user
+
+    visit group_members_path(group)
+
+    [ 768, 1280 ].each do |width|
+      page.current_window.resize_to(width, 900)
+      [ long_name_membership, short_name_membership ].each do |membership|
+        row = find("#group_membership_#{membership.id}")
+        expect(row).to have_link(membership.user.name, href: user_path(membership.user))
+        expect(row).to have_css("[data-member-action]", count: 3)
+        expect(row.find("a[href='#{user_path(membership.user)}']")["title"]).to eq(membership.user.name)
+
+        layout = row.evaluate_script(<<~JS)
+          (() => {
+            const name = this.querySelector("a[title]")
+            const avatar = this.querySelector("img").getBoundingClientRect()
+            const badges = Array.from(this.querySelectorAll("[data-membership-role], [data-activity-status]"), badge => badge.getBoundingClientRect())
+            const actions = Array.from(this.querySelectorAll("[data-member-action]"), action => action.getBoundingClientRect())
+            const centerY = rect => (rect.top + rect.bottom) / 2
+            const nameBox = name.getBoundingClientRect()
+            return {
+              truncated: name.scrollWidth > name.clientWidth,
+              ellipsis: getComputedStyle(name).textOverflow === "ellipsis",
+              fits: avatar.width === 40 && avatar.right <= nameBox.left && nameBox.width > 0 &&
+                nameBox.right <= badges[0].left && badges[0].right <= badges[1].left &&
+                badges[1].right <= actions[0].left && actions.at(-1).right <= this.getBoundingClientRect().right,
+              sameRow: [nameBox, ...badges, ...actions].every(rect => Math.abs(centerY(rect) - centerY(avatar)) < 1)
+            }
+          })()
+        JS
+        expect(layout).to eq(
+          "truncated" => (membership == long_name_membership), "ellipsis" => true, "fits" => true, "sameRow" => true
+        ), "Member layout does not fit at #{width}px"
+      end
+    end
+  end
+
   it "keeps the role and activity badges together below the name on mobile" do
     driven_by :selenium, using: :headless_chrome, screen_size: [ 320, 900 ]
     page.current_window.resize_to(320, 900)
