@@ -74,4 +74,16 @@ RSpec.describe Notifications::GroupLifecycleNotifier do
     deliver(event)
     expect(Notification.where(notifiable: event).count).to eq(1)
   end
+
+  it "reports a uniqueness failure when the notification exists for a different recipient" do
+    other_recipient = User.create!(name: "Other", email: "lifecycle-notifier-other@example.com", password: "password123!")
+    event = GroupLifecycleEvent.create!(group:, actor:, event_type: :opening_requested)
+    Notification.create!(recipient: other_recipient, actor:, action: :group_opening_requested, notifiable: event)
+    allow(Notification).to receive(:notify_once).and_raise(ActiveRecord::RecordNotUnique.new("duplicate"))
+    expect(Rails.logger).to receive(:error).with(/event_id=#{event.id} .*recipient_id=#{recipient.id} error=ActiveRecord::RecordNotUnique/)
+
+    deliver(event)
+
+    expect(Notification.where(notifiable: event).pluck(:recipient_id)).to eq([ other_recipient.id ])
+  end
 end
