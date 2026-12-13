@@ -449,11 +449,49 @@ server {
 
 `X-Forwarded-For`를 복원된 `$remote_addr` 한 값으로 재설정해 외부 요청이 보낸 값을 이어 붙이지 않는다. Rails의 `request.remote_ip`는 이 값을 이용한다. 적용 전 `sudo nginx -t`로 검사한다. Cloudflare 우회 직접 접속과 임의의 `CF-Connecting-IP` 헤더가 원본 IP로 인정되지 않는지 확인한다.
 
+### 요청 로그 개인정보 보호
+
+`web`은 `THRUSTER_LOG_REQUESTS=false`로 Thruster의 요청 로그를 끈다. Rails·Puma 등의 표준 출력과 오류 출력은 Docker `json-file` 드라이버에 남긴다. `max-size: "10m"`로 순환하고 `max-file: "3"`으로 최대 세 파일을 보관한다. [Thruster 설정](https://github.com/basecamp/thruster/tree/v0.1.20#custom-configuration) · [Docker 로그 순환](https://docs.docker.com/engine/logging/drivers/json-file/#options)
+
 Rails는 내 글 모아보기 GET 검색의 `q` 값과 상세 화면으로 이동할 때 전달하는 `return_to` 값 전체를 요청 파라미터와 요청 시작 URL 로그에서 마스킹한다. Rails 8.1.4.1의 시작 URL 필터는 쿼리 키의 원문을 비교하므로 `%71`처럼 파라미터 이름 자체를 인코딩하면 값이 URL 로그에 남을 수 있다. 운영의 `RAILS_LOG_LEVEL` 기본값은 `info`이며, `debug`에서는 Active Record가 검색어를 SQL 또는 바인드 값으로 기록할 수 있다.
 
 짹·댓글 본문과 운영 조치의 공개 사유·내부 메모는 Rails 요청 파라미터 로그에서 `[FILTERED]`로 마스킹한다. 테스트용 입력으로 저장 성공과 검증 실패를 확인할 때 두 경우 모두 Rails 로그에서 해당 필드의 원문이 가려지는지 확인한다.
 
-위 Nginx 예시에는 `access_log`나 `log_format`을 지정하지 않는다. 운영 서버의 적용 설정에서 Nginx access log가 `$request`, `$request_uri`, `$args` 등 쿼리 문자열을 포함하는 값을 기록하는지 확인한다. Cloudflare 로그를 수집한다면 요청 URI나 쿼리 문자열 필드도 확인한다. 배포 후 실제 검색어 대신 테스트용 문자열로 검색하고 상세 화면을 열어 각 로그와 수집 대상에 문자열이 남는지 점검한다.
+운영 Nginx는 `nginx.conf`의 `http` 블록에 다음 설정을 적용한다. access log에는 쿼리 문자열, Referer, User-Agent를 기록하지 않는다.
+
+```nginx
+log_format privacy_safe
+    '$remote_addr [$time_local] '
+    '"$request_method $uri $server_protocol" '
+    '$status $body_bytes_sent $request_time';
+
+access_log /var/log/nginx/access.log privacy_safe;
+```
+
+운영 반영 후 `nginx -t`와 reload 성공, 외부 접속의 HTTP 200 응답, access log의 테스트 검색어 노출 0건을 확인했다.
+
+Nginx 로그의 logrotate 규칙은 `daily`, `rotate 14`, `compress`, `delaycompress`, `create 0640 www-data adm`을 유지한다. 운영 서버에서 logrotate를 설치하고 타이머를 활성화한 뒤 전체 설정을 검사한다.
+
+```bash
+sudo apt-get install --no-install-recommends logrotate
+sudo systemctl enable --now logrotate.timer
+sudo logrotate -d /etc/logrotate.conf
+```
+
+운영 서버의 설치·타이머 활성화·설정 검증을 완료했다. 실제 자동 순환은 아직 확인하지 않았다.
+
+Compose 로그 설정을 적용할 때는 운영 디렉터리에서 설정을 검증한 뒤 `web`을 재생성한다. 환경 전체를 출력하지 않고 실행 중인 컨테이너의 Thruster 설정과 로그 순환 옵션만 확인한다.
+
+```bash
+cd ~/apps/checkjjaek
+docker compose -p checkjjaek --env-file .env -f compose.prod.yml config --quiet
+docker compose -p checkjjaek --env-file .env -f compose.prod.yml up -d --no-deps --pull never web
+docker compose -p checkjjaek --env-file .env -f compose.prod.yml exec -T web printenv THRUSTER_LOG_REQUESTS
+docker inspect --format '{{.HostConfig.LogConfig.Type}} {{index .HostConfig.LogConfig.Config "max-size"}} {{index .HostConfig.LogConfig.Config "max-file"}}' checkjjaek_web
+curl -fsS http://127.0.0.1:3000/up
+```
+
+`THRUSTER_LOG_REQUESTS` 출력은 `false`, 로그 설정 출력은 `json-file 10m 3`이어야 한다. 검증 계정으로 개인정보가 없는 고유 문자열을 내 글 모아보기의 `q`에 사용해 검색하고, 검색 결과 상세에서 `return_to`가 전달되는 요청을 확인한다. 검증 시작 시각 이후의 `docker compose logs --since`로 web 로그를 확인한다. Nginx access·오류 로그와 Cloudflare에서 수집하는 요청 로그도 같은 시간 범위에서 점검한다. Rails 요청 기록에서 `q`와 `return_to`의 값은 `[FILTERED]`로 표시되고 Thruster의 요청별 기록은 없어야 한다. 검증 문자열이 발견되면 해당 로그의 수집 계층만 식별하고, 로그 원문은 검증 결과에 복사하지 않는다.
 
 ## 장애와 운영 검증
 
@@ -469,4 +507,4 @@ docker compose -p checkjjaek --env-file .env -f compose.prod.yml run --rm web bi
 
 캐시는 Solid Cache, Queue는 Puma의 Solid Queue supervisor, Cable은 `config/cable.yml`의 `solid_cable`/cable DB를 사용한다. 웹 로그에서 Queue 시작 오류와 DB 접속 오류를 확인한다. 미읽음 알림이 있는 계정으로 홈을 새로고침해 navbar 배지 개수를 확인하고, 알림 목록에 진입하면 읽음 처리된 개수가 배지에 반영되는지 확인한다. Solid Cache는 별도 cache DB를 사용하므로 Rate Limit 카운터도 프로세스 간 공유된다. 위 명령은 같은 키를 두 번의 별도 `rails runner` 실행에서 쓰고 읽어 공유 캐시 접속을 검증한다.
 
-인증 요청 Rate Limit은 `request.remote_ip`에 의존한다. 서로 다른 외부 네트워크의 통제된 요청에 대해 Nginx access log의 복원된 `$remote_addr`와 Rails request log의 IP가 각각 일치하는지 확인한다. 같은 IP에서 테스트 계정으로 로그인 제한을 초과시켜 HTTP 429를 확인하고, 다른 IP의 테스트 요청에는 같은 제한이 전파되지 않는지 확인한다. 운영 사용자의 IP나 이메일 원문을 검증 로그에 따로 남기지 않는다.
+인증 요청 Rate Limit은 `request.remote_ip`에 의존한다. 서로 다른 외부 네트워크의 통제된 요청이 Rails 요청 로그에서 각각의 테스트 IP로 인식되는지 확인한다. Nginx access log에 `$remote_addr`가 기록되는 환경에서는 같은 요청의 복원된 IP를 함께 대조한다. 같은 IP에서 테스트 계정으로 로그인 제한을 초과시켜 HTTP 429를 확인하고, 다른 IP의 테스트 요청에는 같은 제한이 전파되지 않는지 확인한다. 운영 사용자의 IP나 이메일 원문을 검증 로그에 따로 남기지 않는다.
