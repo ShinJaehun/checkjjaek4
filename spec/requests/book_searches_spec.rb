@@ -182,7 +182,28 @@ RSpec.describe "BookSearches", type: :request do
     expect(response.body).not_to include("/books/lookup")
   end
 
-  it "still shows add to shelf when the matching book is only in another user's shelf" do
+  it "leaves conflicting identifiers unlinked and still marks a URL-only match" do
+    isbn_book = Book.create!(title: "ISBN 책", isbn: "9788996991342")
+    url_book = Book.create!(title: "URL 책", external_url: "https://example.com/url-only")
+    user.bookshelf_entries.create!(book: isbn_book)
+    user.bookshelf_entries.create!(book: url_book)
+    sign_in user
+    allow(BookSearches::SearchService).to receive(:call).and_return(
+      results: [ { title: "충돌 검색 결과", isbn: "8996991341", url: url_book.external_url },
+                 { title: "URL 검색 결과", url: url_book.external_url } ],
+      meta: { is_end: true }
+    )
+
+    get book_search_path, params: { query: "외부 검색" }
+
+    conflict_card, url_card = Nokogiri::HTML(response.body).css("main article").to_a
+    expect(conflict_card.at_css("a")["href"]).to start_with(lookup_books_path)
+    expect(conflict_card.text).not_to include(I18n.t("book_search.actions.in_shelf"))
+    expect(url_card.at_css("a")["href"]).to start_with(book_path(url_book))
+    expect(url_card.at_css("button[disabled]").text.strip).to eq(I18n.t("book_search.actions.in_shelf"))
+  end
+
+  it "offers to add a Book shelved only by another user and reuses it on registration" do
     other_user = User.create!(name: "Other", email: "other-book-search@example.com", password: "password123!", password_confirmation: "password123!")
     book = Book.create!(
       title: "다른 사람 책",
@@ -190,13 +211,13 @@ RSpec.describe "BookSearches", type: :request do
       isbn: "9780000000002",
       external_url: "https://example.com/other"
     )
-    other_user.bookshelf_entries.create!(book:)
+    other_entry = other_user.bookshelf_entries.create!(book:)
     sign_in user
-    allow(BookSearches::SearchService).to receive(:call).with(query: "다른 사람 책", page: 1).and_return(
+    allow(BookSearches::SearchService).to receive(:call).and_return(
       {
         results: [
           {
-            title: "다른 사람 책",
+            title: "외부 검색에 나온 책",
             authors_text: "저자",
             publisher: "출판사",
             thumbnail: nil,
@@ -213,6 +234,21 @@ RSpec.describe "BookSearches", type: :request do
 
     expect(response.body).to include(I18n.t("book_search.actions.add_to_shelf"))
     expect(response.body).not_to include(I18n.t("book_search.actions.in_shelf"))
+
+    get book_search_path, params: { query: "외부 검색에 나온 책" }
+
+    card = Nokogiri::HTML(response.body).at_css("main article")
+    expect(card.at_css("a")["href"]).to start_with(book_path(book))
+    expect(card.at_css("form input[type='submit']")["value"]).to eq(I18n.t("book_search.actions.add_to_shelf"))
+    token = card.at_css("input[name='search_result_token']")["value"]
+
+    expect {
+      post bookshelf_entries_path, params: { search_result_token: token, bookshelf_entry_source: "book_search" }
+    }.not_to change(Book, :count)
+
+    expect(response).to redirect_to(book_path(book))
+    expect(user.bookshelf_entries.exists?(book:)).to be(true)
+    expect(other_entry.reload).to have_attributes(user_id: other_user.id, book_id: book.id)
   end
 
   it "shows a next link when another search results page exists" do

@@ -70,10 +70,14 @@ class Book < ApplicationRecord
     canonical_isbn = canonical_isbn_for(attrs[:isbn])
     isbn_book = find_by(canonical_isbn: canonical_isbn) if canonical_isbn
     url_book = find_by(external_url: attrs[:external_url]) if attrs[:external_url]
+    match_search_identity(canonical_isbn:, isbn_book:, url_book:) || new(attrs.merge(canonical_isbn: canonical_isbn))
+  end
+
+  def self.match_search_identity(canonical_isbn:, isbn_book:, url_book:)
     raise IdentityConflict if isbn_book && url_book && isbn_book != url_book
     raise IdentityConflict if canonical_isbn && url_book && url_book.canonical_isbn != canonical_isbn
 
-    isbn_book || (canonical_isbn.nil? && url_book) || new(attrs.merge(canonical_isbn: canonical_isbn))
+    canonical_isbn ? isbn_book : url_book
   end
 
   def self.valid_isbn10?(value)
