@@ -42,6 +42,22 @@ RSpec.describe Jjaek, type: :model do
     expect(jjaek.tags.reload.pluck(:name)).to contain_exactly("독서_토론", "1984")
   end
 
+  it "creates or finds normalized tags in the same order for reversed posts" do
+    names = []
+    allow(Tag).to receive(:create_or_find_by!).and_wrap_original do |create_or_find, name:|
+      names << name
+      create_or_find.call(name:)
+    end
+
+    first = user.jjaeks.create!(content: "#Zebra #ALPHA #zebra")
+    second = other_user.jjaeks.create!(content: "#alpha #ZEBRA")
+
+    expect(names).to eq(%w[alpha zebra alpha zebra])
+    expect(first.reload.content).to eq("#Zebra #ALPHA #zebra")
+    expect(first.jjaek_tags.order(:id).joins(:tag).pluck("tags.name")).to eq(%w[zebra alpha])
+    expect(second.jjaek_tags.order(:id).joins(:tag).pluck("tags.name")).to eq(%w[alpha zebra])
+  end
+
   it "removes tag links on hard delete and tombstone" do
     hard_deleted = user.jjaeks.create!(content: "#하드삭제")
     tombstoned = user.jjaeks.create!(content: "#댓글보존")

@@ -183,7 +183,10 @@ class Jjaek < ApplicationRecord
   end
 
   def refresh_tags!
-    tag_ids = deleted? ? [] : Tag.extract_names(content).map { |name| Tag.create_or_find_by!(name:).id }
+    tag_names = deleted? ? [] : Tag.extract_names(content)
+    # Use the same insert order for concurrent writes to the unique tag index.
+    tag_ids_by_name = tag_names.sort.to_h { |name| [ name, Tag.create_or_find_by!(name:).id ] }
+    tag_ids = tag_names.map { |name| tag_ids_by_name.fetch(name) }
     if tag_ids.empty?
       jjaek_tags.delete_all
     else
