@@ -198,6 +198,38 @@ RSpec.describe "Managing my groups", type: :system do
     expect(index_names).to eq([ first, third, second ].map { |membership| membership.group.name })
   end
 
+  it "restores the scroll lock and viewport listeners after close, reopen, and Turbo removal" do
+    resize_viewport(320, 640)
+    visit groups_path
+    page.execute_script(<<~JS)
+      Object.assign(document.body.style, { position: "relative", top: "0px", left: "0px", width: "99%", overflow: "visible" })
+    JS
+    original_body_style = page.evaluate_script("document.body.style.cssText")
+    original_listeners = viewport_listener_counts
+    open_listeners = original_listeners.map { |count| count + 1 }
+
+    dialog = open_dialog
+    expect(page).to have_css("body[style*='position: fixed']", visible: :all)
+    expect(viewport_listener_counts).to eq(open_listeners)
+    dialog.click_button(close, enable_aria_label: true)
+    expect(page).to have_no_css(dialog_selector)
+    expect(find("#my-groups-manage")).to match_css(":focus")
+    expect(page.evaluate_script("document.body.style.cssText")).to eq(original_body_style)
+    expect(viewport_listener_counts).to eq(original_listeners)
+
+    open_dialog
+    expect(viewport_listener_counts).to eq(open_listeners)
+    page.execute_script(<<~JS)
+      document.querySelector('[data-controller~="group-membership-sort"]').id = "group-order-controller"
+      Turbo.renderStreamMessage('<turbo-stream action="remove" target="group-order-controller"></turbo-stream>')
+    JS
+
+    expect(page).to have_no_css("#group-order-controller", visible: :all)
+    expect(page).to have_css("body[style*='position: relative']", visible: :all)
+    expect(page.evaluate_script("document.body.style.cssText")).to eq(original_body_style)
+    expect(viewport_listener_counts).to eq(original_listeners)
+  end
+
   it "wraps names and badges across all three card states inside a narrow scrolling modal" do
     resize_viewport(320, 520)
     current = memberships.second
@@ -330,6 +362,17 @@ RSpec.describe "Managing my groups", type: :system do
   def open_dialog
     find("#my-groups-manage").click
     find(dialog_selector).tap { |dialog| expect(dialog).to have_css("[data-membership-id]") }
+  end
+
+  def viewport_listener_counts
+    expression = <<~JS
+      (() => {
+        const { resize = [], scroll = [] } = getEventListeners(window.visualViewport)
+        return [resize.length, scroll.length]
+      })()
+    JS
+    page.driver.browser.execute_cdp("Runtime.evaluate", expression:, includeCommandLineAPI: true, returnByValue: true)
+      .fetch("result").fetch("value")
   end
 
   def row(membership)

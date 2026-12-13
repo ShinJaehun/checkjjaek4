@@ -128,6 +128,7 @@ RSpec.describe "Feed pagination", type: :request do
       populated.comments.create!(user: viewer, content: "Hidden comment", hidden_at: Time.current)
       populated.likes.create!(user: viewer)
       populated.likes.create!(user: other)
+      other.jjaeks.create!(quoted_jjaek: populated, content: "Visible requote", visibility: :public_jjaek)
       sign_in viewer
 
       get path_for(location)
@@ -135,7 +136,9 @@ RSpec.describe "Feed pagination", type: :request do
       populated_card = page_document.at_css("article#jjaek_#{populated.id}")
       empty_card = page_document.at_css("article#jjaek_#{empty.id}")
       expect(populated_card.text).to include(I18n.t("jjaeks.meta.comments", count: 2))
+      expect(populated_card.text).to include(I18n.t("jjaeks.meta.requotes", count: 1))
       expect(empty_card.text).to include(I18n.t("jjaeks.meta.comments", count: 0))
+      expect(empty_card.at_css("a[href^='#{jjaek_requotes_path(empty)}']")).to be_nil
       populated_like = populated_card.at_css("#like_action_jjaek_#{populated.id} button")
       empty_like = empty_card.at_css("#like_action_jjaek_#{empty.id} button")
       expect(populated_like["aria-description"]).to eq(I18n.t("jjaeks.meta.likes", count: 2))

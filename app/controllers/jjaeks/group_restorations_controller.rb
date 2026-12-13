@@ -1,6 +1,7 @@
 module Jjaeks
   class GroupRestorationsController < ApplicationController
     include GroupContentReturnContext
+    include ModerationRestorationFeedback
 
     before_action :prepare_page
 
@@ -9,13 +10,14 @@ module Jjaeks
     def create
       action_params = moderation_action_params
       @moderation_action.assign_attributes(action_params)
-      Jjaeks::Restore.new(@jjaek, actor: current_user, **action_params).call!
+      Jjaeks::Restore.new(@jjaek, actor: current_user, expected_action_id: params[:expected_action_id], **action_params).call!
 
       redirect_to @return_path, notice: t("jjaeks.moderation.notices.restored")
-    rescue Jjaeks::Restore::Error, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
+    rescue Jjaeks::Restore::Error, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => error
       @jjaek.reload
       @current_hide_action = @jjaek.current_hide_action
-      @error_message = t("jjaeks.moderation.alerts.restore_failed")
+      message = error.is_a?(Jjaeks::Restore::StaleAction) ? "moderation.stale_restoration" : "jjaeks.moderation.alerts.restore_failed"
+      @error_message = restoration_error_message(error, fallback: message, form_available: @current_hide_action&.group_authority?)
       render :new, status: :unprocessable_content
     end
 

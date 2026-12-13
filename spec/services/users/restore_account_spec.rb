@@ -14,14 +14,14 @@ RSpec.describe Users::RestoreAccount do
       expect(recipient_ids).to eq([ user.id ])
     end
 
-    expect(described_class.new(user, actor:, public_reason: "Resolved").call!).to eq(user)
+    expect(described_class.new(user, expected_action_id: suspension.id, actor:, public_reason: "Resolved").call!).to eq(user)
   end
 
   it "restores the user with a separate audit action linked to the suspension" do
     original_attributes = suspension.attributes
 
     expect {
-      described_class.new(user, actor:, public_reason: "Restriction lifted", internal_note: "Reviewed").call!
+      described_class.new(user, expected_action_id: suspension.id, actor:, public_reason: "Restriction lifted", internal_note: "Reviewed").call!
     }.to change(ModerationAction, :count).by(1)
 
     restore = ModerationAction.order(:id).last
@@ -35,19 +35,19 @@ RSpec.describe Users::RestoreAccount do
 
   it "rejects active, withdrawn, and stale double restore attempts" do
     active_user = User.create!(name: "Active", email: "restore-service-active@example.com", password: "password123!")
-    expect { described_class.new(active_user, actor:, public_reason: "No suspension").call! }.to raise_error(described_class::InvalidState)
+    expect { described_class.new(active_user, expected_action_id: active_user.current_suspension_action&.id, actor:, public_reason: "No suspension").call! }.to raise_error(described_class::InvalidState)
 
     user.update_columns(withdrawn_at: Time.current)
-    expect { described_class.new(user, actor:, public_reason: "Terminal").call! }.to raise_error(described_class::InvalidState)
+    expect { described_class.new(user, expected_action_id: suspension.id, actor:, public_reason: "Terminal").call! }.to raise_error(described_class::InvalidState)
     user.update_columns(withdrawn_at: nil)
 
-    described_class.new(user, actor:, public_reason: "First restore").call!
-    expect { described_class.new(user, actor:, public_reason: "Second restore").call! }.to raise_error(described_class::InvalidState)
+    described_class.new(user, expected_action_id: suspension.id, actor:, public_reason: "First restore").call!
+    expect { described_class.new(user, expected_action_id: suspension.id, actor:, public_reason: "Second restore").call! }.to raise_error(described_class::InvalidState)
   end
 
   it "keeps the user suspended when the restore audit action is invalid" do
     expect {
-      described_class.new(user, actor:, public_reason: "").call!
+      described_class.new(user, expected_action_id: suspension.id, actor:, public_reason: "").call!
     }.to raise_error(ActiveRecord::RecordInvalid)
 
     expect(user.reload).to be_suspended
@@ -58,7 +58,7 @@ RSpec.describe Users::RestoreAccount do
     ordinary_actor = User.create!(name: "Ordinary", email: "restore-service-ordinary@example.com", password: "password123!")
 
     expect {
-      described_class.new(user, actor: ordinary_actor, public_reason: "Resolved").call!
+      described_class.new(user, expected_action_id: suspension.id, actor: ordinary_actor, public_reason: "Resolved").call!
     }.to raise_error(described_class::InvalidState)
 
     expect(user.reload).to be_suspended
@@ -69,7 +69,7 @@ RSpec.describe Users::RestoreAccount do
     user.update!(global_admin: true)
 
     expect {
-      described_class.new(user, actor:, public_reason: "Blocked").call!
+      described_class.new(user, expected_action_id: suspension.id, actor:, public_reason: "Blocked").call!
     }.to raise_error(described_class::InvalidState)
 
     expect(user.reload).to be_suspended
@@ -81,7 +81,7 @@ RSpec.describe Users::RestoreAccount do
     actor.update!(suspended_at: Time.current)
 
     expect {
-      described_class.new(actor, actor:, public_reason: "Blocked").call!
+      described_class.new(actor, expected_action_id: actor.current_suspension_action&.id, actor:, public_reason: "Blocked").call!
     }.to raise_error(described_class::InvalidState)
 
     expect(actor.reload).to be_suspended

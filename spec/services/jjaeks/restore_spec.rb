@@ -18,7 +18,7 @@ RSpec.describe Jjaeks::Restore do
       expect(recipient_ids).to eq([ author.id ])
     end
 
-    expect(described_class.new(jjaek, actor: admin, public_reason: "Resolved").call!).to eq(jjaek)
+    expect(described_class.new(jjaek, expected_action_id: jjaek.current_hide_action&.id, actor: admin, public_reason: "Resolved").call!).to eq(jjaek)
   end
 
   it "restores the current hide with a separate audit reason" do
@@ -26,6 +26,7 @@ RSpec.describe Jjaeks::Restore do
 
     described_class.new(
       jjaek,
+      expected_action_id: jjaek.current_hide_action&.id,
       actor: admin,
       public_reason: "검토 결과 복구",
       internal_note: "RESTORE INTERNAL NOTE"
@@ -47,7 +48,7 @@ RSpec.describe Jjaeks::Restore do
     author.update!(global_admin: true)
 
     expect {
-      described_class.new(jjaek, actor: admin, public_reason: "Blocked").call!
+      described_class.new(jjaek, expected_action_id: jjaek.current_hide_action&.id, actor: admin, public_reason: "Blocked").call!
     }.to raise_error(described_class::InvalidState)
 
     expect(jjaek.reload).to be_hidden
@@ -59,7 +60,7 @@ RSpec.describe Jjaeks::Restore do
     hide = hide!
 
     expect {
-      described_class.new(jjaek, actor: admin, public_reason: "").call!
+      described_class.new(jjaek, expected_action_id: jjaek.current_hide_action&.id, actor: admin, public_reason: "").call!
     }.to raise_error(ActiveRecord::RecordInvalid)
 
     expect(jjaek.reload).to be_hidden
@@ -71,13 +72,13 @@ RSpec.describe Jjaeks::Restore do
     hide = hide!
 
     expect {
-      described_class.new(jjaek, actor: author, public_reason: "Author restore").call!
+      described_class.new(jjaek, expected_action_id: jjaek.current_hide_action&.id, actor: author, public_reason: "Author restore").call!
     }.to raise_error(described_class::InvalidState)
 
-    described_class.new(jjaek, actor: admin, public_reason: "First restore").call!
+    described_class.new(jjaek, expected_action_id: jjaek.current_hide_action&.id, actor: admin, public_reason: "First restore").call!
 
     expect {
-      described_class.new(jjaek, actor: admin, public_reason: "Duplicate restore").call!
+      described_class.new(jjaek, expected_action_id: hide.id, actor: admin, public_reason: "Duplicate restore").call!
     }.to raise_error(described_class::InvalidState)
     expect(hide.reload).to have_attributes(public_reason: "spam_advertising")
   end
@@ -90,7 +91,7 @@ RSpec.describe Jjaeks::Restore do
     hidden_at = jjaek.hidden_at
 
     expect {
-      described_class.new(jjaek, actor: admin, public_reason: "숨김만 해제").call!
+      described_class.new(jjaek, expected_action_id: jjaek.current_hide_action&.id, actor: admin, public_reason: "숨김만 해제").call!
     }.to raise_error(described_class::InvalidState)
 
     expect(jjaek.reload).to have_attributes(deleted_at:, hidden_at:)
@@ -103,11 +104,11 @@ RSpec.describe Jjaeks::Restore do
 
   it "supports repeated hide and restore cycles without reusing an old hide" do
     hide_a = hide!(reason: "inappropriate_content")
-    described_class.new(jjaek, actor: admin, public_reason: "Restore A").call!
+    described_class.new(jjaek, expected_action_id: hide_a.id, actor: admin, public_reason: "Restore A").call!
 
     Jjaeks::Hide.new(jjaek, actor: admin, public_reason: "service_disruption").call!
     hide_b = jjaek.current_hide_action
-    described_class.new(jjaek, actor: admin, public_reason: "Restore B").call!
+    described_class.new(jjaek, expected_action_id: hide_b.id, actor: admin, public_reason: "Restore B").call!
 
     Jjaeks::Hide.new(jjaek, actor: admin, public_reason: "other").call!
     hide_c = jjaek.current_hide_action
@@ -130,6 +131,7 @@ RSpec.describe Jjaeks::Restore do
 
     described_class.new(
       group_jjaek,
+      expected_action_id: group_jjaek.current_hide_action&.id,
       actor: current_admin,
       public_reason: "Resolved",
       internal_note: "Restore moderation note"
@@ -152,7 +154,7 @@ RSpec.describe Jjaeks::Restore do
     Jjaeks::Hide.new(group_jjaek, actor: admin, public_reason: "other").call!
 
     expect {
-      described_class.new(group_jjaek, actor: group_admin, public_reason: "Blocked").call!
+      described_class.new(group_jjaek, expected_action_id: group_jjaek.current_hide_action&.id, actor: group_admin, public_reason: "Blocked").call!
     }.to raise_error(described_class::InvalidState)
 
     expect(group_jjaek.reload).to be_hidden
@@ -167,6 +169,7 @@ RSpec.describe Jjaeks::Restore do
 
     described_class.new(
       group_jjaek,
+      expected_action_id: group_jjaek.current_hide_action&.id,
       actor: admin,
       public_reason: "Platform override",
       internal_note: "Reviewed by platform"

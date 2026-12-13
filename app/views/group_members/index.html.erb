@@ -9,14 +9,14 @@
         <% membership_policy = policy(membership) %>
         <% current_suspension = @current_activity_suspensions_by_membership_id[membership.id] %>
         <div id="<%= dom_id(membership) %>" class="py-3">
-          <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:flex-wrap sm:justify-between sm:gap-3" data-controller="mobile-navigation">
-            <div class="max-sm:contents sm:flex sm:min-w-0 sm:items-center sm:gap-3">
+          <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:gap-3" data-controller="mobile-navigation">
+            <div class="max-sm:contents sm:flex sm:min-w-0 sm:flex-1 sm:items-center sm:gap-3">
               <%= user_avatar_image(membership.user, size: 128, alt: membership.user.name, class: "h-10 w-10 shrink-0 rounded-full object-cover max-sm:col-start-1 max-sm:row-span-2 max-sm:row-start-1") %>
-              <div class="max-sm:contents sm:flex sm:min-w-0 sm:flex-wrap sm:items-center sm:gap-2">
+              <div class="max-sm:contents sm:flex sm:min-w-0 sm:items-center sm:gap-2">
                 <%= link_to membership.user.name, user_path(membership.user), title: membership.user.name,
-                            class: class_names("min-w-0 rounded-sm text-sm font-medium text-stone-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 max-sm:col-start-2 max-sm:row-start-1 max-sm:underline sm:wrap-anywhere",
+                            class: class_names("min-w-0 rounded-sm text-sm font-medium text-stone-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 max-sm:col-start-2 max-sm:row-start-1 max-sm:underline sm:truncate",
                                                admin_view ? "max-sm:col-span-2 max-sm:wrap-anywhere" : "max-sm:truncate") %>
-                <div class="flex min-w-0 items-start gap-1.5 max-sm:col-span-2 max-sm:col-start-2 max-sm:row-start-2 sm:flex-wrap sm:items-center sm:gap-2 <%= "max-sm:flex-wrap" if admin_view %>">
+                <div class="flex min-w-0 items-start gap-1.5 max-sm:col-span-2 max-sm:col-start-2 max-sm:row-start-2 sm:max-w-[calc(100%_-_2rem)] sm:shrink-0 sm:flex-wrap sm:items-center sm:gap-2 <%= "max-sm:flex-wrap" if admin_view %>">
                   <% membership_role = membership.user_id == @group.group_admin_id ? :admin : :member %>
                   <span class="rounded-full px-2 py-1 text-xs font-medium max-sm:shrink-0 max-sm:whitespace-nowrap <%= group_membership_role_badge_classes(membership_role) %>" data-membership-role="<%= membership_role %>"><%= group_membership_role_label(membership_role) %></span>
                   <span class="min-w-0 wrap-anywhere rounded-full px-2 py-1 text-xs font-medium <%= group_membership_activity_status_badge_classes(membership.moderation_status) %>" data-activity-status="<%= membership.moderation_status %>"><%= group_membership_activity_status_label(membership.moderation_status) %></span>
@@ -28,7 +28,7 @@
               <% if @group.group_admin?(current_user) && policy(@group).transfer_admin? %>
                 <%= link_to t("groups.admin_transfer.submit"),
                             new_group_admin_transfer_path(@group),
-                            class: class_names("ui-button ui-button-secondary max-sm:col-span-2 max-sm:col-start-2 max-sm:row-start-3 max-sm:mt-2",
+                            class: class_names("ui-button ui-button-secondary max-sm:col-span-2 max-sm:col-start-2 max-sm:row-start-3 max-sm:mt-2 sm:shrink-0",
                                                admin_view ? "max-sm:justify-self-end" : "max-sm:justify-self-start") %>
               <% end %>
             <% elsif membership_policy.suspend_activity? || membership_policy.restore_activity? || membership_policy.remove? || membership_policy.ban_from_group? %>
@@ -40,7 +40,7 @@
                 <%= t("group_memberships.management.toggle") %>
               </button>
               <div id="member-management-<%= membership.id %>"
-                   class="hidden w-full flex-col gap-2 max-sm:col-span-full max-sm:mt-2 max-sm:[&>form>button]:w-full sm:flex sm:w-auto sm:flex-row sm:flex-wrap sm:items-center <%= admin_view ? "max-sm:row-start-4" : "max-sm:row-start-3" %>"
+                   class="hidden w-full flex-col gap-2 max-sm:col-span-full max-sm:mt-2 max-sm:[&>form>button]:w-full sm:flex sm:w-auto sm:shrink-0 sm:flex-row sm:flex-wrap sm:items-center <%= admin_view ? "max-sm:row-start-4" : "max-sm:row-start-3" %>"
                    data-member-management data-mobile-navigation-target="links">
                 <%= render "group_members/activity_moderation", membership:, membership_policy: %>
 

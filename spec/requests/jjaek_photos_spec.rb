@@ -114,6 +114,40 @@ RSpec.describe "Jjaek photos", type: :request do
     expect(Nokogiri::HTML(response.body).css("[data-photo-id]").map { |node| node["data-photo-id"].to_i }).to eq([ ids.first, ids.third ])
   end
 
+  it "acknowledges a photo replacement when Solid Queue rejects its purge job" do
+    jjaek = create_photo_post
+    photo = jjaek.ordered_photos.sole
+    old_blob = photo.blob
+    old_blob.update!(created_at: 25.hours.ago)
+    adapter = ActiveJob::QueueAdapters::TestAdapter.new
+    allow(PurgeJjaekPhotoJob).to receive(:queue_adapter).and_return(adapter)
+    allow(adapter).to receive(:enqueue).and_raise(SolidQueue::Job::EnqueueError, "Queue unavailable")
+    allow(Rails.logger).to receive(:error).and_call_original
+
+    patch jjaek_path(jjaek), params: { jjaek: {
+      edit_version: jjaek.edit_version, content: "Photo replaced",
+      remove_photo_ids: [ photo.id ], photo_files: [ photo_upload ]
+    } }, headers: { "X-Jjaek-Composer" => "true" }
+
+    expect(response).to have_http_status(:no_content)
+    expect(response.headers["X-Jjaek-Saved-Location"]).to eq(jjaek_path(jjaek))
+    expect(jjaek.reload.content).to eq("Photo replaced")
+    replacement = jjaek.ordered_photos.sole
+    expect(replacement.blob_id).not_to eq(old_blob.id)
+    expect(old_blob.reload.attachments).to be_empty
+    expect(old_blob.service.exist?(old_blob.key)).to be(true)
+    expect(Rails.logger).to have_received(:error).with(
+      "Image purge enqueue failed job=PurgeJjaekPhotoJob blob_id=#{old_blob.id} error=SolidQueue::Job::EnqueueError"
+    )
+
+    allow(adapter).to receive(:enqueue).and_call_original
+    adapter.perform_enqueued_jobs = true
+    CleanupJjaekPhotosJob.perform_now
+    expect(ActiveStorage::Blob.exists?(old_blob.id)).to be(false)
+    expect(old_blob.service.exist?(old_blob.key)).to be(false)
+    expect(jjaek.reload.ordered_photos).to contain_exactly(replacement)
+  end
+
   it "rejects a stale photo removal after a photo-only update without queuing a purge" do
     jjaek = create_photo_post
     path = jjaek_path(jjaek)

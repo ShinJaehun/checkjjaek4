@@ -39,12 +39,19 @@ module BookSelection
     response.headers["Cache-Control"] = "no-store"
   end
 
-  def prepare_book_selection(preserve_on_error: false, flash_on_error: true)
+  def prepare_book_selection(flash_on_error: true)
     @selected_books = []
     @selected_book_keys = []
+
+    valid_selection = restore_book_selection
+    flash.now[:alert] = t("jjaek_books.invalid_selection") if !valid_selection && flash_on_error
+    valid_selection
+  end
+
+  def restore_book_selection
     raw_keys = params.fetch(:selected_books, [])
     unless raw_keys.is_a?(Array) && raw_keys.all? { |key| key.is_a?(String) || key.is_a?(Integer) }
-      raise Book::IdentityConflict
+      return false
     end
 
     keys = params.slice(:selected_books)
@@ -52,7 +59,8 @@ module BookSelection
                  .fetch(:selected_books, [])
                  .map(&:to_s)
                  .reject(&:empty?)
-    raise Book::IdentityConflict if keys.uniq.size != keys.size
+    return false if keys.uniq.size != keys.size
+
     books = Book.where(id: keys.grep(/\A[1-9]\d*\z/)).index_by { |book| book.id.to_s }
     valid_selection = true
     keys.each do |key|
@@ -73,19 +81,11 @@ module BookSelection
       @selected_books << book
       @selected_book_keys << key
     rescue Book::IdentityConflict, KeyError, ActiveRecord::RecordNotFound
-      raise unless preserve_on_error
-
       valid_selection = false
     end
-    raise Book::IdentityConflict unless valid_selection
 
-    true
+    valid_selection
   rescue Book::IdentityConflict, KeyError, ActiveRecord::RecordNotFound
-    unless preserve_on_error
-      @selected_books = []
-      @selected_book_keys = []
-    end
-    flash.now[:alert] = t("jjaek_books.invalid_selection") if flash_on_error
     false
   end
 

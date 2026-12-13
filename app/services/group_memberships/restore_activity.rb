@@ -2,11 +2,13 @@ module GroupMemberships
   class RestoreActivity
     class Error < StandardError; end
     class InvalidState < Error; end
+    class StaleAction < InvalidState; end
 
-    def initialize(membership, actor:, public_reason:, internal_note: nil)
+    def initialize(membership, actor:, public_reason:, expected_action_id:, internal_note: nil)
       @membership = membership
       @actor = actor
       @public_reason = public_reason
+      @expected_action_id = expected_action_id
       @internal_note = internal_note
     end
 
@@ -16,6 +18,7 @@ module GroupMemberships
           suspension = membership.current_activity_suspension_action
           raise InvalidState unless membership.group.operation_active? && membership.activity_suspended? &&
                                     suspension.present? && membership.group.group_admin?(actor)
+          raise StaleAction unless expected_action_id.to_s == suspension.id.to_s
 
           membership.update!(moderation_status: :normal)
           action = ModerationAction.create!(
@@ -35,6 +38,6 @@ module GroupMemberships
 
     private
 
-    attr_reader :membership, :actor, :public_reason, :internal_note
+    attr_reader :membership, :actor, :public_reason, :expected_action_id, :internal_note
   end
 end

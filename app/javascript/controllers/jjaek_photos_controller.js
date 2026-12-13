@@ -31,7 +31,10 @@ export default class extends Controller {
           textarea.value = draft.content
           textarea.dispatchEvent(new Event("input", { bubbles: true }))
           this.form.querySelectorAll("[name='jjaek[visibility]']").forEach(input => { input.checked = input.value === draft.visibility })
-          if (draft.books) this.element.querySelector("#jjaek-attached-books")?.replaceChildren(...draft.books.map(node => node.cloneNode(true)))
+          // An attachment error response already contains the server-validated selection.
+          if (draft.books && !this.form.querySelector("#jjaek-book-errors")) {
+            this.element.querySelector("#jjaek-attached-books")?.replaceChildren(...draft.books.map(node => node.cloneNode(true)))
+          }
         }
       }
     }

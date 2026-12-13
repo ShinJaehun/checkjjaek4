@@ -10,7 +10,7 @@
 
 이 문서가 고정하는 범위는 다음이다.
 
-- 원본 Jjaek 카드의 “다시짹 N개”에서 진입하는 목록 조회
+- 원본 Jjaek 카드의 “다시짹 N회”에서 진입하는 목록 조회
 - 목록 접근 권한
 - 목록에 표시할 ReJjaek의 visibility 기준
 - MVP에서 포함하지 않을 범위
@@ -75,7 +75,7 @@
   - ReJjaek은 quoted 원문도 viewer에게 보여야 노출된다.
 
 - `ApplicationController#prepare_visible_requote_counts_for`
-  - 원본 Jjaek 카드에 표시할 visible ReJjaek count를 계산한다.
+  - 원본 Jjaek 카드에 표시할 다시짹 횟수를 계산한다.
 
 - `Notification.notify_requote_created`
   - 다른 사용자가 내 Jjaek을 다시짹했을 때 알림을 만든다.
@@ -107,7 +107,7 @@
 
 ### 포함
 
-1. 원본 Jjaek의 “다시짹 N개”에서 ReJjaek 목록으로 이동할 수 있다.
+1. 원본 Jjaek의 “다시짹 N회”에서 ReJjaek 목록으로 이동할 수 있다.
 2. ReJjaek 목록 페이지에서 해당 원본을 다시짹한 글들을 볼 수 있다.
 3. 일반 독자의 목록에는 현재 읽을 수 있는 ReJjaek만 표시한다. 원문 작성자는 읽을 수 없는 유효 동아리 다시짹을 제한 카드로 확인할 수 있다.
 4. viewer 본인이 작성한 `private_jjaek` ReJjaek은 viewer에게 표시될 수 있다.
@@ -179,7 +179,7 @@ app/controllers/requotes_controller.rb
 1. `params[:jjaek_id]`로 원본 Jjaek을 찾는다.
 2. `authorize @jjaek, :view_requotes?`로 원문 목록 접근 가능 여부를 확인한다.
 3. `policy_scope(Jjaek).where(quoted_jjaek_id: @jjaek.id)`로 viewer가 읽을 수 있는 A·B·C 다시짹을 가져온다.
-4. 원문 작성자에게는 `JjaekPolicy::RestrictedRequoteScope`로 읽을 수 없는 유효 동아리 다시짹의 제한 카드를 더한다. 원문의 개수에도 같은 두 scope를 사용한다.
+4. 원문 작성자에게는 `JjaekPolicy::RestrictedRequoteScope`로 읽을 수 없는 유효 동아리 다시짹의 제한 카드를 더한다. 원문의 다시짹 횟수에도 같은 두 scope를 사용한다.
 5. 일반·제한 scope의 ID 합집합에서 페이지 경계를 결정하고, 해당 페이지의 카드만 `created_at DESC, id DESC`로 표시한다.
 
 controller는 일반 카드와 제한 카드 여부를 함께 view에 넘기고, 기존 `jjaeks/_jjaek` 렌더링에 필요한 association을 preload한다.
@@ -216,8 +216,8 @@ MVP에서는 새 카드 partial을 만들지 않는다.
 
 ## 원본 카드의 통합 다시짹 동작
 
-- 카드의 다시짹 진입점은 장식용 반복 화살표와 함께 표시한다. 조회할 수 있는 다시짹이 1개 이상이면 `다시짹 N개`, 0개이면 `다시짹`으로 표시한다. 작성자 아바타는 표시하지 않는다.
-- 조회 권한이 있고 일반/제한 카드의 합계가 1개 이상이면 기존 `/jjaeks/:id/requotes`로 이동할 수 있다. 작성 동작도 가능하면 메뉴 첫 항목인 `다시짹 N개 보기`에서 이동한다. 조회만 가능하면 `다시짹 N개` 링크로 바로 이동한다.
+- 카드의 다시짹 진입점은 장식용 반복 화살표와 함께 표시한다. 조회할 수 있는 다시짹 횟수가 1회 이상이면 `다시짹 N회`, 0회이면 `다시짹`으로 표시한다. 작성자 아바타는 표시하지 않는다.
+- 조회 권한이 있고 일반/제한 카드의 합계가 1개 이상이면 기존 `/jjaeks/:id/requotes`로 이동할 수 있다. 작성 동작도 가능하면 메뉴 첫 항목인 `다시짹 N회 보기`에서 이동한다. 조회만 가능하면 `다시짹 N회` 링크로 바로 이동한다.
 - 메뉴·직접 링크·숨김은 조회와 작성에 사용할 수 있는 전체 항목 수로 결정한다. 동아리 내부 다시짹도 기존 권한에 따라 같은 진입점에 포함한다. 작성 항목은 `group_sharing_requotes.md` §8을 따른다. 상세 화면도 카드의 진입점을 사용한다.
 
 ---
@@ -282,14 +282,14 @@ spec/requests/requotes_spec.rb
 6. private original Jjaek은 작성자만 접근할 수 있다.
 7. ReJjaek 자체에 대한 ReJjaek 목록 접근은 허용하지 않는다.
 8. 로그인하지 않은 사용자는 sign-in 페이지로 redirect된다.
-9. 원본 Jjaek 카드의 통합 다시짹 동작에서 직접 링크 또는 `다시짹 N개 보기` 항목을 통해 기존 목록에 진입한다.
+9. 원본 Jjaek 카드의 통합 다시짹 동작에서 직접 링크 또는 `다시짹 N회 보기` 항목을 통해 기존 목록에 진입한다.
 
 ---
 
 ## 구현 원칙
 
 1. Rails 관례에 맞춰 별도 `RequotesController#index`를 둔다.
-2. 목록 진입에는 `JjaekPolicy#view_requotes?`를 사용한다. 일반 카드는 기존 `policy_scope`로 제한하고, 원문 작성자의 제한 카드와 추가 개수는 같은 `RestrictedRequoteScope`를 사용한다.
+2. 목록 진입에는 `JjaekPolicy#view_requotes?`를 사용한다. 일반 카드는 기존 `policy_scope`로 제한하고, 원문 작성자에게 표시할 제한 카드 및 다시짹 횟수에 더할 항목은 같은 `RestrictedRequoteScope`로 조회한다.
 3. 기존 `Jjaek#requotes` 관계와 `quoted_jjaek_id`를 재사용한다.
 4. 기존 ReJjaek 생성, 검증, 알림 코드는 옮기지 않는다.
 5. 홈/프로필 피드의 ReJjaek 카드 레이아웃은 변경하지 않는다.
@@ -305,7 +305,7 @@ MVP 이후 아래를 검토할 수 있다.
 
 1. “다시짹한 사용자만 보기” 축약 목록
 2. modal 형태의 빠른 목록
-3. ReJjaek count와 목록의 N+1 점검
+3. 다시짹 횟수 집계와 목록의 N+1 점검
 4. 기존 `jjaeks_spec.rb`에 흩어진 ReJjaek 생성/알림/상세 테스트 정리
 5. ReJjaek은 `book_id`를 직접 가지지 않는다는 모델 invariant 추가 여부 검토
 
@@ -321,7 +321,7 @@ MVP 이후 아래를 검토할 수 있다.
 - **ADDED:** page 생략·정수 형식 아님·0 이하 값은 1페이지, 마지막 페이지 초과 값은 마지막 페이지로 보정한다.
   빈 목록은 1페이지의 기존 빈 상태를 표시한다. 화면 번호 링크는 처음·끝·현재 주변과 생략 부호로 제한한다.
 - **MODIFIED:** 피드와 상세 카드의 통합 다시짹 동작에서 독립 HTML 목록과 번호 링크를 제공한다.
-  원문 읽기 권한·일반/제한 카드 partial·익명화·count 정책은 유지한다.
+  원문 읽기 권한·일반/제한 카드 partial·익명화·다시짹 횟수 집계 정책은 유지한다.
 
 ### Design / Tasks
 
@@ -339,4 +339,4 @@ MVP 이후 아래를 검토할 수 있다.
 
 카드의 다시짹 작성자 아바타 미리보기는 배포 전 UI 확정안에서 제거했다. 동아리 회원 아바타와 목록의 일반/제한 카드 표시 정책은 유지한다.
 
-`spec/requests/requotes_spec.rb`에서 조회 링크의 0개/1개 이상 표시, 반복 화살표와 접근 가능한 이름, 여러 원본의 개수 분리, 현재 읽기 권한과 제한 카드의 식별 정보 보호를 검증한다.
+`spec/requests/requotes_spec.rb`에서 다시짹 횟수가 0회 또는 1회 이상일 때의 조회 링크 표시, 반복 화살표와 접근 가능한 이름, 원본별 다시짹 횟수, 현재 읽기 권한과 제한 카드의 식별 정보 보호를 검증한다.

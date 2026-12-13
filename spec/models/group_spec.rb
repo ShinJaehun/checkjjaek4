@@ -256,7 +256,7 @@ RSpec.describe Group, type: :model do
       expect { group.transfer_admin_to!(new_admin, by: group_admin) }.to raise_error(ActiveRecord::RecordInvalid)
       expect(group.reload.group_admin).to eq(group_admin)
 
-      GroupMemberships::RestoreActivity.new(membership, actor: group_admin, public_reason: "Resolved").call!
+      GroupMemberships::RestoreActivity.new(membership, expected_action_id: membership.current_activity_suspension_action&.id, actor: group_admin, public_reason: "Resolved").call!
       group.transfer_admin_to!(new_admin, by: group_admin)
       expect(group.reload.group_admin).to eq(new_admin)
     end

@@ -193,20 +193,25 @@ class JjaeksController < ApplicationController
   end
 
   def with_create_context_lock(&block)
-    unless @quoted_jjaek
-      return @group.with_lock(&block) if @group
-
-      return yield
-    end
-
-    # Acquire User references before Group and the source so the insert's FK checks cannot reverse that order.
-    with_active_user_lock do
-      target_user&.lock!("FOR KEY SHARE")
+    with_create_user_locks do
       if @group
-        @group.with_lock { @quoted_jjaek.with_lock(&block) }
-      else
+        @group.with_lock { @quoted_jjaek ? @quoted_jjaek.with_lock(&block) : yield }
+      elsif @quoted_jjaek
         @quoted_jjaek.with_reaction_lock(&block)
+      else
+        yield
       end
+    end
+  end
+
+  def with_create_user_locks(&block)
+    target = target_user
+    return with_active_user_lock(&block) unless target
+
+    with_relationship_user_locks(target) do
+      # Acceptance and removal lock the friendship row without locking the users.
+      BookFriendship.lock("FOR SHARE").between(current_user, target)
+      yield
     end
   end
 
@@ -225,7 +230,7 @@ class JjaeksController < ApplicationController
   def save_jjaek_update(photos_prepared:)
     attributes = update_jjaek_params
     books_selected = params.key?(:selected_books)
-    books_valid = prepare_book_selection(preserve_on_error: true, flash_on_error: false) if books_selected
+    books_valid = prepare_book_selection(flash_on_error: false) if books_selected
 
     result = @jjaek.with_lock do
       authorize @jjaek, :update?
@@ -329,7 +334,7 @@ class JjaeksController < ApplicationController
 
     valid_selection = true
     if params.key?(:selected_books)
-      valid_selection = prepare_book_selection(preserve_on_error: true, flash_on_error: false)
+      valid_selection = prepare_book_selection(flash_on_error: false)
     else
       @selected_books = []
       @selected_book_keys = []
@@ -378,7 +383,7 @@ class JjaeksController < ApplicationController
   def prepare_comments
     @comment = Comment.new(jjaek: @jjaek)
     @comments = @jjaek.comments.includes(user: { avatar_attachment: :blob }).order(created_at: :asc)
-    prepare_comment_moderation_histories(@comments)
+    prepare_comment_moderation(@comments)
     prepare_jjaek_card_summaries_for([ @jjaek ])
   end
 

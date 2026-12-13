@@ -24,7 +24,7 @@ RSpec.describe GroupListHiding, type: :model do
     admin = User.create!(name: "Admin", email: "hiding-admin@example.com", password: "password123!", global_admin: true)
     Groups::SuspendOperation.new(group, actor: admin, public_reason: "other").call!
     hide_group
-    Groups::RestoreOperation.new(group, actor: admin, public_reason: "Restored").call!
+    Groups::RestoreOperation.new(group, expected_action_id: group.current_operation_suspension_action&.id, actor: admin, public_reason: "Restored").call!
     expect(described_class.exists?(user:, group:)).to be(false)
     Groups::SuspendOperation.new(group, actor: admin, public_reason: "other").call!
     expect(described_class.exists?(user:, group:)).to be(false)
@@ -59,7 +59,7 @@ RSpec.describe GroupListHiding, type: :model do
   it "restores an activity-suspended member through the existing audited operation" do
     GroupMemberships::SuspendActivity.new(membership, actor: owner, public_reason: "Rules").call!
     hide_group
-    GroupMemberships::RestoreActivity.new(membership, actor: owner, public_reason: "Restored").call!
+    GroupMemberships::RestoreActivity.new(membership, expected_action_id: membership.current_activity_suspension_action&.id, actor: owner, public_reason: "Restored").call!
     expect(described_class.exists?(user:, group:)).to be(false)
     expect(membership.reload).to be_active
     expect(ModerationAction.where(target: membership).count).to eq(2)

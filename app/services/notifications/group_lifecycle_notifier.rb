@@ -22,7 +22,7 @@ module Notifications
       ActiveRecord.after_all_transactions_commit do
         recipient_ids.each do |recipient_id|
           begin
-            deliver_to(event:, notification_action:, recipient_id:)
+            EventDelivery.deliver_to(notifiable: event, notification_action:, recipient_id:)
           rescue StandardError => error
             Rails.logger.error(
               "Group lifecycle notification delivery failed " \
@@ -34,21 +34,5 @@ module Notifications
         end
       end
     end
-
-    def self.deliver_to(event:, notification_action:, recipient_id:)
-      recipient = User.find_by(id: recipient_id)
-      return unless recipient
-
-      Notification.notify_once(recipient:, actor: event.actor, action: notification_action, notifiable: event)
-    rescue ActiveRecord::RecordNotUnique
-      raise unless Notification.exists?(
-        recipient_id:,
-        actor_id: event.actor_id,
-        action: notification_action,
-        notifiable: event
-      )
-    end
-
-    private_class_method :deliver_to
   end
 end

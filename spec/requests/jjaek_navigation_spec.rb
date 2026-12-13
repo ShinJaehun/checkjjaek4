@@ -265,7 +265,11 @@ RSpec.describe "Jjaek navigation", type: :request do
       get Nokogiri::HTML(response.body).at_css("a[data-jjaek-moderation-action]")["href"]
       page = Nokogiri::HTML(response.body)
       expect(page.at_css("a[data-back-link]")["href"]).to eq(detail)
-      post page.at_css("form[action*='restorations']")["action"], params: { moderation_action: { public_reason: "Reviewed" } }
+      restoration_form = page.at_css("form[action*='restorations']")
+      post restoration_form["action"], params: {
+        expected_action_id: restoration_form.at_css("input[name='expected_action_id']")["value"],
+        moderation_action: { public_reason: "Reviewed" }
+      }
       expect(response).to redirect_to(detail)
       expect(target.reload).not_to be_hidden
       follow_redirect!

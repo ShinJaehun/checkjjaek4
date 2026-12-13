@@ -116,7 +116,7 @@ class Jjaek < ApplicationRecord
         if blob_ids.any?
           photos.detach
           ActiveRecord.after_all_transactions_commit do
-            blob_ids.each { |id| PurgeJjaekPhotoJob.perform_later(id) }
+            blob_ids.each { |id| PurgeJjaekPhotoJob.enqueue_cleanup(id) }
           end
         end
       else
@@ -183,7 +183,10 @@ class Jjaek < ApplicationRecord
   end
 
   def refresh_tags!
-    tag_ids = deleted? ? [] : Tag.extract_names(content).map { |name| Tag.create_or_find_by!(name:).id }
+    tag_names = deleted? ? [] : Tag.extract_names(content)
+    # Use the same insert order for concurrent writes to the unique tag index.
+    tag_ids_by_name = tag_names.sort.to_h { |name| [ name, Tag.create_or_find_by!(name:).id ] }
+    tag_ids = tag_names.map { |name| tag_ids_by_name.fetch(name) }
     if tag_ids.empty?
       jjaek_tags.delete_all
     else
@@ -218,7 +221,7 @@ class Jjaek < ApplicationRecord
   end
 
   def purge_photo_blobs
-    Array(@photo_blob_ids).each { |id| PurgeJjaekPhotoJob.perform_later(id) }
+    Array(@photo_blob_ids).each { |id| PurgeJjaekPhotoJob.enqueue_cleanup(id) }
   end
 
   def photos_must_be_valid

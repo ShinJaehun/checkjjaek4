@@ -22,10 +22,12 @@ class CommentsController < ApplicationController
   end
 
   def create
-    saved = @jjaek.with_reaction_lock do
-      @comment = Comment.new(comment_params.merge(jjaek: @jjaek, user: current_user))
-      authorize @comment
-      @comment.save
+    saved = with_active_user_lock do
+      @jjaek.with_reaction_lock do
+        @comment = Comment.new(comment_params.merge(jjaek: @jjaek, user: current_user))
+        authorize @comment
+        @comment.save
+      end
     end
 
     if saved
@@ -204,7 +206,7 @@ class CommentsController < ApplicationController
       @comments = @comments.map { |record| record.id == editing_comment.id ? editing_comment : record }
     end
     @comment = comment
-    prepare_comment_moderation_histories(@comments)
+    prepare_comment_moderation(@comments)
     prepare_jjaek_comment_counts_for([ @jjaek ])
   end
 

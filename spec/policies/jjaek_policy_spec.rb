@@ -462,7 +462,7 @@ RSpec.describe JjaekPolicy do
       expect(described_class::GroupContentScope.new(viewer, group.jjaeks).resolve).not_to include(quote)
       expect(described_class::ProfileScope.new(original_author, viewer.jjaeks).resolve).not_to include(quote)
 
-      Jjaeks::Restore.new(source, actor: admin, public_reason: "Restored").call!
+      Jjaeks::Restore.new(source, expected_action_id: source.current_hide_action&.id, actor: admin, public_reason: "Restored").call!
 
       expect(quote.reload.quoted_jjaek_id).to eq(source.id)
       expect(described_class.new(viewer, quote)).to be_show

@@ -1,0 +1,2 @@
+<% messages = validation_error_messages(form, :public_reason) { |error| error.type == :blank ? t("moderation.restoration_reason_blank") : error.message } %>
+<%= form_error_messages(messages, role: "alert", class: "text-sm text-red-700") %>

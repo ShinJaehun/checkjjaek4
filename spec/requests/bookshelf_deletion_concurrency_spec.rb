@@ -2,6 +2,8 @@ require "rails_helper"
 require "timeout"
 
 RSpec.describe "Concurrent bookshelf deletion and book placement", type: :request do
+  include PostgresLockHelpers
+
   self.use_transactional_tests = false
 
   let(:password) { "password123!" }
@@ -139,17 +141,5 @@ RSpec.describe "Concurrent bookshelf deletion and book placement", type: :reques
 
   def backend_pid
     User.connection_pool.with_connection { |connection| connection.select_value("SELECT pg_backend_pid()") }
-  end
-
-  def wait_for_blocked_connection(waiter:, blocker:)
-    User.uncached do
-      User.connection_pool.with_connection do |connection|
-        Timeout.timeout(15) do
-          until connection.select_value("SELECT #{Integer(blocker)} = ANY(pg_blocking_pids(#{Integer(waiter)}))")
-            Thread.pass
-          end
-        end
-      end
-    end
   end
 end

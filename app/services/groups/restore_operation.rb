@@ -2,11 +2,13 @@ module Groups
   class RestoreOperation
     class Error < StandardError; end
     class InvalidState < Error; end
+    class StaleAction < InvalidState; end
 
-    def initialize(group, actor:, public_reason:, internal_note: nil)
+    def initialize(group, actor:, public_reason:, expected_action_id:, internal_note: nil)
       @group = group
       @actor = actor
       @public_reason = public_reason
+      @expected_action_id = expected_action_id
       @internal_note = internal_note
     end
 
@@ -16,6 +18,7 @@ module Groups
 
         original_action = group.current_operation_suspension_action
         raise InvalidState unless original_action
+        raise StaleAction unless expected_action_id.to_s == original_action.id.to_s
 
         recipient_ids = group.group_memberships.active.distinct.pluck(:user_id)
         action = ModerationAction.create!(
@@ -34,6 +37,6 @@ module Groups
 
     private
 
-    attr_reader :group, :actor, :public_reason, :internal_note
+    attr_reader :group, :actor, :public_reason, :expected_action_id, :internal_note
   end
 end

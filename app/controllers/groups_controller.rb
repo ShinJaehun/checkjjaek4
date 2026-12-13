@@ -142,9 +142,7 @@ class GroupsController < ApplicationController
     @feed_page = FeedPage.new(jjaeks: @group_activity_jjaeks, cursor: params[:cursor])
     @feed_next_url = groups_path(cursor: @feed_page.next_cursor) if @feed_page.next_cursor
     @group_activity_jjaeks = @feed_page.items
-    prepare_jjaek_card_summaries_for(@group_activity_jjaeks)
-    prepare_current_reading_states_for(@group_activity_jjaeks)
-    prepare_visible_requote_counts_for(@group_activity_jjaeks)
+    prepare_jjaek_feed_cards_for(@group_activity_jjaeks)
   end
 
   def prepare_restricted_content

@@ -119,6 +119,7 @@ RSpec.describe "Jjaek moderation actions", type: :request do
 
     expect {
       post restore_create_path, params: {
+        expected_action_id: hide.id,
         moderation_action: { public_reason: "Reviewed and restored", internal_note: "Platform restore note" }
       }
     }.to change(ModerationAction, :count).by(1)
@@ -159,7 +160,7 @@ RSpec.describe "Jjaek moderation actions", type: :request do
     source.update!(visibility: :private_jjaek)
     sign_in admin
 
-    post admin_jjaek_restorations_path(requote), params: { moderation_action: { public_reason: "Reviewed" } }
+    post admin_jjaek_restorations_path(requote), params: { expected_action_id: requote.current_hide_action&.id, moderation_action: { public_reason: "Reviewed" } }
 
     expect(response).to redirect_to(jjaek_path(requote))
     expect(requote.reload).not_to be_hidden
@@ -261,6 +262,7 @@ RSpec.describe "Jjaek moderation actions", type: :request do
     expect(page.at_css("form[action='#{restore_create_path}'] textarea[name='moderation_action[public_reason]']")).to be_present
 
     post restore_create_path, params: {
+      expected_action_id: hide.id,
       moderation_action: { public_reason: "Group review complete", internal_note: "Group restore note" }
     }
 
@@ -373,6 +375,7 @@ RSpec.describe "Jjaek moderation actions", type: :request do
     expect(response.body).to include("동아리 관리자", "Group-only note")
 
     post admin_jjaek_restorations_path(jjaek), params: {
+      expected_action_id: jjaek.current_hide_action&.id,
       moderation_action: { public_reason: "Platform override" }
     }
 
@@ -394,7 +397,7 @@ RSpec.describe "Jjaek moderation actions", type: :request do
     expect(response).to redirect_to(root_path)
     get new_admin_jjaek_restoration_path(hidden)
     expect(response).to redirect_to(root_path)
-    post admin_jjaek_restorations_path(hidden), params: { moderation_action: { public_reason: "Blocked" } }
+    post admin_jjaek_restorations_path(hidden), params: { expected_action_id: hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     expect(response).to redirect_to(root_path)
 
     own_visible = admin.jjaeks.create!(content: "PLATFORM SELF VISIBLE")
@@ -407,7 +410,7 @@ RSpec.describe "Jjaek moderation actions", type: :request do
     expect(response).to redirect_to(root_path)
     get new_admin_jjaek_restoration_path(own_hidden)
     expect(response).to redirect_to(root_path)
-    post admin_jjaek_restorations_path(own_hidden), params: { moderation_action: { public_reason: "Blocked" } }
+    post admin_jjaek_restorations_path(own_hidden), params: { expected_action_id: own_hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     expect(response).to redirect_to(root_path)
 
     expect(visible.reload).not_to be_hidden
@@ -442,7 +445,7 @@ RSpec.describe "Jjaek moderation actions", type: :request do
     get new_admin_jjaek_restoration_path(promoted_hidden)
     expect(response).to redirect_to(root_path)
     expect {
-      post admin_jjaek_restorations_path(promoted_hidden), params: { moderation_action: { public_reason: "Blocked" } }
+      post admin_jjaek_restorations_path(promoted_hidden), params: { expected_action_id: promoted_hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     }.not_to change(ModerationAction, :count)
     expect(response).to redirect_to(root_path)
     expect(promoted_hidden.reload).to be_hidden
@@ -469,7 +472,7 @@ RSpec.describe "Jjaek moderation actions", type: :request do
     get new_admin_jjaek_restoration_path(hidden_deleted)
     expect(response).to redirect_to(root_path)
     expect(flash[:alert]).to eq(I18n.t("auth.alerts.not_authorized"))
-    post admin_jjaek_restorations_path(hidden_deleted), params: { moderation_action: { public_reason: "Blocked" } }
+    post admin_jjaek_restorations_path(hidden_deleted), params: { expected_action_id: hidden_deleted.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     expect(response).to redirect_to(root_path)
     expect(flash[:alert]).to eq(I18n.t("auth.alerts.not_authorized"))
   end
@@ -489,7 +492,7 @@ RSpec.describe "Jjaek moderation actions", type: :request do
       expect(response).to redirect_to(root_path)
       get new_jjaek_group_restoration_path(hidden)
       expect(response).to redirect_to(root_path)
-      post jjaek_group_restorations_path(hidden), params: { moderation_action: { public_reason: "Blocked" } }
+      post jjaek_group_restorations_path(hidden), params: { expected_action_id: hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
       expect(response).to redirect_to(root_path)
     end
 
@@ -507,7 +510,7 @@ RSpec.describe "Jjaek moderation actions", type: :request do
     end
     get new_jjaek_group_restoration_path(own_hidden)
     expect(response).to redirect_to(root_path)
-    post jjaek_group_restorations_path(own_hidden), params: { moderation_action: { public_reason: "Blocked" } }
+    post jjaek_group_restorations_path(own_hidden), params: { expected_action_id: own_hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     expect(response).to redirect_to(root_path)
 
     group_admin.update!(global_admin: true)
@@ -517,7 +520,7 @@ RSpec.describe "Jjaek moderation actions", type: :request do
     expect(response).to redirect_to(root_path)
     get new_jjaek_group_restoration_path(hidden)
     expect(response).to redirect_to(root_path)
-    post jjaek_group_restorations_path(hidden), params: { moderation_action: { public_reason: "Blocked" } }
+    post jjaek_group_restorations_path(hidden), params: { expected_action_id: hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     expect(response).to redirect_to(root_path)
   end
 
@@ -528,7 +531,7 @@ RSpec.describe "Jjaek moderation actions", type: :request do
 
     get new_jjaek_group_restoration_path(jjaek)
     expect(response).to redirect_to(root_path)
-    post jjaek_group_restorations_path(jjaek), params: { moderation_action: { public_reason: "Blocked" } }
+    post jjaek_group_restorations_path(jjaek), params: { expected_action_id: jjaek.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     expect(response).to redirect_to(root_path)
     expect(jjaek.reload).to be_hidden
     expect(ModerationAction.where(reversal_of: hide)).to be_empty
@@ -547,7 +550,7 @@ RSpec.describe "Jjaek moderation actions", type: :request do
     expect(response).to redirect_to(root_path)
     get new_jjaek_group_restoration_path(hidden_before_closure)
     expect(response).to have_http_status(:ok)
-    post jjaek_group_restorations_path(hidden_before_closure), params: { moderation_action: { public_reason: "Resolved" } }
+    post jjaek_group_restorations_path(hidden_before_closure), params: { expected_action_id: hidden_before_closure.current_hide_action&.id, moderation_action: { public_reason: "Resolved" } }
     expect(response).to redirect_to(jjaek_path(hidden_before_closure))
     expect(ModerationAction.find_by!(reversal_of: hide)).to be_group_authority
 
@@ -569,7 +572,7 @@ RSpec.describe "Jjaek moderation actions", type: :request do
     expect(response).to redirect_to(root_path)
     get new_jjaek_group_restoration_path(suspended_hidden)
     expect(response).to redirect_to(root_path)
-    post jjaek_group_restorations_path(suspended_hidden), params: { moderation_action: { public_reason: "Blocked" } }
+    post jjaek_group_restorations_path(suspended_hidden), params: { expected_action_id: suspended_hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     expect(response).to redirect_to(root_path)
   end
 
@@ -597,6 +600,7 @@ RSpec.describe "Jjaek moderation actions", type: :request do
     allow(restore_service).to receive(:call!).and_raise(Jjaeks::Restore::InvalidState)
 
     post admin_jjaek_restorations_path(jjaek), params: {
+      expected_action_id: jjaek.current_hide_action&.id,
       moderation_action: { public_reason: "Retry platform restore", internal_note: "Keep platform restore note" }
     }
 
@@ -632,6 +636,7 @@ RSpec.describe "Jjaek moderation actions", type: :request do
     allow(restore_service).to receive(:call!).and_raise(Jjaeks::Restore::InvalidState)
 
     post jjaek_group_restorations_path(jjaek), params: {
+      expected_action_id: jjaek.current_hide_action&.id,
       moderation_action: { public_reason: "Retry group restore", internal_note: "Keep group restore note" }
     }
 

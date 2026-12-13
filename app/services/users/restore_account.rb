@@ -2,11 +2,13 @@ module Users
   class RestoreAccount
     class Error < StandardError; end
     class InvalidState < Error; end
+    class StaleAction < InvalidState; end
 
-    def initialize(user, actor:, public_reason:, internal_note: nil)
+    def initialize(user, actor:, public_reason:, expected_action_id:, internal_note: nil)
       @user = user
       @actor = actor
       @public_reason = public_reason
+      @expected_action_id = expected_action_id
       @internal_note = internal_note
     end
 
@@ -17,6 +19,7 @@ module Users
 
           suspension = user.current_suspension_action
           raise InvalidState if suspension.nil?
+          raise StaleAction unless expected_action_id.to_s == suspension.id.to_s
 
           user.update!(suspended_at: nil)
           action = ModerationAction.create!(
@@ -36,6 +39,6 @@ module Users
 
     private
 
-    attr_reader :user, :actor, :public_reason, :internal_note
+    attr_reader :user, :actor, :public_reason, :expected_action_id, :internal_note
   end
 end

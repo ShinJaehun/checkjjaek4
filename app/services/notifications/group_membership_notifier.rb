@@ -34,21 +34,11 @@ module Notifications
     end
 
     def self.deliver_to(event:, notification_action:, recipient_id:)
-      recipient = User.find_by(id: recipient_id)
-      return unless recipient
-
-      attributes = { recipient:, actor: event.actor, action: notification_action, notifiable: event }
-      if notification_action == :group_membership_invited
-        Notification.notify_once_for_active_accounts(**attributes)
-      else
-        Notification.notify_once(**attributes)
-      end
-    rescue ActiveRecord::RecordNotUnique
-      raise unless Notification.exists?(
+      EventDelivery.deliver_to(
+        notifiable: event,
+        notification_action:,
         recipient_id:,
-        actor_id: event.actor_id,
-        action: notification_action,
-        notifiable: event
+        active_accounts_only: notification_action == :group_membership_invited
       )
     end
 

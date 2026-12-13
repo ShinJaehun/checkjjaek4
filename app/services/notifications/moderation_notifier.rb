@@ -23,7 +23,7 @@ module Notifications
         recipient_ids.each do |recipient_id|
           begin
             notification_action = ACTIONS.fetch([ moderation_action.target_type, moderation_action.action_type ])
-            deliver_to(moderation_action:, notification_action:, recipient_id:)
+            EventDelivery.deliver_to(notifiable: moderation_action, notification_action:, recipient_id:)
           rescue StandardError => error
             Rails.logger.error(
               "Moderation notification delivery failed " \
@@ -35,26 +35,5 @@ module Notifications
         end
       end
     end
-
-    def self.deliver_to(moderation_action:, notification_action:, recipient_id:)
-      recipient = User.find_by(id: recipient_id)
-      return unless recipient
-
-      Notification.notify_once(
-        recipient:,
-        actor: moderation_action.actor,
-        action: notification_action,
-        notifiable: moderation_action
-      )
-    rescue ActiveRecord::RecordNotUnique
-      raise unless Notification.exists?(
-        recipient_id:,
-        actor_id: moderation_action.actor_id,
-        action: notification_action,
-        notifiable: moderation_action
-      )
-    end
-
-    private_class_method :deliver_to
   end
 end

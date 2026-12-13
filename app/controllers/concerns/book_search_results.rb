@@ -70,20 +70,19 @@ module BookSearchResults
     books_by_isbn = books.select { |book| book.canonical_isbn.present? }.index_by(&:canonical_isbn)
     books_by_external_url = books.select { |book| book.external_url.present? }.index_by(&:external_url)
 
-    results.zip(identities).map do |book, (isbn, url)|
-      isbn_book = books_by_isbn[isbn] unless isbn == :ambiguous
-      url_book = books_by_external_url[url]
-      shelved_book =
-        if isbn == :ambiguous || (isbn && url_book && url_book != isbn_book)
-          nil
-        elsif isbn
-          isbn_book
-        else
-          url_book
+    results.zip(identities).map do |result, (isbn, url)|
+      existing_book = begin
+        unless isbn == :ambiguous
+          Book.match_search_identity(
+            canonical_isbn: isbn, isbn_book: books_by_isbn[isbn], url_book: books_by_external_url[url]
+          )
         end
+      rescue Book::IdentityConflict
+        nil
+      end
 
-      entry = entries_by_book_id[shelved_book&.id]
-      book.merge(existing_book_id: shelved_book&.id, shelved_book_id: entry&.book_id, bookshelf_entry: entry)
+      entry = entries_by_book_id[existing_book&.id]
+      result.merge(existing_book_id: existing_book&.id, shelved_book_id: entry&.book_id, bookshelf_entry: entry)
     end
   end
 

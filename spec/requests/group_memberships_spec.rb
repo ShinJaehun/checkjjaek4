@@ -805,6 +805,7 @@ RSpec.describe "Group memberships", type: :request do
       )
       sign_in group_admin
       post group_group_membership_activity_restorations_path(group, membership), params: {
+        expected_action_id: membership.current_activity_suspension_action&.id,
         moderation_action: { public_reason: "Restored", internal_note: "Reviewed" }
       }
 
@@ -828,6 +829,7 @@ RSpec.describe "Group memberships", type: :request do
       membership.update!(moderation_status: :activity_suspended)
       expect {
         post group_group_membership_activity_restorations_path(group, membership), params: {
+          expected_action_id: membership.current_activity_suspension_action&.id,
           moderation_action: { public_reason: "Blocked" }
         }
       }.not_to change(ModerationAction, :count)
@@ -873,6 +875,7 @@ RSpec.describe "Group memberships", type: :request do
       expect(group.group_member_bans.where(user: ordinary_user)).to be_empty
 
       post group_group_membership_activity_restorations_path(group, suspended_membership), params: {
+        expected_action_id: suspended_membership.current_activity_suspension_action&.id,
         moderation_action: { public_reason: "Restored after closure" }
       }
       expect(suspended_membership.reload).to be_moderation_status_normal
@@ -1155,6 +1158,7 @@ RSpec.describe "Group memberships", type: :request do
 
       expect {
         post group_group_membership_activity_restorations_path(group, membership), params: {
+          expected_action_id: membership.current_activity_suspension_action&.id,
           moderation_action: { public_reason: "Restored" }
         }
       }.to change(ModerationAction, :count).by(1)
@@ -1190,6 +1194,7 @@ RSpec.describe "Group memberships", type: :request do
       ).call!.current_activity_suspension_action
       GroupMemberships::RestoreActivity.new(
         membership,
+        expected_action_id: membership.current_activity_suspension_action&.id,
         actor: group_admin,
         public_reason: "Public restore reason",
         internal_note: "Restore note"

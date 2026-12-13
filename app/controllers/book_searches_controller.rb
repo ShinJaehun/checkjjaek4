@@ -7,7 +7,7 @@ class BookSearchesController < ApplicationController
     if params[:attachment] == "1"
       prepare_book_selection_context
       @book_selection_context = true
-      prepare_book_selection(preserve_on_error: true)
+      prepare_book_selection
       prepare_book_search_results
       return
     end

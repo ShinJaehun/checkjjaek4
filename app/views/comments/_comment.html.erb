@@ -8,11 +8,11 @@
 <% displayed_content = editing ? comment.content_in_database : comment.content %>
 <% comment_policy = policy(comment) %>
 <% editable = comment_policy.update? %>
-<% current_hide_action = comment.current_hide_action if comment.hidden? %>
+<% hide_action_missing = comment.hidden? && current_hide_action.nil? %>
 <% platform_hide_available = comment_policy.hide? %>
-<% platform_restore_available = comment_policy.restore? %>
+<% platform_restore_available = comment_policy.restore? { current_hide_action } %>
 <% group_hide_available = comment_policy.hide_as_group_admin? %>
-<% group_restore_available = comment_policy.restore_as_group_admin? %>
+<% group_restore_available = comment_policy.restore_as_group_admin? { current_hide_action } %>
 <% moderation_navigation_params = comments_context.to_sym == :detail ? jjaek_detail_return_params(jjaek) : jjaek_navigation_params %>
 <% moderation_action = if platform_hide_available
   { path: new_admin_jjaek_comment_hide_path(jjaek, comment, moderation_navigation_params), label: t("admin.jjaeks.actions.hide") }
@@ -56,12 +56,16 @@ end %>
   </div>
   <% if comment.hidden? %>
     <div class="mt-2 text-sm leading-6 text-red-900">
-      <p><%= t("comments.moderation.hidden_by_#{current_hide_action.moderation_authority}") %></p>
-      <p><%= t("comments.moderation.reason") %>: <%= jjaek_hide_reason_label(current_hide_action.public_reason) %></p>
+      <% if hide_action_missing %>
+        <p><%= t("comments.moderation.statuses.hidden") %></p>
+      <% else %>
+        <p><%= t("comments.moderation.hidden_by_#{current_hide_action.moderation_authority}") %></p>
+        <p><%= t("comments.moderation.reason") %>: <%= jjaek_hide_reason_label(current_hide_action.public_reason) %></p>
+      <% end %>
     </div>
   <% end %>
 
-  <% if comment_policy.view_original_content? %>
+  <% if !hide_action_missing && comment_policy.view_original_content? %>
     <p class="mt-2 text-sm leading-6 text-stone-700 <%= "hidden" if editing %>" data-comment-edit-target="display"><%= displayed_content %></p>
   <% end %>
 
@@ -80,7 +84,7 @@ end %>
     </div>
   <% end %>
 
-  <% if local_assigns[:moderation_actions].present? %>
+  <% if !hide_action_missing && local_assigns[:moderation_actions].present? %>
     <div class="mt-4">
       <%= render "jjaeks/moderation_history",
                 moderation_actions: moderation_actions,

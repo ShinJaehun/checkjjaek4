@@ -137,7 +137,7 @@ Requotes 화면의 inline comments panel은 아직 구현하지 않는다.
 
 상태: 완료
 
-- 피드와 상세의 공통 카드에서 통합 다시짹 동작을 사용한다. 조회만 가능하면 `다시짹 N개` 링크가, 작성도 가능하면 메뉴의 `다시짹 N개 보기` 항목이 독립 HTML 목록 `GET /jjaeks/:jjaek_id/requotes`를 연다.
+- 피드와 상세의 공통 카드에서 통합 다시짹 동작을 사용한다. 조회만 가능하면 `다시짹 N회` 링크가, 작성도 가능하면 메뉴의 `다시짹 N회 보기` 항목이 독립 HTML 목록 `GET /jjaeks/:jjaek_id/requotes`를 연다.
 - RequotesController#index는 원문 읽기 권한을 검사한다. 일반 카드와 원문 작성자 전용 제한 카드의 범위 및 번호형 페이지 기준은 `requotes_mvp.md`를 따른다.
 
 ---

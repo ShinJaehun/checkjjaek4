@@ -21,6 +21,7 @@ RSpec.describe "Group Comment moderation", type: :request do
     expect(hide).to have_attributes(actor: group_admin, moderation_authority: "group", internal_note: "Group hide note")
 
     post jjaek_comment_group_restorations_path(jjaek, comment), params: {
+      expected_action_id: comment.current_hide_action&.id,
       moderation_action: { public_reason: "Resolved", internal_note: "Group restore note" }
     }
 
@@ -67,7 +68,7 @@ RSpec.describe "Group Comment moderation", type: :request do
 
     Comments::Hide.new(own, actor: global_admin, public_reason: "other").call!
     expect {
-      post jjaek_comment_group_restorations_path(jjaek, own), params: { moderation_action: { public_reason: "Self restore" } }
+      post jjaek_comment_group_restorations_path(jjaek, own), params: { expected_action_id: own.current_hide_action&.id, moderation_action: { public_reason: "Self restore" } }
     }.not_to change(ModerationAction, :count)
     expect(own.reload).to be_hidden
   end
@@ -78,12 +79,12 @@ RSpec.describe "Group Comment moderation", type: :request do
 
     sign_in author
     expect {
-      post admin_jjaek_comment_restorations_path(jjaek, comment), params: { moderation_action: { public_reason: "Self restore" } }
+      post admin_jjaek_comment_restorations_path(jjaek, comment), params: { expected_action_id: comment.current_hide_action&.id, moderation_action: { public_reason: "Self restore" } }
     }.not_to change(ModerationAction, :count)
     expect(comment.reload).to be_hidden
 
     sign_in group_admin
-    post jjaek_comment_group_restorations_path(jjaek, comment), params: { moderation_action: { public_reason: "Resolved" } }
+    post jjaek_comment_group_restorations_path(jjaek, comment), params: { expected_action_id: comment.current_hide_action&.id, moderation_action: { public_reason: "Resolved" } }
     expect(comment.reload).not_to be_hidden
     expect(comment.moderation_actions.action_type_restore.sole).to have_attributes(moderation_authority: "group", reversal_of: hide)
     expect(hide.reload).to be_group_authority
@@ -97,14 +98,14 @@ RSpec.describe "Group Comment moderation", type: :request do
 
     Comments::Hide.new(comment, actor: group_admin, public_reason: "other").call!
     expect {
-      post jjaek_comment_group_restorations_path(jjaek, comment), params: { moderation_action: { public_reason: "" } }
+      post jjaek_comment_group_restorations_path(jjaek, comment), params: { expected_action_id: comment.current_hide_action&.id, moderation_action: { public_reason: "" } }
     }.not_to change(ModerationAction, :count)
     expect(comment.reload).to be_hidden
 
-    Comments::Restore.new(comment, actor: group_admin, public_reason: "Resolved").call!
+    Comments::Restore.new(comment, expected_action_id: comment.current_hide_action&.id, actor: group_admin, public_reason: "Resolved").call!
     Comments::Hide.new(comment, actor: global_admin, public_reason: "other").call!
     expect {
-      post jjaek_comment_group_restorations_path(jjaek, comment), params: { moderation_action: { public_reason: "Blocked" } }
+      post jjaek_comment_group_restorations_path(jjaek, comment), params: { expected_action_id: comment.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     }.not_to change(ModerationAction, :count)
     expect(comment.reload).to be_hidden
   end
@@ -121,6 +122,7 @@ RSpec.describe "Group Comment moderation", type: :request do
     expect(new_target.reload).not_to be_hidden
 
     post jjaek_comment_group_restorations_path(jjaek, hidden_before_closure), params: {
+      expected_action_id: hidden_before_closure.current_hide_action&.id,
       moderation_action: { public_reason: "Resolved" }
     }
     expect(hidden_before_closure.reload).not_to be_hidden
@@ -141,7 +143,7 @@ RSpec.describe "Group Comment moderation", type: :request do
       target.update!(hidden_at: Time.current)
       ModerationAction.create!(target:, actor: group_admin, action_type: :hide, public_reason: "other", moderation_authority: "group")
       expect {
-        post jjaek_comment_group_restorations_path(parent, target), params: { moderation_action: { public_reason: "Blocked" } }
+        post jjaek_comment_group_restorations_path(parent, target), params: { expected_action_id: target.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
       }.not_to change(ModerationAction, :count)
       expect(target.reload).to be_hidden
     end
@@ -154,12 +156,12 @@ RSpec.describe "Group Comment moderation", type: :request do
     group.transfer_admin_to!(new_admin, by: group_admin)
 
     expect {
-      post jjaek_comment_group_restorations_path(jjaek, comment), params: { moderation_action: { public_reason: "Blocked" } }
+      post jjaek_comment_group_restorations_path(jjaek, comment), params: { expected_action_id: comment.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     }.not_to change(ModerationAction, :count)
     expect(comment.reload).to be_hidden
 
     sign_in new_admin
-    post jjaek_comment_group_restorations_path(jjaek, comment), params: { moderation_action: { public_reason: "Resolved" } }
+    post jjaek_comment_group_restorations_path(jjaek, comment), params: { expected_action_id: comment.current_hide_action&.id, moderation_action: { public_reason: "Resolved" } }
     expect(comment.reload).not_to be_hidden
     expect(comment.moderation_actions.action_type_restore.sole).to have_attributes(actor: new_admin, moderation_authority: "group", reversal_of: hide)
   end
@@ -188,7 +190,7 @@ RSpec.describe "Group Comment moderation", type: :request do
     comment_count = Comment.count
 
     expect {
-      post jjaek_comment_group_restorations_path(jjaek, other_comment), params: { moderation_action: { public_reason: "Resolved" } }
+      post jjaek_comment_group_restorations_path(jjaek, other_comment), params: { expected_action_id: other_comment.current_hide_action&.id, moderation_action: { public_reason: "Resolved" } }
     }.not_to change(ModerationAction, :count)
     expect(response).to redirect_to(jjaek_path(jjaek))
     expect(flash[:alert]).to eq(I18n.t("comments.moderation.alerts.stale_action"))

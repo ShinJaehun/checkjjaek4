@@ -49,12 +49,25 @@ RSpec.describe ImagePurgeJob, type: :job do
   end
 
   it "suppresses duplicate ready jobs and distinguishes serialized targets and classes" do
+    allow(Rails.logger).to receive(:error).and_call_original
     expect(PurgeJjaekPhotoJob.perform_later(12)).to be_truthy
     expect(PurgeJjaekPhotoJob.perform_later(12)).to be(false)
+    expect(PurgeJjaekPhotoJob.enqueue_cleanup(12)).to be(false)
+    expect(Rails.logger).not_to have_received(:error).with(/Image purge enqueue failed/)
     expect(PurgeJjaekPhotoJob.perform_later(123)).to be_truthy
     expect(PurgeJjaekPhotoJob.perform_later("12")).to be_truthy
     expect(PurgeGroupImageJob.perform_later(12)).to be_truthy
     expect(SolidQueue::ReadyExecution.count).to eq(4)
+  end
+
+  it "logs a Queue DB connection failure during the duplicate check" do
+    allow(SolidQueue::Job).to receive(:connection_pool).and_raise(ActiveRecord::ConnectionNotEstablished, "Queue unavailable")
+    allow(Rails.logger).to receive(:error).and_call_original
+
+    expect(PurgeGroupImageJob.enqueue_cleanup(42)).to be(false)
+    expect(Rails.logger).to have_received(:error).with(
+      "Image purge enqueue failed job=PurgeGroupImageJob blob_id=42 error=ActiveRecord::ConnectionNotEstablished"
+    )
   end
 
   it "suppresses a claimed job and permits a new enqueue after completion or terminal failure" do

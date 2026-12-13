@@ -288,7 +288,7 @@ RSpec.describe "Group content inventory", type: :request do
 
     get restore_link["href"]
     restore_action = inventory_moderation_form_action(path: jjaek_group_restorations_path(root), filters:)
-    post restore_action, params: { moderation_action: { public_reason: "Reviewed" } }
+    post restore_action, params: { expected_action_id: root.current_hide_action.id, moderation_action: { public_reason: "Reviewed" } }
     expect(root.reload).not_to be_hidden
     expect_path_and_query(response.location, path: content_group_path(group), query: filters)
 
@@ -327,7 +327,7 @@ RSpec.describe "Group content inventory", type: :request do
 
     get restore_link["href"]
     restore_action = inventory_moderation_form_action(path: jjaek_comment_group_restorations_path(root, comment), filters:)
-    post restore_action, params: { moderation_action: { public_reason: "Reviewed" } }
+    post restore_action, params: { expected_action_id: comment.current_hide_action.id, moderation_action: { public_reason: "Reviewed" } }
     expect(comment.reload).not_to be_hidden
     expect_path_and_query(response.location, path: content_group_path(group), query: filters)
   end

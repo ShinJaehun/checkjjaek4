@@ -5,7 +5,7 @@
   <h1 class="text-2xl font-semibold text-stone-900"><%= t("groups.admin_transfer.action_title") %></h1>
   <p class="mt-2 text-sm text-stone-600"><%= t("groups.admin_transfer.description") %></p>
 
-  <%= render "groups/group_action_context", group: @group %>
+  <%= render "groups/group_action_context", group: @group, truncate_admin_name: true %>
 
   <% if @error_message.present? %>
     <p class="mt-5 rounded-2xl bg-red-50 p-4 text-sm text-red-700"><%= @error_message %></p>
@@ -15,7 +15,7 @@
     <%= form_with url: group_admin_transfers_path(@group), method: :post, class: "mt-6 space-y-4" do %>
       <% candidate_ids = @admin_transfer_candidates.map { |candidate| candidate.id.to_s } %>
       <% selected_admin_id = candidate_ids.include?(@selected_admin_id.to_s) ? @selected_admin_id : @admin_transfer_candidates.first.id %>
-      <fieldset>
+      <fieldset class="min-w-0">
         <legend class="mb-2 text-sm font-medium text-stone-700"><%= t("groups.admin_transfer.target") %></legend>
         <div class="max-h-80 space-y-2 overflow-x-hidden overflow-y-auto p-1" data-admin-transfer-candidates>
           <% @admin_transfer_candidates.each do |candidate| %>
@@ -29,7 +29,7 @@
                                    class: "shrink-0" %>
               <%= user_avatar_image(candidate, size: 128, alt: candidate.name, class: "h-10 w-10 shrink-0 rounded-full object-cover") %>
               <span class="min-w-0 flex-1">
-                <span class="block truncate text-sm font-medium text-stone-900"><%= candidate.name %></span>
+                <span class="block truncate text-sm font-medium text-stone-900" title="<%= candidate.name %>"><%= candidate.name %></span>
                 <span class="mt-1.5 flex flex-wrap gap-1.5">
                   <span class="rounded-full px-2 py-1 text-xs font-medium <%= group_membership_role_badge_classes(:member) %>" data-membership-role="member"><%= group_membership_role_label(:member) %></span>
                   <span class="rounded-full px-2 py-1 text-xs font-medium <%= group_membership_status_badge_classes(:active) %>" data-membership-status="active"><%= group_membership_status_label(:active) %></span>

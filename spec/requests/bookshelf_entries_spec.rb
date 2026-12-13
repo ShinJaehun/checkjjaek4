@@ -1532,14 +1532,19 @@ RSpec.describe "BookshelfEntries", type: :request do
   it "returns to the organizer and restores placements and activity links if bulk removal fails" do
     first_entry = user.bookshelf_entries.find_by!(book: user_book)
     second_entry = user.bookshelf_entries.create!(book: Book.create!(title: "Second rollback book"))
-    activity = first_entry.book_activities.create!(user:, book: user_book, action: :added_to_shelf)
+    activities = [ first_entry, second_entry ].to_h do |entry|
+      [ entry.id, entry.book_activities.create!(user:, book: entry.book, action: :added_to_shelf) ]
+    end
     sign_in user
     removed = []
     allow_any_instance_of(BookshelfEntry).to receive(:destroy!).and_wrap_original do |original|
       raise ActiveRecord::RecordNotDestroyed if removed.any?
 
       original.call
-      removed << original.receiver.id
+      entry_id = original.receiver.id
+      expect(BookshelfEntry.exists?(entry_id)).to be(false)
+      expect(activities.fetch(entry_id).reload.bookshelf_entry_id).to be_nil
+      removed << entry_id
     end
 
     expect {
@@ -1549,11 +1554,13 @@ RSpec.describe "BookshelfEntries", type: :request do
       }
     }.not_to change(BookshelfEntry, :count)
 
-    expect(removed).to eq([ first_entry.id ])
+    expect(removed.size).to eq(1)
     expect(response).to have_http_status(:see_other)
     expect(response).to redirect_to(transfer_user_library_path(user, mode: "organize", source_bookshelf_id: first_entry.bookshelf_id))
     expect(flash[:alert]).to eq(I18n.t("bookshelf_entries.alerts.bulk_destroy_failed"))
-    expect(activity.reload.bookshelf_entry_id).to eq(first_entry.id)
+    activities.each do |entry_id, activity|
+      expect(activity.reload.bookshelf_entry_id).to eq(entry_id)
+    end
     expect(first_entry.bookshelf.bookshelf_entries).to contain_exactly(first_entry, second_entry)
   end
 

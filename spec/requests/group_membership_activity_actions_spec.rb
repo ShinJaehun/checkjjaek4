@@ -93,6 +93,7 @@ RSpec.describe "Group membership activity actions", type: :request do
     expect(form.at_css("textarea[name='moderation_action[internal_note]']")).to be_present
 
     post group_group_membership_activity_restorations_path(group, membership), params: {
+      expected_action_id: membership.current_activity_suspension_action&.id,
       moderation_action: { public_reason: "Reviewed", internal_note: "Resolved" }
     }
 
@@ -121,6 +122,7 @@ RSpec.describe "Group membership activity actions", type: :request do
     expect(flash[:alert]).to eq(I18n.t("group_memberships.alerts.stale_action"))
 
     post group_group_membership_activity_restorations_path(group, membership), params: {
+      expected_action_id: membership.current_activity_suspension_action&.id,
       moderation_action: { public_reason: "Stale restoration" }
     }
     expect(response).to redirect_to(group_members_path(group))
@@ -147,7 +149,7 @@ RSpec.describe "Group membership activity actions", type: :request do
       sign_in actor
       get new_group_group_membership_activity_restoration_path(group, membership)
       expect(response).to redirect_to(root_path)
-      post group_group_membership_activity_restorations_path(group, membership), params: { moderation_action: { public_reason: "Blocked" } }
+      post group_group_membership_activity_restorations_path(group, membership), params: { expected_action_id: membership.current_activity_suspension_action&.id, moderation_action: { public_reason: "Blocked" } }
       expect(response).to redirect_to(root_path)
     end
     expect(membership.reload).to be_activity_suspended
@@ -172,7 +174,7 @@ RSpec.describe "Group membership activity actions", type: :request do
     sign_in group_admin
     get new_group_group_membership_activity_restoration_path(group, membership)
     expect(response).to redirect_to(root_path)
-    post group_group_membership_activity_restorations_path(group, membership), params: { moderation_action: { public_reason: "Too soon" } }
+    post group_group_membership_activity_restorations_path(group, membership), params: { expected_action_id: membership.current_activity_suspension_action&.id, moderation_action: { public_reason: "Too soon" } }
     expect(response).to redirect_to(root_path)
 
     GroupMemberships::SuspendActivity.new(membership, actor: group_admin, public_reason: "Original").call!
@@ -210,6 +212,7 @@ RSpec.describe "Group membership activity actions", type: :request do
     allow(failing_service).to receive(:call!).and_raise(GroupMemberships::RestoreActivity::InvalidState)
 
     post group_group_membership_activity_restorations_path(group, membership), params: {
+      expected_action_id: membership.current_activity_suspension_action&.id,
       moderation_action: { public_reason: "Retry reason", internal_note: "Retry note" }
     }
 

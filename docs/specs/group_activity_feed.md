@@ -99,7 +99,7 @@ Pundit scope·visibility·moderation 정책은 유지한다. A05 사용자 목�
 - **MODIFIED:** 모든 피드는 `created_at DESC, 타입 순위 DESC, id DESC`로 정렬한다.
   타입 순위는 Jjaek=1, BookActivity=0으로, 동일 시각에는 Jjaek이 먼저이고 각 타입 안에서는 ID 내림차순이다.
   단일 Jjaek 목록은 `created_at DESC, id DESC`가 된다.
-- **MODIFIED:** 기존 카드·댓글 문맥·좋아요·다시짹은 유지한다. 독서 상태·visible requote count는
+- **MODIFIED:** 기존 카드·댓글 문맥·좋아요·다시짹은 유지한다. 독서 상태·다시짹 횟수는
   실제 표시하는 페이지의 Jjaek에만 준비하고 작성자·대상 사용자·인용 원문 작성자의 avatar preload를 유지한다.
 - **REMOVED:** 홈·프로필에서 양쪽 전체 목록을 `to_a`로 읽어 합성하는 방식을 제거한다.
 

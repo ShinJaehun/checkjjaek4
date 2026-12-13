@@ -6,7 +6,7 @@ class JjaekBooksController < ApplicationController
 
   def index
     prepare_book_selection_context
-    prepare_book_selection(preserve_on_error: true)
+    prepare_book_selection
     @query = params[:query].to_s
     @page = 1
     render layout: false
@@ -48,7 +48,7 @@ class JjaekBooksController < ApplicationController
 
   def prepare_selection
     prepare_book_selection_context
-    unless prepare_book_selection(preserve_on_error: true)
+    unless prepare_book_selection
       return respond_with_selection(status: :unprocessable_content)
     end
     if @selected_books.size > Jjaek::MAX_ATTACHED_BOOKS

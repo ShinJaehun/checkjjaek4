@@ -98,7 +98,8 @@
   기존 libvips 동시성·캐시 제한과 `ImageProcessingLock`을 그대로 사용한다.
 - 교체·삭제 commit 뒤 `PurgeGroupImageJob`으로 원본·Variant를 정리한다.
   파일 삭제 성공 전 Blob 행을 유지하며 저장소 실패를 무기한 재시도한다.
-  `CleanupGroupImagesJob`은 하루 이상 미첨부 파일을 정기 회수해 요청 중단도 처리한다.
+  정리 job 등록 실패는 진단 로그에 남기며 커밋된 저장·삭제 결과는 유지한다.
+  `CleanupGroupImagesJob`은 요청 중단이나 등록 실패로 남은 하루 이상 미첨부 파일을 정기 회수한다.
   같은 Blob ID의 `PurgeGroupImageJob`이 대기·실행 중이거나 재시도가 예약되어 있으면
   신규 등록을 생략한다. 완료나 최종 실패 뒤에는 다시 등록할 수 있다.
 

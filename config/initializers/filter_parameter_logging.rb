@@ -5,5 +5,6 @@
 # See the ActiveSupport::ParameterFilter documentation for supported notations and behaviors.
 Rails.application.config.filter_parameters += [
   :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc,
-  "book_note.title", "book_note.body", /\Aq\z/, /\Areturn_to\z/
+  "book_note.title", "book_note.body", /\Aq\z/, /\Areturn_to\z/,
+  "jjaek.content", "comment.content", "moderation_action.internal_note", "moderation_action.public_reason"
 ]

@@ -118,6 +118,7 @@ RSpec.describe "Admin user account actions", type: :request do
 
     expect {
       post create_path, params: {
+        expected_action_id: suspension.id,
         moderation_action: { public_reason: "Review complete", internal_note: "Verified" }
       }
     }.to change(ModerationAction, :count).by(1)
@@ -171,6 +172,7 @@ RSpec.describe "Admin user account actions", type: :request do
     suspension = create_suspension!(reader, public_reason: "other", internal_note: "Original note")
 
     post admin_user_account_restorations_path(reader), params: {
+      expected_action_id: reader.current_suspension_action&.id,
       moderation_action: { public_reason: "", internal_note: "Validation note" }
     }
 
@@ -191,6 +193,7 @@ RSpec.describe "Admin user account actions", type: :request do
     allow(restoration_service).to receive(:call!).and_raise(Users::RestoreAccount::InvalidState)
 
     post admin_user_account_restorations_path(reader), params: {
+      expected_action_id: reader.current_suspension_action&.id,
       moderation_action: { public_reason: "Retry after review", internal_note: "Keep restoration note" }
     }
 
@@ -202,7 +205,10 @@ RSpec.describe "Admin user account actions", type: :request do
       User.suspension_reason_label(suspension.public_reason),
       "Original note"
     )
-    expect(page.at_css("textarea[name='moderation_action[public_reason]']").text.strip).to eq("Retry after review")
+    reason = page.at_css("textarea[name='moderation_action[public_reason]']")
+    expect(reason.text.strip).to eq("Retry after review")
+    expect(reason["aria-invalid"]).to be_nil
+    expect(page.css("[role='alert']").map { |alert| alert.text.strip }).to include(I18n.t("admin.users.alerts.restore_failed"))
     expect(page.at_css("textarea[name='moderation_action[internal_note]']").text.strip).to eq("Keep restoration note")
     expect(reader.reload).to be_suspended
   end
@@ -233,7 +239,7 @@ RSpec.describe "Admin user account actions", type: :request do
 
     get new_admin_user_account_restoration_path(admin)
     expect(response).to redirect_to(root_path)
-    post admin_user_account_restorations_path(admin), params: { moderation_action: { public_reason: "Blocked" } }
+    post admin_user_account_restorations_path(admin), params: { expected_action_id: admin.current_suspension_action&.id, moderation_action: { public_reason: "Blocked" } }
     expect(response).to redirect_to(root_path)
     expect(admin.reload).to be_suspended
     expect(ModerationAction.where(reversal_of: suspension)).to be_empty
@@ -273,7 +279,7 @@ RSpec.describe "Admin user account actions", type: :request do
     get new_admin_user_account_restoration_path(peer)
     expect(response).to redirect_to(root_path)
     expect {
-      post admin_user_account_restorations_path(peer), params: { moderation_action: { public_reason: "Blocked" } }
+      post admin_user_account_restorations_path(peer), params: { expected_action_id: peer.current_suspension_action&.id, moderation_action: { public_reason: "Blocked" } }
     }.not_to change(ModerationAction, :count)
     expect(response).to redirect_to(root_path)
     expect(peer.reload).to be_suspended
@@ -292,7 +298,7 @@ RSpec.describe "Admin user account actions", type: :request do
 
     get new_admin_user_account_restoration_path(reader)
     expect(response).to redirect_to(root_path)
-    post admin_user_account_restorations_path(reader), params: { moderation_action: { public_reason: "Not suspended" } }
+    post admin_user_account_restorations_path(reader), params: { expected_action_id: reader.current_suspension_action&.id, moderation_action: { public_reason: "Not suspended" } }
     expect(response).to redirect_to(root_path)
 
     create_suspension!(reader)
@@ -307,7 +313,7 @@ RSpec.describe "Admin user account actions", type: :request do
     expect(response).to redirect_to(root_path)
     get new_admin_user_account_restoration_path(withdrawn)
     expect(response).to redirect_to(root_path)
-    post admin_user_account_restorations_path(withdrawn), params: { moderation_action: { public_reason: "Blocked" } }
+    post admin_user_account_restorations_path(withdrawn), params: { expected_action_id: withdrawn.current_suspension_action&.id, moderation_action: { public_reason: "Blocked" } }
     expect(response).to redirect_to(root_path)
 
     get admin_user_path(withdrawn)
@@ -324,6 +330,7 @@ RSpec.describe "Admin user account actions", type: :request do
     expect(response.body).to include("LEGACY_FREE_TEXT_REASON")
 
     post admin_user_account_restorations_path(reader), params: {
+      expected_action_id: reader.current_suspension_action&.id,
       moderation_action: { public_reason: "other" }
     }
     expect(reader.reload).not_to be_suspended

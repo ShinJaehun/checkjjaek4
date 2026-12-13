@@ -2,6 +2,8 @@ require "rails_helper"
 require "timeout"
 
 RSpec.describe "Concurrent social creation and account withdrawal", type: :request do
+  include PostgresLockHelpers
+
   self.use_transactional_tests = false
 
   let(:password) { "password123!" }
@@ -332,19 +334,5 @@ RSpec.describe "Concurrent social creation and account withdrawal", type: :reque
 
   def withdrawn_user_notifications
     Notification.where(actor: withdrawing_user).or(Notification.where(recipient: withdrawing_user))
-  end
-
-  def wait_for_blocked_connection(waiter:, blocker: nil)
-    blockers = "pg_blocking_pids(#{Integer(waiter)})"
-    waiting = blocker ? "SELECT #{Integer(blocker)} = ANY(#{blockers})" : "SELECT cardinality(#{blockers}) > 0"
-    User.uncached do
-      User.connection_pool.with_connection do |connection|
-        Timeout.timeout(15) do
-          until connection.select_value(waiting)
-            Thread.pass
-          end
-        end
-      end
-    end
   end
 end

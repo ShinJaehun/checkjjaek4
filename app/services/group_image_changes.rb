@@ -61,7 +61,7 @@ class GroupImageChanges
     saved = yield(attachments)
     if saved
       ActiveRecord.after_all_transactions_commit do
-        old_blob_ids.each { |id| PurgeGroupImageJob.perform_later(id) }
+        old_blob_ids.each { |id| PurgeGroupImageJob.enqueue_cleanup(id) }
       end
     else
       attachments.each_key do |name|
@@ -75,7 +75,7 @@ class GroupImageChanges
 
   def cleanup
     @prepared.each_value do |blob|
-      PurgeGroupImageJob.perform_later(blob.id) unless blob.attachments.exists?
+      PurgeGroupImageJob.enqueue_cleanup(blob.id) unless blob.attachments.exists?
     end
   end
 

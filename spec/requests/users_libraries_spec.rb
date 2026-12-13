@@ -192,9 +192,10 @@ RSpec.describe "User libraries", type: :request do
     expect(document.at_css(%([data-bookshelf-transfer-target="selectionModeButton"]))).to be_nil
     expect(document.at_css(%([data-bookshelf-transfer-target="selectionBar"]))).to be_present
     expect(document.at_css(%([data-bookshelf-transfer-target="moveButton"][disabled]))).to be_present
-    expect(document.at_css(%(select[data-bookshelf-transfer-source-select="true"][name="source_bookshelf_id"]))).to be_present
-    expect(document.at_css(%(select[data-bookshelf-transfer-source-select="true"] option[value="#{selected_bookshelf.id}"]))&.text).to eq("Selected Shelf (1)")
-    expect(document.at_css(%(select[data-bookshelf-transfer-source-select="true"] option[value="#{target_bookshelf.id}"]))&.text).to eq("Target Shelf (1)")
+    source_link = transfer_user_library_path(user, source_bookshelf_id: target_bookshelf.id, target_bookshelf_id: target_bookshelf.id, changed: "source")
+    target_link = transfer_user_library_path(user, source_bookshelf_id: selected_bookshelf.id, target_bookshelf_id: selected_bookshelf.id, changed: "target")
+    expect(document.at_css(%(nav a[href="#{source_link}"]))&.text&.squish).to eq("Target Shelf (1)")
+    expect(document.at_css(%(nav a[href="#{target_link}"]))&.text&.squish).to eq("Selected Shelf (1)")
     expect(document.at_css(%(form[action="#{bulk_move_bookshelf_entries_path}"]))).to be_present
     expect(document.at_css(%(button[name="target_bookshelf_id"][value="#{target_bookshelf.id}"]))).to be_present
     expect(document.at_css(%(button[name="target_bookshelf_id"][value="#{selected_bookshelf.id}"]))).to be_nil
@@ -242,7 +243,6 @@ RSpec.describe "User libraries", type: :request do
     expect(document.at_css(%(article[data-bookshelf-entry-id="#{entry.id}"]))).to be_present
     expect(document.at_css(%([data-controller="bookshelf-transfer"]))).to be_nil
     expect(document.at_css(%([data-bookshelf-transfer-target="selectionModeButton"]))).to be_nil
-    expect(document.at_css(%(select[data-bookshelf-transfer-source-select="true"]))).to be_nil
     expect(document.at_css(%([data-bookshelf-transfer-target="list"]))).to be_nil
     expect(document.at_css(%(form[action="#{bulk_move_bookshelf_entries_path}"]))).to be_nil
     expect(document.at_css(%(dialog form[action="#{bookshelf_entry_path(entry)}"] input[name="bookshelf_id"][value="#{target_bookshelf.id}"]))).to be_present

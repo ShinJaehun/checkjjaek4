@@ -1019,6 +1019,7 @@ RSpec.describe "Groups", type: :request do
 
     GroupMemberships::RestoreActivity.new(
       membership,
+      expected_action_id: membership.current_activity_suspension_action&.id,
       actor: group_admin,
       public_reason: "Resolved"
     ).call!

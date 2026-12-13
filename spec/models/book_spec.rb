@@ -111,6 +111,16 @@ RSpec.describe Book, type: :model do
       }.to raise_error(Book::IdentityConflict)
     end
 
+    it "rejects a URL match without the supplied canonical ISBN" do
+      book = described_class.create!(title: "URL 책", external_url: "https://example.com/url-only")
+
+      expect {
+        described_class.find_or_initialize_from_search(
+          title: "충돌 책", isbn: "9780000000002", external_url: book.external_url
+        )
+      }.to raise_error(Book::IdentityConflict)
+    end
+
     it "rejects unsafe URLs while allowing books without identifiers" do
       expect(described_class.new(title: "내부 책")).to be_valid
       expect(described_class.new(title: "위험한 주소", external_url: "javascript:alert(1)")).not_to be_valid

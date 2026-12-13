@@ -33,9 +33,7 @@ class RequotesController < ApplicationController
     restricted_page = restricted_requotes.where(id: page_ids)
       .select(:id, :user_id, :group_id, :quoted_jjaek_id, :created_at, :hidden_at, :deleted_at)
       .preload(:group, user: { avatar_attachment: :blob }).to_a
-    prepare_jjaek_card_summaries_for(readable_page)
-    prepare_current_reading_states_for(readable_page)
-    prepare_visible_requote_counts_for(readable_page)
+    prepare_jjaek_feed_cards_for(readable_page)
     cards = readable_page.to_h { |requote| [ requote.id, [ requote, false ] ] }
       .merge(restricted_page.to_h { |requote| [ requote.id, [ requote, true ] ] })
     @requotes = page_ids.filter_map { |id| cards[id] }

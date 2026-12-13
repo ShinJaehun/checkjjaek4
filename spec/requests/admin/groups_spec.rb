@@ -486,6 +486,7 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(restore_form.at_css('label[for="moderation_action_public_reason"]').text).to eq("복구 사유")
 
     post admin_group_operation_restorations_path(active_group, filters), params: {
+      expected_action_id: active_group.current_operation_suspension_action&.id,
       authenticity_token: "test-token",
       moderation_action: { public_reason: "Resolved", internal_note: "Verified" }
     }
@@ -512,6 +513,7 @@ RSpec.describe "Admin group approvals", type: :request do
 
     sign_in second_admin
     post admin_group_operation_restorations_path(active_group), params: {
+      expected_action_id: active_group.current_operation_suspension_action&.id,
       moderation_action: { public_reason: "Appeal accepted", internal_note: "Second review" }
     }
     restoration = ModerationAction.find_by!(reversal_of: first_suspension)
