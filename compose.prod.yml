@@ -27,6 +27,7 @@ services:
     environment:
       RAILS_ENV: production
       RAILS_LOG_LEVEL: ${RAILS_LOG_LEVEL:-info}
+      THRUSTER_LOG_REQUESTS: "false"
       RAILS_MAX_THREADS: ${RAILS_MAX_THREADS:-5}
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-1}
       SOLID_QUEUE_IN_PUMA: "1"
@@ -47,6 +48,11 @@ services:
       JJAEK_PHOTO_DAILY_LIMIT: ${JJAEK_PHOTO_DAILY_LIMIT:-4}
       JJAEK_PHOTO_RETAINED_LIMIT: ${JJAEK_PHOTO_RETAINED_LIMIT:-50}
       JJAEK_PHOTO_STORAGE_LIMIT_BYTES: ${JJAEK_PHOTO_STORAGE_LIMIT_BYTES:-1073741824}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     ports:
       - "127.0.0.1:${APP_PORT:-3000}:80"
 
