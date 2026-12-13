@@ -72,13 +72,23 @@ class ModerationAction < ApplicationRecord
   end
 
   def self.current_hide_for(target)
-    restored_action_ids = where(action_type: :restore).where.not(reversal_of_id: nil).select(:reversal_of_id)
-
-    where(target:, action_type: :hide)
-      .where.not(id: restored_action_ids)
+    unreversed_hides.where(target:)
       .order(created_at: :desc, id: :desc)
       .first
   end
+
+  def self.current_comment_hides(comment_ids)
+    unreversed_hides.where(target_type: "Comment", target_id: comment_ids)
+      .select("DISTINCT ON (target_id) id", :target_id, :moderation_authority, :public_reason)
+      .order(:target_id, created_at: :desc, id: :desc)
+      .index_by(&:target_id)
+  end
+
+  def self.unreversed_hides
+    restored_action_ids = where(action_type: :restore).where.not(reversal_of_id: nil).select(:reversal_of_id)
+    where(action_type: :hide).where.not(id: restored_action_ids)
+  end
+  private_class_method :unreversed_hides
 
   def readonly?
     persisted? || super

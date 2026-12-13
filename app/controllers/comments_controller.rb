@@ -206,7 +206,7 @@ class CommentsController < ApplicationController
       @comments = @comments.map { |record| record.id == editing_comment.id ? editing_comment : record }
     end
     @comment = comment
-    prepare_comment_moderation_histories(@comments)
+    prepare_comment_moderation(@comments)
     prepare_jjaek_comment_counts_for([ @jjaek ])
   end
 

@@ -2,6 +2,7 @@
   <%= render "comments/comment",
              jjaek: jjaek,
              comment: comment_record,
+             current_hide_action: @current_comment_hides&.[](comment_record.id),
              moderation_actions: @comment_moderation_histories&.[](comment_record.id),
              comments_context: comments_context,
              comments_profile_user: comments_profile_user,

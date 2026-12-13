@@ -383,7 +383,7 @@ class JjaeksController < ApplicationController
   def prepare_comments
     @comment = Comment.new(jjaek: @jjaek)
     @comments = @jjaek.comments.includes(user: { avatar_attachment: :blob }).order(created_at: :asc)
-    prepare_comment_moderation_histories(@comments)
+    prepare_comment_moderation(@comments)
     prepare_jjaek_card_summaries_for([ @jjaek ])
   end
 

@@ -1,11 +1,13 @@
 module CommentModerationHistory
   private
 
-  def prepare_comment_moderation_histories(comments)
+  def prepare_comment_moderation(comments)
     @comment_moderation_histories = {}
+    hidden_comment_ids = []
     platform_comment_ids = []
     group_comment_ids = []
     comments.each do |record|
+      hidden_comment_ids << record.id if record.hidden?
       comment_policy = policy(record)
       if comment_policy.view_admin_inventory?
         platform_comment_ids << record.id
@@ -13,6 +15,7 @@ module CommentModerationHistory
         group_comment_ids << record.id
       end
     end
+    @current_comment_hides = ModerationAction.current_comment_hides(hidden_comment_ids)
     return if platform_comment_ids.empty? && group_comment_ids.empty?
 
     actions = ModerationAction.where(target_type: "Comment", action_type: %i[hide restore])

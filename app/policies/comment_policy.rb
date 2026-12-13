@@ -71,7 +71,10 @@ class CommentPolicy < ApplicationPolicy
   end
 
   def restore?
-    user&.global_admin? && record.user_id != user.id && !record.user.global_admin? && record.hidden? && record.current_hide_action.present?
+    return false unless user&.global_admin? && record.user_id != user.id && !record.user.global_admin? && record.hidden?
+
+    current_hide = block_given? ? yield : record.current_hide_action
+    current_hide.present?
   end
 
   def hide_as_group_admin?
@@ -82,10 +85,10 @@ class CommentPolicy < ApplicationPolicy
   end
 
   def restore_as_group_admin?
-    group_admin_moderation_context? &&
-      (record.jjaek.group.active? || record.jjaek.group.inactive?) &&
-      record.hidden? &&
-      record.current_hide_action&.group_authority?
+    return false unless group_admin_moderation_context? && (record.jjaek.group.active? || record.jjaek.group.inactive?) && record.hidden?
+
+    current_hide = block_given? ? yield : record.current_hide_action
+    current_hide&.group_authority?
   end
 
   private
