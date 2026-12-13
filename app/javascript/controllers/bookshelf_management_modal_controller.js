@@ -1,7 +1,10 @@
 import { Controller } from "@hotwired/stimulus"
+import { ModalScrollLock } from "controllers/modal_scroll_lock"
 
 export default class extends Controller {
   static targets = ["menu", "menuTrigger", "editTrigger", "modal", "title", "createPanel", "editPanel", "editForm", "editErrors", "orderModal", "orderList", "orderRecovery"]
+
+  scrollLock = new ModalScrollLock()
 
   connect() {
     if (!this.hasModalTarget || !this.modalTarget.hasAttribute("data-open-on-connect")) return
@@ -11,7 +14,7 @@ export default class extends Controller {
   }
 
   disconnect() {
-    this.restorePageScroll()
+    this.scrollLock.release()
   }
 
   openCreate() {
@@ -42,7 +45,7 @@ export default class extends Controller {
     const trigger = editing && this.hasEditTriggerTarget ? this.editTriggerTarget : this.menuTriggerTarget
     this.activeDialog = null
     dialog.close()
-    this.restorePageScroll()
+    this.scrollLock.release()
     trigger.focus({ preventScroll: true })
   }
 
@@ -119,29 +122,8 @@ export default class extends Controller {
     if (this.activeDialog?.open) return
 
     this.activeDialog = dialog
-
-    const { body } = document
-    const { scrollX, scrollY, visualViewport } = window
-    const { position, top, left, width, overflow } = body.style
-    this.scrollLock = { body, scrollX, scrollY, style: { position, top, left, width, overflow } }
-
-    // Keep the page at its current position while the modal or keyboard is open.
-    Object.assign(body.style, { position: "fixed", top: `${-scrollY}px`, left: `${-scrollX}px`, width: "100%", overflow: "hidden" })
-    this.updateViewport()
-    visualViewport?.addEventListener("resize", this.updateViewport)
-    visualViewport?.addEventListener("scroll", this.updateViewport)
+    this.scrollLock.lock(this.updateViewport)
     dialog.showModal()
-  }
-
-  restorePageScroll() {
-    if (!this.scrollLock) return
-
-    window.visualViewport?.removeEventListener("resize", this.updateViewport)
-    window.visualViewport?.removeEventListener("scroll", this.updateViewport)
-    const { body, scrollX, scrollY, style } = this.scrollLock
-    this.scrollLock = null
-    Object.assign(body.style, style)
-    if (document.body === body) window.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" })
   }
 
   updateViewport = () => {

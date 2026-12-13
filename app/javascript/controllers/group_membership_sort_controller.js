@@ -1,8 +1,11 @@
 import { Controller } from "@hotwired/stimulus"
+import { ModalScrollLock } from "controllers/modal_scroll_lock"
 
 export default class extends Controller {
   static targets = ["dialog", "frame", "loading", "error", "content", "list", "pastList", "excludedList",
     "emptyCurrent", "emptyExcluded", "draft", "save"]
+
+  scrollLock = new ModalScrollLock()
 
   connect() {
     this.desktopQuery = window.matchMedia("(min-width: 768px)")
@@ -12,7 +15,7 @@ export default class extends Controller {
   disconnect() {
     this.desktopQuery.removeEventListener("change", this.syncBreakpoint)
     this.stopSortable()
-    this.restorePageScroll()
+    this.scrollLock.release()
   }
 
   notePointer({ pointerType, target }) {
@@ -27,7 +30,7 @@ export default class extends Controller {
     this.frameTarget.replaceChildren()
     this.loadingTarget.hidden = false
     this.errorTarget.hidden = true
-    this.lockPageScroll()
+    this.scrollLock.lock(this.updateViewport)
     this.dialogTarget.showModal()
     this.frameTarget.src = this.frameTarget.dataset.url
   }
@@ -54,7 +57,7 @@ export default class extends Controller {
     this.dialogTarget.close()
     this.frameTarget.removeAttribute("src")
     this.frameTarget.replaceChildren()
-    this.restorePageScroll()
+    this.scrollLock.release()
 
     const trigger = this.element.querySelector("#my-groups-manage") || this.element.querySelector("#my-groups-title")
     trigger?.focus({ preventScroll: true })
@@ -269,29 +272,6 @@ export default class extends Controller {
     const cards = new Map(this.cards().map(card => [card.dataset.membershipId, card]))
     for (const id of ids) this.listTarget.append(cards.get(id))
     this.syncDraft()
-  }
-
-  lockPageScroll() {
-    const { body } = document
-    const { scrollX, scrollY } = window
-    const { position, top, left, width, overflow } = body.style
-    this.scrollLock = { body, scrollX, scrollY, style: { position, top, left, width, overflow } }
-
-    Object.assign(body.style, { position: "fixed", top: `${-scrollY}px`, left: `${-scrollX}px`, width: "100%", overflow: "hidden" })
-    this.updateViewport()
-    window.visualViewport?.addEventListener("resize", this.updateViewport)
-    window.visualViewport?.addEventListener("scroll", this.updateViewport)
-  }
-
-  restorePageScroll() {
-    if (!this.scrollLock) return
-
-    window.visualViewport?.removeEventListener("resize", this.updateViewport)
-    window.visualViewport?.removeEventListener("scroll", this.updateViewport)
-    const { body, scrollX, scrollY, style } = this.scrollLock
-    this.scrollLock = null
-    Object.assign(body.style, style)
-    if (document.body === body) window.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" })
   }
 
   updateViewport = () => {
