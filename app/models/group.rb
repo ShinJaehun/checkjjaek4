@@ -123,23 +123,32 @@ class Group < ApplicationRecord
   end
 
   def transfer_admin_to!(new_admin, by:)
-    with_lock do
-      previous_admin = group_admin
-      target_membership = new_admin && group_memberships.active.lock.find_by(user_id: new_admin.id)
-      valid_transfer = operation_active? && admin_transfer_actor?(by) && (active? || inactive?) && new_admin.present? &&
-        new_admin.id != group_admin_id && target_membership&.moderation_status_normal?
+    transaction do
+      user_ids = [ group_admin_id, new_admin&.id, by&.id ].compact
+      # Lock the users referenced by the transfer and its events before Group and membership rows.
+      users = User.where(id: user_ids).order(:id).lock("FOR NO KEY UPDATE").index_by(&:id)
+      with_lock do
+        # A concurrent transfer may have installed an admin outside the locked set.
+        previous_admin = users[group_admin_id]
+        actor = users[by&.id]
+        target = users[new_admin&.id]
+        target_membership = target && group_memberships.active.lock.find_by(user: target)
+        valid_transfer = previous_admin.present? && operation_active? && (active? || inactive?) &&
+          admin_transfer_actor?(actor) && target&.active_account? && target.id != group_admin_id &&
+          target_membership&.moderation_status_normal?
 
-      unless valid_transfer
-        errors.add(:group_admin, :invalid_admin_transfer)
-        raise ActiveRecord::RecordInvalid.new(self)
+        unless valid_transfer
+          errors.add(:group_admin, :invalid_admin_transfer)
+          raise ActiveRecord::RecordInvalid.new(self)
+        end
+
+        update!(group_admin: target)
+        revoked_event = group_membership_events.create!(user: previous_admin, actor:, event_type: :admin_role_revoked)
+        granted_event = group_membership_events.create!(user: target, actor:, event_type: :admin_role_granted)
+        Notifications::GroupLifecycleNotifier.schedule(event: revoked_event, recipient_ids: [ previous_admin.id ])
+        Notifications::GroupLifecycleNotifier.schedule(event: granted_event, recipient_ids: [ target.id ])
+        granted_event
       end
-
-      update!(group_admin: new_admin)
-      revoked_event = group_membership_events.create!(user: previous_admin, actor: by, event_type: :admin_role_revoked)
-      granted_event = group_membership_events.create!(user: new_admin, actor: by, event_type: :admin_role_granted)
-      Notifications::GroupLifecycleNotifier.schedule(event: revoked_event, recipient_ids: [ previous_admin.id ])
-      Notifications::GroupLifecycleNotifier.schedule(event: granted_event, recipient_ids: [ new_admin.id ])
-      granted_event
     end
   end
 
@@ -200,7 +209,7 @@ class Group < ApplicationRecord
   end
 
   def admin_transfer_actor?(actor)
-    group_admin?(actor) || actor&.global_admin?
+    actor&.active_account? && !actor.suspended? && (group_admin?(actor) || actor.global_admin?)
   end
 
   def application_purpose_must_be_present_for_new_application

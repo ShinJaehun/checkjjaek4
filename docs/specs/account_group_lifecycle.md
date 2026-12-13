@@ -113,7 +113,9 @@ active Group 관리자는 Group을 그대로 둔 채 계정을 탈퇴할 수 없
 - Group에는 정확히 한 명의 동아리 관리자(`group_admin`)가 있으며 내부적으로 `Group.group_admin_id`가 이를 가리킨다.
 - active/inactive Group의 현재 관리자 또는 global admin은 다른 active member에게 권한을 이전할 수 있다.
 - pending, invited member나 Group 밖 사용자는 대상이 될 수 없고 pending Group에서는 이전할 수 없다.
-- 이전은 Group row lock 안에서 현재 관리자와 대상 membership을 재검증한다.
+- 이전은 요청자·현재 관리자·대상자의 User 행을 ID 오름차순으로 잠근 뒤 Group과 대상 membership을 잠근다.
+  같은 transaction에서 현재 권한, 계정 상태, Group 상태와 대상 membership을 재검증한다.
+- 대상자 탈퇴가 먼저 완료되면 이전을 거부한다. active Group의 관리자 이전이 먼저 완료되면 새 관리자의 탈퇴를 거부한다.
 - 이전 후 새 관리자는 active membership을 유지하고 기존 관리자는 일반 active member로 남아 정상 탈퇴할 수 있다.
 
 ### Group 운영 종료 `(현재 구현)`
