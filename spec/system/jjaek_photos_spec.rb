@@ -1,6 +1,7 @@
 require "rails_helper"
 
 RSpec.describe "Photo composition and gallery", type: :system do
+  include ActiveSupport::Testing::TimeHelpers
   include Warden::Test::Helpers
 
   let(:writer) { User.create!(name: "Photo composer", email: "photo-composer@example.com", password: "password123!") }
@@ -38,6 +39,13 @@ RSpec.describe "Photo composition and gallery", type: :system do
     expect(page).to have_field("jjaek[content]", with: "Photo draft #reading")
     expect(page).to have_css("[data-new-photo] img[src^='blob:']", count: 1)
     expect(page.evaluate_script("new FormData(document.getElementById('jjaek-publish-form')).getAll('jjaek[photo_files][]').filter(file => file.size > 0).length")).to eq(1)
+  end
+
+  def expect_book_selection(*keys)
+    within("#jjaek-attached-books") do
+      expect(all("[data-book-key]", count: keys.size).map { |card| card["data-book-key"] }).to eq(keys)
+      expect(all("input[name='selected_books[]']", visible: :all, count: keys.size + 1).map(&:value)).to eq([ "", *keys ])
+    end
   end
 
   it "discards selected files and releases the lock when another editor saves first" do
@@ -167,6 +175,45 @@ RSpec.describe "Photo composition and gallery", type: :system do
     expect(page.evaluate_script("new FormData(document.getElementById('jjaek-publish-form')).getAll('jjaek[photo_files][]').filter(file => file.size > 0).length")).to eq(0)
     click_button I18n.t("jjaek_photos.add")
     expect(page).to have_css("dialog.jjaek-photo-guidance[open]")
+  end
+
+  it "keeps the validated book order and photo draft after a Turbo publish with an expired attachment" do
+    cache = ActiveSupport::Cache::MemoryStore.new
+    allow(Rails).to receive(:cache).and_return(cache)
+    last_book = Book.create!(title: "Last selection book")
+    external_title = "Temporary selection book"
+    external_key = "external:#{SecureRandom.hex(16)}"
+    token = BookSearches::ResultToken.issue({ title: external_title, url: "https://example.com/temporary-selection" }, user: writer)
+    cache.write([ "book_selection", writer.id, external_key ], token, expires_in: BookSearches::ResultToken::EXPIRES_IN)
+
+    visit new_jjaek_path(selected_books: [ book.id, external_key, last_book.id ])
+    fill_in "jjaek[content]", with: "Photo draft #reading"
+    choose_photo
+    expect_draft
+    expect_book_selection(book.id.to_s, external_key, last_book.id.to_s)
+    page.execute_script(<<~JS)
+      document.getElementById("jjaek-publish-form").addEventListener("turbo:before-fetch-response", event => {
+        window.publishResponseStatus = event.detail.fetchResponse.statusCode
+      }, { once: true })
+    JS
+
+    travel 31.minutes do
+      click_button I18n.t("jjaeks.actions.publish_short")
+      expect(page).to have_css("#jjaek-book-errors[role='alert']", text: I18n.t("jjaek_books.invalid_selection"))
+      expect(page.evaluate_script("window.publishResponseStatus")).to eq(422)
+      expect_draft
+      expect_book_selection(book.id.to_s, last_book.id.to_s)
+      expect(writer.jjaeks).to be_empty
+
+      click_button I18n.t("jjaeks.actions.publish_short")
+      expect(page).to have_text(I18n.t("jjaeks.notices.created"))
+    end
+
+    saved = writer.jjaeks.sole
+    expect(saved.content).to eq("Photo draft #reading")
+    expect(saved.attached_books).to eq([ book, last_book ])
+    expect(saved.photos.count).to eq(1)
+    expect(Book.exists?(title: external_title)).to be(false)
   end
 
   it "keeps the draft after an authentication redirect and a Turbo return in the same tab" do
