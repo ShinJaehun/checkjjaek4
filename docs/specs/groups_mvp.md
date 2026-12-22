@@ -415,10 +415,10 @@ Classroom은 동아리 MVP와 이번 Group lifecycle 설계 범위에 포함하�
 
 - 동아리는 일반 사용자가 참여하는 독서 공동체다.
 - Classroom은 Group에서 확립된 SNS·콘텐츠 접근 정책을 재사용할 수 있다.
-- 다만 Classroom의 생성·승인·종료, 교사 역할과 학생 membership은 성격이 다를 수 있다.
+- Classroom에는 독립 Student 계정이 직접 소속되며 교사 자격과 담당 교실 관계를 기준으로 운영한다.
 - Group 승인·운영 lifecycle을 Classroom에 자동으로 적용하지 않는다.
 
-Classroom의 구조와 상세 정책은 실제 Classroom 작업 시 결정한다.
+Classroom의 확정된 기본 정책과 후속 설계 범위는 [교실 명세](classrooms.md)를 따른다.
 
 ---
 

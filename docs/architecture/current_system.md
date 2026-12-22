@@ -31,6 +31,9 @@
 - `GroupMembership`
 - `ModerationAction`
 
+Teacher 자격, Classroom, 독립 Student 계정과 교실 관련 기능은 현재 미구현이다.
+교실의 확정된 목표 정책은 [교실 명세](../specs/classrooms.md)를 참고한다.
+
 역할 요약:
 
 - Jjaek: 사용자 콘텐츠 단위

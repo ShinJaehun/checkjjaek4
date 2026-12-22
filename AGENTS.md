@@ -69,7 +69,8 @@ Rails 프로젝트에 공통인 spec-driven 개발 절차, 역할 분담, 승인
 - Group과 moderation은 현재 구현된 기능이다. 세부 상태와 권한은 현재 시스템 문서와
   관련 Group·moderation canonical spec을 따른다.
 - Classroom은 후속 개발 대상이다. Group에서 확립된 콘텐츠 접근 정책을 재사용할 수
-  있지만 Group 승인 lifecycle을 자동 적용하지 않으며 별도 작업에서 정책을 확정한다.
+  있지만 Group 승인 lifecycle을 자동 적용하지 않는다. 확정된 기본 정책은
+  `docs/specs/classrooms.md`를 따른다.
 - Topic, 작가 정규화, 인용문 기능과 범용 SNS 확장은 별도 승인된 spec 없이 추가하지 않는다.
 - 새 저장소로 분리하기보다 현재 저장소와 기존 구조를 점진적으로 확장한다.
 
@@ -107,8 +108,8 @@ ReJjaek의 상세 생성·조회·visibility·수정·삭제 정책을 이 문�
   `docs/specs/account_group_lifecycle.md`를 따른다.
 - 개인 영역과 Group 영역은 게시 문맥과 접근 권한을 구분하며, 한 영역의 규칙을
   다른 영역에 자동 적용하지 않는다.
-- Classroom은 현재 Group이나 moderation의 다른 이름이 아니다. 도입 시 재사용할 정책과
-  새로 정할 lifecycle을 구분해 별도 spec으로 확정한다.
+- Classroom은 Group과 별도의 도메인이다. 독립 Student 계정과 교사 자격, 운영 lifecycle 및
+  콘텐츠 접근 정책은 `docs/specs/classrooms.md`를 따른다.
 
 ---
 

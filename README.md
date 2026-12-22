@@ -576,8 +576,8 @@ docs
 
 ## 앞으로의 개선 방향
 
-Classroom의 교사·학생 계정과 교실 콘텐츠의 경계는
-[제품 명세](docs/specs/bookjjaek_reboot_spec.md)에서 확인하고, 기존 Group 정책은
+Classroom의 교사·학생 계정, 교실 운영과 콘텐츠의 경계 및 후속 개발 계획은
+[교실 명세](docs/specs/classrooms.md)에서 확인하고, 기존 Group 정책은
 [동아리 명세](docs/specs/groups_mvp.md)를 따릅니다.
 
 그 밖의 장기 검토 아이디어는 독서 연구 노트, 책 추천·통계·개인화,
@@ -594,13 +594,14 @@ Classroom의 교사·학생 계정과 교실 콘텐츠의 경계는
 
 ## 관련 문서
 
-현재 저장소에서 작업할 때는 다음 문서를 함께 참고합니다.
+현재 저장소에서 작업할 때는 [개발 문서 안내](docs/README.md)와 다음 문서를 함께 참고합니다.
 
 - `AGENTS.md`
 - `docs/architecture/current_system.md`
 - `docs/architecture/authorization.md`
 - `docs/architecture/jjaek_visibility.md`
 - `docs/specs/bookjjaek_reboot_spec.md`
+- [교실 명세](docs/specs/classrooms.md) (후속 개발)
 - [통합 짹 명세](docs/specs/unified_jjaeks.md)
 - [2026년 11월 베타 피드백 결정 기록](docs/reviews/2026-11-beta-feedback-decisions.md)
 - `docs/specs/groups_mvp.md`

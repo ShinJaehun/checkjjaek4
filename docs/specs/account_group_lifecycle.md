@@ -186,9 +186,8 @@ global admin의 운영 상세에서 확인하며 admin 목록에는 운영 이�
 Classroom은 이번 lifecycle 설계 범위가 아니다.
 
 - Classroom은 Group에서 확립된 SNS·콘텐츠 접근 정책을 재사용할 수 있다.
-- 생성·승인·종료, 교사 역할과 학생 membership은 Group과 성격이 다를 수 있다.
 - 따라서 이 Group 승인 lifecycle을 Classroom에 자동으로 적용하지 않는다.
-- Classroom 상세 정책은 실제 Classroom 작업 시 결정한다.
+- Classroom의 생성·승인·운영 종료, 교사 인계와 독립 Student 계정의 정책은 [교실 명세](classrooms.md)를 따른다.
 
 ---
 
