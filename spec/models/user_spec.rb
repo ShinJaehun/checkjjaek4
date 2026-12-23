@@ -63,6 +63,14 @@ RSpec.describe User, type: :model do
     expect(user).not_to be_global_admin
   end
 
+  it "has no teacher qualification by default" do
+    expect(described_class.new).not_to be_teacher
+
+    user = described_class.create!(name: "Reader", email: "teacher-default@example.com", password: "password123!")
+    expect(user.reload.teacher).to be(false)
+    expect(user).not_to be_global_admin
+  end
+
   it "keeps suspension separate from withdrawal authentication state" do
     user = described_class.create!(
       name: "Suspended User",

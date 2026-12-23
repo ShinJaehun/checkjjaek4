@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -452,6 +452,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000000) do
     t.index ["name"], name: "index_tags_on_name", unique: true
   end
 
+  create_table "teacher_qualification_changes", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "actor_id", null: false
+    t.integer "action", null: false
+    t.text "reason"
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_teacher_qualification_changes_on_actor_id"
+    t.index ["user_id"], name: "index_teacher_qualification_changes_on_user_id"
+    t.check_constraint "action = ANY (ARRAY[0, 1])", name: "teacher_qualification_changes_valid_action"
+  end
+
   create_table "user_book_stickers", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.bigint "sticker_definition_id", null: false
@@ -491,6 +502,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000000) do
     t.string "handle"
     t.datetime "terms_accepted_at"
     t.string "terms_version"
+    t.boolean "teacher", default: false, null: false
     t.index "lower((handle)::text)", name: "index_users_on_lower_handle", unique: true, where: "(handle IS NOT NULL)"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
@@ -557,6 +569,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000000) do
   add_foreign_key "notifications", "users", column: "recipient_id"
   add_foreign_key "registration_invitations", "users"
   add_foreign_key "registration_invitations", "users", column: "invited_by_id"
+  add_foreign_key "teacher_qualification_changes", "users"
+  add_foreign_key "teacher_qualification_changes", "users", column: "actor_id"
   add_foreign_key "user_book_stickers", "sticker_definitions"
   add_foreign_key "user_book_stickers", "user_books"
   add_foreign_key "user_books", "books"

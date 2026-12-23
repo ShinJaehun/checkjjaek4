@@ -103,7 +103,7 @@ RSpec.describe "Authentication", type: :request do
       end
     end
 
-    it "does not permit global admin through registration params" do
+    it "does not permit global admin or teacher qualification through registration params" do
       post user_registration_path, params: { invitation_token: registration_token("regular-reader@example.com"),
         user: {
           name: "Regular Reader",
@@ -112,11 +112,14 @@ RSpec.describe "Authentication", type: :request do
           password: "password123!",
           password_confirmation: "password123!",
           terms_accepted: "1",
-          global_admin: true
+          global_admin: true,
+          teacher: true
         }
       }
 
-      expect(User.find_by!(email: "regular-reader@example.com")).not_to be_global_admin
+      user = User.find_by!(email: "regular-reader@example.com")
+      expect(user).not_to be_global_admin
+      expect(user).not_to be_teacher
     end
   end
 
@@ -289,15 +292,16 @@ RSpec.describe "Authentication", type: :request do
   end
 
   describe "PATCH /users" do
-    it "does not permit global admin through account update params" do
+    it "does not permit global admin or teacher qualification through account update params" do
       user = User.create!(name: "Reader", email: "account-update-reader@example.com", password: "password123!", password_confirmation: "password123!")
       sign_in user
 
       patch user_registration_path, params: {
-        user: { name: "Updated Reader", global_admin: true, current_password: "password123!" }
+        user: { name: "Updated Reader", global_admin: true, teacher: true, current_password: "password123!" }
       }
 
       expect(user.reload).not_to be_global_admin
+      expect(user).not_to be_teacher
     end
 
     it "ends a suspended existing session before a Devise account update" do

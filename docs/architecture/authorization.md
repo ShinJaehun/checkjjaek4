@@ -461,12 +461,20 @@ admin Group 상세는 `GroupLifecycleEvent`와 Group 대상 `ModerationAction` �
 일반 회원에게는 현재 운영 정지 상태와 공개 사유만 제공한다. 이 경계는 기존 회원 단위의 group-origin moderation 이력
 열람 권한을 넓히지 않는다.
 
-## 교실 기반 권한 (후속 구현)
+## Teacher 자격과 교실 기반 권한
 
-Teacher 자격, Classroom, Student와 교실 전용 권한 체계는 아직 구현되지 않았다.
-향후 권한의 canonical 정책은 [교실 명세](../specs/classrooms.md)를 따른다.
+CL-01의 Teacher 자격 변경은 구현되었다. canonical 정책은 [교실 명세](../specs/classrooms.md)를 따른다.
 
-- Teacher 자격은 기존 User에 부여하며 현재 담당 교실 관계와 함께 교사 권한을 검사한다. 다른 교실 관리 권한이나 일반 SNS 운영 권한으로 확장되지 않는다.
+- `UserPolicy#manage_teacher_qualification?`은 정상 활성 global admin에게 정상 활성 회원의 교사 등록·등록 해제와
+  정지·탈퇴 회원의 기존 등록 해제를 허용한다. 관리자 회원 상세의 조치 링크와 자격 변경 페이지 GET·POST에 적용한다.
+  저장 시 조치자와 대상 User 잠금 안에서 대상의 최신 계정 상태를 포함한 권한을 다시 확인하고 요청한 조치 유형과 현재 자격의 일치를 검사한다.
+- `users.teacher`는 다른 역할 및 계정 상태와 독립적이며 현재 일반 SNS policy와 인증 경계를 변경하지 않는다.
+  회원가입·계정 설정 및 일반 계정 변경 parameter에는 포함하지 않는다.
+- 자격 변경은 관리자 전용 별도 `TeacherQualificationChange`에 조치자, 대상, 유형, 시각과 입력한 선택적 메모를 기록한다.
+
+Classroom, Student와 교실 전용 권한 체계는 후속 구현 범위다.
+
+- Teacher 자격과 현재 계정 접근 가능 상태, 현재 담당 교실 관계를 함께 검사한다. 다른 교실 관리 권한이나 일반 SNS 운영 권한으로 확장되지 않는다.
 - global admin은 교실 개설 승인, 운영 정지·복구와 운영 정지된 교실의 담당 교사 인계를 수행할 수 있어야 한다.
   Teacher 자격 회수에 따른 교실 운영 정지와 일반 User 계정 정지는 별도 권한·상태로 관리한다.
 - Student의 인증 주체와 세션은 User 인증과 분리하며 하나의 Classroom 소속을 기준으로 인가한다.

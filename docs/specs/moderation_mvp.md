@@ -16,6 +16,8 @@ Classroom의 실제 교사·학생 사용 전에 운영자가 검색·제한·�
 ## 일반 사용자와 managed student account
 
 - 일반 자가 가입 User는 기존 공개 SNS 기능을 계속 사용할 수 있다.
+- 기존 User의 Teacher 자격 부여·회수는 global admin이 수행하는 독립적인 자격 관리 조치이며 계정 정지·복구 등의 moderation과 구분한다.
+  세부 권한과 감사 이력은 [교실 명세](classrooms.md)를 따른다.
 - 학생 계정(`managed student account`)은 담당 교사가 등록하고 관리하는 독립 `Student` 모델이며 하나의 Classroom에 직접 소속된다.
   이 계정에 적용하는 정책은 일반 User의 나이나 실제 학생 신분과 무관하다.
 - managed student account는 일반 공개 짹·책짹을 작성하지 않는다.
@@ -726,7 +728,7 @@ global admin의 비공개 콘텐츠 접근은 일반 사용자 열람 권한이 
 `private_jjaek`의 나만 보기와 `book_friends` visibility를 포함한 사용자 공개 설정은 이 운영 조사를 차단하지 않는다.
 현재 제품은 복수의 global admin을 허용한다. 서로 동등한 운영 권한을 가지며, 일반 moderation 권한으로
 자기 계정·콘텐츠 또는 다른 global admin의 계정·콘텐츠를 제재할 수 없다. 대상 계정이나 콘텐츠 작성자의 현재
-`global_admin?` 상태를 기준으로 판단한다. 현재 권한 부여·회수는 별도 감사가 있는 서버 전용 task로 처리하며 일반 moderation 웹 권한에 포함하지 않는다. 상세 구조는 `docs/architecture/current_system.md`를 따른다.
+`global_admin?` 상태를 기준으로 판단한다. 시스템 관리자 권한 부여·회수는 별도 감사가 있는 서버 전용 task로 처리하며 일반 moderation 웹 권한에 포함하지 않는다. 상세 구조는 `docs/architecture/current_system.md`를 따른다.
 group admin은 현재와 같이 Group당 정확히 한 명이며 이번 MVP에서 cardinality를 변경하지 않는다.
 
 교실 비공개 글은 [교실 명세](classrooms.md)의 작성 당시 당사자와 현재 접근 권한 조건을 우선한다. 기존 일반 짹·동아리 운영 조사 권한은 이 경계를 확대하지 않는다.

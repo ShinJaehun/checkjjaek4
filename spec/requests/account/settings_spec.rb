@@ -174,12 +174,24 @@ RSpec.describe "Settings", type: :request do
     sign_in user
 
     patch account_settings_path, params: {
-      user: { id: other.id, name: "Changed Reader", global_admin: true, allows_new_followers: "0" }
+      user: { id: other.id, name: "Changed Reader", global_admin: true, teacher: true, allows_new_followers: "0" }
     }
 
     expect(user.reload).to have_attributes(name: "Changed Reader", allows_new_followers: false)
     expect(user.global_admin?).to be(false)
+    expect(user).not_to be_teacher
     expect(other.reload).to have_attributes(name: "Other", allows_new_followers: true)
+    expect(other).not_to be_teacher
+  end
+
+  it "does not let a qualified teacher revoke their own qualification through settings" do
+    user.update!(teacher: true)
+    sign_in user
+
+    patch account_settings_path, params: { user: { name: "New Name", teacher: false } }
+
+    expect(response).to redirect_to(account_settings_path)
+    expect(user.reload).to have_attributes(name: "New Name", teacher: true)
   end
 
   it "keeps the existing account withdrawal confirmation page reachable from settings" do

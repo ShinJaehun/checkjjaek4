@@ -30,8 +30,9 @@
 - `Group`
 - `GroupMembership`
 - `ModerationAction`
+- `TeacherQualificationChange`
 
-Teacher 자격, Classroom, 독립 Student 계정과 교실 관련 기능은 현재 미구현이다.
+CL-01의 Teacher 자격 부여·회수는 구현되어 있다. Classroom, 독립 Student 계정과 교실 운영 관련 기능은 현재 미구현이다.
 교실의 확정된 목표 정책은 [교실 명세](../specs/classrooms.md)를 참고한다.
 
 역할 요약:
@@ -49,6 +50,7 @@ Teacher 자격, Classroom, 독립 Student 계정과 교실 관련 기능은 현�
 - BookActivity: 책 관련 사용자 행동을 피드 이벤트로 기록하기 위한 기반 모델
 - `Group`: 일반 사용자 독서 동아리와 동아리 종류·단일 관리자(`group_admin_id`)
 - `User`: `withdrawn_at` 기반 terminal 탈퇴와 별도 `suspended_at` 기반 가역적 운영 정지 상태
+- `User#teacher?`: 기본 false인 독립 Teacher 자격. 기존 User 인증 및 SNS 권한과 별개로 관리
 - User·Group 공개 URL의 handle 및 ID-이름 주소 정책은 `docs/specs/public_urls.md`를 따른다.
 - `Group`: 일반 사용자 생성은 global admin 승인 기반, global admin 직접 생성은 즉시 active인 pending_approval/active/inactive 운영 상태
 - `GroupMembership`: 사용자와 동아리 사이의 pending/invited/active 상태와 별도 활동 moderation 상태
@@ -392,15 +394,28 @@ Teacher 자격, Classroom, 독립 Student 계정과 교실 관련 기능은 현�
 - 회원 관리 화면은 `GroupMembershipEvent`와 GroupMembership 대상 `ModerationAction`을 Group 단위 최신순 회원 운영 이력으로 통합 표시함
 - 이용 제한·해제는 `GroupMemberBan` 대상 append-only 감사 row로 같은 운영 이력에 표시하며 일반 `removed` lifecycle event로 기록하지 않음
 - 복수의 global admin은 동등한 운영 권한을 가지며 현재 global admin이 아닌 active User만 정지하고 suspended User만 복구할 수 있음. 자기 자신과 다른 global admin 계정의 정지·복구는 허용하지 않음
-- 서버 전용 `global_admin:grant`/`global_admin:revoke` Rails task로 기존 정상 활성 User의 시스템 관리자 권한을 변경함. 대상 ID·이메일 대조, 사유 입력, 실행 전 확인을 거치고, `GlobalAdminRoleChange`에 전후 역할·사유·확인 가능한 서버 실행 정보를 별도 감사로 남김. 일반 관리자 웹 UI와 moderation 권한에는 역할 변경 경로가 없음
+- 서버 전용 `global_admin:grant`/`global_admin:revoke` Rails task로 기존 정상 활성 User의 시스템 관리자 권한을 변경함. 대상 ID·이메일 대조, 사유 입력, 실행 전 확인을 거치고, `GlobalAdminRoleChange`에 전후 역할·사유·확인 가능한 서버 실행 정보를 별도 감사로 남김. 일반 관리자 웹 UI와 moderation 권한에는 시스템 관리자 역할 변경 경로가 없음
 - 권한 변경 service는 PostgreSQL transaction advisory lock 뒤 대상 User 잠금과 현재 상태 재조회, 역할 변경과 감사 생성을 한 transaction에서 수행함. 정상 활성 관리자가 최소 한 명 남아야 하며 정지·탈퇴한 관리자는 이 수에 포함하지 않음. 기존 관리자의 과거 부여 이력은 소급 생성하지 않음
 - 역할 회수 뒤 기존 세션과 remember-me 복원도 다음 요청부터 현재 User 역할에 따라 관리자 권한이 사라지고 일반 User 접근은 유지됨
+- CL-01에서 global admin은 기존 회원 관리 목록·상세의 교사 배지 및 상세 등록 상태를 확인하고
+  `/admin/users/:user_id/teacher_qualification_changes/new`의 조치 페이지에서 선택적 메모와 함께 교사 등록·등록 해제를 수행함.
+  신규 등록·재등록은 정상 활성 회원에게만 허용하고 정지·탈퇴 회원에게는 기존 등록 해제만 허용함
+- `Users::ChangeTeacherQualification`은 조치자·대상 User를 ID 순서로 잠그고 현재 `UserPolicy#manage_teacher_qualification?`,
+  대상의 최신 계정 상태·자격과 제출 시점 최근 감사 ID를 검증한 뒤 `users.teacher` 변경과 append-only `TeacherQualificationChange` 생성을 동일 transaction에서 처리함
+- `TeacherQualificationChange`는 User·actor FK, grant/revoke 유형, 생성 시각과 선택적 메모(`reason`)를 보존함.
+  admin User 상세의 교사 등록 이력에는 조치명, 조치 당시 시스템 관리자 배지, 조치자, 시각을 표시함.
+  메모가 있을 때 상세 박스를 표시하며 기존 사유도 메모로 표시함.
+  계정 제재와 `ModerationAction` 이력은 별도 유지함
+- 계정 정지·복구·탈퇴는 자격 값과 이력에 자동 변경을 가하지 않음. 탈퇴 User의 기존 인증 차단 및 익명화는 유지되고
+  새 User로 가입할 때 Teacher 자격을 승계하지 않음.
+  담당 교실의 자격 회수에 따른 운영 정지는 CL-02 구현 범위임
 - Group 운영 정지·복구는 User 계정 정지 및 GroupMemberBan과 서로 자동 전파되지 않음
 - User 정지·복구는 User row lock 안에서 `suspended_at` 변경과 suspend/restore 감사 row 생성을 한 transaction으로 처리함
 - admin User 상세는 현재 허용된 계정 정지 또는 복구 action link만 표시하고, 사유 입력과 실행은 `/admin/users/:user_id/account_suspensions/new`와 `/admin/users/:user_id/account_restorations/new`의 독립 page에서 각각 기존 policy와 service로 처리함
 - 상단 운영 관리 링크는 global admin을 `/admin`의 사용자 관리 목록으로 안내한다. 공통 관리 내비게이션에서 사용자 관리·동아리 관리·시스템 공지 관리·회원가입 초대의 기존 화면으로 전환한다.
 - 일반 사용자용 프로필은 `global_admin`을 책짹 운영자 배지로 표시한다. admin 사용자 목록·상세의 계정 상태와 중복 가능 권한 badge는 같은 표시 규칙을 사용하며, 권한 역할은 시스템 관리자로 표현함. admin 사용자·동아리 inventory 및 콘텐츠 timeline의 활동 종류와 숨김·삭제 상태도 공용 badge 규칙을 사용함
-- admin User 상세의 계정 운영 이력은 가입 시각, 전체 suspend/restore 감사 row와 탈퇴 시각을 오래된 순으로 표시하며 복구 action page의 현재 정지 조치도 같은 감사 항목 표현을 사용함
+- admin User 상세는 사용자 타이틀, 계정 관리, 동아리 관계, 교사 등록 관리 순으로 표시함. 계정 관리 카드 상단의 현재 상태와 조치 링크 아래에
+  가입 시각, 전체 suspend/restore 감사 row와 탈퇴 시각을 오래된 순으로 표시하며 복구 action page의 현재 정지 조치도 같은 감사 항목 표현을 사용함
 - 정지 시 기존 콘텐츠·관계·서재·Group membership과 관리자 연결을 보존하고 콘텐츠 visibility나 Group lifecycle을 변경하지 않음
 - 정지 User의 새 로그인과 기존 session의 다음 일반 요청을 차단하며, 올바른 비밀번호가 확인된 로그인에는 현재 공개 사유를 안내함
 - Group membership 활동 정지·이용 제한은 group admin만 실행하며 global admin은 현재 회원·제한·감사 이력을 조사하고 service-wide 제재에는 User 계정 정지·복구를 사용함

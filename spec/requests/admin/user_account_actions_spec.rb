@@ -21,6 +21,14 @@ RSpec.describe "Admin user account actions", type: :request do
 
     get admin_user_path(reader)
     page = Nokogiri::HTML(response.body)
+    cards = page.at_css("#admin_user_identity").parent.element_children
+    expect(cards.map { |card| card["id"] }).to eq(%w[admin_user_identity account_history group_relationships teacher_qualification])
+    account_card = page.at_css("#account_history")
+    expect(account_card.at_css("h2").text).to eq("계정 관리")
+    expect(account_card.at_css("h3").text).to eq("계정 운영 이력")
+    expect(account_card.at_css("[data-field='account-status'] .rounded-full").text.strip).to eq("정상")
+    expect(account_card.at_css("a[href='#{new_admin_user_account_suspension_path(reader)}']")).to be_present
+    expect(account_card.at_css("[data-account-event='joined']")).to be_present
     expect(page.at_css("a[href='#{new_admin_user_account_suspension_path(reader)}']").text.strip).to eq("계정 정지")
     expect(page.at_css("a[href='#{new_admin_user_account_restoration_path(reader)}']")).to be_nil
     expect(page.at_css("select[name='moderation_action[public_reason]']")).to be_nil
@@ -29,6 +37,9 @@ RSpec.describe "Admin user account actions", type: :request do
     suspension = create_suspension!(reader, public_reason: "other", internal_note: "Original note")
     get admin_user_path(reader)
     page = Nokogiri::HTML(response.body)
+    account_card = page.at_css("#account_history")
+    expect(account_card.at_css("[data-field='account-status'] .rounded-full").text.strip).to eq("운영 정지")
+    expect(account_card.at_css("a[href='#{new_admin_user_account_restoration_path(reader)}']")).to be_present
     expect(page.at_css("a[href='#{new_admin_user_account_restoration_path(reader)}']").text.strip).to eq("계정 복구")
     expect(page.at_css("a[href='#{new_admin_user_account_suspension_path(reader)}']")).to be_nil
     expect(page.at_css("select[name='moderation_action[public_reason]']")).to be_nil
@@ -318,6 +329,8 @@ RSpec.describe "Admin user account actions", type: :request do
 
     get admin_user_path(withdrawn)
     page = Nokogiri::HTML(response.body)
+    expect(page.at_css("#account_history [data-field='account-status'] .rounded-full").text.strip).to eq("본인 탈퇴")
+    expect(page.at_css("#account_history [data-account-event='withdrawn']")).to be_present
     expect(page.at_css("a[href='#{new_admin_user_account_suspension_path(withdrawn)}']")).to be_nil
     expect(page.at_css("a[href='#{new_admin_user_account_restoration_path(withdrawn)}']")).to be_nil
   end

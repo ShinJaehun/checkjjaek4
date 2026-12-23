@@ -1,5 +1,16 @@
 <section id="account_history" class="rounded-3xl border border-amber-200 bg-amber-50/60 p-5 text-sm text-amber-950">
-  <h2 class="font-semibold"><%= t("admin.users.account_history.title") %></h2>
+  <h2 class="font-semibold"><%= t("admin.users.moderation.title") %></h2>
+  <p class="mt-3 font-medium" data-field="account-status">
+    <%= t("admin.users.moderation.status") %>:
+    <span class="inline-flex rounded-full px-2 py-0.5 text-xs <%= admin_user_status_badge_classes(account_status) %>"><%= admin_user_status_label(account_status) %></span>
+  </p>
+  <% if can_suspend || can_restore %>
+    <% action_path = can_suspend ? new_admin_user_account_suspension_path(user) : new_admin_user_account_restoration_path(user) %>
+    <% action_label = can_suspend ? t("admin.users.actions.suspend") : t("admin.users.actions.restore") %>
+    <%= link_to action_label, action_path, class: "ui-button ui-button-warning mt-4" %>
+  <% end %>
+
+  <h3 class="mt-6 font-semibold"><%= t("admin.users.account_history.title") %></h3>
 
   <ol class="mt-3">
     <% entries.each do |entry| %>

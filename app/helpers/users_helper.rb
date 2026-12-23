@@ -9,6 +9,7 @@ module UsersHelper
     case role.to_s
     when "global_admin" then "bg-amber-100 text-amber-900"
     when "group_admin" then "bg-sky-100 text-sky-900"
+    when "teacher" then "bg-emerald-100 text-emerald-800"
     else "bg-stone-100 text-stone-700"
     end
   end

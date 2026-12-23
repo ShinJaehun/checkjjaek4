@@ -5,6 +5,33 @@ RSpec.describe UserPolicy do
   let(:other_user) { User.create!(name: "Other", email: "user-policy-other@example.com", password: "password123!", password_confirmation: "password123!") }
 
   describe "permissions" do
+    it "restricts teacher qualification management to active global admins" do
+      admin = User.create!(name: "Admin", email: "teacher-policy-admin@example.com", password: "password123!", global_admin: true)
+      user.update!(teacher: true)
+
+      expect(described_class.new(admin, other_user).manage_teacher_qualification?).to be(true)
+      expect(described_class.new(user, other_user).manage_teacher_qualification?).to be(false)
+      expect(described_class.new(nil, other_user).manage_teacher_qualification?).to be_falsey
+
+      admin.update!(suspended_at: Time.current)
+      expect(described_class.new(admin, other_user).manage_teacher_qualification?).to be(false)
+      admin.update!(suspended_at: nil, withdrawn_at: Time.current)
+      expect(described_class.new(admin, other_user).manage_teacher_qualification?).to be(false)
+    end
+
+    %i[suspended_at withdrawn_at].each do |restricted_at|
+      it "allows only an existing teacher registration to be removed when #{restricted_at} is set" do
+        admin = User.create!(name: "Admin", email: "teacher-policy-target-admin@example.com", password: "password123!", global_admin: true)
+        other_user.update!(teacher: true)
+        other_user.update!(restricted_at => Time.current)
+
+        expect(described_class.new(admin, other_user).manage_teacher_qualification?).to be(true)
+
+        other_user.update!(teacher: false)
+        expect(described_class.new(admin, other_user).manage_teacher_qualification?).to be(false)
+      end
+    end
+
     it "limits admin inventory access and scope to global admins" do
       admin = User.create!(name: "Admin", email: "user-policy-admin@example.com", password: "password123!", global_admin: true)
 

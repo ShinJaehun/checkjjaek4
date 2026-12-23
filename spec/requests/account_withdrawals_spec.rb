@@ -64,6 +64,10 @@ RSpec.describe "Account withdrawals", type: :request do
   end
 
   it "creates a new user id when registering again with the released identity fields" do
+    admin = User.create!(name: "Invitation Admin", email: "withdrawal-invite-admin@example.com", password: password, global_admin: true)
+    Users::ChangeTeacherQualification.new(user, actor: admin, action: :grant,
+                                          reason: "School assignment", expected_change_id: nil).call!
+    grant = user.teacher_qualification_changes.last
     original_id = user.id
     original_name = user.name
     original_email = user.email
@@ -81,9 +85,16 @@ RSpec.describe "Account withdrawals", type: :request do
     expect(withdrawn_user).to be_withdrawn
     expect(withdrawn_user.withdrawn_at).to be_present
     expect(withdrawn_user.email).not_to eq(original_email)
+    expect(withdrawn_user).to be_teacher
+    expect(withdrawn_user).not_to be_active_for_authentication
+    expect(withdrawn_user.teacher_qualification_changes).to contain_exactly(grant)
     expect(jjaek.reload.user_id).to eq(original_id)
 
-    admin = User.create!(name: "Invitation Admin", email: "withdrawal-invite-admin@example.com", password: password, global_admin: true)
+    get account_settings_path
+    expect(response).to redirect_to(new_user_session_path)
+    post user_session_path, params: { user: { email: original_email, password: } }
+    expect(response).not_to redirect_to(root_path)
+
     invitation = RegistrationInvitation.new(email: original_email, invited_by: admin)
     token = invitation.issue_token!
     invitation.save!
@@ -114,6 +125,8 @@ RSpec.describe "Account withdrawals", type: :request do
     expect(new_user.book_activities).to be_empty
     expect(new_user.administered_groups).to be_empty
     expect(new_user).not_to be_global_admin
+    expect(new_user).not_to be_teacher
+    expect(new_user.teacher_qualification_changes).to be_empty
     expect(withdrawn_user.reload).to be_withdrawn
     expect(withdrawn_user.default_avatar_index).to be_nil
     expect(jjaek.reload.user_id).to eq(original_id)

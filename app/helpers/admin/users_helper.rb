@@ -25,7 +25,9 @@ module Admin
       roles = []
       roles << "global_admin" if user.global_admin?
       roles << "group_admin" if has_administered_groups
-      roles.presence || [ "regular" ]
+      roles << "regular" if roles.empty?
+      roles << "teacher" if user.teacher?
+      roles
     end
 
     def admin_user_role_filter_options

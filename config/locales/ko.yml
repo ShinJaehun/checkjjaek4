@@ -819,6 +819,31 @@ ko:
           withdrawn:
             title: "계정 탈퇴"
             occurred_at: "탈퇴"
+      teacher_qualification:
+        title: "교사 등록 관리"
+        status: "등록 상태"
+        statuses:
+          granted: "등록됨"
+          not_granted: "미등록"
+        actions:
+          grant: "교사 등록"
+          revoke: "교사 등록 해제"
+        confirmations:
+          grant: "이 회원을 교사로 등록하시겠습니까?"
+          revoke: "이 회원의 교사 등록을 해제하시겠습니까?"
+        descriptions:
+          grant: "교사로 등록하면 교실 개설을 신청하고 승인된 교실을 운영할 수 있습니다."
+          revoke: "등록을 해제해도 일반 회원 활동과 동아리 활동에는 영향을 주지 않습니다."
+        reason: "메모 (선택)"
+        reason_placeholder: "필요한 경우 참고 사항을 입력하세요."
+        reason_hint: "메모는 시스템 관리자에게 표시되는 교사 등록 이력에 기록됩니다."
+        history: "교사 등록 이력"
+        empty_history: "기록된 교사 등록 이력이 없습니다."
+        stale_change: "교사 등록 상태가 변경되었습니다. 현재 상태를 확인한 뒤 다시 시도해 주세요."
+        failed: "교사 등록 상태를 변경할 수 없습니다."
+        notices:
+          grant: "교사로 등록했습니다."
+          revoke: "교사 등록을 해제했습니다."
       notices:
         suspended: "사용자 계정을 정지했습니다."
         restored: "사용자 계정을 복구했습니다."
@@ -1564,6 +1589,7 @@ ko:
     roles:
       global_admin: "시스템 관리자"
       group_admin: "동아리 관리자"
+      teacher: "교사"
       regular: "일반 사용자"
     suspension_reasons:
       repeated_policy_violations: "반복적인 운영 정책 위반"

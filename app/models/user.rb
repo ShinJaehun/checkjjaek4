@@ -82,6 +82,7 @@ class User < ApplicationRecord
   has_many :group_lifecycle_events,
            foreign_key: :actor_id,
            inverse_of: :actor
+  has_many :teacher_qualification_changes, inverse_of: :user
   has_many :active_group_memberships, -> { active }, class_name: "GroupMembership"
   has_many :joined_groups, through: :active_group_memberships, source: :group
 

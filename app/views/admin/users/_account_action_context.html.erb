@@ -3,7 +3,7 @@
     <%= user_avatar_image(user, size: 128, alt: user.name, class: "h-10 w-10 shrink-0 rounded-full object-cover") %>
     <div class="min-w-0">
       <p class="truncate font-semibold"><%= user.name %></p>
-      <p class="truncate text-xs text-amber-900/70" data-field="email"><%= user.email %></p>
+      <p class="truncate text-xs text-amber-900/70" data-field="email"><%= user.withdrawn? ? "-" : user.email %></p>
     </div>
   </div>
   <div class="mt-3 flex flex-wrap items-center gap-2" data-field="account-status">

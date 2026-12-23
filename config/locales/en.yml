@@ -797,6 +797,31 @@ en:
           withdrawn:
             title: "Account withdrawn"
             occurred_at: "Withdrawn"
+      teacher_qualification:
+        title: "Teacher registration management"
+        status: "Registration status"
+        statuses:
+          granted: "Registered"
+          not_granted: "Not registered"
+        actions:
+          grant: "Register as a teacher"
+          revoke: "Remove teacher registration"
+        confirmations:
+          grant: "Register this member as a teacher?"
+          revoke: "Remove this member's teacher registration?"
+        descriptions:
+          grant: "Registered teachers can apply to open classrooms and operate approved classrooms."
+          revoke: "Removing teacher registration does not affect regular member or club activities."
+        reason: "Memo (optional)"
+        reason_placeholder: "Enter any relevant notes if needed."
+        reason_hint: "The memo is recorded in the teacher registration history visible to system admins."
+        history: "Teacher registration history"
+        empty_history: "No teacher registration changes recorded."
+        stale_change: "The teacher registration status has changed. Check the current status and try again."
+        failed: "The teacher registration status could not be changed."
+        notices:
+          grant: "The member was registered as a teacher."
+          revoke: "Teacher registration was removed."
       notices:
         suspended: "The user account was suspended."
         restored: "The user account was restored."
@@ -1549,6 +1574,7 @@ en:
     roles:
       global_admin: "System admin"
       group_admin: "Club admin"
+      teacher: "Teacher"
       regular: "Regular user"
     suspension_reasons:
       repeated_policy_violations: "Repeated policy violations"
