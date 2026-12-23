@@ -8,7 +8,7 @@
     <% end %>
 
     <% if @names.present? %>
-      <p class="mt-3 text-xs text-stone-500"><%= t("students.automatic_assignment") %></p>
+      <p class="mt-3 text-xs text-stone-500"><%= t("students.automatic_assignment") %> <%= t("student_auth.automatic_pin_bulk") %></p>
       <%= form_with url: classroom_bulk_student_registrations_path(@classroom),
                     class: "mt-5 space-y-4" do |form| %>
         <div class="divide-y divide-stone-200 rounded-xl border border-stone-200">

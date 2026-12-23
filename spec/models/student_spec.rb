@@ -23,6 +23,23 @@ RSpec.describe Student, type: :model do
     expect(student.errors[:student_number]).to be_present
   end
 
+  it "automatically assigns a four-digit PIN and stores equal PINs using distinct ciphertext" do
+    first = create_student(number: 1)
+    second = create_student(number: 2)
+    expect(first.student_pin).to match(/\A[0-9]{4}\z/)
+    first.update!(student_pin: "0007")
+    second.update!(student_pin: "0007")
+    expect(first.reload.authenticates_pin?("0007")).to be(true)
+    expect(first.authenticates_pin?("7")).to be(false)
+    expect(first.ciphertext_for(:student_pin)).not_to eq("0007")
+    expect(first.ciphertext_for(:student_pin)).not_to eq(second.reload.ciphertext_for(:student_pin))
+    expect(first.update(student_pin: "12345")).to be(false)
+    expect(first.reload.student_pin).to eq("0007")
+    version = first.session_version
+    first.update!(name: "Renamed")
+    expect(first.reload).to have_attributes(student_pin: "0007", session_version: version)
+  end
+
   it "allows number reuse from an inactive student but prohibits duplicate active numbers in one classroom" do
     original = create_student(number: 7)
     duplicate = described_class.new(classroom:, name: "Duplicate", student_number: 7, avatar_key: Student::AVATAR_KEYS.first)

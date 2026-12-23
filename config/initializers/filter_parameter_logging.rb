@@ -9,5 +9,5 @@ Rails.application.config.filter_parameters += [
   "jjaek.content", "comment.content", "moderation_action.internal_note", "moderation_action.public_reason",
   "teacher_qualification_change.reason", "classroom.name", "classroom.description",
   "classroom.application_purpose", "classroom_operation.reason",
-  "student.name", "bulk_student_registration.names"
+  "student.name", "bulk_student_registration.names", :student_pin
 ]

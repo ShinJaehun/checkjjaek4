@@ -17,8 +17,11 @@ RSpec.describe "Classroom lifecycle" do
     second = apply("Second")
     third = apply("Third")
     expect(first.lifecycle_events.sole).to have_attributes(event_type: "opening_requested", actor: teacher, teacher:, detail: "Read together")
+    expect(first.student_login_token).to be_nil
     change(first, :approve, actor: admin)
     expect(first.reload.approved_at).to be_present
+    expect(first.student_login_token).to match(/\A[A-Za-z0-9_-]{43}\z/)
+    expect(first.ciphertext_for(:student_login_token)).not_to eq(first.student_login_token)
     change(first, :suspend_operation, actor: admin, reason: "Review")
     expect(first.reload).to be_operation_suspended
 

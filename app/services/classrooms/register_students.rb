@@ -4,10 +4,11 @@ module Classrooms
 
     attr_reader :students
 
-    def initialize(classroom, actor:, names:)
+    def initialize(classroom, actor:, names:, student_pin: nil)
       @classroom = classroom
       @actor = actor
       @names = Array(names)
+      @student_pin = student_pin
       @students = []
     end
 
@@ -22,9 +23,13 @@ module Classrooms
           @students = names.each_with_index.map do |name, index|
             avatar_key = least_used_avatar(avatar_counts)
             avatar_counts[avatar_key] = avatar_counts.fetch(avatar_key, 0) + 1
-            classroom.students.build(name:, student_number: next_number + index, avatar_key:)
+            classroom.students.build(name:, student_number: next_number + index, avatar_key:,
+                                     student_pin: names.one? ? @student_pin : nil)
           end
           students.each(&:save!)
+          if actor.global_admin?
+            StudentManagementEvent.record!(classroom:, actor:, event_type: "students_registered", student_ids: students.map(&:id))
+          end
         end
       end
       students

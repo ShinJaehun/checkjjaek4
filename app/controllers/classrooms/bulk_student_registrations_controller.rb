@@ -34,7 +34,7 @@ module Classrooms
     private
 
     def prepare_classroom
-      @classroom = policy_scope(Classroom).find(params[:classroom_id])
+      @classroom = policy_scope(Classroom, policy_scope_class: ClassroomPolicy::StudentManagementScope).find(params[:classroom_id])
       authorize @classroom, :manage_students?
       prepare_capacity
     end

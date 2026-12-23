@@ -12,6 +12,11 @@ class Classroom < ApplicationRecord
   belongs_to :teacher, class_name: "User", inverse_of: :taught_classrooms
   has_many :lifecycle_events, class_name: "ClassroomLifecycleEvent", inverse_of: :classroom
   has_many :students, inverse_of: :classroom
+  has_many :student_login_attempts
+  encrypts :student_login_token, deterministic: true
+
+  before_validation :assign_student_login_token, if: :student_login_token_required?
+  before_update :invalidate_student_authentication, if: :student_access_ending?
 
   scope :counted_towards_limit, -> { where(lifecycle_status: %i[pending_approval active]) }
 
@@ -28,6 +33,10 @@ class Classroom < ApplicationRecord
 
   def operation_suspended?
     active? && operation_suspended_at.present?
+  end
+
+  def student_login_available?
+    active? && !operation_suspended? && student_login_token.present?
   end
 
   def current_status
@@ -82,6 +91,23 @@ class Classroom < ApplicationRecord
   end
 
   private
+
+  def student_login_token_required?
+    active? && student_login_token.blank?
+  end
+
+  def assign_student_login_token
+    self.student_login_token = SecureRandom.urlsafe_base64(32)
+  end
+
+  def student_access_ending?
+    (will_save_change_to_lifecycle_status? && inactive?) ||
+      (will_save_change_to_operation_suspended_at? && operation_suspended_at.present?)
+  end
+
+  def invalidate_student_authentication
+    self.session_version += 1
+  end
 
   def teacher_cannot_change
     errors.add(:teacher_id, :invalid) if will_save_change_to_teacher_id?

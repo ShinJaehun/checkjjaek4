@@ -1,5 +1,6 @@
 module Classrooms
   class StudentsController < ApplicationController
+    before_action :no_store
     before_action :find_classroom
     before_action :authorize_management, except: :index
     before_action :find_student, only: %i[edit update destroy deactivate reactivation reactivate]
@@ -14,6 +15,16 @@ module Classrooms
       when "inactive" then @classroom.students.inactive.in_roster_order
       else @classroom.students.order(active: :desc).in_roster_order
       end
+      @blocked_student_ids = if @can_manage
+        StudentLoginAttempt.currently_blocked.where(classroom: @classroom)
+                           .where.not(student_id: nil).distinct.pluck(:student_id)
+      else
+        []
+      end
+      if current_user.global_admin?
+        @students.load
+        StudentManagementEvent.record!(classroom: @classroom, actor: current_user, event_type: "roster_viewed", student_ids: @students.map(&:id))
+      end
     end
 
     def new
@@ -22,8 +33,9 @@ module Classrooms
     end
 
     def create
-      @student = @classroom.students.build(name: params.require(:student).permit(:name)[:name])
-      RegisterStudents.new(@classroom, actor: current_user, names: [ @student.name ]).call!
+      attributes = params.require(:student).permit(:name, :student_pin)
+      @student = @classroom.students.build(name: attributes[:name])
+      RegisterStudents.new(@classroom, actor: current_user, names: [ @student.name ], student_pin: attributes[:student_pin].presence).call!
       redirect_to classroom_students_path(@classroom), notice: t("students.notices.created"), status: :see_other
     rescue RegisterStudents::InvalidCount
       @error_message = capacity_error
@@ -87,7 +99,7 @@ module Classrooms
     private
 
     def find_classroom
-      @classroom = policy_scope(Classroom).find(params[:classroom_id])
+      @classroom = policy_scope(Classroom, policy_scope_class: ClassroomPolicy::StudentManagementScope).find(params[:classroom_id])
       @status = params[:status].presence_in(%w[active inactive all]) || "active"
     end
 

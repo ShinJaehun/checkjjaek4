@@ -114,12 +114,14 @@ RSpec.describe "Classroom account lifecycle integration" do
     active = apply("Active")
     pending = apply("Pending")
     change(active, :approve)
+    version = active.reload.session_version
     allow_any_instance_of(Classroom).to receive(:record_event!).and_raise(ActiveRecord::RecordInvalid.new(ClassroomLifecycleEvent.new))
 
     expect { change_registration(:revoke) }.to raise_error(ActiveRecord::RecordInvalid)
     expect(teacher.reload).to be_teacher
     expect(teacher.teacher_qualification_changes).to be_empty
     expect(active.reload).not_to be_operation_suspended
+    expect(active.session_version).to eq(version)
     expect(pending.reload).to be_pending_approval
 
     expect {
@@ -128,6 +130,7 @@ RSpec.describe "Classroom account lifecycle integration" do
     expect(teacher.reload).not_to be_suspended
     expect(ModerationAction.where(target: teacher)).to be_empty
     expect(active.reload).not_to be_operation_suspended
+    expect(active.session_version).to eq(version)
   end
 
   it "rolls back withdrawal when cancelling a pending classroom cannot record its audit" do

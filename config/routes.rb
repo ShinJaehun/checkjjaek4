@@ -21,6 +21,14 @@ Rails.application.routes.draw do
   get "/account/content_history", to: "my_content_histories#show", as: :account_content_history
   resources :notifications, only: :index
   resources :announcements, only: %i[index show]
+  get "/student_login", to: "student_sessions#new", as: :new_student_session
+  get "/c/:student_login_token/login", to: "student_sessions#new", as: :public_student_login
+  post "/c/:student_login_token/login", to: "student_sessions#create"
+  delete "/student_logout", to: "student_sessions#destroy", as: :destroy_student_session
+  get "/student", to: "student_portal/profiles#show", as: :student_profile
+  get "/student/pin/edit", to: "student_portal/profiles#edit", as: :edit_student_pin
+  patch "/student/pin", to: "student_portal/profiles#update", as: :student_pin
+
   resources :classrooms, only: %i[index show new create] do
     get :manage, on: :member
     resources :operations, only: %i[new create], module: :classrooms
@@ -30,6 +38,19 @@ Rails.application.routes.draw do
       patch :reactivate, on: :member
     end
     resources :bulk_student_registrations, only: %i[new create], module: :classrooms
+    resource :student_credentials, only: [], module: :classrooms do
+      post :pin
+      get :edit_pin
+      patch :update_pin
+      patch :reset_pin
+      patch :reset_pins
+      patch :unlock
+      post :login_info
+      post :qr_download
+      patch :regenerate_token
+      post :download
+      post :print_cards
+    end
   end
   namespace :admin do
     resources :classrooms, only: %i[index show] do

@@ -11,6 +11,7 @@ module Admin
     def show
       @classroom = policy_scope(Classroom, policy_scope_class: ClassroomPolicy::AdminScope).find(params[:id])
       authorize @classroom, :admin_show?
+      @can_view_students = policy(@classroom).view_students?
       @operations = %w[approve reject suspend_operation restore_operation].select do |operation|
         policy(@classroom).public_send("#{operation}?")
       end

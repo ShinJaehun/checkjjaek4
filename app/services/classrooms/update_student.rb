@@ -9,12 +9,16 @@ module Classrooms
     def call!(attributes)
       with_management_lock do
         student.update!(attributes.slice(:name, :student_number))
+        record_admin_event!("student_updated")
       end
     end
 
     def deactivate!
       with_management_lock do
-        student.update!(active: false) if student.active?
+        next unless student.active?
+
+        student.update!(active: false)
+        record_admin_event!("student_deactivated")
       end
     end
 
@@ -28,12 +32,19 @@ module Classrooms
         end
 
         student.update!(active: true, student_number: student_number.nil? ? student.student_number : student_number)
+        record_admin_event!("student_reactivated")
       end
     end
 
     private
 
     attr_reader :student, :classroom, :actor
+
+    def record_admin_event!(event_type)
+      return unless actor.global_admin?
+
+      StudentManagementEvent.record!(classroom:, actor:, student:, event_type:)
+    end
 
     def with_management_lock
       actor.with_lock("FOR NO KEY UPDATE") do

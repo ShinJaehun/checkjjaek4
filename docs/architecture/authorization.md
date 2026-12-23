@@ -481,19 +481,18 @@ CL-02의 Classroom 운영 권한은 `ClassroomPolicy`와 담당 교사·global a
   담당 교사의 계정 정지·등록 해제와 Classroom 자동 정지·취소의 상태 변경은 같은 transaction에서 처리한다.
 - 모든 수동 변경은 담당 User와 조치자 잠금 후 Classroom을 잠그고 현재 권한과 이력 ID를 재검증한다. 담당 교사 인계는 구현 보류 상태다.
 
-CL-03의 학생 명단·등록 관리는 `ClassroomPolicy#view_students?`와 `#manage_students?`를 적용한다.
+CL-03 학생 관리에 CL-04에서 global admin의 명단 및 인증 정보 관리 권한을 추가했다.
 
-- 정상 활성 계정인 현재 등록 담당 교사만 운영 정지되지 않은 active 교실의 학생 명단에 접근하고 변경할 수 있다.
-  inactive 교실의 적격 담당 교사는 명단을 읽기 전용으로 조회한다. pending·rejected·cancelled 및 운영 정지 교실의 명단 접근은 차단한다.
-- Classroom 담당 scope로 교실을 조회하고 그 교실의 Student association 안에서 학생을 찾는다. global admin의 운영 metadata 조사 권한과 학생 관리는 별개다.
-- `Classrooms::RegisterStudents`와 `Classrooms::UpdateStudent`는 User → Classroom (기존 학생 변경 시 Student) 순서로 잠근 뒤 권한을 다시 확인한다.
-  정상 UI와 직접 요청에서 같은 상태 제한을 적용한다.
+- `ClassroomPolicy#view_students?`, `#manage_students?`, `StudentManagementScope`를 적용한다. 정상 운영 교실은 정상 활성 등록 담당 교사와 정상 활성 global admin이 관리한다. 정지 교실의 global admin 및 종료 교실의 적격 담당 교사·global admin은 읽기 전용 명단만 조회한다. pending·rejected·cancelled 접근 및 다른 교사 접근은 차단한다.
+- 교실은 학생 관리 scope에서, 학생은 해당 교실 association에서 조회한다. 기존 일반 Classroom scope는 유지한다. 관리자 교실 상세에서 기존 학생 관리 화면으로 진입한다.
+- `Classrooms::RegisterStudents`, `UpdateStudent`, `ManageStudentCredentials`는 actor User → Classroom → 필요한 Student를 잠근 뒤 관리 권한을 다시 확인한다. PIN 조회 및 다운로드 등 인증 정보 요청도 같은 권한 경계를 사용한다. `StudentManagementEvent`는 관리자 명단 및 관리 조치와 인증 정보 관련 조치를 기록한다.
+- `StudentPortal::BaseController`와 `StudentSessionsController`가 Devise와 분리된 Student용 Rails session을 관리한다. Student 로그인 시 User와 remember-me를 제거하며 Warden User 인증 시 Student context를 제거한다. 기존 User용 controller의 인증 경계는 유지한다.
+- `StudentPolicy`는 현재 로그인한 본인의 정보 열람 및 PIN 변경을 인가한다. 학생 전용 요청은 현재 Student·Classroom 소속과 상태, 양쪽 `session_version`, 20분 미사용 TTL을 확인한다. PIN 변경·비활성화 및 교실 정지·종료와 인증 세대 변경을 같은 저장에 적용한다. QR 교체는 인증 세대를 변경하지 않는다.
+- 교사와 global admin의 PIN 열람·변경 및 명단 관리 권한은 학생 콘텐츠 열람 권한과 독립적이다. 학생 로그인 토큰은 교실 선택 URL이며, 인증 완료에는 Student PIN이 필요하다.
 
-Student 인증과 교실 콘텐츠 전용 권한 체계는 후속 구현 범위다.
+교실 콘텐츠 전용 권한 체계는 후속 구현 범위다.
 
 - Teacher 자격과 현재 계정 접근 가능 상태, 현재 담당 교실 관계를 함께 검사한다. 다른 교실 관리 권한이나 일반 SNS 운영 권한으로 확장되지 않는다.
-- Student의 인증 주체와 세션은 User 인증과 분리하며 하나의 Classroom 소속을 기준으로 인가한다.
-  비활성화된 학생과 운영 종료 교실의 학생은 기존 세션으로도 교실에 접근할 수 없다.
 - 담당 교사 인계 전후의 현재 담당 관계 확인과 이전 교사의 즉시 접근 제거는 인계 구현 시 적용한다.
   운영 종료 후 정상 활성 등록 담당 교사에게는 읽기 전용 자료 접근만 허용한다.
 - 교실 콘텐츠와 학생 서재·독서 노트는 교실 전용 접근 범위를 적용한다. 일반 개인 visibility나 Group membership, 일반 피드·검색·책 상세 scope로 접근 권한을 얻을 수 없다.

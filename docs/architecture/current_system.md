@@ -34,9 +34,11 @@
 - `Classroom`
 - `ClassroomLifecycleEvent`
 - `Student`
+- `StudentLoginAttempt`
+- `StudentManagementEvent`
 
-CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명주기 및 계정 연동, CL-03의 독립 Student 모델 및 등록 관리는 구현되어 있다.
-담당 교사 인계, 학생 PIN·QR 인증과 교실 콘텐츠 기능은 후속 구현 범위다.
+CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명주기 및 계정 연동, CL-03의 독립 Student 모델 및 등록 관리, CL-04의 학생 PIN·QR 인증과 인증 정보 관리는 구현되어 있다.
+담당 교사 인계와 교실 콘텐츠 기능은 후속 구현 범위다.
 교실의 확정된 목표 정책은 [교실 명세](../specs/classrooms.md)를 참고한다.
 
 역할 요약:
@@ -424,11 +426,11 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
   담당 User 및 Classroom 잠금 아래 재검사해 종료하며 실제 종료 시각과 시스템 event를 기록함.
 - `Notifications::ClassroomLifecycleNotifier`는 조치 시점 수신자를 선정하고 핵심 transaction commit 뒤 알림을 전달함.
   시스템 자동 종료 알림에만 actor 없는 Notification을 허용하며 중복 방지는 별도 unique index로 보장함.
-- CL-03의 `/classrooms/:classroom_id/students`에서 활성·비활성·전체 학생을 조회하고 개별 등록, 학생 수 기반 일괄 등록, 이름·번호 수정, 비활성화와 번호 지정 재활성화를 제공함.
-  `Classrooms::RegisterStudents`와 `Classrooms::UpdateStudent`는 담당 User·Classroom 잠금 아래 현재 관리 권한, 활성 최대 40명과 번호 유일성을 검증함.
-  신규 번호는 활성 학생 최대 번호 다음부터 할당하며 캐릭터는 기존 책짹 32종 중 현재 활성 명단에서 사용 횟수가 적은 key를 우선함.
-  활성 번호 partial unique index와 양수 번호 DB constraint를 사용하고 비활성 학생의 개인정보와 Classroom 연결은 보존함.
-  종료된 교실의 정상 활성 등록 담당 교사는 읽기 전용 명단을 조회하며 운영 정지 교실에서는 학생 명단 접근을 차단함.
+- `/classrooms/:classroom_id/students`는 활성·비활성·전체 학생 조회, 개별·일괄 등록, 이름·번호 수정, 비활성화와 재활성화를 제공함. `ClassroomPolicy` 및 `StudentManagementScope`는 정상 운영 교실의 담당 교사와 global admin에 관리 권한을 부여하고, 정지·종료 교실은 정해진 관리자·교사 읽기 전용 범위를 적용함. 관리자 교실 상세에서 같은 화면으로 진입함.
+- `Classrooms::RegisterStudents`, `UpdateStudent`, `ManageStudentCredentials`는 User 및 Classroom 잠금과 필요시 Student 잠금 아래 최신 권한 및 정원·번호를 확인함. 활성 학생 최대 40명과 활성 번호 partial unique index 및 양수 번호 DB constraint를 유지하고 활성 최대 번호 다음 번호와 사용 횟수가 적은 책짹 캐릭터를 배정함. `Student`는 비결정적 암호화 PIN 및 `session_version`, `Classroom`은 결정적 암호화 로그인 토큰 및 `session_version`을 보관함. 기존 데이터는 migration에서 발급함.
+- `/c/:student_login_token/login`은 활성 학생 출석번호·캐릭터 선택과 PIN 입력을 제공함. `StudentPortal::BaseController`는 분리된 Rails session 및 20분 미사용 TTL, 인증 세대와 lifecycle을 검증하며 `StudentPortal::ProfilesController`는 본인 정보·PIN 변경을 제공함. User 인증은 Warden hook으로 Student context를 제거함. 학생 로그인 시에는 User 및 remember-me를 제거하고 session을 새로 설정함.
+- `StudentPinAttemptLimiter`는 PostgreSQL `student_login_attempts`를 교실 잠금 아래 사용하여 5/15/200회 실패 제한을 분산 프로세스에서 공유함. PIN 변경·초기화, 비활성화와 교실 정지·종료에서 인증 세대를 변경함. `StudentManagementEvent`는 인증 정보 조회·변경 및 관리자 학생 관리 조치를 보존함.
+- 인증 정보 관리는 `Classrooms::StudentCredentialsController`에서 제공함. QR·Excel은 메모리에서 생성하고 인쇄용 카드는 브라우저 인쇄를 사용함. 명단에 PIN을 포함하지 않으며 민감 응답은 no-store, 로그는 PIN·토큰과 토큰 경로·redirect를 필터링함. 키 및 시도 제한·감사 정책의 세부 기준은 [교실 명세](../specs/classrooms.md)를 따름.
 - Group 운영 정지·복구는 User 계정 정지 및 GroupMemberBan과 서로 자동 전파되지 않음
 - User 정지·복구는 User row lock 안에서 `suspended_at` 변경과 suspend/restore 감사 row 생성을 한 transaction으로 처리함
 - admin User 상세는 현재 허용된 계정 정지 또는 복구 action link만 표시하고, 사유 입력과 실행은 `/admin/users/:user_id/account_suspensions/new`와 `/admin/users/:user_id/account_restorations/new`의 독립 page에서 각각 기존 policy와 service로 처리함

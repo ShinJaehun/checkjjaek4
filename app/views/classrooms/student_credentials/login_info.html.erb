@@ -1,0 +1,19 @@
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+  <meta name="referrer" content="strict-origin">
+<% end %>
+<section class="mx-auto max-w-xl space-y-4">
+  <%= render "shared/back_link", path: classroom_students_path(@classroom) %>
+  <div class="rounded-3xl border border-stone-200 bg-white p-6 space-y-4">
+    <h1 class="text-xl font-semibold"><%= t("student_auth.login_info") %></h1>
+    <%= image_tag @qr_data_url, alt: t("student_auth.login_qr"), class: "mx-auto size-64 max-w-full" %>
+    <div>
+      <%= label_tag :login_url, t("student_auth.login_url"), class: "block text-sm font-medium" %>
+      <%= text_field_tag :login_url, @login_url, readonly: true, class: "mt-2 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" %>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <%= button_to t("student_auth.download_qr"), qr_download_classroom_student_credentials_path(@classroom), class: "ui-button ui-button-secondary", form: { data: { turbo: false } } %>
+      <%= button_to t("student_auth.regenerate_qr"), regenerate_token_classroom_student_credentials_path(@classroom), method: :patch, class: "ui-button ui-button-warning", form: { data: { turbo_confirm: t("student_auth.confirm_regenerate_qr") } } %>
+    </div>
+  </div>
+</section>

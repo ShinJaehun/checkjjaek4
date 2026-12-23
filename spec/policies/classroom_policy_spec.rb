@@ -20,13 +20,13 @@ RSpec.describe ClassroomPolicy do
     expect(described_class::AdminScope.new(other, Classroom.all).resolve).to be_empty
   end
 
-  it "restricts student management to the registered and active classroom teacher" do
+  it "allows student management by the registered active classroom teacher and global admin" do
     policy = described_class.new(teacher, classroom)
     expect(policy.view_students?).to be(true)
     expect(policy.manage_students?).to be(true)
     expect(described_class.new(other, classroom).view_students?).to be(false)
-    expect(described_class.new(admin, classroom).manage_students?).to be(false)
-    expect(described_class.new(admin, classroom).view_students?).to be(false)
+    expect(described_class.new(admin, classroom).manage_students?).to be(true)
+    expect(described_class.new(admin, classroom).view_students?).to be(true)
 
     teacher.update!(teacher: false)
     expect(policy.view_students?).to be(false)
@@ -38,10 +38,15 @@ RSpec.describe ClassroomPolicy do
     policy = described_class.new(teacher, classroom)
     expect(policy.view_students?).to be(false)
     expect(policy.manage_students?).to be(false)
+    admin_policy = described_class.new(admin, classroom)
+    expect(admin_policy.view_students?).to be(true)
+    expect(admin_policy.manage_students?).to be(false)
 
     pending = Classroom.create!(teacher:, name: "Pending", application_purpose: "Read together")
     expect(described_class.new(teacher, pending).view_students?).to be(false)
     expect(described_class.new(teacher, pending).manage_students?).to be(false)
+    expect(described_class.new(admin, pending).view_students?).to be(false)
+    expect(described_class.new(admin, pending).manage_students?).to be(false)
   end
 
   it "allows a suspended classroom's owner to view basic information and close it even after registration is removed" do

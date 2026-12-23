@@ -20,6 +20,11 @@
           <%= form.label :name, class: "block text-sm font-medium text-stone-700" %>
           <%= form.text_field :name, required: true, maxlength: 30, class: "mt-2 w-full rounded-xl border border-stone-300 px-3 py-2" %>
         </div>
+        <div>
+          <%= form.label :student_pin, t("student_auth.optional_pin"), class: "block text-sm font-medium text-stone-700" %>
+          <%= form.password_field :student_pin, value: nil, maxlength: 4, inputmode: "numeric", pattern: "[0-9]{4}", autocomplete: "off", class: "mt-2 w-full rounded-xl border border-stone-300 px-3 py-2" %>
+          <p class="mt-1 text-xs text-stone-500"><%= t("student_auth.automatic_pin") %></p>
+        </div>
         <%= form.submit t("students.actions.new"), class: "ui-button ui-button-primary" %>
       <% end %>
     <% elsif @error_message.blank? %>

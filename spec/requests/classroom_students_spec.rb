@@ -125,7 +125,7 @@ RSpec.describe "Classroom student registration and management", type: :request d
     expect(response.body).to include("최대 40명")
   end
 
-  it "does not allow another teacher or an admin to access the roster or submit a student from another classroom" do
+  it "blocks another teacher and cross-classroom student IDs while allowing the admin roster" do
     student = register([ "Private reader" ]).sole
     other_classroom = Classroom.create!(teacher: other, lifecycle_status: :active, approved_at: Time.current, name: "Other", application_purpose: "Read")
     other_student = Classrooms::RegisterStudents.new(other_classroom, actor: other, names: [ "Other reader" ]).call!.sole
@@ -148,8 +148,15 @@ RSpec.describe "Classroom student registration and management", type: :request d
       post classroom_students_path(classroom), params: { student: { name: "Blocked" } }
     }.not_to change(Student, :count)
     sign_in admin
+    get admin_classroom_path(classroom)
+    expect(response.body).to include(classroom_students_path(classroom))
     get classroom_students_path(classroom)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(student.name)
+    expect(StudentManagementEvent.where(classroom:, actor: admin, event_type: "roster_viewed")).to exist
+    patch classroom_student_path(classroom, other_student), params: { student: { name: "Blocked", student_number: 9 } }
     expect(response).to have_http_status(:not_found)
+    expect(other_student.reload.name).to eq("Other reader")
     expect(student.reload).to be_active
   end
 

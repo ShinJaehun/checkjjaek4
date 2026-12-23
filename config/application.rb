@@ -31,5 +31,12 @@ module Checkjjaek4
     config.active_model.i18n_customize_full_message = true
     # Photos cannot be reached through bearer signed IDs or Disk URLs.
     config.active_storage.draw_routes = false
+
+    # Active Record Encryption uses credentials by default. Deployment can supply
+    # the same persistent keys through environment variables.
+    %i[primary_key deterministic_key key_derivation_salt].each do |key|
+      value = ENV["ACTIVE_RECORD_ENCRYPTION_#{key.upcase}"]
+      config.active_record.encryption.public_send("#{key}=", value) if value.present?
+    end
   end
 end

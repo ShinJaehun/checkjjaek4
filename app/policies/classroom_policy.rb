@@ -14,6 +14,14 @@ class ClassroomPolicy < ApplicationPolicy
     end
   end
 
+  class StudentManagementScope < Scope
+    def resolve
+      return scope.all if user&.global_admin? && user.moderation_status == :active
+
+      super
+    end
+  end
+
   def index?
     active_user? && (user.teacher? || user.taught_classrooms.exists?)
   end
@@ -31,11 +39,14 @@ class ClassroomPolicy < ApplicationPolicy
   end
 
   def view_students?
+    return false unless active_user?
+    return record.active? || record.inactive? if user.global_admin?
+
     show? && user.teacher? && (record.inactive? || (record.active? && !record.operation_suspended?))
   end
 
   def manage_students?
-    view_students? && record.active?
+    view_students? && record.active? && !record.operation_suspended?
   end
 
   def create?
