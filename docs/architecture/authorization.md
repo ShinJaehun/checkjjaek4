@@ -472,14 +472,22 @@ CL-01의 Teacher 자격 변경은 구현되었다. canonical 정책은 [교실 �
   회원가입·계정 설정 및 일반 계정 변경 parameter에는 포함하지 않는다.
 - 자격 변경은 관리자 전용 별도 `TeacherQualificationChange`에 조치자, 대상, 유형, 시각과 입력한 선택적 메모를 기록한다.
 
-Classroom, Student와 교실 전용 권한 체계는 후속 구현 범위다.
+CL-02의 Classroom 운영 권한은 `ClassroomPolicy`와 담당 교사·global admin 전용 scope를 사용한다.
+
+- 정상 활성 등록 교사만 pending+active 합계 3개 한도에서 신청할 수 있다. global admin 승인 시에도 대상 교사의 최신 자격과 한도를 확인한다.
+- 정상 활성 담당 교사는 정지된 교실의 기본 정보와 정지 사유를 보고 active 교실을 종료할 수 있다. 교사 등록 해제 상태도 종료는 허용한다.
+  종료된 교실의 담당 교사 조회는 정상 활성 계정과 Teacher 자격이 모두 필요하다.
+- global admin은 운영 metadata·이력을 조사하고 승인·거절·정지·복구를 수행한다. 복구 시 정상 활성 등록 교사를 요구한다.
+  담당 교사의 계정 정지·등록 해제와 Classroom 자동 정지·취소의 상태 변경은 같은 transaction에서 처리한다.
+- 모든 수동 변경은 담당 User와 조치자 잠금 후 Classroom을 잠그고 현재 권한과 이력 ID를 재검증한다. 담당 교사 인계는 구현 보류 상태다.
+
+Student와 교실 콘텐츠 전용 권한 체계는 후속 구현 범위다.
 
 - Teacher 자격과 현재 계정 접근 가능 상태, 현재 담당 교실 관계를 함께 검사한다. 다른 교실 관리 권한이나 일반 SNS 운영 권한으로 확장되지 않는다.
-- global admin은 교실 개설 승인, 운영 정지·복구와 운영 정지된 교실의 담당 교사 인계를 수행할 수 있어야 한다.
-  Teacher 자격 회수에 따른 교실 운영 정지와 일반 User 계정 정지는 별도 권한·상태로 관리한다.
 - Student의 인증 주체와 세션은 User 인증과 분리하며 하나의 Classroom 소속을 기준으로 인가한다.
   비활성화된 학생과 운영 종료 교실의 학생은 기존 세션으로도 교실에 접근할 수 없다.
-- 담당 교사의 교실 인계 전후에는 현재 담당 관계를 매 요청 확인한다. 이전 교사의 접근을 즉시 제거하고 운영 종료 후 담당 교사에게는 읽기 전용 자료 접근만 허용한다.
+- 담당 교사 인계 전후의 현재 담당 관계 확인과 이전 교사의 즉시 접근 제거는 인계 구현 시 적용한다.
+  운영 종료 후 정상 활성 등록 담당 교사에게는 읽기 전용 자료 접근만 허용한다.
 - 교실 콘텐츠와 학생 서재·독서 노트는 교실 전용 접근 범위를 적용한다. 일반 개인 visibility나 Group membership, 일반 피드·검색·책 상세 scope로 접근 권한을 얻을 수 없다.
   교사와 학생 간 비공개 글은 작성 당시 당사자와 현재 교실 접근 권한을 함께 확인하며 새 담당 교사에게 열람 권한을 이전하지 않는다.
   global admin의 기존 일반 콘텐츠 조사 권한도 교실 비공개 글의 두 당사자 경계를 확대하지 않는다.
@@ -490,6 +498,7 @@ Classroom, Student와 교실 전용 권한 체계는 후속 구현 범위다.
 
 - 로그인한 일반 사용자는 전용 확인 화면에서 현재 비밀번호를 검증한 뒤 자기 계정만 탈퇴할 수 있다
 - global admin과 active Group 관리자는 직접 탈퇴할 수 없다
+- 운영 정지 여부와 Teacher 자격 보유 여부에 관계없이 현재 담당하는 active Classroom이 있으면 탈퇴할 수 없다. pending Classroom은 탈퇴 시 취소하며 이력을 보존한다.
 - 탈퇴는 hard delete가 아니라 `withdrawn_at` 설정과 User 익명화이며 Jjaek·Comment 작성자 연결을 보존한다
 - `closed_at`이 없는 최초 pending Group은 관리자 외 membership·콘텐츠·예상 밖 event가 없을 때만 신청을 정리한다
 - `closed_at`이 있는 재운영 pending Group은 삭제하지 않고 inactive로 복귀시키며 `group_admin_id`와 withdrawn User, 콘텐츠, lifecycle history로 역사적 관리자 attribution을 보존한다

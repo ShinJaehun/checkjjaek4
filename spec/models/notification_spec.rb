@@ -44,7 +44,15 @@ RSpec.describe Notification, type: :model do
       "group_opening_cancelled" => 34,
       "group_reactivation_rejected" => 35,
       "group_reactivation_withdrawn" => 36,
-      "announcement_published" => 37
+      "announcement_published" => 37,
+      "classroom_opening_requested" => 38,
+      "classroom_opening_approved" => 39,
+      "classroom_opening_rejected" => 40,
+      "classroom_opening_cancelled" => 41,
+      "classroom_operation_suspended" => 42,
+      "classroom_operation_restored" => 43,
+      "classroom_operations_closed" => 44,
+      "classroom_automatically_closed" => 45
     )
   end
 

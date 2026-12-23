@@ -24,6 +24,7 @@ module Users
             public_reason:,
             internal_note:
           )
+          Classrooms::TeacherAccountChanges.account_suspended!(user, actor:)
           Notifications::ModerationNotifier.schedule(moderation_action: action, recipient_ids: [ user.id ])
         end
       end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_000003) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -175,6 +175,41 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000001) do
     t.index ["user_id", "name"], name: "index_bookshelves_on_user_id_and_name", unique: true
     t.index ["user_id"], name: "index_bookshelves_on_user_id"
     t.index ["user_id"], name: "index_bookshelves_on_user_id_default_unique", unique: true, where: "is_default"
+  end
+
+  create_table "classroom_lifecycle_events", force: :cascade do |t|
+    t.bigint "classroom_id", null: false
+    t.bigint "teacher_id", null: false
+    t.bigint "actor_id"
+    t.integer "event_type", null: false
+    t.text "detail"
+    t.string "cause"
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_classroom_lifecycle_events_on_actor_id"
+    t.index ["classroom_id"], name: "index_classroom_lifecycle_events_on_classroom_id"
+    t.index ["teacher_id"], name: "index_classroom_lifecycle_events_on_teacher_id"
+    t.check_constraint "(event_type = ANY (ARRAY[0, 1, 2, 3, 4, 5, 6])) AND actor_id IS NOT NULL OR event_type = 7 AND actor_id IS NULL", name: "classroom_lifecycle_events_valid_actor"
+  end
+
+  create_table "classrooms", force: :cascade do |t|
+    t.bigint "teacher_id", null: false
+    t.string "name", null: false
+    t.text "description"
+    t.text "application_purpose", null: false
+    t.string "brand_color", default: "stone", null: false
+    t.integer "lifecycle_status", default: 0, null: false
+    t.datetime "approved_at"
+    t.datetime "operation_suspended_at"
+    t.text "operation_suspension_reason"
+    t.datetime "closed_at"
+    t.text "closure_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["lifecycle_status", "approved_at"], name: "index_classrooms_on_lifecycle_status_and_approved_at"
+    t.index ["teacher_id", "lifecycle_status"], name: "index_classrooms_on_teacher_id_and_lifecycle_status"
+    t.index ["teacher_id"], name: "index_classrooms_on_teacher_id"
+    t.check_constraint "brand_color::text = ANY (ARRAY['stone'::character varying, 'red'::character varying, 'orange'::character varying, 'amber'::character varying, 'emerald'::character varying, 'teal'::character varying, 'blue'::character varying, 'violet'::character varying]::text[])", name: "classrooms_valid_brand_color"
+    t.check_constraint "lifecycle_status = ANY (ARRAY[0, 1, 2, 3, 4])", name: "classrooms_valid_lifecycle_status"
   end
 
   create_table "comments", force: :cascade do |t|
@@ -403,7 +438,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000001) do
 
   create_table "notifications", force: :cascade do |t|
     t.integer "action", null: false
-    t.bigint "actor_id", null: false
+    t.bigint "actor_id"
     t.datetime "created_at", null: false
     t.bigint "notifiable_id", null: false
     t.string "notifiable_type", null: false
@@ -412,10 +447,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000001) do
     t.datetime "updated_at", null: false
     t.index ["actor_id"], name: "index_notifications_on_actor_id"
     t.index ["notifiable_id", "recipient_id"], name: "index_notifications_on_announcement_recipient", unique: true, where: "(((notifiable_type)::text = 'Announcement'::text) AND (action = 37))"
+    t.index ["notifiable_id", "recipient_id"], name: "index_notifications_on_classroom_automatic_closure_recipient", unique: true, where: "(((notifiable_type)::text = 'ClassroomLifecycleEvent'::text) AND (action = 45))"
     t.index ["notifiable_type", "notifiable_id"], name: "index_notifications_on_notifiable"
     t.index ["recipient_id", "actor_id", "action", "notifiable_type", "notifiable_id"], name: "index_notifications_on_unique_event", unique: true
     t.index ["recipient_id", "read_at", "created_at"], name: "index_notifications_on_recipient_id_and_read_at_and_created_at"
     t.index ["recipient_id"], name: "index_notifications_on_recipient_id"
+    t.check_constraint "actor_id IS NOT NULL OR notifiable_type::text = 'ClassroomLifecycleEvent'::text AND action = 45", name: "notifications_actor_or_classroom_automatic_closure"
   end
 
   create_table "registration_invitations", force: :cascade do |t|
@@ -531,6 +568,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000001) do
   add_foreign_key "bookshelf_entries", "user_books", column: ["user_book_id", "user_id", "book_id"], primary_key: ["id", "user_id", "book_id"], name: "fk_bookshelf_entries_matching_user_book"
   add_foreign_key "bookshelf_entries", "users"
   add_foreign_key "bookshelves", "users"
+  add_foreign_key "classroom_lifecycle_events", "classrooms"
+  add_foreign_key "classroom_lifecycle_events", "users", column: "actor_id"
+  add_foreign_key "classroom_lifecycle_events", "users", column: "teacher_id"
+  add_foreign_key "classrooms", "users", column: "teacher_id"
   add_foreign_key "comments", "jjaeks"
   add_foreign_key "comments", "users"
   add_foreign_key "follows", "users", column: "followee_id"

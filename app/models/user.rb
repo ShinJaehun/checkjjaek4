@@ -83,6 +83,7 @@ class User < ApplicationRecord
            foreign_key: :actor_id,
            inverse_of: :actor
   has_many :teacher_qualification_changes, inverse_of: :user
+  has_many :taught_classrooms, class_name: "Classroom", foreign_key: :teacher_id, inverse_of: :teacher
   has_many :active_group_memberships, -> { active }, class_name: "GroupMembership"
   has_many :joined_groups, through: :active_group_memberships, source: :group
 

@@ -1,0 +1,83 @@
+class ClassroomPolicy < ApplicationPolicy
+  class Scope < ApplicationPolicy::Scope
+    def resolve
+      return scope.none unless user&.moderation_status == :active
+
+      classrooms = scope.where(teacher: user)
+      user.teacher? ? classrooms : classrooms.where.not(lifecycle_status: :inactive)
+    end
+  end
+
+  class AdminScope < ApplicationPolicy::Scope
+    def resolve
+      user&.global_admin? && user.moderation_status == :active ? scope.all : scope.none
+    end
+  end
+
+  def index?
+    active_user? && (user.teacher? || user.taught_classrooms.exists?)
+  end
+
+  def show?
+    active_user? && owner? && (!record.inactive? || user.teacher?)
+  end
+
+  def manage?
+    show? && (record.pending_approval? || record.active?)
+  end
+
+  def view_history?
+    show? && !record.operation_suspended? && (!record.active? || user.teacher?)
+  end
+
+  def create?
+    active_user? && user.teacher? && user.taught_classrooms.counted_towards_limit.count < Classroom::MAX_CLASSROOMS
+  end
+
+  def admin_index?
+    active_user? && user.global_admin?
+  end
+
+  def admin_show?
+    admin_index?
+  end
+
+  def approve?
+    admin_show? && record.pending_approval? && eligible_teacher? &&
+      record.teacher.taught_classrooms.counted_towards_limit.count <= Classroom::MAX_CLASSROOMS
+  end
+
+  def reject?
+    admin_show? && record.pending_approval?
+  end
+
+  def cancel?
+    show? && record.pending_approval?
+  end
+
+  def suspend_operation?
+    admin_show? && record.active? && !record.operation_suspended?
+  end
+
+  def restore_operation?
+    admin_show? && record.operation_suspended? && eligible_teacher?
+  end
+
+  def close?
+    show? && record.active?
+  end
+
+  private
+
+  def active_user?
+    user&.moderation_status == :active
+  end
+
+  def owner?
+    user.id == record.teacher_id
+  end
+
+  def eligible_teacher?
+    record.teacher.teacher? && record.teacher.moderation_status == :active
+  end
+end

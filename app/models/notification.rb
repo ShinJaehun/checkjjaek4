@@ -37,14 +37,24 @@ class Notification < ApplicationRecord
     group_opening_cancelled: 34,
     group_reactivation_rejected: 35,
     group_reactivation_withdrawn: 36,
-    announcement_published: 37
+    announcement_published: 37,
+    classroom_opening_requested: 38,
+    classroom_opening_approved: 39,
+    classroom_opening_rejected: 40,
+    classroom_opening_cancelled: 41,
+    classroom_operation_suspended: 42,
+    classroom_operation_restored: 43,
+    classroom_operations_closed: 44,
+    classroom_automatically_closed: 45
   }, validate: true
 
   belongs_to :recipient, class_name: "User", inverse_of: :received_notifications
-  belongs_to :actor, class_name: "User", inverse_of: :sent_notifications
+  belongs_to :actor, class_name: "User", inverse_of: :sent_notifications, optional: true
   belongs_to :notifiable, polymorphic: true
 
   validates :action, presence: true
+  validates :actor, presence: true, unless: :system_classroom_closure?
+  validates :actor, absence: true, if: :system_classroom_closure?
   validates :notifiable_id, uniqueness: {
     scope: %i[recipient_id actor_id action notifiable_type],
     message: :taken
@@ -166,8 +176,16 @@ class Notification < ApplicationRecord
     ])
   end
 
+  def classroom_lifecycle?
+    notifiable_type == "ClassroomLifecycleEvent"
+  end
+
+  def system_classroom_closure?
+    classroom_lifecycle? && classroom_automatically_closed?
+  end
+
   def show_actor_avatar?
-    !announcement_published? && !moderation? && !group_lifecycle? &&
+    !announcement_published? && !moderation? && !group_lifecycle? && !classroom_lifecycle? &&
       !group_membership_approved? && !group_membership_request_rejected? &&
       !group_membership_removed?
   end

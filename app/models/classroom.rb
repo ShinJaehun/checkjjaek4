@@ -1,0 +1,85 @@
+class Classroom < ApplicationRecord
+  BRAND_COLORS = Group::BRAND_COLORS
+  MAX_CLASSROOMS = 3
+  REASON_LIMIT = 500
+
+  enum :lifecycle_status,
+       { pending_approval: 0, active: 1, inactive: 2, rejected: 3, cancelled: 4 },
+       default: :pending_approval,
+       validate: true
+
+  belongs_to :teacher, class_name: "User", inverse_of: :taught_classrooms
+  has_many :lifecycle_events, class_name: "ClassroomLifecycleEvent", inverse_of: :classroom
+
+  scope :counted_towards_limit, -> { where(lifecycle_status: %i[pending_approval active]) }
+
+  validates :name, presence: true
+  validates :application_purpose, presence: true, length: { maximum: REASON_LIMIT }
+  validates :brand_color, inclusion: { in: BRAND_COLORS.keys }
+  validates :approved_at, presence: true, if: -> { active? || inactive? }
+  validates :closed_at, :closure_reason, presence: true, if: :inactive?
+  validates :closure_reason, :operation_suspension_reason, length: { maximum: REASON_LIMIT }, allow_nil: true
+  validates :operation_suspension_reason, presence: true, if: -> { operation_suspended_at.present? }
+  validates :operation_suspended_at, presence: true, if: -> { operation_suspension_reason.present? }
+  validate :lifecycle_status_transition_must_be_valid, on: :update
+  validate :teacher_cannot_change, on: :update
+
+  def operation_suspended?
+    active? && operation_suspended_at.present?
+  end
+
+  def current_status
+    operation_suspended? ? :suspended : lifecycle_status.to_sym
+  end
+
+  def brand_color_hex
+    BRAND_COLORS.fetch(brand_color)
+  end
+
+  def current_suspension_event
+    lifecycle_events.operation_suspended.order(:id).last if operation_suspended?
+  end
+
+  def record_event!(event_type:, actor:, detail: nil, cause: nil)
+    event = lifecycle_events.create!(teacher_id:, actor:, event_type:, detail:, cause:)
+    Notifications::ClassroomLifecycleNotifier.schedule(event:)
+    event
+  end
+
+  def transition!(attributes, event_type:, actor:, detail: nil, cause: nil)
+    transaction do
+      update!(attributes)
+      record_event!(event_type:, actor:, detail:, cause:)
+    end
+  end
+
+  def suspend_operation!(actor:, reason:, cause: nil)
+    transition!(
+      { operation_suspended_at: Time.current, operation_suspension_reason: reason },
+      event_type: :operation_suspended, actor:, detail: reason, cause:
+    )
+  end
+
+  def close_operation!(actor:, reason:, cause: nil)
+    transition!(
+      { lifecycle_status: :inactive, closed_at: Time.current, closure_reason: reason },
+      event_type: actor ? :operations_closed : :automatically_closed, actor:, detail: reason, cause:
+    )
+  end
+
+  private
+
+  def teacher_cannot_change
+    errors.add(:teacher_id, :invalid) if will_save_change_to_teacher_id?
+  end
+
+  def lifecycle_status_transition_must_be_valid
+    return unless will_save_change_to_lifecycle_status?
+    return if lifecycle_status_change_to_be_saved.in?([
+      %w[pending_approval active], %w[pending_approval rejected],
+      %w[pending_approval cancelled], %w[active inactive]
+    ])
+
+    errors.add(:lifecycle_status, :invalid)
+  end
+end

@@ -5,6 +5,9 @@
     <p><%= t("account_withdrawals.warnings.content_preserved") %></p>
     <p><%= t("account_withdrawals.warnings.relationships_removed") %></p>
     <p><%= t("account_withdrawals.warnings.group_admin") %></p>
+    <% if @has_taught_classrooms %>
+      <p><%= t("classrooms.withdrawal_warning") %></p>
+    <% end %>
   </div>
 
   <% if @error.present? %>

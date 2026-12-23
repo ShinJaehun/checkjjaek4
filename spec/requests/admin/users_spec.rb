@@ -21,7 +21,7 @@ RSpec.describe "Admin user inventory", type: :request do
   end
 
   def operations_destinations
-    [ admin_users_path, admin_groups_path, admin_managed_announcements_path, admin_registration_invitations_path ]
+    [ admin_users_path, admin_groups_path, admin_classrooms_path, admin_managed_announcements_path, admin_registration_invitations_path ]
   end
 
   def operations_navigation
@@ -78,6 +78,7 @@ RSpec.describe "Admin user inventory", type: :request do
       admin_root_path => [ "#admin_user_inventory_controls h2", "사용자 관리" ],
       admin_users_path => [ "#admin_user_inventory_controls h2", "사용자 관리" ],
       admin_groups_path => [ "#admin_group_inventory_controls h2", "동아리 관리" ],
+      admin_classrooms_path => [ "#admin-page-title", "교실 관리" ],
       admin_managed_announcements_path => [ "section[aria-labelledby='announcement-form-title'] h2", "시스템 공지 관리" ],
       admin_registration_invitations_path => [ "main header h2", "회원가입 초대" ]
     }

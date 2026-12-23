@@ -18,6 +18,7 @@ module Users
 
         user.update!(teacher: action == "grant")
         TeacherQualificationChange.create!(user:, actor:, action:, reason:)
+        Classrooms::TeacherAccountChanges.registration_revoked!(user, actor:) if action == "revoke"
       end
 
       user

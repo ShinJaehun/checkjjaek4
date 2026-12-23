@@ -10,6 +10,9 @@
 #     schedule: at 5am every day
 
 production:
+  close_due_classrooms:
+    class: ClassroomAnnualClosureJob
+    schedule: every hour at minute 0
   deliver_pending_announcements:
     class: AnnouncementNotificationJob
     schedule: every minute

@@ -1,0 +1,17 @@
+class ClassroomAnnualClosureJob < ApplicationJob
+  def perform
+    now = Time.current.in_time_zone("Asia/Seoul")
+    boundary = now.change(month: 3, day: 1, hour: 0, min: 0, sec: 0)
+    boundary = boundary.prev_year if now < boundary
+
+    Classroom.active.where(approved_at: ...boundary).find_each do |classroom|
+      classroom.teacher.with_lock("FOR NO KEY UPDATE") do
+        classroom.with_lock do
+          next unless classroom.active? && classroom.approved_at < boundary
+
+          classroom.close_operation!(actor: nil, reason: "annual_closure", cause: "annual_closure")
+        end
+      end
+    end
+  end
+end

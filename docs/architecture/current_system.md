@@ -31,8 +31,11 @@
 - `GroupMembership`
 - `ModerationAction`
 - `TeacherQualificationChange`
+- `Classroom`
+- `ClassroomLifecycleEvent`
 
-CL-01의 Teacher 자격 부여·회수는 구현되어 있다. Classroom, 독립 Student 계정과 교실 운영 관련 기능은 현재 미구현이다.
+CL-01의 Teacher 자격 부여·회수와 CL-02의 Classroom 개설·운영 생명주기 및 계정 연동은 구현되어 있다.
+담당 교사 인계, 독립 Student 계정과 교실 콘텐츠 기능은 후속 구현 범위다.
 교실의 확정된 목표 정책은 [교실 명세](../specs/classrooms.md)를 참고한다.
 
 역할 요약:
@@ -51,6 +54,7 @@ CL-01의 Teacher 자격 부여·회수는 구현되어 있다. Classroom, 독립
 - `Group`: 일반 사용자 독서 동아리와 동아리 종류·단일 관리자(`group_admin_id`)
 - `User`: `withdrawn_at` 기반 terminal 탈퇴와 별도 `suspended_at` 기반 가역적 운영 정지 상태
 - `User#teacher?`: 기본 false인 독립 Teacher 자격. 기존 User 인증 및 SNS 권한과 별개로 관리
+- `Classroom`: 단일 `teacher_id`, 승인 대기·운영 중·운영 종료·거절·취소 lifecycle과 별도 운영 정지 metadata
 - User·Group 공개 URL의 handle 및 ID-이름 주소 정책은 `docs/specs/public_urls.md`를 따른다.
 - `Group`: 일반 사용자 생성은 global admin 승인 기반, global admin 직접 생성은 즉시 active인 pending_approval/active/inactive 운영 상태
 - `GroupMembership`: 사용자와 동아리 사이의 pending/invited/active 상태와 별도 활동 moderation 상태
@@ -408,11 +412,20 @@ CL-01의 Teacher 자격 부여·회수는 구현되어 있다. Classroom, 독립
   계정 제재와 `ModerationAction` 이력은 별도 유지함
 - 계정 정지·복구·탈퇴는 자격 값과 이력에 자동 변경을 가하지 않음. 탈퇴 User의 기존 인증 차단 및 익명화는 유지되고
   새 User로 가입할 때 Teacher 자격을 승계하지 않음.
-  담당 교실의 자격 회수에 따른 운영 정지는 CL-02 구현 범위임
+- CL-02의 `Classrooms::Apply`와 `Classrooms::ChangeLifecycle`은 User → Classroom 순서로 잠그고 Pundit 권한과 신청·승인 시 pending+active 합계 3개 한도를 확인함.
+  승인 시 `approved_at`을 기록하며 Classroom 상태 변경, 담당 교사 snapshot 및 조치 이력 생성을 같은 transaction에서 처리함.
+- `Classrooms::TeacherAccountChanges`는 기존 교사 등록 해제·계정 정지·탈퇴 서비스의 User 잠금 및 transaction 안에서 담당 교실을 ID 순서로 잠가
+  등록 해제 시 active 정지와 pending 취소, 계정 정지 시 active 정지, 탈퇴 시 pending 취소를 처리함. 기존 정지 시각·사유는 보존하고 복구는 별도 global admin 조치로만 수행함.
+- `/classrooms` 목록·상세·관리 화면과 `/admin/classrooms` 운영 전용 화면은 `ClassroomPolicy`의 담당·관리자별 scope와 action policy를 적용함.
+  정지 중에는 담당 교사에게 기본 정보와 정지 사유, 종료 조치만 제공함. 종료된 교실은 정상 활성 등록 교사와 global admin의 운영 조사 경계에 따라 조회함.
+- `ClassroomAnnualClosureJob`은 production Solid Queue recurring 설정으로 매시간 실행함. 가장 최근 3월 1일 00:00 KST 경계보다 승인 시각이 앞선 active 교실을
+  담당 User 및 Classroom 잠금 아래 재검사해 종료하며 실제 종료 시각과 시스템 event를 기록함.
+- `Notifications::ClassroomLifecycleNotifier`는 조치 시점 수신자를 선정하고 핵심 transaction commit 뒤 알림을 전달함.
+  시스템 자동 종료 알림에만 actor 없는 Notification을 허용하며 중복 방지는 별도 unique index로 보장함.
 - Group 운영 정지·복구는 User 계정 정지 및 GroupMemberBan과 서로 자동 전파되지 않음
 - User 정지·복구는 User row lock 안에서 `suspended_at` 변경과 suspend/restore 감사 row 생성을 한 transaction으로 처리함
 - admin User 상세는 현재 허용된 계정 정지 또는 복구 action link만 표시하고, 사유 입력과 실행은 `/admin/users/:user_id/account_suspensions/new`와 `/admin/users/:user_id/account_restorations/new`의 독립 page에서 각각 기존 policy와 service로 처리함
-- 상단 운영 관리 링크는 global admin을 `/admin`의 사용자 관리 목록으로 안내한다. 공통 관리 내비게이션에서 사용자 관리·동아리 관리·시스템 공지 관리·회원가입 초대의 기존 화면으로 전환한다.
+- 상단 운영 관리 링크는 global admin을 `/admin`의 사용자 관리 목록으로 안내한다. 공통 관리 내비게이션에서 사용자 관리·동아리 관리·교실 관리·시스템 공지 관리·회원가입 초대 화면으로 전환한다.
 - 일반 사용자용 프로필은 `global_admin`을 책짹 운영자 배지로 표시한다. admin 사용자 목록·상세의 계정 상태와 중복 가능 권한 badge는 같은 표시 규칙을 사용하며, 권한 역할은 시스템 관리자로 표현함. admin 사용자·동아리 inventory 및 콘텐츠 timeline의 활동 종류와 숨김·삭제 상태도 공용 badge 규칙을 사용함
 - admin User 상세는 사용자 타이틀, 계정 관리, 동아리 관계, 교사 등록 관리 순으로 표시함. 계정 관리 카드 상단의 현재 상태와 조치 링크 아래에
   가입 시각, 전체 suspend/restore 감사 row와 탈퇴 시각을 오래된 순으로 표시하며 복구 action page의 현재 정지 조치도 같은 감사 항목 표현을 사용함
@@ -433,6 +446,7 @@ CL-01의 Teacher 자격 부여·회수는 구현되어 있다. Classroom, 독립
 - 관련 `RegistrationInvitation`의 원래 이메일과 User 연결을 같은 transaction에서 정리하며, 탈퇴 실패 시 함께 rollback함
 - Follow, BookFriendship, Like, Notification, 일반 GroupMembership과 개인 서재·UserBook·BookActivity를 정리함
 - active Group 관리자는 이전 또는 운영 종료 전 탈퇴할 수 없음
+- active Classroom 담당자는 등록 자격과 운영 정지 여부와 관계없이 모든 담당 active 교실을 종료하기 전 탈퇴할 수 없음. 탈퇴 시 pending 교실을 취소하고 이력과 담당자 참조를 보존함
 - 최초 개설 pending 신청은 관리자 외 membership·콘텐츠·예상 밖 event가 없을 때만 정리하며 아니면 탈퇴를 rollback함
 - 재운영 pending Group은 삭제하지 않고 inactive로 복귀시키며 `group_admin_id`와 withdrawn User, 콘텐츠, lifecycle history로 역사적 관리자 attribution을 보존함
 - withdrawn user 대상 Follow, 책친구, Group 초대와 profile-context Jjaek 생성을 차단함

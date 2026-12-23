@@ -7,5 +7,6 @@ Rails.application.config.filter_parameters += [
   :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc,
   "book_note.title", "book_note.body", /\Aq\z/, /\Areturn_to\z/,
   "jjaek.content", "comment.content", "moderation_action.internal_note", "moderation_action.public_reason",
-  "teacher_qualification_change.reason"
+  "teacher_qualification_change.reason", "classroom.name", "classroom.description",
+  "classroom.application_purpose", "classroom_operation.reason"
 ]

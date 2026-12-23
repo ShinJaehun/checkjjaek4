@@ -21,7 +21,14 @@ Rails.application.routes.draw do
   get "/account/content_history", to: "my_content_histories#show", as: :account_content_history
   resources :notifications, only: :index
   resources :announcements, only: %i[index show]
+  resources :classrooms, only: %i[index show new create] do
+    get :manage, on: :member
+    resources :operations, only: %i[new create], module: :classrooms
+  end
   namespace :admin do
+    resources :classrooms, only: %i[index show] do
+      resources :operations, only: %i[new create], controller: "classroom_operations"
+    end
     resources :managed_announcements, path: :announcements, only: %i[index show new create edit update],
       controller: "/managed_announcements" do
       patch :publish, on: :member

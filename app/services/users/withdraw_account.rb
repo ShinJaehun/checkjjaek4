@@ -14,6 +14,15 @@ module Users
       end
     end
     class PendingGroupHasContent < Error; end
+    class PendingClassroomCancellationFailed < Error; end
+    class ActiveClassroomTeacher < Error
+      attr_reader :classroom_names
+
+      def initialize(classroom_names)
+        @classroom_names = classroom_names
+        super()
+      end
+    end
 
     def initialize(user, current_password:)
       @user = user
@@ -25,6 +34,7 @@ module Users
         user.with_lock do
           validate_withdrawal!
           cancel_pending_groups!
+          cancel_pending_classrooms!
           anonymize_registration_invitations!
           anonymize!
           clean_group_memberships!
@@ -49,6 +59,9 @@ module Users
       @administered_groups = user.administered_groups.lock.to_a
       active_groups = administered_groups.select(&:active?).map(&:name)
       raise ActiveGroupAdmin.new(active_groups) if active_groups.any?
+
+      active_classrooms = user.taught_classrooms.active.pluck(:name)
+      raise ActiveClassroomTeacher.new(active_classrooms) if active_classrooms.any?
     end
 
     def cancel_pending_groups!
@@ -63,6 +76,12 @@ module Users
           end
         end
       end
+    end
+
+    def cancel_pending_classrooms!
+      Classrooms::TeacherAccountChanges.account_withdrawn!(user)
+    rescue ActiveRecord::RecordInvalid
+      raise PendingClassroomCancellationFailed
     end
 
     def anonymize!

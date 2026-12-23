@@ -183,11 +183,12 @@ global admin의 운영 상세에서 확인하며 admin 목록에는 운영 이�
 
 ## Classroom 경계
 
-Classroom은 이번 lifecycle 설계 범위가 아니다.
+Classroom의 운영 생명주기는 별도 [교실 명세](classrooms.md)를 따른다.
 
 - Classroom은 Group에서 확립된 SNS·콘텐츠 접근 정책을 재사용할 수 있다.
 - 따라서 이 Group 승인 lifecycle을 Classroom에 자동으로 적용하지 않는다.
 - Classroom의 생성·승인·운영 종료, 교사 인계와 독립 Student 계정의 정책은 [교실 명세](classrooms.md)를 따른다.
+- 회원 탈퇴 시 운영 정지 여부와 관계없이 담당 active Classroom이 있으면 탈퇴를 거부한다. pending Classroom은 탈퇴 시 취소하며 이력과 역사적 User 참조를 보존한다.
 
 ---
 

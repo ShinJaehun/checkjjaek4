@@ -47,6 +47,8 @@ Classroom의 실제 교사·학생 사용 전에 운영자가 검색·제한·�
 - 정지만으로 기존 콘텐츠를 자동 숨김 처리하지 않는다.
 - 정지된 사용자가 group admin이어도 Group을 자동 정지하거나 관리자 권한을 자동 이전하지 않는다.
 - Group 정지나 관리자 이전은 global admin이 별도 조치로 판단한다.
+- 교사 계정 정지 시 담당 active Classroom은 운영 정지되고 pending Classroom의 승인은 차단된다.
+  계정 정지 해제로 Classroom을 자동 복구하지 않으며 상세 규칙은 [교실 명세](classrooms.md)를 따른다.
 - `withdrawn_at`을 정지 구현에 재사용하지 않는다.
 - global admin의 정지·복구는 User row lock 안에서 상태 변경과 append-only `ModerationAction` 생성을 한 transaction으로 처리한다.
 - 복수의 global admin은 동등한 운영 권한을 갖지만, 현재 global admin인 계정은 자기 자신을 포함해 다른 global admin이 정지·복구할 수 없다. 대상의 현재 역할을 기준으로 판단하며 과거 계정 감사 이력은 보존한다.

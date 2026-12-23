@@ -1,0 +1,10 @@
+<section class="mx-auto max-w-5xl space-y-4">
+  <%= render "shared/back_link", path: classrooms_path %>
+  <%= render "classrooms/identity", classroom: @classroom, show_metadata: @show_history %>
+  <% if @can_manage %>
+    <div class="flex justify-end">
+      <%= link_to t("classrooms.actions.manage"), manage_classroom_path(@classroom), class: "ui-button ui-button-secondary" %>
+    </div>
+  <% end %>
+  <%= render "classrooms/history", classroom: @classroom if @show_history %>
+</section>

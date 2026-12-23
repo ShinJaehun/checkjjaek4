@@ -1,4 +1,6 @@
 class AccountWithdrawalsController < ApplicationController
+  before_action :prepare_withdrawal_context
+
   def show
   end
 
@@ -17,8 +19,14 @@ class AccountWithdrawalsController < ApplicationController
   rescue Users::WithdrawAccount::ActiveGroupAdmin => error
     @error = t("account_withdrawals.errors.active_group_admin", groups: error.group_names.join(", "))
     render :show, status: :unprocessable_content
+  rescue Users::WithdrawAccount::ActiveClassroomTeacher => error
+    @error = t("classrooms.withdrawal_blocked", classrooms: error.classroom_names.join(", "))
+    render :show, status: :unprocessable_content
   rescue Users::WithdrawAccount::PendingGroupHasContent
     @error = t("account_withdrawals.errors.pending_group_content")
+    render :show, status: :unprocessable_content
+  rescue Users::WithdrawAccount::PendingClassroomCancellationFailed
+    @error = t("classrooms.withdrawal_cancellation_failed")
     render :show, status: :unprocessable_content
   rescue Users::WithdrawAccount::AlreadyWithdrawn
     sign_out current_user
@@ -29,6 +37,10 @@ class AccountWithdrawalsController < ApplicationController
   end
 
   private
+
+  def prepare_withdrawal_context
+    @has_taught_classrooms = current_user.taught_classrooms.exists?
+  end
 
   def withdrawal_params
     params.fetch(:account_withdrawal, {}).permit(:current_password)

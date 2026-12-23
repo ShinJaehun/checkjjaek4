@@ -141,7 +141,7 @@ RSpec.describe "Responsive navigation", type: :system do
       visit admin_groups_path
       nav = find("main nav[aria-label='#{I18n.t('admin.home.title')}']")
       expect(nav.all("a").map(&:text)).to eq(
-        %w[admin.users.nav admin.groups.nav announcements.management.system_title registration_invitations.nav].map { |key| I18n.t(key) }
+        %w[admin.users.nav admin.groups.nav classrooms.admin.nav announcements.management.system_title registration_invitations.nav].map { |key| I18n.t(key) }
       )
       expect(nav).to have_css("a[aria-current='page'].ui-button-primary", count: 1)
       expect(nav).to have_css("a[href='#{admin_groups_path}'][aria-current='page']")
@@ -154,11 +154,18 @@ RSpec.describe "Responsive navigation", type: :system do
         expect(nav.evaluate_script(<<~JS)).to be(true), "Administration menu does not fit at #{width}px"
           (() => {
             const links = Array.from(this.children, link => link.getBoundingClientRect())
-            const [users, groups, announcements, invitations] = links
-            return links.every(link => link.width === users.width && link.height >= 44) &&
-              users.top === groups.top && announcements.top === invitations.top &&
-              users.left === announcements.left && groups.left === invitations.left &&
-              users.right < groups.left && users.bottom < announcements.top
+            const [users, groups, classrooms, announcements, invitations] = links
+            return links.length === 5 &&
+              links.every(link => link.width === users.width && link.height >= 44) &&
+              users.top === groups.top &&
+              classrooms.top === announcements.top &&
+              users.left === classrooms.left &&
+              classrooms.left === invitations.left &&
+              groups.left === announcements.left &&
+              users.right < groups.left &&
+              classrooms.right < announcements.left &&
+              users.bottom < classrooms.top &&
+              classrooms.bottom < invitations.top
           })()
         JS
 

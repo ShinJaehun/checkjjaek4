@@ -3,6 +3,7 @@ module NotificationsHelper
     return announcement_notification_message(notification) if notification.announcement_published?
     return moderation_notification_message(notification) if notification.moderation?
     return group_lifecycle_notification_message(notification) if notification.group_lifecycle?
+    return classroom_lifecycle_notification_message(notification) if notification.classroom_lifecycle?
     return group_membership_notification_message(notification) if notification.group_membership_workflow?
     return t("notifications.messages.profile_jjaek_unavailable") if notification.profile_jjaek_created? && !readable_profile_jjaek_notification?(notification)
     return t("notifications.messages.requote_unavailable") if notification.requote_created? && !readable_requote_notification?(notification)
@@ -28,6 +29,7 @@ module NotificationsHelper
   def notification_target_path(notification)
     return moderation_notification_target_path(notification) if notification.moderation?
     return group_lifecycle_notification_target_path(notification) if notification.group_lifecycle?
+    return classroom_lifecycle_notification_target_path(notification) if notification.classroom_lifecycle?
     return group_membership_notification_target_path(notification) if notification.group_membership_workflow?
 
     case notification.action
@@ -64,6 +66,24 @@ module NotificationsHelper
   end
 
   private
+
+  def classroom_lifecycle_notification_message(notification)
+    event = notification.notifiable
+    return t("classrooms.notifications.unavailable") unless event &&
+      (event.teacher_id == current_user.id || notification_policy_allows?(event.classroom, :admin_show?))
+
+    t("classrooms.notifications.#{event.event_type}", name: event.classroom.name, reason: event.detail_label)
+  end
+
+  def classroom_lifecycle_notification_target_path(notification)
+    classroom = notification.notifiable&.classroom
+    if classroom
+      return admin_classroom_path(classroom) if notification_policy_allows?(classroom, :admin_show?)
+      return classroom_path(classroom) if notification_policy_allows?(classroom, :show?)
+    end
+
+    policy(Classroom).index? ? classrooms_path : root_path
+  end
 
   def notification_policy_allows?(record, query)
     return policy(record).public_send(query) unless @notification_policy_results
