@@ -68,8 +68,8 @@ Rails 프로젝트에 공통인 spec-driven 개발 절차, 역할 분담, 승인
 - `BookNote`는 `UserBook`에 연결된 본인 전용 독서 노트다. 노트 조회와 편집 권한은 [독서 노트 명세](docs/specs/book_notes.md)를 따른다.
 - Group과 moderation은 현재 구현된 기능이다. 세부 상태와 권한은 현재 시스템 문서와
   관련 Group·moderation canonical spec을 따른다.
-- Classroom의 개설·운영 생명주기와 계정 연동은 구현 범위다. 담당 교사 인계, Student와
-  교실 콘텐츠는 후속 개발 대상이다. Group에서 확립된 콘텐츠 접근 정책을 재사용할 수 있지만
+- Classroom의 개설·운영 생명주기, 계정 연동과 독립 Student 모델·등록 관리는 구현 범위다.
+  담당 교사 인계, 학생 인증과 교실 콘텐츠는 후속 개발 대상이다. Group에서 확립된 콘텐츠 접근 정책을 재사용할 수 있지만
   Group 승인 lifecycle을 자동 적용하지 않는다. 확정된 정책은 `docs/specs/classrooms.md`를 따른다.
 - Topic, 작가 정규화, 인용문 기능과 범용 SNS 확장은 별도 승인된 spec 없이 추가하지 않는다.
 - 새 저장소로 분리하기보다 현재 저장소와 기존 구조를 점진적으로 확장한다.

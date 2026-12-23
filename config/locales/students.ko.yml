@@ -1,0 +1,50 @@
+ko:
+  students:
+    title: "학생 명단"
+    capacity: "활성 학생 %{count} / %{maximum}명"
+    remaining_capacity: "추가 등록 가능한 학생 %{count}명"
+    status_filter: "학생 상태"
+    empty: "표시할 학생이 없습니다."
+    number_value: "%{number}번"
+    registration_preview: "배정 예정 출석번호 %{number}번"
+    automatic_assignment: "출석번호와 캐릭터는 저장 시 현재 학생 명단을 기준으로 자동 배정됩니다."
+    confirm_deactivate: "%{name} 학생을 비활성화하시겠습니까? 기존 학생 기록은 보존됩니다."
+    fields:
+      name: "학생 이름"
+      student_number: "출석번호"
+      count: "추가할 학생 수"
+    statuses:
+      active: "활성"
+      inactive: "비활성"
+      all: "전체"
+    actions:
+      new: "학생 추가"
+      bulk_new: "여러 명 추가"
+      prepare_rows: "입력칸 만들기"
+      bulk_save: "학생 등록"
+      change_count: "학생 수 변경"
+      edit: "학생 정보 수정"
+      save: "저장"
+      deactivate: "비활성화"
+      reactivate: "재활성화"
+    notices:
+      created: "학생을 등록했습니다."
+      bulk_created: "학생 %{count}명을 등록했습니다."
+      updated: "학생 정보를 수정했습니다."
+      deactivated: "학생을 비활성화했습니다."
+      reactivated: "학생을 재활성화했습니다."
+    errors:
+      capacity: "교실에는 활성 학생을 최대 %{maximum}명까지 등록할 수 있습니다."
+      invalid_count: "등록할 학생 수는 1명 이상 %{remaining}명 이하여야 합니다."
+      bulk_failed: "모든 학생 정보를 확인해 주세요. 학생을 등록하지 못했습니다."
+      number_conflict: "출석번호가 이미 사용 중입니다. 현재 학생 명단을 확인하고 다시 시도해 주세요."
+      reactivation_number_taken: "기존 출석번호 %{number}번은 다른 활성 학생이 사용 중입니다. 새 출석번호를 지정하세요."
+  activerecord:
+    models:
+      student: "학생"
+    attributes:
+      student:
+        name: "학생 이름"
+        student_number: "출석번호"
+        avatar_key: "캐릭터"
+        classroom: "교실"

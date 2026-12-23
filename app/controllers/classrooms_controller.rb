@@ -13,11 +13,13 @@ class ClassroomsController < ApplicationController
     authorize @classroom
     @show_history = policy(@classroom).view_history?
     @can_manage = policy(@classroom).manage?
+    @can_view_students = policy(@classroom).view_students?
   end
 
   def manage
     authorize @classroom, :manage?
     @show_history = policy(@classroom).view_history?
+    @can_view_students = policy(@classroom).view_students?
     @operations = %w[cancel close].select { |operation| policy(@classroom).public_send("#{operation}?") }
   end
 

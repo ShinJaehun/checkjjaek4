@@ -481,7 +481,15 @@ CL-02의 Classroom 운영 권한은 `ClassroomPolicy`와 담당 교사·global a
   담당 교사의 계정 정지·등록 해제와 Classroom 자동 정지·취소의 상태 변경은 같은 transaction에서 처리한다.
 - 모든 수동 변경은 담당 User와 조치자 잠금 후 Classroom을 잠그고 현재 권한과 이력 ID를 재검증한다. 담당 교사 인계는 구현 보류 상태다.
 
-Student와 교실 콘텐츠 전용 권한 체계는 후속 구현 범위다.
+CL-03의 학생 명단·등록 관리는 `ClassroomPolicy#view_students?`와 `#manage_students?`를 적용한다.
+
+- 정상 활성 계정인 현재 등록 담당 교사만 운영 정지되지 않은 active 교실의 학생 명단에 접근하고 변경할 수 있다.
+  inactive 교실의 적격 담당 교사는 명단을 읽기 전용으로 조회한다. pending·rejected·cancelled 및 운영 정지 교실의 명단 접근은 차단한다.
+- Classroom 담당 scope로 교실을 조회하고 그 교실의 Student association 안에서 학생을 찾는다. global admin의 운영 metadata 조사 권한과 학생 관리는 별개다.
+- `Classrooms::RegisterStudents`와 `Classrooms::UpdateStudent`는 User → Classroom (기존 학생 변경 시 Student) 순서로 잠근 뒤 권한을 다시 확인한다.
+  정상 UI와 직접 요청에서 같은 상태 제한을 적용한다.
+
+Student 인증과 교실 콘텐츠 전용 권한 체계는 후속 구현 범위다.
 
 - Teacher 자격과 현재 계정 접근 가능 상태, 현재 담당 교실 관계를 함께 검사한다. 다른 교실 관리 권한이나 일반 SNS 운영 권한으로 확장되지 않는다.
 - Student의 인증 주체와 세션은 User 인증과 분리하며 하나의 Classroom 소속을 기준으로 인가한다.

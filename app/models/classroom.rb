@@ -1,6 +1,7 @@
 class Classroom < ApplicationRecord
   BRAND_COLORS = Group::BRAND_COLORS
   MAX_CLASSROOMS = 3
+  MAX_ACTIVE_STUDENTS = 40
   REASON_LIMIT = 500
 
   enum :lifecycle_status,
@@ -10,6 +11,7 @@ class Classroom < ApplicationRecord
 
   belongs_to :teacher, class_name: "User", inverse_of: :taught_classrooms
   has_many :lifecycle_events, class_name: "ClassroomLifecycleEvent", inverse_of: :classroom
+  has_many :students, inverse_of: :classroom
 
   scope :counted_towards_limit, -> { where(lifecycle_status: %i[pending_approval active]) }
 
@@ -34,6 +36,18 @@ class Classroom < ApplicationRecord
 
   def brand_color_hex
     BRAND_COLORS.fetch(brand_color)
+  end
+
+  def active_students_count
+    students.active.count
+  end
+
+  def remaining_student_capacity
+    [ MAX_ACTIVE_STUDENTS - active_students_count, 0 ].max
+  end
+
+  def next_student_number
+    students.active.maximum(:student_number).to_i + 1
   end
 
   def current_suspension_event

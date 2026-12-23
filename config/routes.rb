@@ -24,6 +24,12 @@ Rails.application.routes.draw do
   resources :classrooms, only: %i[index show new create] do
     get :manage, on: :member
     resources :operations, only: %i[new create], module: :classrooms
+    resources :students, only: %i[index new create edit update destroy], module: :classrooms do
+      patch :deactivate, on: :member
+      get :reactivation, on: :member
+      patch :reactivate, on: :member
+    end
+    resources :bulk_student_registrations, only: %i[new create], module: :classrooms
   end
   namespace :admin do
     resources :classrooms, only: %i[index show] do

@@ -1,0 +1,42 @@
+module Classrooms
+  class RegisterStudents
+    class InvalidCount < StandardError; end
+
+    attr_reader :students
+
+    def initialize(classroom, actor:, names:)
+      @classroom = classroom
+      @actor = actor
+      @names = Array(names)
+      @students = []
+    end
+
+    def call!
+      actor.with_lock("FOR NO KEY UPDATE") do
+        classroom.with_lock do
+          raise Pundit::NotAuthorizedError unless ClassroomPolicy.new(actor, classroom).manage_students?
+          raise InvalidCount if names.empty? || names.size > classroom.remaining_student_capacity
+
+          next_number = classroom.next_student_number
+          avatar_counts = classroom.students.active.group(:avatar_key).count
+          @students = names.each_with_index.map do |name, index|
+            avatar_key = least_used_avatar(avatar_counts)
+            avatar_counts[avatar_key] = avatar_counts.fetch(avatar_key, 0) + 1
+            classroom.students.build(name:, student_number: next_number + index, avatar_key:)
+          end
+          students.each(&:save!)
+        end
+      end
+      students
+    end
+
+    private
+
+    attr_reader :classroom, :actor, :names
+
+    def least_used_avatar(counts)
+      minimum = Student::AVATAR_KEYS.map { |key| counts.fetch(key, 0) }.min
+      Student::AVATAR_KEYS.select { |key| counts.fetch(key, 0) == minimum }.sample
+    end
+  end
+end

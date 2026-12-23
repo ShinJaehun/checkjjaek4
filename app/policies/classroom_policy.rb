@@ -30,6 +30,14 @@ class ClassroomPolicy < ApplicationPolicy
     show? && !record.operation_suspended? && (!record.active? || user.teacher?)
   end
 
+  def view_students?
+    show? && user.teacher? && (record.inactive? || (record.active? && !record.operation_suspended?))
+  end
+
+  def manage_students?
+    view_students? && record.active?
+  end
+
   def create?
     active_user? && user.teacher? && user.taught_classrooms.counted_towards_limit.count < Classroom::MAX_CLASSROOMS
   end

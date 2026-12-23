@@ -33,9 +33,10 @@
 - `TeacherQualificationChange`
 - `Classroom`
 - `ClassroomLifecycleEvent`
+- `Student`
 
-CL-01의 Teacher 자격 부여·회수와 CL-02의 Classroom 개설·운영 생명주기 및 계정 연동은 구현되어 있다.
-담당 교사 인계, 독립 Student 계정과 교실 콘텐츠 기능은 후속 구현 범위다.
+CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명주기 및 계정 연동, CL-03의 독립 Student 모델 및 등록 관리는 구현되어 있다.
+담당 교사 인계, 학생 PIN·QR 인증과 교실 콘텐츠 기능은 후속 구현 범위다.
 교실의 확정된 목표 정책은 [교실 명세](../specs/classrooms.md)를 참고한다.
 
 역할 요약:
@@ -55,6 +56,7 @@ CL-01의 Teacher 자격 부여·회수와 CL-02의 Classroom 개설·운영 생�
 - `User`: `withdrawn_at` 기반 terminal 탈퇴와 별도 `suspended_at` 기반 가역적 운영 정지 상태
 - `User#teacher?`: 기본 false인 독립 Teacher 자격. 기존 User 인증 및 SNS 권한과 별개로 관리
 - `Classroom`: 단일 `teacher_id`, 승인 대기·운영 중·운영 종료·거절·취소 lifecycle과 별도 운영 정지 metadata
+- `Student`: 단일 `classroom_id`, 이름, 필수 출석번호, 시스템 캐릭터 key와 독립 `active` 상태를 보존하는 모델
 - User·Group 공개 URL의 handle 및 ID-이름 주소 정책은 `docs/specs/public_urls.md`를 따른다.
 - `Group`: 일반 사용자 생성은 global admin 승인 기반, global admin 직접 생성은 즉시 active인 pending_approval/active/inactive 운영 상태
 - `GroupMembership`: 사용자와 동아리 사이의 pending/invited/active 상태와 별도 활동 moderation 상태
@@ -422,6 +424,11 @@ CL-01의 Teacher 자격 부여·회수와 CL-02의 Classroom 개설·운영 생�
   담당 User 및 Classroom 잠금 아래 재검사해 종료하며 실제 종료 시각과 시스템 event를 기록함.
 - `Notifications::ClassroomLifecycleNotifier`는 조치 시점 수신자를 선정하고 핵심 transaction commit 뒤 알림을 전달함.
   시스템 자동 종료 알림에만 actor 없는 Notification을 허용하며 중복 방지는 별도 unique index로 보장함.
+- CL-03의 `/classrooms/:classroom_id/students`에서 활성·비활성·전체 학생을 조회하고 개별 등록, 학생 수 기반 일괄 등록, 이름·번호 수정, 비활성화와 번호 지정 재활성화를 제공함.
+  `Classrooms::RegisterStudents`와 `Classrooms::UpdateStudent`는 담당 User·Classroom 잠금 아래 현재 관리 권한, 활성 최대 40명과 번호 유일성을 검증함.
+  신규 번호는 활성 학생 최대 번호 다음부터 할당하며 캐릭터는 기존 책짹 32종 중 현재 활성 명단에서 사용 횟수가 적은 key를 우선함.
+  활성 번호 partial unique index와 양수 번호 DB constraint를 사용하고 비활성 학생의 개인정보와 Classroom 연결은 보존함.
+  종료된 교실의 정상 활성 등록 담당 교사는 읽기 전용 명단을 조회하며 운영 정지 교실에서는 학생 명단 접근을 차단함.
 - Group 운영 정지·복구는 User 계정 정지 및 GroupMemberBan과 서로 자동 전파되지 않음
 - User 정지·복구는 User row lock 안에서 `suspended_at` 변경과 suspend/restore 감사 row 생성을 한 transaction으로 처리함
 - admin User 상세는 현재 허용된 계정 정지 또는 복구 action link만 표시하고, 사유 입력과 실행은 `/admin/users/:user_id/account_suspensions/new`와 `/admin/users/:user_id/account_restorations/new`의 독립 page에서 각각 기존 policy와 service로 처리함

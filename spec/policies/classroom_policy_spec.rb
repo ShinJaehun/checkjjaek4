@@ -20,6 +20,30 @@ RSpec.describe ClassroomPolicy do
     expect(described_class::AdminScope.new(other, Classroom.all).resolve).to be_empty
   end
 
+  it "restricts student management to the registered and active classroom teacher" do
+    policy = described_class.new(teacher, classroom)
+    expect(policy.view_students?).to be(true)
+    expect(policy.manage_students?).to be(true)
+    expect(described_class.new(other, classroom).view_students?).to be(false)
+    expect(described_class.new(admin, classroom).manage_students?).to be(false)
+    expect(described_class.new(admin, classroom).view_students?).to be(false)
+
+    teacher.update!(teacher: false)
+    expect(policy.view_students?).to be(false)
+    expect(policy.manage_students?).to be(false)
+  end
+
+  it "blocks access to the roster of an operation-suspended or pending classroom" do
+    classroom.update!(operation_suspended_at: Time.current, operation_suspension_reason: "Review")
+    policy = described_class.new(teacher, classroom)
+    expect(policy.view_students?).to be(false)
+    expect(policy.manage_students?).to be(false)
+
+    pending = Classroom.create!(teacher:, name: "Pending", application_purpose: "Read together")
+    expect(described_class.new(teacher, pending).view_students?).to be(false)
+    expect(described_class.new(teacher, pending).manage_students?).to be(false)
+  end
+
   it "allows a suspended classroom's owner to view basic information and close it even after registration is removed" do
     classroom.update!(operation_suspended_at: Time.current, operation_suspension_reason: "Teacher registration removed")
     teacher.update!(teacher: false)
@@ -41,9 +65,12 @@ RSpec.describe ClassroomPolicy do
     expect(policy.show?).to be(true)
     expect(policy.manage?).to be(false)
     expect(policy.close?).to be(false)
+    expect(policy.view_students?).to be(true)
+    expect(policy.manage_students?).to be(false)
 
     teacher.update!(teacher: false)
     expect(policy.show?).to be(false)
+    expect(policy.view_students?).to be(false)
     expect(described_class::Scope.new(teacher, Classroom.all).resolve).to be_empty
     expect(described_class.new(admin, classroom).admin_show?).to be(true)
   end

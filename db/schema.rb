@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_000003) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_000004) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -482,6 +482,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000003) do
     t.index ["key"], name: "index_sticker_definitions_on_key", unique: true
   end
 
+  create_table "students", force: :cascade do |t|
+    t.bigint "classroom_id", null: false
+    t.string "name", null: false
+    t.integer "student_number", null: false
+    t.string "avatar_key", null: false
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["classroom_id", "student_number"], name: "index_students_on_active_classroom_number", unique: true, where: "active"
+    t.index ["classroom_id"], name: "index_students_on_classroom_id"
+    t.check_constraint "student_number > 0", name: "students_positive_number"
+  end
+
   create_table "tags", force: :cascade do |t|
     t.string "name", null: false
     t.datetime "created_at", null: false
@@ -610,6 +623,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000003) do
   add_foreign_key "notifications", "users", column: "recipient_id"
   add_foreign_key "registration_invitations", "users"
   add_foreign_key "registration_invitations", "users", column: "invited_by_id"
+  add_foreign_key "students", "classrooms"
   add_foreign_key "teacher_qualification_changes", "users"
   add_foreign_key "teacher_qualification_changes", "users", column: "actor_id"
   add_foreign_key "user_book_stickers", "sticker_definitions"

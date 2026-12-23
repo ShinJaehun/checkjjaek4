@@ -1,0 +1,50 @@
+en:
+  students:
+    title: "Students"
+    capacity: "%{count} / %{maximum} active students"
+    remaining_capacity: "%{count} student places available"
+    status_filter: "Student status"
+    empty: "No students to display."
+    number_value: "No. %{number}"
+    registration_preview: "Expected student number: %{number}"
+    automatic_assignment: "Student numbers and characters are assigned automatically from the current roster when you save."
+    confirm_deactivate: "Deactivate %{name}? Existing student records will be preserved."
+    fields:
+      name: "Student name"
+      student_number: "Student number"
+      count: "Number of students to add"
+    statuses:
+      active: "Active"
+      inactive: "Inactive"
+      all: "All"
+    actions:
+      new: "Add student"
+      bulk_new: "Add multiple students"
+      prepare_rows: "Prepare input fields"
+      bulk_save: "Register students"
+      change_count: "Change student count"
+      edit: "Edit student"
+      save: "Save"
+      deactivate: "Deactivate"
+      reactivate: "Reactivate"
+    notices:
+      created: "The student was registered."
+      bulk_created: "%{count} students were registered."
+      updated: "The student information was updated."
+      deactivated: "The student was deactivated."
+      reactivated: "The student was reactivated."
+    errors:
+      capacity: "A classroom may have up to %{maximum} active students."
+      invalid_count: "Enter a student count between 1 and %{remaining}."
+      bulk_failed: "Check all student information. No students were registered."
+      number_conflict: "The student number is already in use. Check the roster and try again."
+      reactivation_number_taken: "Student number %{number} is already used by another active student. Choose a new number."
+  activerecord:
+    models:
+      student: "Student"
+    attributes:
+      student:
+        name: "Student name"
+        student_number: "Student number"
+        avatar_key: "Character"
+        classroom: "Classroom"
