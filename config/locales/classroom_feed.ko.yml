@@ -1,0 +1,23 @@
+ko:
+  classroom_feed:
+    student_home: "교실 소식"
+    student_profile: "내 정보"
+    members_only: "이 짹과 댓글은 교실 구성원만 볼 수 있습니다."
+    read_only: "운영이 종료된 교실입니다. 지난 소식을 읽을 수 있습니다."
+    clear_tag: "전체 소식 보기"
+    empty_tag: "이 해시태그가 들어간 글이 없습니다."
+    save_failed: "짹을 저장하지 못했습니다. 첨부한 책을 확인하고 다시 시도해 주세요."
+    unlike: "좋아요 %{count}개 · 취소"
+    no_books: "검색 결과가 없습니다."
+    book_picker_failed: "책 선택 화면을 불러올 수 없습니다. 교실 접근 상태를 확인해 주세요."
+    external_search_failed: "외부 도서 검색에 연결하지 못했습니다."
+    choose_book: "%{title} 첨부하기"
+    previous: "이전"
+    next: "다음"
+  activerecord:
+    attributes:
+      classroom_jjaek:
+        content: "내용"
+        attached_books: "첨부 도서"
+      classroom_comment:
+        content: "댓글"

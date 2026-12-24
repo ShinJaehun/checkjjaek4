@@ -8,6 +8,5 @@
   </div>
   <div class="mt-5 flex flex-wrap gap-2 border-t border-stone-200 pt-4">
     <%= link_to t("student_auth.change_pin"), edit_student_pin_path, class: "ui-button ui-button-secondary" %>
-    <%= button_to t("student_auth.sign_out"), destroy_student_session_path, method: :delete, class: "ui-button ui-button-primary", form: { data: { turbo: false } } %>
   </div>
 </section>

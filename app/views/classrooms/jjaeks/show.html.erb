@@ -1,0 +1,7 @@
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+<section class="mx-auto w-full max-w-3xl space-y-4">
+  <%= render "shared/back_link", path: classroom_path(@classroom) %>
+  <%= render "classrooms/jjaeks/card", jjaek: @jjaek, detail: true %>
+</section>

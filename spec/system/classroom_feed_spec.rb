@@ -1,0 +1,43 @@
+require "rails_helper"
+
+RSpec.describe "Student classroom feed", type: :system do
+  it "keeps the inline draft while choosing a book and lets the student react and comment" do
+    driven_by :selenium, using: :headless_chrome
+
+    teacher = User.create!(name: "Teacher", email: "classroom-feed-system@example.com", password: "password123!", teacher: true)
+    classroom = Classroom.create!(teacher:, name: "Reading classroom", application_purpose: "Read", lifecycle_status: :active, approved_at: Time.current)
+    classroom.students.create!(name: "Reader", student_number: 1, avatar_key: Student::AVATAR_KEYS.first, student_pin: "0074")
+    book = Book.create!(title: "A Local Novel")
+    allow(BookSearches::SearchService).to receive(:call).and_return(results: [], meta: { is_end: true })
+
+    visit public_student_login_path(student_login_token: classroom.student_login_token)
+    find("label", text: "1번", exact_text: true).click
+    fill_in "PIN", with: "0074"
+    click_button "로그인"
+    expect(page).to have_current_path(classroom_path(classroom))
+
+    fill_in I18n.t("jjaeks.form.jjaek_content"), with: "My #reading note"
+    click_button I18n.t("jjaek_books.add")
+    within("dialog[open]") do
+      fill_in I18n.t("jjaek_books.search"), with: "A Local Novel"
+      click_button I18n.t("book_search.form.submit")
+      find("button[aria-label='#{I18n.t("classroom_feed.choose_book", title: book.title)}']").click
+      click_button I18n.t("jjaek_books.finish_selection")
+    end
+    expect(page).to have_field(I18n.t("jjaeks.form.jjaek_content"), with: "My #reading note")
+    click_button I18n.t("jjaeks.actions.publish")
+
+    within("#feed-items article") do
+      expect(page).to have_content("My #reading note")
+      expect(page).to have_content(book.title)
+      click_button I18n.t("jjaeks.meta.likes", count: 0)
+      expect(page).to have_button(I18n.t("classroom_feed.unlike", count: 1))
+      find("summary", text: I18n.t("comments.actions.view_inline")).click
+      fill_in I18n.t("comments.form.content"), with: "A comment"
+      click_button I18n.t("comments.actions.submit")
+      expect(page).to have_content("A comment")
+      find("summary", text: I18n.t("comments.actions.close_inline")).click
+      expect(page).to have_no_text("A comment")
+    end
+  end
+end

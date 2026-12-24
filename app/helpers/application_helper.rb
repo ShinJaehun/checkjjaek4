@@ -110,4 +110,8 @@ module ApplicationHelper
       name: record.actor.name
     )
   end
+
+  def student_portal_student
+    current_student if respond_to?(:current_student)
+  end
 end

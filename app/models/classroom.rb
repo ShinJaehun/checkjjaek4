@@ -12,6 +12,7 @@ class Classroom < ApplicationRecord
   belongs_to :teacher, class_name: "User", inverse_of: :taught_classrooms
   has_many :lifecycle_events, class_name: "ClassroomLifecycleEvent", inverse_of: :classroom
   has_many :students, inverse_of: :classroom
+  has_many :classroom_jjaeks, inverse_of: :classroom
   has_many :student_login_attempts
   encrypts :student_login_token, deterministic: true
 

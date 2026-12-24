@@ -42,6 +42,8 @@ RSpec.describe "Student authentication with browser CSRF protection", type: :sys
       find("label", text: "1번", exact_text: true).click
       fill_in "PIN", with: "0074"
       click_button "로그인"
+      expect(page).to have_current_path(classroom_path(classroom))
+      click_link I18n.t("classroom_feed.student_profile")
       expect(page).to have_current_path(student_profile_path)
       expect(page).to have_content(student.name)
     end

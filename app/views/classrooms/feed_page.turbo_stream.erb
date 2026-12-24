@@ -1,0 +1,6 @@
+<%= turbo_stream.append "feed-items" do %>
+  <%= render partial: "classrooms/jjaeks/card", collection: @feed_page.items, as: :jjaek %>
+<% end %>
+<%= turbo_stream.replace "feed-pagination" do %>
+  <%= render "feeds/pagination", page: @feed_page, next_url: @feed_next_url %>
+<% end %>

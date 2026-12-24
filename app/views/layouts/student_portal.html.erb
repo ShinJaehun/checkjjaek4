@@ -11,7 +11,15 @@
     <%= javascript_importmap_tags %>
   </head>
   <body class="min-h-screen bg-stone-50 text-stone-900">
-    <main class="mx-auto max-w-xl space-y-5 px-5 py-8">
+    <% if student_portal_student %>
+      <nav class="mx-auto flex max-w-3xl flex-wrap items-center gap-2 px-5 pt-5" aria-label="<%= t("student_auth.title") %>">
+        <%= link_to t("classroom_feed.student_home"), classroom_path(student_portal_student.classroom_id), class: "ui-button ui-button-secondary" %>
+        <%= link_to t("classroom_feed.student_profile"), student_profile_path, class: "ui-button ui-button-secondary" %>
+        <%= button_to t("student_auth.sign_out"), destroy_student_session_path, method: :delete,
+                      class: "ui-button ui-button-secondary", form: { class: "ml-auto", data: { turbo: false } } %>
+      </nav>
+    <% end %>
+    <main class="mx-auto <%= student_portal_student ? "max-w-3xl" : "max-w-xl" %> space-y-5 px-5 py-8">
       <div id="flash-messages"><%= render "shared/flash" %></div>
       <%= yield %>
     </main>

@@ -1,0 +1,21 @@
+<% url = editing ? classroom_jjaek_comment_path(jjaek.classroom, jjaek, comment) : classroom_jjaek_comments_path(jjaek.classroom, jjaek) %>
+<% suffix = editing ? comment.id : jjaek.id %>
+<% form_data = { turbo_frame: "_top", action: ("submit->comment-edit#guardSubmit" if editing) } %>
+<%= form_with model: comment, url:, namespace: "classroom_comment_#{suffix}_#{editing}", class: "space-y-2", data: form_data do |form| %>
+  <% if comment.errors.any? %>
+    <ul class="text-sm text-red-700" role="alert">
+      <% comment.errors.full_messages.each do |message| %>
+        <li><%= message %></li>
+      <% end %>
+    </ul>
+  <% end %>
+  <%= form.hidden_field :edit_version, value: (comment.errors.any? ? @edit_version : comment.edit_version) if editing %>
+  <%= form.label :content, t("comments.form.content"), class: "sr-only" %>
+  <%= form.text_area :content, rows: 2, maxlength: 200, required: true, class: "ui-input w-full" %>
+  <div class="flex justify-end gap-2">
+    <% if editing %>
+      <button type="button" class="ui-button ui-button-secondary" data-action="comment-edit#cancel"><%= t("comments.actions.cancel") %></button>
+    <% end %>
+    <%= form.submit t(editing ? "comments.actions.update" : "comments.actions.submit"), class: "ui-button ui-button-primary" %>
+  </div>
+<% end %>

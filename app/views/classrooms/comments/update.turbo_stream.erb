@@ -1,0 +1,6 @@
+<%= turbo_stream.replace dom_id(@jjaek, :comments) do %>
+  <%= render "classrooms/comments/panel", jjaek: @jjaek, comments: @comments %>
+<% end %>
+<%= turbo_stream.replace dom_id(@jjaek, :comment_count) do %>
+  <%= render "classrooms/comments/count", jjaek: @jjaek, count: @comments.size %>
+<% end %>

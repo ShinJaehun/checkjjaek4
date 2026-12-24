@@ -1,0 +1,10 @@
+<div class="flex min-w-0 items-center gap-2 font-medium text-stone-900">
+  <% if author.is_a?(Student) %>
+    <%= student_avatar_image(author, alt: "", class: "size-9 shrink-0 rounded-full object-cover") %>
+  <% elsif current_student %>
+    <%= image_tag user_avatar_path(author, size: 128), alt: "", class: "size-9 shrink-0 rounded-full object-cover" %>
+  <% else %>
+    <%= user_avatar_image(author, size: 128, alt: "", class: "size-9 shrink-0 rounded-full object-cover") %>
+  <% end %>
+  <span class="break-words"><%= author.name %></span>
+</div>

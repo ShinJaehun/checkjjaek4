@@ -1,0 +1,13 @@
+<% count = @like_counts.fetch(jjaek.id, 0) %>
+<% like = @actor_likes[jjaek.id] %>
+<div id="<%= dom_id(jjaek, :like) %>">
+  <% if like && policy(jjaek).create? %>
+    <%= button_to t("classroom_feed.unlike", count:), classroom_jjaek_like_path(jjaek.classroom, jjaek),
+                  method: :delete, class: "ui-button ui-button-secondary" %>
+  <% elsif !like && policy(jjaek).interact? %>
+    <%= button_to t("jjaeks.meta.likes", count:), classroom_jjaek_like_path(jjaek.classroom, jjaek),
+                  class: "ui-button ui-button-secondary" %>
+  <% else %>
+    <span class="px-2 text-sm text-stone-600"><%= t("jjaeks.meta.likes", count:) %></span>
+  <% end %>
+</div>

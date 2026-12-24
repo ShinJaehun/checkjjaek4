@@ -40,7 +40,7 @@ RSpec.describe "Student PIN sessions", type: :request do
     expect(request.filtered_parameters["student_login_token"]).to eq("[FILTERED]")
 
     login
-    expect(response).to redirect_to(student_profile_path)
+    expect(response).to redirect_to(classroom_path(classroom))
     expect(request.filtered_parameters["student_pin"]).to eq("[FILTERED]")
     expect(request.session[:student_authentication]).to include("student_id" => student.id, "classroom_id" => classroom.id)
     get student_profile_path
@@ -69,7 +69,7 @@ RSpec.describe "Student PIN sessions", type: :request do
     post user_session_path, params: { user: { email: teacher.email, password: "password123!", remember_me: "1" } }
     expect(teacher.reload.remember_created_at).to be_present
     login
-    expect(response).to redirect_to(student_profile_path)
+    expect(response).to redirect_to(classroom_path(classroom))
     expect(teacher.reload.remember_created_at).to be_nil
     expect(cookies["remember_user_token"].to_s).to be_empty
     get root_path
@@ -130,7 +130,7 @@ RSpec.describe "Student PIN sessions", type: :request do
     login
     expect(response).to have_http_status(:unprocessable_content)
     login(pin: student.reload.student_pin)
-    expect(response).to redirect_to(student_profile_path)
+    expect(response).to redirect_to(classroom_path(classroom))
     expect(StudentLoginAttempt.where(student:)).to be_empty
   end
 
@@ -155,7 +155,7 @@ RSpec.describe "Student PIN sessions", type: :request do
     second_browser.get student_profile_path
     expect(second_browser.response).to redirect_to(login_path)
     login
-    expect(response).to redirect_to(student_profile_path)
+    expect(response).to redirect_to(classroom_path(classroom))
   end
 
   it "invalidates sessions when a classroom is suspended and restored without an intervening request" do
@@ -165,7 +165,7 @@ RSpec.describe "Student PIN sessions", type: :request do
     get student_profile_path
     expect(response).to redirect_to(login_path)
     login
-    expect(response).to redirect_to(student_profile_path)
+    expect(response).to redirect_to(classroom_path(classroom))
   end
 
   it "invalidates sessions after teacher registration revocation and regrant followed by operation restoration" do
@@ -227,14 +227,14 @@ RSpec.describe "Student PIN sessions", type: :request do
     second_browser.get student_profile_path
     expect(second_browser.response).to redirect_to(login_path)
     login(pin: "0042")
-    expect(response).to redirect_to(student_profile_path)
+    expect(response).to redirect_to(classroom_path(classroom))
   end
 
   it "clears student failures on successful authentication without clearing the classroom IP aggregate" do
     3.times { login(pin: "0000") }
     expect(StudentLoginAttempt.where(student:).pluck(:failure_count)).to eq([ 3, 3 ])
     login
-    expect(response).to redirect_to(student_profile_path)
+    expect(response).to redirect_to(classroom_path(classroom))
     expect(StudentLoginAttempt.where(student:)).to be_empty
     expect(StudentLoginAttempt.where(classroom:, student: nil).sole.failure_count).to eq(3)
   end
@@ -255,7 +255,7 @@ RSpec.describe "Student PIN sessions", type: :request do
     end
     travel_to Time.zone.local(2026, 12, 23, 10, 11) do
       login
-      expect(response).to redirect_to(student_profile_path)
+      expect(response).to redirect_to(classroom_path(classroom))
       expect(StudentLoginAttempt.where(student:)).to be_empty
     end
   end

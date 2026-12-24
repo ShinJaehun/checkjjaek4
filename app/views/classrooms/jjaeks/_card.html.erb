@@ -1,0 +1,66 @@
+<% detail = local_assigns.fetch(:detail, false) %>
+<% jjaek_policy = policy(jjaek) %>
+<% show_comments = detail && !@comments.nil? %>
+<article id="<%= dom_id(jjaek) %>" class="relative space-y-3 rounded-3xl border border-stone-200 bg-white p-4 pl-6 shadow-sm sm:p-5 sm:pl-7">
+  <span class="pointer-events-none absolute inset-y-0 left-0 w-1 rounded-l-3xl"
+        style="background-color: <%= jjaek.classroom.brand_color_hex %>" aria-hidden="true"></span>
+  <header class="flex flex-wrap items-center justify-between gap-2">
+    <%= render "classrooms/jjaeks/author", author: jjaek.author %>
+    <div class="text-right text-xs text-stone-500">
+      <%= link_to jjaek.classroom.name, classroom_path(jjaek.classroom), class: "font-medium text-stone-700 hover:underline" %>
+      <div><%= render "jjaeks/timestamps", jjaek:, detail_context: detail %></div>
+    </div>
+  </header>
+
+  <% if jjaek.deleted? %>
+    <p class="text-sm text-stone-500"><%= t("jjaeks.labels.deleted") %></p>
+  <% else %>
+    <p class="whitespace-pre-wrap break-words text-sm leading-6 text-stone-800"><%= classroom_content_with_hashtags(jjaek) %></p>
+    <% if jjaek.attached_books.any? %>
+      <ul aria-label="<%= t("jjaek_books.attached") %>" class="space-y-2">
+        <% jjaek.attached_books.each do |book| %>
+          <li class="flex items-center gap-3 rounded-xl border border-stone-100 bg-stone-50 p-2">
+            <%= render "books/thumbnail", title: book.title, thumbnail: book.thumbnail, url: nil, size: :small, loading: "lazy" %>
+            <div class="min-w-0">
+              <p class="truncate text-sm font-medium"><%= book.title %></p>
+              <p class="truncate text-xs text-stone-600"><%= book.authors_text %></p>
+            </div>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  <% end %>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <%= render "classrooms/likes/action", jjaek: %>
+    <% unless detail %>
+      <%= link_to t("jjaeks.actions.view"), classroom_jjaek_path(jjaek.classroom, jjaek),
+                  class: "ui-button ui-button-secondary" %>
+    <% end %>
+    <% if jjaek_policy.edit? %>
+      <%= link_to t("jjaeks.actions.edit"), edit_classroom_jjaek_path(jjaek.classroom, jjaek),
+                  class: "ui-button ui-button-secondary" %>
+    <% end %>
+    <% if jjaek_policy.destroy? %>
+      <%= button_to t("jjaeks.actions.delete"), classroom_jjaek_path(jjaek.classroom, jjaek), method: :delete,
+                    class: "ui-button ui-button-secondary",
+                    form: { data: { turbo_confirm: t("jjaeks.confirmations.destroy") } } %>
+    <% end %>
+  </div>
+
+  <details class="group/comments border-t border-stone-100 pt-2" <%= "open" if show_comments %>>
+    <summary class="w-fit cursor-pointer rounded-lg px-2 py-2 text-sm font-medium text-stone-700">
+      <%= render "classrooms/comments/count", jjaek:, count: @comment_counts.fetch(jjaek.id, 0) %>
+      <span class="group-open/comments:hidden"><%= t("comments.actions.view_inline") %></span>
+      <span class="hidden group-open/comments:inline"><%= t("comments.actions.close_inline") %></span>
+    </summary>
+    <% if show_comments %>
+      <%= render "classrooms/comments/panel", jjaek:, comments: @comments %>
+    <% else %>
+      <%= turbo_frame_tag dom_id(jjaek, :comments), src: classroom_jjaek_comments_path(jjaek.classroom, jjaek), loading: :lazy do %>
+        <%= link_to t("comments.actions.view_inline"), classroom_jjaek_path(jjaek.classroom, jjaek, comments: "1"),
+                    data: { turbo_frame: "_top" }, class: "text-sm underline" %>
+      <% end %>
+    <% end %>
+  </details>
+</article>

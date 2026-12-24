@@ -33,12 +33,13 @@
 - `TeacherQualificationChange`
 - `Classroom`
 - `ClassroomLifecycleEvent`
+- `ClassroomJjaek`, `ClassroomComment`, `ClassroomLike`, `ClassroomJjaekBook`, `ClassroomJjaekTag`
 - `Student`
 - `StudentLoginAttempt`
 - `StudentManagementEvent`
 
-CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명주기 및 계정 연동, CL-03의 독립 Student 모델 및 등록 관리, CL-04의 학생 PIN·QR 인증과 인증 정보 관리는 구현되어 있다.
-담당 교사 인계와 교실 콘텐츠 기능은 후속 구현 범위다.
+CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명주기 및 계정 연동, CL-03의 독립 Student 모델 및 등록 관리, CL-04의 학생 PIN·QR 인증과 인증 정보 관리, CL-05의 교실 피드·짹·댓글·좋아요는 구현되어 있다.
+담당 교사 인계와 교실 콘텐츠 관리 등 후속 기능은 [교실 명세](../specs/classrooms.md)의 개발 순서를 따른다.
 교실의 확정된 목표 정책은 [교실 명세](../specs/classrooms.md)를 참고한다.
 
 역할 요약:
@@ -431,6 +432,10 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - `/c/:student_login_token/login`은 활성 학생 출석번호·캐릭터 선택과 PIN 입력을 제공함. `StudentPortal::BaseController`는 분리된 Rails session 및 20분 미사용 TTL, 인증 세대와 lifecycle을 검증하며 `StudentPortal::ProfilesController`는 본인 정보·PIN 변경을 제공함. User 인증은 Warden hook으로 Student context를 제거함. 학생 로그인 시에는 User 및 remember-me를 제거하고 session을 새로 설정함.
 - `StudentPinAttemptLimiter`는 PostgreSQL `student_login_attempts`를 교실 잠금 아래 사용하여 5/15/200회 실패 제한을 분산 프로세스에서 공유함. PIN 변경·초기화, 비활성화와 교실 정지·종료에서 인증 세대를 변경함. `StudentManagementEvent`는 인증 정보 조회·변경 및 관리자 학생 관리 조치를 보존함.
 - 인증 정보 관리는 `Classrooms::StudentCredentialsController`에서 제공함. QR·Excel은 메모리에서 생성하고 인쇄용 카드는 브라우저 인쇄를 사용함. 명단에 PIN을 포함하지 않으며 민감 응답은 no-store, 로그는 PIN·토큰과 토큰 경로·redirect를 필터링함. 키 및 시도 제한·감사 정책의 세부 기준은 [교실 명세](../specs/classrooms.md)를 따름.
+- 로그인한 학생은 소속 교실의 `/classrooms/:id` 피드에서 시작한다. 해당 경로와 콘텐츠 하위 경로는 학생 인증 및 교사 Devise 인증을 지원하며, 학생에게는 별도 레이아웃과 내비게이션을 제공한다.
+- `ClassroomFeedPolicy`와 짹·댓글·좋아요 policy는 운영 및 학생 관리 권한과 별도의 콘텐츠 권한을 적용한다. 콘텐츠 변경은 교사 User → Classroom 또는 Classroom → Student 순으로 잠그고 부모 짹과 최신 권한을 확인한다.
+- 교실 피드는 `FeedPage`와 무한 스크롤을 재사용한다. 교사 통합 목록은 운영 중인 교실의 짹만 포함하고, 각 교실 피드의 읽기 범위에는 종료 교실의 적격 담당 교사도 포함한다.
+- 교실 태그는 기존 정규화 규칙을 사용하고 이름은 교실 전용 연결에 저장한다. 도서 첨부는 기존 `Book` 선택 검증과 검색을 사용하며 서명된 외부 검색 결과의 주체 유형과 ID를 검증한다. 교실 콘텐츠는 일반 검색, 책 상세, 소셜 피드와 운영 콘텐츠 목록에 포함되지 않는다.
 - Group 운영 정지·복구는 User 계정 정지 및 GroupMemberBan과 서로 자동 전파되지 않음
 - User 정지·복구는 User row lock 안에서 `suspended_at` 변경과 suspend/restore 감사 row 생성을 한 transaction으로 처리함
 - admin User 상세는 현재 허용된 계정 정지 또는 복구 action link만 표시하고, 사유 입력과 실행은 `/admin/users/:user_id/account_suspensions/new`와 `/admin/users/:user_id/account_restorations/new`의 독립 page에서 각각 기존 policy와 service로 처리함

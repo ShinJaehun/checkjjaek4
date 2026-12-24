@@ -1,0 +1,23 @@
+en:
+  classroom_feed:
+    student_home: "Classroom feed"
+    student_profile: "My profile"
+    members_only: "Only classroom members can see this post and its comments."
+    read_only: "This classroom has closed. You can read its past posts."
+    clear_tag: "View all classroom posts"
+    empty_tag: "No posts include this hashtag."
+    save_failed: "The post could not be saved. Check the attached books and try again."
+    unlike: "Remove like (%{count})"
+    no_books: "No books found."
+    book_picker_failed: "The book picker could not load. Check your classroom access."
+    external_search_failed: "The external book search is unavailable."
+    choose_book: "Attach %{title}"
+    previous: "Previous"
+    next: "Next"
+  activerecord:
+    attributes:
+      classroom_jjaek:
+        content: "Content"
+        attached_books: "Attached books"
+      classroom_comment:
+        content: "Comment"

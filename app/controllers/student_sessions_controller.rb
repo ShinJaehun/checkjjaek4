@@ -41,7 +41,7 @@ class StudentSessionsController < StudentPortal::BaseController
       cookies.delete("remember_user_token", **Devise::Controllers::Rememberable.cookie_values)
       reset_session
       session[:student_authentication] = authentication
-      redirect_to student_profile_path, status: :see_other
+      redirect_to classroom_path(@classroom), status: :see_other
     else
       load_students
       flash.now[:alert] = t(blocked ? "student_auth.throttled" : "student_auth.invalid_pin")

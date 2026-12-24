@@ -66,14 +66,12 @@ module BookSelection
     keys.each do |key|
       book = if key.match?(/\A[1-9]\d*\z/)
         books.fetch(key)
-      elsif key.match?(/\Aexternal:[0-9a-f]{32}\z/)
-        token = Rails.cache.read(book_selection_cache_key(key))
-        attributes = BookSearches::ResultToken.verify(token, user: current_user)
+      else
+        token = external_book_selection_token(key)
+        attributes = BookSearches::ResultToken.verify(token, user: book_selection_actor)
         raise Book::IdentityConflict if attributes.blank?
 
         Book.find_or_initialize_from_search(attributes)
-      else
-        raise Book::IdentityConflict
       end
       validate_selected_book!(book)
       raise Book::IdentityConflict if selected_book?(book)
@@ -87,6 +85,10 @@ module BookSelection
     valid_selection
   rescue Book::IdentityConflict, KeyError, ActiveRecord::RecordNotFound
     false
+  end
+
+  def external_book_selection_token(key)
+    Rails.cache.read(book_selection_cache_key(key)) if key.match?(/\Aexternal:[0-9a-f]{32}\z/)
   end
 
   def validate_selected_book!(book)
@@ -122,5 +124,9 @@ module BookSelection
 
   def book_selection_cache_key(key)
     [ "book_selection", current_user.id, key ]
+  end
+
+  def book_selection_actor
+    current_user
   end
 end

@@ -10,7 +10,7 @@ module BookSearchResults
     @meta = {}
     @has_previous_page = false
     @has_next_page = false
-    @bookshelves = current_user.bookshelves.default_first
+    @bookshelves = book_search_user&.bookshelves&.default_first
     @local_results = []
     unless @query.blank?
       @bookshelves = @bookshelves.to_a
@@ -26,7 +26,7 @@ module BookSearchResults
       .limit(BookSearches::SearchService::DEFAULT_SIZE + 1).to_a
     @has_next_page = books.size > BookSearches::SearchService::DEFAULT_SIZE
     books = books.first(BookSearches::SearchService::DEFAULT_SIZE)
-    entries_by_book_id = current_user.bookshelf_entries.where(book_id: books.map(&:id)).includes(:bookshelf).index_by(&:book_id)
+    entries_by_book_id = book_search_shelf_entries(books)
     @local_results = books.map do |book|
       { title: book.title, authors_text: book.authors_text, publisher: book.publisher,
         thumbnail: book.thumbnail, isbn: book.isbn, contents_excerpt: book.description,
@@ -44,12 +44,26 @@ module BookSearchResults
       book[:existing_book_id].present? && local_ids.include?(book[:existing_book_id])
     end
     @results = results.map do |book|
-      book.merge(search_result_token: BookSearches::ResultToken.issue(book, user: current_user))
+      book.merge(search_result_token: BookSearches::ResultToken.issue(book, user: book_search_actor))
     end
     @meta = result[:meta]
     @has_next_page ||= @meta[:is_end] == false
   rescue BookSearches::KakaoAdapter::Error
     @external_search_failed = true
+  end
+
+  def book_search_actor
+    current_user
+  end
+
+  def book_search_user
+    current_user
+  end
+
+  def book_search_shelf_entries(books)
+    return {} unless book_search_user
+
+    book_search_user.bookshelf_entries.where(book_id: books.map(&:id)).includes(:bookshelf).index_by(&:book_id)
   end
 
   def normalized_page
@@ -66,7 +80,7 @@ module BookSearchResults
     isbns = identities.filter_map { |isbn, _| isbn if isbn != :ambiguous }
     external_urls = identities.filter_map(&:last)
     books = shelved_books_matching(isbns:, external_urls:)
-    entries_by_book_id = current_user.bookshelf_entries.where(book_id: books.map(&:id)).includes(:bookshelf).index_by(&:book_id)
+    entries_by_book_id = book_search_shelf_entries(books)
     books_by_isbn = books.select { |book| book.canonical_isbn.present? }.index_by(&:canonical_isbn)
     books_by_external_url = books.select { |book| book.external_url.present? }.index_by(&:external_url)
 

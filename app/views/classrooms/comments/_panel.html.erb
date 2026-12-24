@@ -1,0 +1,11 @@
+<%= turbo_frame_tag dom_id(jjaek, :comments) do %>
+  <div class="space-y-3 pt-2">
+    <% comments.each do |comment| %>
+      <%= render "classrooms/comments/comment", jjaek:, comment: %>
+    <% end %>
+    <% if policy(jjaek).interact? %>
+      <% draft = @comment if @comment&.new_record? %>
+      <%= render "classrooms/comments/form", jjaek:, comment: draft || ClassroomComment.new, editing: false %>
+    <% end %>
+  </div>
+<% end %>

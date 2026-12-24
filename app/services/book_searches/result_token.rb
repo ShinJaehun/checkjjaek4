@@ -31,7 +31,8 @@ module BookSearches
     private_class_method :verifier
 
     def self.purpose_for(user)
-      "book_search_result:user:#{user.id}"
+      type = user.is_a?(Student) ? "student" : "user"
+      "book_search_result:#{type}:#{user.id}"
     end
     private_class_method :purpose_for
   end

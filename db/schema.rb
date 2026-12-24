@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_000005) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -117,7 +117,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000005) do
     t.index ["user_id"], name: "index_book_note_images_on_user_id"
     t.check_constraint "(state::text = 'temporary'::text) = (expires_at IS NOT NULL)", name: "book_note_images_valid_expiry"
     t.check_constraint "book_note_id IS NULL OR state::text = 'attached'::text", name: "book_note_images_valid_note_link"
-    t.check_constraint "state::text = ANY (ARRAY['uploading'::character varying::text, 'temporary'::character varying::text, 'attached'::character varying::text, 'purging'::character varying::text])", name: "book_note_images_valid_state"
+    t.check_constraint "state::text = ANY (ARRAY['uploading'::character varying, 'temporary'::character varying, 'attached'::character varying, 'purging'::character varying]::text[])", name: "book_note_images_valid_state"
   end
 
   create_table "book_notes", force: :cascade do |t|
@@ -177,6 +177,58 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000005) do
     t.index ["user_id"], name: "index_bookshelves_on_user_id_default_unique", unique: true, where: "is_default"
   end
 
+  create_table "classroom_comments", force: :cascade do |t|
+    t.bigint "classroom_jjaek_id", null: false
+    t.bigint "student_id"
+    t.bigint "user_id"
+    t.text "content", null: false
+    t.integer "edit_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["classroom_jjaek_id"], name: "index_classroom_comments_on_classroom_jjaek_id"
+    t.index ["student_id"], name: "index_classroom_comments_on_student_id"
+    t.index ["user_id"], name: "index_classroom_comments_on_user_id"
+    t.check_constraint "(student_id IS NULL) <> (user_id IS NULL)", name: "classroom_comments_one_actor"
+  end
+
+  create_table "classroom_jjaek_books", force: :cascade do |t|
+    t.bigint "classroom_jjaek_id", null: false
+    t.bigint "book_id", null: false
+    t.integer "position", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["book_id"], name: "index_classroom_jjaek_books_on_book_id"
+    t.index ["classroom_jjaek_id", "book_id"], name: "index_classroom_jjaek_books_on_jjaek_and_book", unique: true
+    t.index ["classroom_jjaek_id", "position"], name: "index_classroom_jjaek_books_on_jjaek_and_position", unique: true
+    t.check_constraint "\"position\" >= 0 AND \"position\" <= 4", name: "classroom_jjaek_books_position_range"
+  end
+
+  create_table "classroom_jjaek_tags", force: :cascade do |t|
+    t.bigint "classroom_jjaek_id", null: false
+    t.string "name", limit: 199, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["classroom_jjaek_id", "name"], name: "index_classroom_jjaek_tags_on_classroom_jjaek_id_and_name", unique: true
+    t.index ["name", "classroom_jjaek_id"], name: "index_classroom_jjaek_tags_on_name_and_classroom_jjaek_id"
+  end
+
+  create_table "classroom_jjaeks", force: :cascade do |t|
+    t.bigint "classroom_id", null: false
+    t.bigint "student_id"
+    t.bigint "user_id"
+    t.text "content"
+    t.datetime "deleted_at"
+    t.datetime "content_edited_at"
+    t.integer "edit_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["classroom_id", "created_at", "id"], name: "index_classroom_jjaeks_on_classroom_id_and_created_at_and_id"
+    t.index ["student_id"], name: "index_classroom_jjaeks_on_student_id"
+    t.index ["user_id"], name: "index_classroom_jjaeks_on_user_id"
+    t.check_constraint "(content IS NULL) = (deleted_at IS NOT NULL)", name: "classroom_jjaeks_tombstone_content"
+    t.check_constraint "(student_id IS NULL) <> (user_id IS NULL)", name: "classroom_jjaeks_one_actor"
+  end
+
   create_table "classroom_lifecycle_events", force: :cascade do |t|
     t.bigint "classroom_id", null: false
     t.bigint "teacher_id", null: false
@@ -189,6 +241,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000005) do
     t.index ["classroom_id"], name: "index_classroom_lifecycle_events_on_classroom_id"
     t.index ["teacher_id"], name: "index_classroom_lifecycle_events_on_teacher_id"
     t.check_constraint "(event_type = ANY (ARRAY[0, 1, 2, 3, 4, 5, 6])) AND actor_id IS NOT NULL OR event_type = 7 AND actor_id IS NULL", name: "classroom_lifecycle_events_valid_actor"
+  end
+
+  create_table "classroom_likes", force: :cascade do |t|
+    t.bigint "classroom_jjaek_id", null: false
+    t.bigint "student_id"
+    t.bigint "user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["classroom_jjaek_id", "student_id"], name: "index_classroom_likes_on_jjaek_and_student", unique: true, where: "(student_id IS NOT NULL)"
+    t.index ["classroom_jjaek_id", "user_id"], name: "index_classroom_likes_on_jjaek_and_user", unique: true, where: "(user_id IS NOT NULL)"
+    t.index ["classroom_jjaek_id"], name: "index_classroom_likes_on_classroom_jjaek_id"
+    t.index ["student_id"], name: "index_classroom_likes_on_student_id"
+    t.index ["user_id"], name: "index_classroom_likes_on_user_id"
+    t.check_constraint "(student_id IS NULL) <> (user_id IS NULL)", name: "classroom_likes_one_actor"
   end
 
   create_table "classrooms", force: :cascade do |t|
@@ -211,7 +277,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000005) do
     t.index ["student_login_token"], name: "index_classrooms_on_student_login_token", unique: true
     t.index ["teacher_id", "lifecycle_status"], name: "index_classrooms_on_teacher_id_and_lifecycle_status"
     t.index ["teacher_id"], name: "index_classrooms_on_teacher_id"
-    t.check_constraint "brand_color::text = ANY (ARRAY['stone'::character varying::text, 'red'::character varying::text, 'orange'::character varying::text, 'amber'::character varying::text, 'emerald'::character varying::text, 'teal'::character varying::text, 'blue'::character varying::text, 'violet'::character varying::text])", name: "classrooms_valid_brand_color"
+    t.check_constraint "brand_color::text = ANY (ARRAY['stone'::character varying, 'red'::character varying, 'orange'::character varying, 'amber'::character varying, 'emerald'::character varying, 'teal'::character varying, 'blue'::character varying, 'violet'::character varying]::text[])", name: "classrooms_valid_brand_color"
     t.check_constraint "lifecycle_status = ANY (ARRAY[0, 1, 2, 3, 4])", name: "classrooms_valid_lifecycle_status"
   end
 
@@ -341,7 +407,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000005) do
     t.string "brand_color"
     t.index ["group_admin_id"], name: "index_groups_on_group_admin_id"
     t.index ["lifecycle_status"], name: "index_groups_on_lifecycle_status"
-    t.check_constraint "brand_color IS NULL OR (brand_color::text = ANY (ARRAY['stone'::character varying::text, 'red'::character varying::text, 'orange'::character varying::text, 'amber'::character varying::text, 'emerald'::character varying::text, 'teal'::character varying::text, 'blue'::character varying::text, 'violet'::character varying::text]))", name: "groups_brand_color_allowed"
+    t.check_constraint "brand_color IS NULL OR (brand_color::text = ANY (ARRAY['stone'::character varying, 'red'::character varying, 'orange'::character varying, 'amber'::character varying, 'emerald'::character varying, 'teal'::character varying, 'blue'::character varying, 'violet'::character varying]::text[]))", name: "groups_brand_color_allowed"
   end
 
   create_table "jjaek_book_attachments", force: :cascade do |t|
@@ -406,7 +472,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000005) do
     t.index ["user_id", "quoted_jjaek_id", "group_id"], name: "index_jjaeks_on_group_requote_unique", unique: true, where: "((quoted_jjaek_id IS NOT NULL) AND (group_id IS NOT NULL))"
     t.index ["user_id", "quoted_jjaek_id"], name: "index_jjaeks_on_personal_requote_unique", unique: true, where: "((quoted_jjaek_id IS NOT NULL) AND (group_id IS NULL))"
     t.index ["user_id"], name: "index_jjaeks_on_user_id"
-    t.check_constraint "legacy_source_kind::text = ANY (ARRAY['book'::character varying::text, 'recommendation'::character varying::text])", name: "jjaek_legacy_source_kind"
+    t.check_constraint "legacy_source_kind::text = ANY (ARRAY['book'::character varying, 'recommendation'::character varying]::text[])", name: "jjaek_legacy_source_kind"
   end
 
   create_table "likes", force: :cascade do |t|
@@ -615,9 +681,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000005) do
   add_foreign_key "bookshelf_entries", "user_books", column: ["user_book_id", "user_id", "book_id"], primary_key: ["id", "user_id", "book_id"], name: "fk_bookshelf_entries_matching_user_book"
   add_foreign_key "bookshelf_entries", "users"
   add_foreign_key "bookshelves", "users"
+  add_foreign_key "classroom_comments", "classroom_jjaeks"
+  add_foreign_key "classroom_comments", "students"
+  add_foreign_key "classroom_comments", "users"
+  add_foreign_key "classroom_jjaek_books", "books"
+  add_foreign_key "classroom_jjaek_books", "classroom_jjaeks"
+  add_foreign_key "classroom_jjaek_tags", "classroom_jjaeks"
+  add_foreign_key "classroom_jjaeks", "classrooms"
+  add_foreign_key "classroom_jjaeks", "students"
+  add_foreign_key "classroom_jjaeks", "users"
   add_foreign_key "classroom_lifecycle_events", "classrooms"
   add_foreign_key "classroom_lifecycle_events", "users", column: "actor_id"
   add_foreign_key "classroom_lifecycle_events", "users", column: "teacher_id"
+  add_foreign_key "classroom_likes", "classroom_jjaeks"
+  add_foreign_key "classroom_likes", "students"
+  add_foreign_key "classroom_likes", "users"
   add_foreign_key "classrooms", "users", column: "teacher_id"
   add_foreign_key "comments", "jjaeks"
   add_foreign_key "comments", "users"

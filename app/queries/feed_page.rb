@@ -8,7 +8,7 @@ class FeedPage
     boundary = self.class.decode_cursor(cursor) unless cursor.nil? || cursor == ""
     candidates = records_after(jjaeks, 1, boundary)
     candidates.concat(records_after(book_activities, 0, boundary)) if book_activities
-    candidates.sort_by! { |record| [ record.created_at, record.is_a?(Jjaek) ? 1 : 0, record.id ] }
+    candidates.sort_by! { |record| [ record.created_at, post_rank(record), record.id ] }
     candidates.reverse!
     @items = candidates.first(SIZE)
     @next_cursor = encode(@items.last) if candidates.size > SIZE
@@ -46,7 +46,11 @@ class FeedPage
     scope.reorder(created_at: :desc, id: :desc).limit(SIZE + 1).to_a
   end
 
+  def post_rank(record)
+    record.is_a?(Jjaek) || record.is_a?(ClassroomJjaek) ? 1 : 0
+  end
+
   def encode(record)
-    self.class.verifier.generate([ record.created_at.iso8601(6), record.is_a?(Jjaek) ? 1 : 0, record.id ])
+    self.class.verifier.generate([ record.created_at.iso8601(6), post_rank(record), record.id ])
   end
 end

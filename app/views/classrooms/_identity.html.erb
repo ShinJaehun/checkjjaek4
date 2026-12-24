@@ -7,7 +7,11 @@
     </div>
     <div class="flex flex-wrap items-center gap-2 text-sm text-stone-600">
       <span><%= t("classrooms.fields.teacher") %> ·
-        <%= link_to classroom.teacher.name, local_assigns[:admin_view] ? admin_user_path(classroom.teacher) : user_path(classroom.teacher), class: "underline" %>
+        <% if local_assigns[:student_view] %>
+          <%= classroom.teacher.name %>
+        <% else %>
+          <%= link_to classroom.teacher.name, local_assigns[:admin_view] ? admin_user_path(classroom.teacher) : user_path(classroom.teacher), class: "underline" %>
+        <% end %>
       </span>
       <% if local_assigns[:admin_view] %>
         <span class="rounded-full px-2 py-1 text-xs <%= admin_user_status_badge_classes(classroom.teacher.moderation_status) %>">
