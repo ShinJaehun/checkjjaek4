@@ -2,6 +2,7 @@ module StudentPortal
   class ProfilesController < BaseController
     def show
       authorize current_student
+      redirect_to classroom_student_profile_path(current_student.classroom_id, current_student), status: :see_other
     end
 
     def edit

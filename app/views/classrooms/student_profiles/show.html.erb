@@ -1,0 +1,15 @@
+<section class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+  <%= render "shared/back_link", path: classroom_path(@classroom) %>
+  <% avatar = classroom_actor_avatar(@student, alt: "", class: "h-24 w-24 shrink-0 rounded-full object-cover") %>
+  <% subtitle = "#{@classroom.name} · #{t('students.number_value', number: @student.student_number)}" %>
+  <%= render layout: "users/profile_title_card", locals: { name: @student.name, avatar:, subtitle: } do %>
+    <% if policy(@student).change_pin? %>
+      <%= link_to t("student_auth.change_pin"), edit_student_pin_path, class: "ui-button ui-button-secondary" %>
+    <% end %>
+  <% end %>
+  <% if @private_jjaek %>
+    <%= render "classrooms/jjaeks/composer", classroom: @classroom, jjaek: @private_jjaek,
+               url: classroom_student_profile_jjaeks_path(@classroom, @student), books: [], keys: [], edit_version: nil %>
+  <% end %>
+  <%= render "classrooms/feed", empty_text: t("classrooms.index.empty_news") %>
+</section>

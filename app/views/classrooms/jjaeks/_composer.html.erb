@@ -1,12 +1,18 @@
 <% editing = jjaek.persisted? %>
-<% publish_path = editing ? classroom_jjaek_path(classroom, jjaek) : classroom_jjaeks_path(classroom) %>
+<% publish_path = editing ? classroom_jjaek_path(classroom, jjaek) : url %>
+<% recipient = jjaek.recipient if jjaek.private_post? %>
+<% placeholder = if recipient
+     t("jjaeks.form.placeholders.profile", name: recipient.name)
+   else
+     t("jjaeks.form.placeholders.group", name: classroom.name)
+   end %>
 <% edit_data = if editing
      { controller: "content-edit", content_edit_key_value: dom_id(jjaek),
        action: "submit->content-edit#guardSubmit turbo:load@document->content-edit#activate pageshow@window->content-edit#activate pagehide@window->content-edit#suspend turbo:before-cache@document->content-edit#suspend" }
    else
      {}
    end %>
-<section id="<%= dom_id(jjaek, :composer) %>" class="rounded-3xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6" <%= tag.attributes(data: edit_data) %>>
+<section id="<%= dom_id(jjaek, :composer) %>" class="rounded-[2rem] border border-stone-200 bg-white p-4 shadow-sm sm:p-6" <%= tag.attributes(data: edit_data) %>>
   <% if editing %>
     <p hidden role="alert" class="mb-3 rounded-xl border border-red-200 p-3 text-sm text-red-700"
        data-content-edit-target="blocked"><%= t("content_edit.locked") %></p>
@@ -15,30 +21,35 @@
        data-classroom-book-selection-max-value="<%= ClassroomJjaek::MAX_ATTACHED_BOOKS %>"
        data-classroom-book-selection-source-value="<%= classroom_book_selection_path(classroom, jjaek_id: jjaek.id) %>"
        <%= tag.attributes(data: (editing ? { content_edit_target: "editable" } : {})) %>>
-    <%= form_with model: jjaek, url: publish_path, class: "space-y-3",
+    <%= form_with model: jjaek, url: publish_path, class: "mx-auto w-full max-w-3xl space-y-4",
                   data: (editing ? { content_edit_target: "editable" } : {}) do |form| %>
-      <% if jjaek.errors.any? %>
-        <ul class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
-          <% jjaek.errors.full_messages.each do |message| %>
-            <li><%= message %></li>
-          <% end %>
-        </ul>
-      <% end %>
       <%= form.hidden_field :edit_version, value: edit_version if editing %>
-      <%= form.label :content, t("jjaeks.form.jjaek_content"), class: "block text-sm font-medium" %>
-      <%= form.text_area :content, rows: 3, maxlength: 200, required: true, class: "ui-input w-full",
-                         data: { classroom_book_selection_target: "body" } %>
+      <%= form.hidden_field :target_user_id if !editing && jjaek.target_user_id && !@unavailable_audience %>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button type="button" class="ui-button ui-button-secondary" aria-haspopup="dialog" aria-controls="classroom-book-selection-window"
+                data-action="classroom-book-selection#open"><%= t("jjaek_books.add") %></button>
+      </div>
+      <% if recipient && !@unavailable_audience %>
+        <p class="flex items-center gap-2 text-sm font-medium text-amber-900">
+          <%= classroom_actor_avatar(recipient, alt: "", class: "size-8 shrink-0 rounded-full object-cover") %>
+          <span aria-hidden="true">🔒</span>
+          <span><%= t("classroom_feed.private_recipient", name: recipient.name) %></span>
+        </p>
+      <% elsif !@unavailable_audience %>
+        <p class="text-sm text-stone-600"><%= t("classroom_feed.members_only") %></p>
+      <% end %>
+      <%= render "shared/content_field", form:, label_key: "jjaeks.form.jjaek_content", rows: 4,
+                 placeholder:, required: true, maxlength: 200, input_data: { classroom_book_selection_target: "body" } %>
       <%= hidden_field_tag "selected_books[]", "", id: nil %>
-      <ul class="space-y-2" data-classroom-book-selection-target="selected">
+      <ul class="max-h-64 space-y-2 overflow-y-auto overscroll-contain pr-1 sm:max-h-72" data-classroom-book-selection-target="selected">
         <% books.zip(keys).each do |book, key| %>
           <%= render "classrooms/book_selections/selected_book", title: book.title, authors: book.authors_text,
                      thumbnail: book.thumbnail, key:, book_id: book.id, isbn: book.canonical_isbn, url: book.external_url %>
         <% end %>
       </ul>
-      <p class="text-xs text-stone-500"><%= t("classroom_feed.members_only") %></p>
-      <div class="flex flex-wrap justify-end gap-2">
-        <button type="button" class="ui-button ui-button-secondary" data-action="classroom-book-selection#open"><%= t("jjaek_books.add") %></button>
-        <%= form.submit t(editing ? "jjaeks.actions.save" : "jjaeks.actions.publish"), class: "ui-button ui-button-primary" %>
+      <div class="flex justify-end">
+        <%= form.submit t(editing ? "jjaeks.actions.save" : "jjaeks.actions.publish_short"),
+                        disabled: @unavailable_audience, class: "ui-button ui-button-primary" %>
       </div>
     <% end %>
     <%= render "classrooms/book_selections/dialog" %>

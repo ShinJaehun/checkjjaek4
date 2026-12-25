@@ -45,18 +45,23 @@ class Notification < ApplicationRecord
     classroom_operation_suspended: 42,
     classroom_operation_restored: 43,
     classroom_operations_closed: 44,
-    classroom_automatically_closed: 45
+    classroom_automatically_closed: 45,
+    classroom_private_jjaek_created: 46,
+    classroom_private_comment_created: 47
   }, validate: true
 
-  belongs_to :recipient, class_name: "User", inverse_of: :received_notifications
+  CLASSROOM_PRIVATE_ACTIONS = %i[classroom_private_jjaek_created classroom_private_comment_created].freeze
+
+  belongs_to :recipient, class_name: "User", inverse_of: :received_notifications, optional: true
   belongs_to :actor, class_name: "User", inverse_of: :sent_notifications, optional: true
+  belongs_to :recipient_student, class_name: "Student", optional: true
+  belongs_to :actor_student, class_name: "Student", optional: true
   belongs_to :notifiable, polymorphic: true
 
   validates :action, presence: true
-  validates :actor, presence: true, unless: :system_classroom_closure?
-  validates :actor, absence: true, if: :system_classroom_closure?
+  validate :validate_participants
   validates :notifiable_id, uniqueness: {
-    scope: %i[recipient_id actor_id action notifiable_type],
+    scope: %i[recipient_id recipient_student_id actor_id actor_student_id action notifiable_type],
     message: :taken
   }
 
@@ -133,15 +138,33 @@ class Notification < ApplicationRecord
     return if recipient == actor
 
     find_or_create_by!(
-      recipient:,
-      actor:,
+      recipient: (recipient unless recipient.is_a?(Student)),
+      recipient_student: (recipient if recipient.is_a?(Student)),
+      actor: (actor unless actor.is_a?(Student)),
+      actor_student: (actor if actor.is_a?(Student)),
       action:,
       notifiable:
     )
   end
 
+  def self.schedule_classroom_private_content(content)
+    jjaek = content.is_a?(ClassroomComment) ? content.classroom_jjaek : content
+    return unless jjaek.private_post?
+
+    actor = content.author
+    return unless ClassroomJjaekPolicy.new(actor, jjaek).interact?
+
+    recipient = jjaek.authored_by?(actor) ? jjaek.recipient : jjaek.author
+    return unless ClassroomJjaekPolicy.new(recipient, jjaek).show?
+
+    action = content.is_a?(ClassroomComment) ? :classroom_private_comment_created : :classroom_private_jjaek_created
+    ActiveRecord.after_all_transactions_commit do
+      notify_content_once(recipient:, actor:, action:, notifiable: content)
+    end
+  end
+
   def self.notify_content_once(recipient:, actor:, action:, notifiable:)
-    notify_once(recipient:, actor:, action:, notifiable:)
+    transaction(requires_new: true) { notify_once(recipient:, actor:, action:, notifiable:) }
   rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved, ActiveRecord::StatementInvalid => error
     Rails.logger.error("Content notification persistence failed action=#{action} notifiable_id=#{notifiable.id} error=#{error.class}")
     nil
@@ -180,6 +203,14 @@ class Notification < ApplicationRecord
     notifiable_type == "ClassroomLifecycleEvent"
   end
 
+  def classroom_private_content?
+    classroom_private_jjaek_created? || classroom_private_comment_created?
+  end
+
+  def sender
+    actor_student || actor
+  end
+
   def system_classroom_closure?
     classroom_lifecycle? && classroom_automatically_closed?
   end
@@ -188,5 +219,24 @@ class Notification < ApplicationRecord
     !announcement_published? && !moderation? && !group_lifecycle? && !classroom_lifecycle? &&
       !group_membership_approved? && !group_membership_request_rejected? &&
       !group_membership_removed?
+  end
+
+  private
+
+  def validate_participants
+    if recipient.present? == recipient_student.present? || (recipient_id.present? && recipient_student_id.present?)
+      errors.add(:recipient, :invalid)
+    end
+
+    if system_classroom_closure?
+      errors.add(:actor, :invalid) if actor || actor_student || actor_id || actor_student_id
+    elsif actor.present? == actor_student.present? || (actor_id.present? && actor_student_id.present?)
+      errors.add(:actor, :invalid)
+    end
+
+    announcement_delivery = announcement_published? && notifiable_type == "Announcement"
+    if (actor_student && actor_student == recipient_student) || (actor && actor == recipient && !announcement_delivery)
+      errors.add(:actor, :invalid)
+    end
   end
 end

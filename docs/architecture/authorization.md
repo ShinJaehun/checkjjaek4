@@ -490,12 +490,16 @@ CL-03 학생 관리에 CL-04에서 global admin의 명단 및 인증 정보 관�
 - `StudentPolicy`는 현재 로그인한 본인의 정보 열람 및 PIN 변경을 인가한다. 학생 전용 요청은 현재 Student·Classroom 소속과 상태, 양쪽 `session_version`, 20분 미사용 TTL을 확인한다. PIN 변경·비활성화 및 교실 정지·종료와 인증 세대 변경을 같은 저장에 적용한다. QR 교체는 인증 세대를 변경하지 않는다.
 - 교사와 global admin의 PIN 열람·변경 및 명단 관리 권한은 학생 콘텐츠 열람 권한과 독립적이다. 학생 로그인 토큰은 교실 선택 URL이며, 인증 완료에는 Student PIN이 필요하다.
 
-CL-05 교실 피드는 `ClassroomFeedPolicy`, `ClassroomJjaekPolicy`, `ClassroomCommentPolicy`, `ClassroomLikePolicy`를 적용한다.
+교실 피드와 비공개 짹은 `ClassroomFeedPolicy`, `ClassroomJjaekPolicy`, `ClassroomCommentPolicy`, `ClassroomLikePolicy`를 적용한다.
 
 - 심사·운영·학생 관리에는 기존 `ClassroomPolicy`를 사용한다. 피드는 현재 담당 교사의 자격과 계정 상태 또는 로그인 학생의 교실 소속·활성 상태를 별도 확인한다.
 - 목록·태그·커서 조회와 단건·댓글·좋아요·책 선택은 모두 현재 읽기 범위를 확인한다. 운영 정지 중에는 콘텐츠를 차단하고 운영 종료 뒤에는 적격 담당 교사만 읽을 수 있다. 관리자 역할만으로는 교실 콘텐츠를 볼 수 없다.
 - 수정·삭제는 작성자에게만 허용한다. 댓글과 좋아요는 부모 짹의 권한을 상속한다. 교사 요청은 User → Classroom, 학생 요청은 Classroom → Student 순으로 잠그고 현재 권한과 학생 인증 세대를 재검증한다.
-- 학생 서재와 독서 노트, 비공개 글, 수업 활동의 추가 접근 제한 및 담당 교사 인계는 후속 구현에서 [교실 명세](../specs/classrooms.md)를 따른다.
+- `ClassroomJjaekPolicy::Scope`는 읽을 수 있는 교실에서 공개 짹과 현재 담당 교사 관계가 일치하는 당사자의 비공개 짹을 SQL로 제한한다. 비활성 학생과의 비공개 짹은 적격 현재 담당 교사가 읽을 수 있으며 쓰기는 차단한다. 담당 교사가 바뀐 뒤에는 새 교사와 이전 교사, 해당 학생 모두 이전 관계의 비공개 짹에 접근할 수 없다.
+- `ClassroomStudentProfilePolicy`는 학생 관리 권한과 독립적으로 교실 콘텐츠 접근을 적용한다. 활성 학생은 같은 교실의 활성 학생 프로필에서 공개 짹을 읽을 수 있으며 본인이나 해당 교실의 적격 담당 교사만 그 학생의 비공개 짹을 읽을 수 있다. 비활성 학생 프로필은 적격 담당 교사에게만 제공한다.
+- `ClassroomTeacherProfilePolicy`는 교실 피드의 읽기 권한을 교사 프로필에 적용한다. 학생만 정상 운영 교실의 현재 담당 교사에게 프로필에서 비공개 짹을 쓸 수 있다. 학생 프로필로의 비공개 작성은 현재 담당 교사에게만 허용한다. 작성 컨트롤러는 교실 잠금 아래 프로필 경로와 제출된 교사 ID를 확인하며 교실 피드 작성 요청의 수신자 지정은 거부한다.
+- `NotificationPolicy::Scope`는 User 또는 Student 수신자 관계를 확인한다. 교실 비공개 짹·댓글 알림은 목록, 페이지네이션, 미확인 개수 및 읽음 변경 전에 `ClassroomJjaekPolicy::Scope`와 실제 알림 대상의 존재를 확인한다. 링크가 연결되는 교실 콘텐츠 요청에서도 같은 정책을 적용한다.
+- 학생 서재와 독서 노트, 수업 활동의 추가 접근 제한 및 담당 교사 인계는 후속 구현에서 [교실 명세](../specs/classrooms.md)를 따른다.
 
 ## 계정 탈퇴 권한과 보존
 

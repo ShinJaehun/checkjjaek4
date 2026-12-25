@@ -8,6 +8,7 @@ module Classrooms
     def index
       authorize @classroom, :view_students?
       @can_manage = policy(@classroom).manage_students?
+      @can_view_profiles = ClassroomFeedPolicy.new(current_user, @classroom).show?
       @counts = @classroom.students.group(:active).count
       @can_register = @can_manage && @counts.fetch(true, 0) < Classroom::MAX_ACTIVE_STUDENTS
       @students = case @status

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -222,11 +222,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000000) do
     t.integer "edit_version", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "target_user_id"
+    t.bigint "target_student_id"
     t.index ["classroom_id", "created_at", "id"], name: "index_classroom_jjaeks_on_classroom_id_and_created_at_and_id"
     t.index ["student_id"], name: "index_classroom_jjaeks_on_student_id"
+    t.index ["target_student_id"], name: "index_classroom_jjaeks_on_target_student_id"
+    t.index ["target_user_id"], name: "index_classroom_jjaeks_on_target_user_id"
     t.index ["user_id"], name: "index_classroom_jjaeks_on_user_id"
     t.check_constraint "(content IS NULL) = (deleted_at IS NOT NULL)", name: "classroom_jjaeks_tombstone_content"
     t.check_constraint "(student_id IS NULL) <> (user_id IS NULL)", name: "classroom_jjaeks_one_actor"
+    t.check_constraint "(target_user_id IS NULL OR student_id IS NOT NULL) AND (target_student_id IS NULL OR user_id IS NOT NULL) AND (target_user_id IS NULL OR target_student_id IS NULL)", name: "classroom_jjaeks_valid_target"
   end
 
   create_table "classroom_lifecycle_events", force: :cascade do |t|
@@ -284,10 +289,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000000) do
   create_table "comments", force: :cascade do |t|
     t.text "content", null: false
     t.datetime "created_at", null: false
-    t.datetime "hidden_at"
     t.bigint "jjaek_id", null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.datetime "hidden_at"
     t.bigint "edit_version", default: 0, null: false
     t.index ["hidden_at"], name: "index_comments_on_hidden_at"
     t.index ["jjaek_id"], name: "index_comments_on_jjaek_id"
@@ -322,11 +327,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000000) do
   end
 
   create_table "group_lifecycle_events", force: :cascade do |t|
-    t.bigint "actor_id", null: false
-    t.datetime "created_at", null: false
-    t.text "detail"
-    t.integer "event_type", null: false
     t.bigint "group_id", null: false
+    t.bigint "actor_id", null: false
+    t.integer "event_type", null: false
+    t.text "detail"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["actor_id"], name: "index_group_lifecycle_events_on_actor_id"
     t.index ["group_id", "created_at", "id"], name: "index_group_lifecycle_events_on_group_and_time"
@@ -344,22 +349,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000000) do
   end
 
   create_table "group_member_bans", force: :cascade do |t|
-    t.datetime "created_at", null: false
     t.bigint "group_id", null: false
-    t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
     t.index ["group_id", "user_id"], name: "index_group_member_bans_on_group_id_and_user_id", unique: true
     t.index ["group_id"], name: "index_group_member_bans_on_group_id"
     t.index ["user_id"], name: "index_group_member_bans_on_user_id"
   end
 
   create_table "group_membership_events", force: :cascade do |t|
-    t.bigint "actor_id", null: false
-    t.datetime "created_at", null: false
-    t.integer "event_type", null: false
     t.bigint "group_id", null: false
-    t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.bigint "actor_id", null: false
+    t.integer "event_type", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
     t.index ["actor_id"], name: "index_group_membership_events_on_actor_id"
     t.index ["group_id", "created_at", "id"], name: "index_group_membership_events_on_group_and_time"
     t.index ["group_id"], name: "index_group_membership_events_on_group_id"
@@ -367,11 +372,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000000) do
   end
 
   create_table "group_membership_removals", force: :cascade do |t|
-    t.datetime "created_at", null: false
     t.bigint "group_id", null: false
-    t.bigint "removed_by_id", null: false
-    t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.bigint "removed_by_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
     t.index ["group_id", "user_id"], name: "index_group_membership_removals_on_group_id_and_user_id", unique: true
     t.index ["group_id"], name: "index_group_membership_removals_on_group_id"
     t.index ["removed_by_id"], name: "index_group_membership_removals_on_removed_by_id"
@@ -379,12 +384,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000000) do
   end
 
   create_table "group_memberships", force: :cascade do |t|
-    t.datetime "created_at", null: false
     t.bigint "group_id", null: false
-    t.integer "moderation_status", default: 0, null: false
-    t.integer "status", default: 0, null: false
-    t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.integer "status", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.integer "moderation_status", default: 0, null: false
     t.integer "position"
     t.index ["group_id", "user_id"], name: "index_group_memberships_on_group_id_and_user_id", unique: true
     t.index ["group_id"], name: "index_group_memberships_on_group_id"
@@ -393,17 +398,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000000) do
   end
 
   create_table "groups", force: :cascade do |t|
-    t.text "application_purpose"
-    t.datetime "closed_at"
-    t.text "closure_reason"
-    t.datetime "created_at", null: false
+    t.string "name", null: false
     t.text "description"
     t.bigint "group_admin_id", null: false
     t.integer "group_type", default: 0, null: false
-    t.integer "lifecycle_status", default: 0, null: false
-    t.string "name", null: false
-    t.datetime "operation_suspended_at"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "lifecycle_status", default: 0, null: false
+    t.text "application_purpose"
+    t.text "closure_reason"
+    t.datetime "closed_at"
+    t.datetime "operation_suspended_at"
     t.string "brand_color"
     t.index ["group_admin_id"], name: "index_groups_on_group_admin_id"
     t.index ["lifecycle_status"], name: "index_groups_on_lifecycle_status"
@@ -448,11 +453,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000000) do
 
   create_table "jjaeks", force: :cascade do |t|
     t.text "content", null: false
-    t.datetime "content_edited_at"
     t.datetime "created_at", null: false
-    t.datetime "deleted_at"
-    t.bigint "group_id"
-    t.datetime "hidden_at"
     t.bigint "quoted_jjaek_id"
     t.string "quoted_source_author_name"
     t.datetime "quoted_source_deleted_at"
@@ -461,6 +462,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000000) do
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.integer "visibility", default: 0, null: false
+    t.bigint "group_id"
+    t.datetime "content_edited_at"
+    t.datetime "deleted_at"
+    t.datetime "hidden_at"
     t.string "legacy_source_kind"
     t.bigint "edit_version", default: 0, null: false
     t.index ["created_at"], name: "index_jjaeks_on_created_at"
@@ -486,18 +491,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000000) do
   end
 
   create_table "moderation_actions", force: :cascade do |t|
-    t.integer "action_type", null: false
+    t.string "target_type", null: false
+    t.bigint "target_id", null: false
     t.bigint "actor_id", null: false
-    t.datetime "created_at", null: false
+    t.integer "action_type", null: false
+    t.text "public_reason", null: false
     t.text "internal_note"
+    t.bigint "reversal_of_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
     t.bigint "membership_group_id"
     t.bigint "membership_user_id"
     t.string "moderation_authority"
-    t.text "public_reason", null: false
-    t.bigint "reversal_of_id"
-    t.bigint "target_id", null: false
-    t.string "target_type", null: false
-    t.datetime "updated_at", null: false
     t.index ["action_type"], name: "index_moderation_actions_on_action_type"
     t.index ["actor_id"], name: "index_moderation_actions_on_actor_id"
     t.index ["membership_group_id", "created_at", "id"], name: "index_moderation_actions_on_membership_group_and_time"
@@ -512,16 +517,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000000) do
     t.bigint "notifiable_id", null: false
     t.string "notifiable_type", null: false
     t.datetime "read_at"
-    t.bigint "recipient_id", null: false
+    t.bigint "recipient_id"
     t.datetime "updated_at", null: false
+    t.bigint "recipient_student_id"
+    t.bigint "actor_student_id"
     t.index ["actor_id"], name: "index_notifications_on_actor_id"
+    t.index ["actor_student_id"], name: "index_notifications_on_actor_student_id"
     t.index ["notifiable_id", "recipient_id"], name: "index_notifications_on_announcement_recipient", unique: true, where: "(((notifiable_type)::text = 'Announcement'::text) AND (action = 37))"
     t.index ["notifiable_id", "recipient_id"], name: "index_notifications_on_classroom_automatic_closure_recipient", unique: true, where: "(((notifiable_type)::text = 'ClassroomLifecycleEvent'::text) AND (action = 45))"
     t.index ["notifiable_type", "notifiable_id"], name: "index_notifications_on_notifiable"
     t.index ["recipient_id", "actor_id", "action", "notifiable_type", "notifiable_id"], name: "index_notifications_on_unique_event", unique: true
     t.index ["recipient_id", "read_at", "created_at"], name: "index_notifications_on_recipient_id_and_read_at_and_created_at"
+    t.index ["recipient_id", "recipient_student_id", "actor_id", "actor_student_id", "action", "notifiable_type", "notifiable_id"], name: "index_notifications_on_unique_student_event", unique: true, where: "((recipient_student_id IS NOT NULL) OR (actor_student_id IS NOT NULL))", nulls_not_distinct: true
     t.index ["recipient_id"], name: "index_notifications_on_recipient_id"
-    t.check_constraint "actor_id IS NOT NULL OR notifiable_type::text = 'ClassroomLifecycleEvent'::text AND action = 45", name: "notifications_actor_or_classroom_automatic_closure"
+    t.index ["recipient_student_id", "read_at", "created_at"], name: "index_notifications_on_student_recipient_and_read_at", where: "(recipient_student_id IS NOT NULL)"
+    t.check_constraint "(recipient_id IS NULL OR actor_id IS NULL OR recipient_id <> actor_id OR notifiable_type::text = 'Announcement'::text AND action = 37) AND (recipient_student_id IS NULL OR actor_student_id IS NULL OR recipient_student_id <> actor_student_id)", name: "notifications_no_self_notification"
+    t.check_constraint "(recipient_id IS NULL) <> (recipient_student_id IS NULL)", name: "notifications_one_recipient"
+    t.check_constraint "\nCASE\n    WHEN notifiable_type::text = 'ClassroomLifecycleEvent'::text AND action = 45 THEN actor_id IS NULL AND actor_student_id IS NULL\n    ELSE (actor_id IS NULL) <> (actor_student_id IS NULL)\nEND", name: "notifications_valid_actor"
   end
 
   create_table "registration_invitations", force: :cascade do |t|
@@ -634,21 +646,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000000) do
   end
 
   create_table "users", force: :cascade do |t|
-    t.boolean "accepts_book_friend_requests", default: true, null: false
-    t.boolean "accepts_group_invitations", default: true, null: false
-    t.boolean "allows_new_followers", default: true, null: false
     t.datetime "created_at", null: false
     t.integer "default_avatar_index"
     t.string "email", null: false
     t.string "encrypted_password", default: "", null: false
-    t.boolean "global_admin", default: false, null: false
     t.string "name", null: false
     t.datetime "remember_created_at"
     t.datetime "reset_password_sent_at"
     t.string "reset_password_token"
-    t.datetime "suspended_at"
     t.datetime "updated_at", null: false
+    t.boolean "global_admin", default: false, null: false
     t.datetime "withdrawn_at"
+    t.datetime "suspended_at"
+    t.boolean "accepts_book_friend_requests", default: true, null: false
+    t.boolean "accepts_group_invitations", default: true, null: false
+    t.boolean "allows_new_followers", default: true, null: false
     t.string "handle"
     t.datetime "terms_accepted_at"
     t.string "terms_version"
@@ -689,7 +701,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000000) do
   add_foreign_key "classroom_jjaek_tags", "classroom_jjaeks"
   add_foreign_key "classroom_jjaeks", "classrooms"
   add_foreign_key "classroom_jjaeks", "students"
+  add_foreign_key "classroom_jjaeks", "students", column: "target_student_id"
   add_foreign_key "classroom_jjaeks", "users"
+  add_foreign_key "classroom_jjaeks", "users", column: "target_user_id"
   add_foreign_key "classroom_lifecycle_events", "classrooms"
   add_foreign_key "classroom_lifecycle_events", "users", column: "actor_id"
   add_foreign_key "classroom_lifecycle_events", "users", column: "teacher_id"
@@ -731,6 +745,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000000) do
   add_foreign_key "likes", "users"
   add_foreign_key "moderation_actions", "moderation_actions", column: "reversal_of_id"
   add_foreign_key "moderation_actions", "users", column: "actor_id"
+  add_foreign_key "notifications", "students", column: "actor_student_id"
+  add_foreign_key "notifications", "students", column: "recipient_student_id"
   add_foreign_key "notifications", "users", column: "actor_id"
   add_foreign_key "notifications", "users", column: "recipient_id"
   add_foreign_key "registration_invitations", "users"

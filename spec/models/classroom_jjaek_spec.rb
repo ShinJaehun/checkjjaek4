@@ -45,6 +45,51 @@ RSpec.describe ClassroomJjaek, type: :model do
     end
   end
 
+  it "accepts only private targets on the other side of the current classroom relationship" do
+    expect(classroom.classroom_jjaeks.build(student:, target_user: teacher, content: "To teacher")).to be_valid
+    expect(classroom.classroom_jjaeks.build(user: teacher, target_student: student, content: "To student")).to be_valid
+
+    invalid_targets = [
+      { student:, target_user: other_user },
+      { student:, target_student: student },
+      { student:, target_user: teacher, target_student: student },
+      { user: teacher, target_user: teacher },
+      { user: teacher, target_student: outsider }
+    ]
+    expect(invalid_targets.map { |actors| classroom.classroom_jjaeks.build(content: "Private", **actors) }).to all(be_invalid)
+    expect(classroom.classroom_jjaeks.build(student:, target_user_id: -1, content: "Missing")).to be_invalid
+
+    student.update!(active: false)
+    expect(classroom.classroom_jjaeks.build(user: teacher, target_student: student, content: "Inactive")).to be_invalid
+  end
+
+  it "enforces private target shape and foreign keys even for direct inserts" do
+    row = { classroom_id: classroom.id, content: "Direct" }
+    [
+      { user_id: teacher.id, target_user_id: teacher.id },
+      { student_id: student.id, target_student_id: student.id },
+      { student_id: student.id, target_user_id: teacher.id, target_student_id: student.id }
+    ].each do |actors|
+      expect {
+        described_class.transaction(requires_new: true) { described_class.insert_all!([ row.merge(actors) ]) }
+      }.to raise_error(ActiveRecord::StatementInvalid, /classroom_jjaeks_valid_target/)
+    end
+    expect {
+      described_class.transaction(requires_new: true) do
+        described_class.insert_all!([ row.merge(student_id: student.id, target_user_id: -1) ])
+      end
+    }.to raise_error(ActiveRecord::InvalidForeignKey)
+  end
+
+  it "keeps the conversation identities and classroom immutable after creation" do
+    private_post = classroom.classroom_jjaeks.create!(student:, target_user: teacher, content: "Private")
+    { target_user_id: nil, target_student_id: student.id, student_id: outsider.id, user_id: teacher.id, classroom_id: other_classroom.id }.each do |field, value|
+      expect { private_post.reload.update_columns(field => value) }.to raise_error(ActiveRecord::ActiveRecordError, /readonly/)
+    end
+    expect { post.update_columns(target_user_id: teacher.id) }.to raise_error(ActiveRecord::ActiveRecordError, /readonly/)
+    expect(private_post.reload.recipient).to eq(teacher)
+  end
+
   it "enforces one like per actor independently for teachers and students" do
     [ { student_id: student.id }, { user_id: teacher.id } ].each do |actor|
       row = actor.merge(classroom_jjaek_id: post.id)

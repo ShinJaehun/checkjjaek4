@@ -17,6 +17,7 @@ module Classrooms
         @comment = @jjaek.comments.build(actor_attributes.merge(content: comment_params[:content]))
         authorize @comment
         @comment.save!
+        Notification.schedule_classroom_private_content(@comment)
       end
 
       respond_with_comments

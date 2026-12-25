@@ -4,7 +4,7 @@ class ClassroomCommentPolicy < ApplicationPolicy
   end
 
   def update?
-    parent_access.create? && record.authored_by?(user)
+    parent_access.manage_existing_interaction? && record.authored_by?(user)
   end
 
   alias_method :destroy?, :update?

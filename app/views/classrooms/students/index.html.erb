@@ -50,7 +50,12 @@
                 <%= t("students.number_value", number: student.student_number) %>
               </span>
               <%= student_avatar_image(student, class: "size-10 shrink-0 rounded-xl object-cover", alt: "") %>
-              <span class="min-w-0 break-words font-semibold text-stone-900"><%= student.name %></span>
+              <% if @can_view_profiles %>
+                <%= link_to student.name, classroom_student_profile_path(@classroom, student),
+                            class: "min-w-0 break-words font-semibold text-stone-900 hover:underline" %>
+              <% else %>
+                <span class="min-w-0 break-words font-semibold text-stone-900"><%= student.name %></span>
+              <% end %>
               <span class="shrink-0 rounded-full px-2 py-0.5 text-xs <%= student.active? ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-stone-700' %>">
                 <%= t("students.statuses.#{student.active? ? 'active' : 'inactive'}") %>
               </span>

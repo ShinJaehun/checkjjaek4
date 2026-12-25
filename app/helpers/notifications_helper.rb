@@ -1,5 +1,11 @@
 module NotificationsHelper
   def notification_message(notification)
+    if notification.classroom_private_content?
+      return t("notifications.messages.classroom_private_content_unavailable") unless readable_classroom_notification_post(notification)
+
+      return t("notifications.messages.#{notification.action}", actor_name: notification.sender.name)
+    end
+
     return announcement_notification_message(notification) if notification.announcement_published?
     return moderation_notification_message(notification) if notification.moderation?
     return group_lifecycle_notification_message(notification) if notification.group_lifecycle?
@@ -27,6 +33,14 @@ module NotificationsHelper
   end
 
   def notification_target_path(notification)
+    if notification.classroom_private_content?
+      jjaek = readable_classroom_notification_post(notification)
+      return notifications_path unless jjaek
+      return classroom_jjaek_path(jjaek.classroom_id, jjaek) if notification.classroom_private_jjaek_created?
+
+      return classroom_jjaek_path(jjaek.classroom_id, jjaek, comments: "1", anchor: dom_id(notification.notifiable))
+    end
+
     return moderation_notification_target_path(notification) if notification.moderation?
     return group_lifecycle_notification_target_path(notification) if notification.group_lifecycle?
     return classroom_lifecycle_notification_target_path(notification) if notification.classroom_lifecycle?
@@ -57,7 +71,8 @@ module NotificationsHelper
   end
 
   def notification_actor_visible?(notification)
-    return false unless notification.actor.present? && notification.show_actor_avatar?
+    return false unless notification.sender.present? && notification.show_actor_avatar?
+    return readable_classroom_notification_post(notification).present? if notification.classroom_private_content?
     return readable_requote_notification?(notification) if notification.requote_created?
     return readable_comment_notification?(notification) if notification.comment_created?
     return readable_profile_jjaek_notification?(notification) if notification.profile_jjaek_created?
@@ -66,6 +81,15 @@ module NotificationsHelper
   end
 
   private
+
+  def readable_classroom_notification_post(notification)
+    jjaek = if notification.classroom_private_comment_created?
+      notification.notifiable&.classroom_jjaek
+    else
+      notification.notifiable unless notification.notifiable&.deleted?
+    end
+    jjaek if jjaek&.private_post? && notification_policy_allows?(jjaek, :show?)
+  end
 
   def classroom_lifecycle_notification_message(notification)
     event = notification.notifiable

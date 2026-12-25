@@ -37,6 +37,10 @@ Rails.application.routes.draw do
         resource :like, only: %i[create destroy]
       end
       resource :book_selection, only: :show, controller: :book_selections
+      get "teacher", to: "teacher_profiles#show", as: :teacher_profile
+      post "teacher/jjaeks", to: "jjaeks#create", as: :teacher_profile_jjaeks, defaults: { recipient_profile: "teacher" }
+      post "students/:student_id/jjaeks", to: "jjaeks#create", as: :student_profile_jjaeks,
+           defaults: { recipient_profile: "student" }, constraints: { student_id: /[1-9][0-9]{0,18}/ }
     end
     resources :operations, only: %i[new create], module: :classrooms
     resources :students, only: %i[index new create edit update destroy], module: :classrooms do
@@ -44,6 +48,7 @@ Rails.application.routes.draw do
       get :reactivation, on: :member
       patch :reactivate, on: :member
     end
+    get "students/:id", to: "classrooms/student_profiles#show", as: :student_profile
     resources :bulk_student_registrations, only: %i[new create], module: :classrooms
     resource :student_credentials, only: [], module: :classrooms do
       post :pin

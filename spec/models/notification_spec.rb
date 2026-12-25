@@ -52,7 +52,9 @@ RSpec.describe Notification, type: :model do
       "classroom_operation_suspended" => 42,
       "classroom_operation_restored" => 43,
       "classroom_operations_closed" => 44,
-      "classroom_automatically_closed" => 45
+      "classroom_automatically_closed" => 45,
+      "classroom_private_jjaek_created" => 46,
+      "classroom_private_comment_created" => 47
     )
   end
 
@@ -96,6 +98,68 @@ RSpec.describe Notification, type: :model do
     2.times { described_class.notify_once(recipient:, actor:, action: :profile_jjaek_created, notifiable: jjaek) }
 
     expect(described_class.where(recipient:).count).to eq(1)
+  end
+
+  it "distinguishes User and Student identities with matching IDs and deduplicates each direction in PostgreSQL" do
+    actor.update!(teacher: true)
+    classroom = Classroom.create!(teacher: actor, name: "Notification classroom", application_purpose: "Read",
+                                  lifecycle_status: :active, approved_at: Time.current)
+    student = classroom.students.create!(id: actor.id, name: "Student", student_number: 1, avatar_key: Student::AVATAR_KEYS.first)
+    post = classroom.classroom_jjaeks.create!(user: actor, target_student: student, content: "Private")
+    event = { action: :classroom_private_jjaek_created, notifiable: post }
+
+    2.times do
+      described_class.notify_once(recipient: student, actor:, **event)
+      described_class.notify_once(recipient: actor, actor: student, **event)
+    end
+    expect(described_class.where(notifiable: post).count).to eq(2)
+    expect(described_class.find_by!(notifiable: post, recipient_student: student).actor).to eq(actor)
+    expect(described_class.find_by!(notifiable: post, recipient: actor).actor_student).to eq(student)
+
+    [
+      { recipient_student_id: student.id, actor_id: actor.id },
+      { recipient_id: actor.id, actor_student_id: student.id }
+    ].each do |participants|
+      expect {
+        described_class.transaction(requires_new: true) do
+          described_class.insert_all!([ participants.merge(action: 46, notifiable_type: "ClassroomJjaek", notifiable_id: post.id) ])
+        end
+      }.to raise_error(ActiveRecord::RecordNotUnique)
+    end
+  end
+
+  it "requires exactly one typed recipient and exactly one typed actor in the model and database" do
+    classroom = Classroom.create!(teacher: actor, name: "Classroom", application_purpose: "Read",
+                                  lifecycle_status: :active, approved_at: Time.current)
+    student = classroom.students.create!(name: "Student", student_number: 1, avatar_key: Student::AVATAR_KEYS.first)
+    invalid = [
+      [ { actor_id: actor.id }, /notifications_one_recipient/ ],
+      [ { actor_id: actor.id, recipient_id: recipient.id, recipient_student_id: student.id }, /notifications_one_recipient/ ],
+      [ { recipient_id: recipient.id }, /notifications_valid_actor/ ],
+      [ { actor_id: actor.id, actor_student_id: student.id, recipient_id: recipient.id }, /notifications_valid_actor/ ]
+    ]
+    invalid.each do |participants, constraint|
+      expect(described_class.new(notifiable: jjaek, action: :profile_jjaek_created, **participants)).to be_invalid
+      expect {
+        described_class.transaction(requires_new: true) do
+          described_class.insert_all!([ participants.merge(action: 1, notifiable_type: "Jjaek", notifiable_id: jjaek.id) ])
+        end
+      }.to raise_error(ActiveRecord::StatementInvalid, constraint)
+    end
+  end
+
+  it "rejects self notifications for either actor type independently of matching cross-type IDs" do
+    classroom = Classroom.create!(teacher: actor, name: "Classroom", application_purpose: "Read",
+                                  lifecycle_status: :active, approved_at: Time.current)
+    student = classroom.students.create!(name: "Student", student_number: 1, avatar_key: Student::AVATAR_KEYS.first)
+    [ { actor_id: actor.id, recipient_id: actor.id }, { actor_student_id: student.id, recipient_student_id: student.id } ].each do |participants|
+      expect(described_class.new(notifiable: jjaek, action: :profile_jjaek_created, **participants)).to be_invalid
+      expect {
+        described_class.transaction(requires_new: true) do
+          described_class.insert_all!([ participants.merge(action: 1, notifiable_type: "Jjaek", notifiable_id: jjaek.id) ])
+        end
+      }.to raise_error(ActiveRecord::StatementInvalid, /notifications_no_self_notification/)
+    end
   end
 
   it "does not notify a profile jjaek recipient when the jjaek is not visible to them" do

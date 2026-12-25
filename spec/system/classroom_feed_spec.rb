@@ -25,13 +25,13 @@ RSpec.describe "Student classroom feed", type: :system do
       click_button I18n.t("jjaek_books.finish_selection")
     end
     expect(page).to have_field(I18n.t("jjaeks.form.jjaek_content"), with: "My #reading note")
-    click_button I18n.t("jjaeks.actions.publish")
+    click_button I18n.t("jjaeks.actions.publish_short")
 
     within("#feed-items article") do
       expect(page).to have_content("My #reading note")
       expect(page).to have_content(book.title)
-      click_button I18n.t("jjaeks.meta.likes", count: 0)
-      expect(page).to have_button(I18n.t("classroom_feed.unlike", count: 1))
+      find("button[aria-label='#{I18n.t("jjaeks.meta.likes", count: 0)}']").click
+      expect(page).to have_css("button[aria-label='#{I18n.t("classroom_feed.unlike", count: 1)}'][aria-pressed='true']")
       find("summary", text: I18n.t("comments.actions.view_inline")).click
       fill_in I18n.t("comments.form.content"), with: "A comment"
       click_button I18n.t("comments.actions.submit")

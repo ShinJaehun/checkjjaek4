@@ -1,13 +1,20 @@
 <% count = @like_counts.fetch(jjaek.id, 0) %>
 <% like = @actor_likes[jjaek.id] %>
-<div id="<%= dom_id(jjaek, :like) %>">
-  <% if like && policy(jjaek).create? %>
-    <%= button_to t("classroom_feed.unlike", count:), classroom_jjaek_like_path(jjaek.classroom, jjaek),
-                  method: :delete, class: "ui-button ui-button-secondary" %>
-  <% elsif !like && policy(jjaek).interact? %>
-    <%= button_to t("jjaeks.meta.likes", count:), classroom_jjaek_like_path(jjaek.classroom, jjaek),
-                  class: "ui-button ui-button-secondary" %>
+<% can_unlike = like && policy(jjaek).manage_existing_interaction? %>
+<% can_like = !like && policy(jjaek).interact? %>
+<% count_label = t("jjaeks.meta.likes", count:) %>
+<div id="<%= dom_id(jjaek, :like) %>" class="shrink-0">
+  <% if can_unlike || can_like %>
+    <%= button_to classroom_jjaek_like_path(jjaek.classroom, jjaek), method: (can_unlike ? :delete : :post),
+                  class: "inline-flex cursor-pointer items-center gap-1.5 font-medium text-stone-700",
+                  title: t(can_unlike ? "likes.actions.unlike" : "likes.actions.like"),
+                  aria: { label: (can_unlike ? t("classroom_feed.unlike", count:) : count_label), pressed: like.present? } do %>
+      <%= jjaek_reaction_icon(:heart, filled: like.present?) %><span><%= count %></span>
+    <% end %>
   <% else %>
-    <span class="px-2 text-sm text-stone-600"><%= t("jjaeks.meta.likes", count:) %></span>
+    <span class="inline-flex items-center gap-1.5">
+      <%= jjaek_reaction_icon(:heart, filled: like.present?) %><span aria-hidden="true"><%= count %></span>
+      <span class="sr-only"><%= count_label %></span>
+    </span>
   <% end %>
 </div>

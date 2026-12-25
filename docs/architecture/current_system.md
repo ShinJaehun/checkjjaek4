@@ -38,7 +38,7 @@
 - `StudentLoginAttempt`
 - `StudentManagementEvent`
 
-CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명주기 및 계정 연동, CL-03의 독립 Student 모델 및 등록 관리, CL-04의 학생 PIN·QR 인증과 인증 정보 관리, CL-05의 교실 피드·짹·댓글·좋아요는 구현되어 있다.
+CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명주기 및 계정 연동, CL-03의 독립 Student 모델 및 등록 관리, CL-04의 학생 PIN·QR 인증과 인증 정보 관리, CL-05의 교실 피드·짹·댓글·좋아요, CL-06의 비공개 짹·교실 전용 교사 및 학생 프로필·알림은 구현되어 있다.
 담당 교사 인계와 교실 콘텐츠 관리 등 후속 기능은 [교실 명세](../specs/classrooms.md)의 개발 순서를 따른다.
 교실의 확정된 목표 정책은 [교실 명세](../specs/classrooms.md)를 참고한다.
 
@@ -429,12 +429,15 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
   시스템 자동 종료 알림에만 actor 없는 Notification을 허용하며 중복 방지는 별도 unique index로 보장함.
 - `/classrooms/:classroom_id/students`는 활성·비활성·전체 학생 조회, 개별·일괄 등록, 이름·번호 수정, 비활성화와 재활성화를 제공함. `ClassroomPolicy` 및 `StudentManagementScope`는 정상 운영 교실의 담당 교사와 global admin에 관리 권한을 부여하고, 정지·종료 교실은 정해진 관리자·교사 읽기 전용 범위를 적용함. 관리자 교실 상세에서 같은 화면으로 진입함.
 - `Classrooms::RegisterStudents`, `UpdateStudent`, `ManageStudentCredentials`는 User 및 Classroom 잠금과 필요시 Student 잠금 아래 최신 권한 및 정원·번호를 확인함. 활성 학생 최대 40명과 활성 번호 partial unique index 및 양수 번호 DB constraint를 유지하고 활성 최대 번호 다음 번호와 사용 횟수가 적은 책짹 캐릭터를 배정함. `Student`는 비결정적 암호화 PIN 및 `session_version`, `Classroom`은 결정적 암호화 로그인 토큰 및 `session_version`을 보관함. 기존 데이터는 migration에서 발급함.
-- `/c/:student_login_token/login`은 활성 학생 출석번호·캐릭터 선택과 PIN 입력을 제공함. `StudentPortal::BaseController`는 분리된 Rails session 및 20분 미사용 TTL, 인증 세대와 lifecycle을 검증하며 `StudentPortal::ProfilesController`는 본인 정보·PIN 변경을 제공함. User 인증은 Warden hook으로 Student context를 제거함. 학생 로그인 시에는 User 및 remember-me를 제거하고 session을 새로 설정함.
+- `/c/:student_login_token/login`은 활성 학생 출석번호·캐릭터 선택과 PIN 입력을 제공함. `StudentPortal::BaseController`는 분리된 Rails session 및 20분 미사용 TTL, 인증 세대와 lifecycle을 검증함. `StudentPortal::ProfilesController`는 본인 학생 프로필로의 연결 및 PIN 변경을 제공함. User 인증은 Warden hook으로 Student context를 제거함. 학생 로그인 시에는 User 및 remember-me를 제거하고 session을 새로 설정함.
 - `StudentPinAttemptLimiter`는 PostgreSQL `student_login_attempts`를 교실 잠금 아래 사용하여 5/15/200회 실패 제한을 분산 프로세스에서 공유함. PIN 변경·초기화, 비활성화와 교실 정지·종료에서 인증 세대를 변경함. `StudentManagementEvent`는 인증 정보 조회·변경 및 관리자 학생 관리 조치를 보존함.
 - 인증 정보 관리는 `Classrooms::StudentCredentialsController`에서 제공함. QR·Excel은 메모리에서 생성하고 인쇄용 카드는 브라우저 인쇄를 사용함. 명단에 PIN을 포함하지 않으며 민감 응답은 no-store, 로그는 PIN·토큰과 토큰 경로·redirect를 필터링함. 키 및 시도 제한·감사 정책의 세부 기준은 [교실 명세](../specs/classrooms.md)를 따름.
 - 로그인한 학생은 소속 교실의 `/classrooms/:id` 피드에서 시작한다. 해당 경로와 콘텐츠 하위 경로는 학생 인증 및 교사 Devise 인증을 지원하며, 학생에게는 별도 레이아웃과 내비게이션을 제공한다.
 - `ClassroomFeedPolicy`와 짹·댓글·좋아요 policy는 운영 및 학생 관리 권한과 별도의 콘텐츠 권한을 적용한다. 콘텐츠 변경은 교사 User → Classroom 또는 Classroom → Student 순으로 잠그고 부모 짹과 최신 권한을 확인한다.
 - 교실 피드는 `FeedPage`와 무한 스크롤을 재사용한다. 교사 통합 목록은 운영 중인 교실의 짹만 포함하고, 각 교실 피드의 읽기 범위에는 종료 교실의 적격 담당 교사도 포함한다.
+- `ClassroomJjaek`은 선택적 수신자 User 또는 Student를 저장한다. 수신자 없는 짹은 교실 공개로 처리한다. 교실과 교사·학생 프로필 피드는 페이지 한도 적용 전에 현재 교사 관계와 당사자를 SQL에서 확인하며 비공개 댓글·좋아요·책 선택은 부모 짹 정책을 따른다.
+- `Classrooms::StudentProfilesController`는 `/classrooms/:classroom_id/students/:id`에서 학생 정보와 권한 범위의 짹을 같은 카드로 표시한다. 현재 담당 교사는 활성 학생의 프로필에서 비공개 짹을 작성한다. 학생 관리와 프로필은 별도 policy를 적용한다.
+- `Classrooms::TeacherProfilesController`는 `/classrooms/:classroom_id/teacher`에서 현재 담당 교사의 교실 공개 짹과 열람 가능한 비공개 짹을 표시한다. 교실 피드는 공개 짹만 작성하며 두 프로필의 비공개 작성은 수신자별 POST 경로를 사용한다. 타이틀과 콘텐츠의 담당 교사 링크는 해당 교실의 프로필로 연결한다.
 - 교실 태그는 기존 정규화 규칙을 사용하고 이름은 교실 전용 연결에 저장한다. 도서 첨부는 기존 `Book` 선택 검증과 검색을 사용하며 서명된 외부 검색 결과의 주체 유형과 ID를 검증한다. 교실 콘텐츠는 일반 검색, 책 상세, 소셜 피드와 운영 콘텐츠 목록에 포함되지 않는다.
 - Group 운영 정지·복구는 User 계정 정지 및 GroupMemberBan과 서로 자동 전파되지 않음
 - User 정지·복구는 User row lock 안에서 `suspended_at` 변경과 suspend/restore 감사 row 생성을 한 transaction으로 처리함
@@ -489,8 +492,8 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - 동아리 이용 제한·해제는 실제 `ModerationAction`의 Group/User attribution과 공개 사유로 대상 회원에게 commit 후 알림. 해제 후 회원 자격은 자동 복구되지 않으며, 삭제된 ban row 없이도 표시·목적지를 결정함
 - 비공개 동아리 초대·수락·거절·취소 Notification은 사건 시점의 invitee 또는 Group admin을 수신자로 확정하고 실제 actor를 표시함. 취소의 내부 event type은 `invitation_revoked`이며, 초대·취소는 `/groups`, 수락·거절은 현재 회원 관리 권한에 따라 회원 관리 또는 안전한 Group 목록으로 연결
 - navbar를 서버에서 렌더링할 때만 현재 사용자의 unread count를 조회해 배지에 표시
-- `/notifications` 진입 시 현재 사용자의 unread 알림을 read 처리
-- 알림 상단에서 `/announcements`로 이동한다. 통합 목록과 동아리별 공지 목록·상세는 `AnnouncementPolicy`의 현재 권한 범위를 적용한다. 시스템 공지의 목록·상세·열람 가능한 알림은 책짹 운영자라는 발신자명과 기존 책짹 로고를 표시한다.
+- `/notifications` 진입 시 현재 수신 주체의 열람 가능한 unread 알림을 read 처리한다. 교사에게 기존 User 알림과 교실 비공개 짹·댓글 알림을 통합하고 학생에게 자신의 교실 알림만 제공한다. 교실 알림의 목록·배지·읽음 처리는 같은 SQL 권한 범위를 사용한다.
+- User용 알림 상단에서 `/announcements`로 이동한다. 통합 목록과 동아리별 공지 목록·상세는 `AnnouncementPolicy`의 현재 권한 범위를 적용한다. 시스템 공지의 목록·상세·열람 가능한 알림은 책짹 운영자라는 발신자명과 기존 책짹 로고를 표시한다.
 - 시스템·동아리 관리 내비게이션의 공지 관리 목록에서 작성·게시·철회한다. 작성 폼은 별도 작성·수정 화면과 공유하고 검증 오류는 목록에서 표시한다. 사용자용 동아리 공지 목록은 현재 동아리 브랜딩을 사용한다.
 - 공지 수정 화면은 `content-edit`로 공지 ID별 Web Lock을 획득한다. `ManagedAnnouncementsController`는 기존 사용자·동아리 관리 잠금과 재인가를 거쳐 공지 행 잠금 안에서 `edit_version`을 비교한다. 검증 실패는 수정 폼을 다시 렌더링하고 충돌은 관리 상세로 303 이동한다.
 - 최초 게시 트랜잭션에서 `AnnouncementDelivery`에 대상 ID를 저장한다. `AnnouncementNotificationJob`은 게시 commit 후와 운영 정기 실행에서 이를 배치 처리하고 `announcement_published` 알림과 배지를 갱신한다. 세부 정책은 [공지사항 명세](../specs/announcements.md)를 따름.

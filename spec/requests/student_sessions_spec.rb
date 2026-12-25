@@ -44,6 +44,8 @@ RSpec.describe "Student PIN sessions", type: :request do
     expect(request.filtered_parameters["student_pin"]).to eq("[FILTERED]")
     expect(request.session[:student_authentication]).to include("student_id" => student.id, "classroom_id" => classroom.id)
     get student_profile_path
+    expect(response).to redirect_to(classroom_student_profile_path(classroom, student))
+    follow_redirect!
     expect(response.body).to include(student.name)
     get root_path
     expect(response).to redirect_to(new_user_session_path)
@@ -87,7 +89,7 @@ RSpec.describe "Student PIN sessions", type: :request do
     end
     travel_to Time.zone.local(2026, 12, 23, 10, 19) do
       get student_profile_path
-      expect(response).to have_http_status(:ok)
+      expect(response).to redirect_to(classroom_student_profile_path(classroom, student))
     end
     travel_to Time.zone.local(2026, 12, 23, 10, 39) do
       get student_profile_path
@@ -97,25 +99,33 @@ RSpec.describe "Student PIN sessions", type: :request do
   end
 
   it "allows multiple devices, keeps QR regeneration independent of sessions, and logs out only the requesting browser" do
-    second_browser = ActionDispatch::Integration::Session.new(Rails.application)
+    second_browser = open_session
     login
+    expect(response).to redirect_to(classroom_path(classroom))
     login(second_browser)
+    second_browser.assert_redirected_to(classroom_path(classroom), status: :see_other)
+    expect(second_browser.request.session[:student_authentication]).to be_present
+    second_browser.get student_profile_path
+    expect(second_browser.request.path).to eq(student_profile_path)
+    second_browser.assert_redirected_to(classroom_student_profile_path(classroom, student), status: :see_other)
     old_path = login_path
     version = classroom.session_version
     Classrooms::ManageStudentCredentials.new(classroom, actor: teacher).regenerate_token!
     expect(login_path).not_to eq(old_path)
     expect(classroom.session_version).to eq(version)
+    second_browser.get student_profile_path
+    second_browser.assert_redirected_to(classroom_student_profile_path(classroom, student), status: :see_other)
     get old_path
     expect(response).to have_http_status(:not_found)
     post old_path, params: { student_id: student.id, student_pin: "0074" }
     expect(response).to have_http_status(:not_found)
     get student_profile_path
-    expect(response).to have_http_status(:ok)
+    expect(response).to redirect_to(classroom_student_profile_path(classroom, student))
     delete destroy_student_session_path
     expect(response).to redirect_to(login_path)
     expect(response.filtered_location).to eq("[FILTERED]")
     second_browser.get student_profile_path
-    expect(second_browser.response).to have_http_status(:ok)
+    second_browser.assert_redirected_to(classroom_student_profile_path(classroom, student), status: :see_other)
   end
 
   it "invalidates all sessions on teacher PIN reset and continues to reject the old PIN" do

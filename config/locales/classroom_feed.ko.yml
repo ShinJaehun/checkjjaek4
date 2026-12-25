@@ -2,6 +2,11 @@ ko:
   classroom_feed:
     student_home: "교실 소식"
     student_profile: "내 정보"
+    classroom_badge: "교실"
+    public_header_html: "%{author_name}님이 %{classroom_name}에 남긴 짹"
+    private_recipient: "비공개 · %{name}에게"
+    audience_unavailable: "현재 이 대상으로 작성할 수 없습니다. 교실 피드나 작성하려던 프로필을 다시 열어 주세요."
+    audience_fixed: "게시 후에는 작성자, 교실, 공개 대상을 변경할 수 없습니다."
     members_only: "이 짹과 댓글은 교실 구성원만 볼 수 있습니다."
     read_only: "운영이 종료된 교실입니다. 지난 소식을 읽을 수 있습니다."
     clear_tag: "전체 소식 보기"

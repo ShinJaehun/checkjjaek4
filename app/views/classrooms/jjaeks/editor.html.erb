@@ -2,9 +2,9 @@
   <meta name="turbo-cache-control" content="no-cache">
 <% end %>
 <section class="mx-auto w-full max-w-3xl space-y-4">
-  <% back_path = @jjaek.persisted? ? classroom_jjaek_path(@classroom, @jjaek) : classroom_path(@classroom) %>
+  <% back_path = @jjaek.persisted? ? classroom_jjaek_path(@classroom, @jjaek) : @return_path %>
   <%= render "shared/back_link", path: back_path %>
   <h1 class="text-2xl font-semibold"><%= @classroom.name %></h1>
   <%= render "classrooms/jjaeks/composer", classroom: @classroom, jjaek: @jjaek,
-             books: @selected_books, keys: @selected_book_keys, edit_version: @edit_version %>
+             url: @form_url, books: @selected_books, keys: @selected_book_keys, edit_version: @edit_version %>
 </section>

@@ -12,7 +12,7 @@ RSpec.describe GeneralizeJjaekBookAttachments do
     comment = @tables.fetch(:comments).create!(user_id: 1, jjaek_id: legacy.id, content: "Comment")
     like = @tables.fetch(:likes).create!(user_id: 1, jjaek_id: legacy.id)
     quote = posts.create!(user_id: 1, content: "Quote", quoted_jjaek_id: legacy.id)
-    notification = @tables.fetch(:notifications).create!(recipient_id: 1, actor_id: 1, notifiable_id: legacy.id, notifiable_type: "Jjaek", action: 3)
+    notification = @tables.fetch(:notifications).create!(recipient_id: 1, actor_id: 2, notifiable_id: legacy.id, notifiable_type: "Jjaek", action: 3)
     original_relations = [ comment, like, quote, notification ].map { |record| record.attributes.except("book_attachments_migrated") }
     recommended = posts.create!(user_id: 1, recommendation: true, content: "Recommended")
     other = @tables.fetch(:books).create!(title: "Other")

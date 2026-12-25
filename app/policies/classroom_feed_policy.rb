@@ -4,11 +4,14 @@ class ClassroomFeedPolicy < ApplicationPolicy
       active = scope.where(lifecycle_status: :active, operation_suspended_at: nil)
       case user
       when Student
-        user.active? ? active.where(id: user.classroom_id) : scope.none
+        return scope.none unless user.active?
+
+        active.where(id: Student.active.where(id: user.id, classroom_id: user.classroom_id).select(:classroom_id))
       when User
         return scope.none unless user.teacher? && user.moderation_status == :active
 
-        active.or(scope.where(lifecycle_status: :inactive)).where(teacher_id: user.id)
+        teacher = User.active_accounts.where(id: user.id, teacher: true, suspended_at: nil)
+        active.or(scope.where(lifecycle_status: :inactive)).where(teacher_id: teacher.select(:id))
       else
         scope.none
       end

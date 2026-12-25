@@ -23,10 +23,13 @@ module Classrooms
       with_classroom_write do
         @jjaek = @classroom.classroom_jjaeks.build(actor_attributes)
         authorize @jjaek
-        save_jjaek!
+
+        @unavailable_audience = !assign_recipient
+        save_jjaek!(audience_error: ("audience_unavailable" if @unavailable_audience))
+        Notification.schedule_classroom_private_content(@jjaek)
       end
 
-      redirect_to classroom_path(@classroom), status: :see_other
+      redirect_to @return_path, status: :see_other
     rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique, ActiveRecord::InvalidForeignKey
       render_invalid_jjaek
     end
@@ -38,7 +41,9 @@ module Classrooms
         @edit_version = jjaek_params[:edit_version].to_s
         next :conflict unless @edit_version == @jjaek.edit_version.to_s
 
-        save_jjaek!
+        identity_changes = params.require(:classroom_jjaek)
+                                 .slice(:target_user_id, :target_student_id, :classroom_id, :user_id, :student_id)
+        save_jjaek!(audience_error: ("audience_fixed" if identity_changes.keys.any?))
       end
 
       alert = t("content_edit.conflict") if result == :conflict
@@ -59,8 +64,43 @@ module Classrooms
 
     private
 
-    def save_jjaek!
+    def assign_recipient
+      submitted = params.require(:classroom_jjaek).slice(:target_user_id, :target_student_id)
+      case request.path_parameters[:recipient_profile]
+      when "teacher" then assign_teacher_recipient(submitted)
+      when "student" then assign_student_recipient(submitted)
+      else
+        @form_url = classroom_jjaeks_path(@classroom)
+        @return_path = classroom_path(@classroom)
+        submitted.empty? && params.slice(:recipient_profile, :target_user_id, :target_student_id, :student_id).empty?
+      end
+    end
+
+    def assign_teacher_recipient(submitted)
+      authorize @classroom, :create_private_jjaek?, policy_class: ClassroomTeacherProfilePolicy
+      @form_url = classroom_teacher_profile_jjaeks_path(@classroom)
+      @return_path = classroom_teacher_profile_path(@classroom)
+      @jjaek.target_user = @classroom.teacher
+
+      # A form opened before a change of teacher must not reach the replacement.
+      !submitted.key?(:target_student_id) && submitted[:target_user_id].to_s == @jjaek.target_user_id.to_s
+    end
+
+    def assign_student_recipient(submitted)
+      students = policy_scope(@classroom.students, policy_scope_class: ClassroomStudentProfilePolicy::Scope)
+      student = students.find(request.path_parameters[:student_id])
+      student.association(:classroom).target = @classroom
+      authorize student, :create_private_jjaek?, policy_class: ClassroomStudentProfilePolicy
+      @form_url = classroom_student_profile_jjaeks_path(@classroom, student)
+      @return_path = classroom_student_profile_path(@classroom, student)
+      @jjaek.target_student = student
+
+      submitted.empty?
+    end
+
+    def save_jjaek!(audience_error: nil)
       @jjaek.content = jjaek_params[:content]
+      @jjaek.errors.add(:base, t("classroom_feed.#{audience_error}")) if audience_error
       if params.key?(:selected_books)
         selection = params[:selected_books]
         unless selection.is_a?(Array) && selection.count(&:present?) <= ClassroomJjaek::MAX_ATTACHED_BOOKS &&
@@ -71,6 +111,8 @@ module Classrooms
       else
         prepare_attached_books
       end
+
+      raise ActiveRecord::RecordInvalid, @jjaek if audience_error
 
       @jjaek.save_with_books!(@selected_books)
     end
@@ -87,7 +129,7 @@ module Classrooms
         format.turbo_stream do
           render turbo_stream: turbo_stream.replace(view_context.dom_id(@jjaek, :composer),
             partial: "classrooms/jjaeks/composer",
-            locals: { classroom: @classroom, jjaek: @jjaek, books: @selected_books,
+            locals: { classroom: @classroom, jjaek: @jjaek, url: @form_url, books: @selected_books,
                       keys: @selected_book_keys, edit_version: @edit_version }), status: :unprocessable_content
         end
         format.html { render :editor, status: :unprocessable_content }

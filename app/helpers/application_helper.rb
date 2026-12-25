@@ -59,9 +59,10 @@ module ApplicationHelper
   end
 
   def unread_notifications_count
-    return 0 unless user_signed_in?
+    actor = student_portal_student || current_user
+    return 0 unless actor
 
-    @unread_notifications_count ||= current_user.received_notifications.unread.count
+    @unread_notifications_count ||= NotificationPolicy::Scope.new(actor, Notification.all).resolve.unread.count
   end
 
   def group_history_entries(lifecycle_events:, moderation_actions:)

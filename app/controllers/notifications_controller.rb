@@ -1,4 +1,4 @@
-class NotificationsController < ApplicationController
+class NotificationsController < Classrooms::PortalController
   def index
     authorize Notification
     inbox = policy_scope(Notification)
@@ -7,7 +7,7 @@ class NotificationsController < ApplicationController
     unread_ids = unread.ids
     @unread_notification_ids = unread_ids.to_set
     @notification_page = Admin::InventoryPage.new(inbox.recent, page: params[:page], fixed_per_page: 20)
-    @notifications = @notification_page.records.includes(:notifiable, actor: { avatar_attachment: :blob }).to_a
+    @notifications = @notification_page.records.includes(:notifiable, :actor_student, actor: { avatar_attachment: :blob }).to_a
     mark_notifications_as_read(unread, unread_ids)
     prepare_notification_display_data
   end
@@ -21,6 +21,10 @@ class NotificationsController < ApplicationController
     events = notifiables.grep(GroupLifecycleEvent) + notifiables.grep(GroupMembershipEvent)
     preload_notification_associations(events + notifiables.grep(Announcement), :group)
     preload_notification_associations(notifiables.grep(ClassroomLifecycleEvent), :classroom)
+    classroom_comments = notifiables.grep(ClassroomComment)
+    preload_notification_associations(classroom_comments, :classroom_jjaek)
+    classroom_posts = notifiables.grep(ClassroomJjaek) + classroom_comments.filter_map(&:classroom_jjaek)
+    preload_notification_associations(classroom_posts, [ :student, :target_student, { classroom: :teacher } ])
 
     actions = notifiables.grep(ModerationAction)
     targeted_actions = actions.select { |action| action.target_type.in?(%w[Group Jjaek Comment]) }

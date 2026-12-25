@@ -1,0 +1,49 @@
+<% classroom = jjaek.classroom %>
+<% author = jjaek.author %>
+<% avatar = capture do %>
+  <%= classroom_actor_profile_link(author, classroom, class: "shrink-0", aria: { label: author.name }) do %>
+    <%= classroom_actor_avatar(author, alt: "", class: "h-10 w-10 shrink-0 rounded-full object-cover") %>
+  <% end %>
+<% end %>
+<% name_class = "font-semibold text-stone-900 hover:text-stone-700" %>
+<% author_name = classroom_actor_profile_link(author, classroom, class: name_class) { author.name } %>
+<% attribution = capture do %>
+  <div class="text-sm text-stone-600">
+    <% if jjaek.private_post? %>
+      <% recipient = jjaek.recipient %>
+      <% target_user_name = classroom_actor_profile_link(recipient, classroom, class: name_class) { recipient.name } %>
+      <%= t("jjaeks.contexts.profile_html", author_name:, target_user_name:) %>
+    <% else %>
+      <% badge = tag.span(t("classroom_feed.classroom_badge"),
+                         class: "inline-block rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 align-middle text-[10px] font-normal leading-none text-sky-700") %>
+      <% classroom_name = safe_join([ badge, link_to(classroom.name, classroom_path(classroom), class: name_class) ], " ") %>
+      <%= t("classroom_feed.public_header_html", author_name:, classroom_name:) %>
+    <% end %>
+  </div>
+<% end %>
+<% context = capture do %>
+  <% if jjaek.private_post? %>
+    <span>· <%= link_to classroom.name, classroom_path(classroom), class: "hover:text-stone-700" %></span>
+  <% end %>
+<% end %>
+<% actions = capture do %>
+  <% if !detail || jjaek_policy.update? || jjaek_policy.destroy? %>
+    <% mobile_action_classes = "max-sm:inline-flex max-sm:min-h-11 max-sm:min-w-11 max-sm:items-center max-sm:justify-center max-sm:rounded-lg max-sm:px-2" %>
+    <div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 text-xs text-stone-500 max-sm:gap-x-3">
+      <% unless detail %>
+        <%= link_to t("jjaeks.actions.view"), classroom_jjaek_path(classroom, jjaek),
+                    class: "shrink-0 whitespace-nowrap font-medium text-stone-700" %>
+      <% end %>
+      <% if jjaek_policy.update? %>
+        <%= link_to t("jjaeks.actions.edit"), edit_classroom_jjaek_path(classroom, jjaek),
+                    class: "shrink-0 whitespace-nowrap #{mobile_action_classes}" %>
+      <% end %>
+      <% if jjaek_policy.destroy? %>
+        <%= button_to t("jjaeks.actions.delete"), classroom_jjaek_path(classroom, jjaek), method: :delete,
+                      form: { class: "shrink-0", data: { turbo_confirm: t("jjaeks.confirmations.destroy") } },
+                      class: "whitespace-nowrap text-red-600 #{mobile_action_classes}" %>
+      <% end %>
+    </div>
+  <% end %>
+<% end %>
+<%= render "jjaeks/header_layout", jjaek:, avatar:, attribution:, context:, actions:, detail_context: detail %>

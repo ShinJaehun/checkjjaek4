@@ -96,6 +96,13 @@ avatar를 표시하고, 클릭하면 수락한 사용자의 프로필로 이동�
 사용자 경고, 자동 재시도, 백그라운드 작업은 추가하지 않는다.
 콘텐츠 저장과 알림 권한 판단에는 기존 오류 처리를 적용한다.
 
+### 교실 비공개 콘텐츠
+
+- 비공개 교실 짹과 댓글의 작성은 상대 당사자에게 같은 `Notification` inbox의 알림을 보낸다. User와 Student ID가 같아도 별개의 인증 주체로 처리한다.
+- 알림은 User 또는 Student 한 명을 수신자로, User 또는 Student 한 명을 발신자로 저장한다. 같은 인증 주체의 자기 알림을 금지한다. 기존 공지사항은 공지 명세에 따라 수신 범위에 해당하는 게시자에게도 전달한다.
+- 알림 저장은 콘텐츠 commit 이후 시도하며 위 저장 실패 정책을 따른다. 교실 자동 종료의 시스템 알림에는 발신자 없음 예외를 유지한다.
+- 학생은 자신의 교실 알림만 받는다. 열람 가능한 비공개 짹·댓글만 조회와 페이지네이션, 미확인 개수 및 읽음 처리에 포함한다. 삭제된 짹의 짹 알림은 제외하며 삭제 표시 뒤 보존된 댓글의 알림은 현재 댓글을 열람할 수 있는 당사자에게 표시한다. 권한 상실로 알림을 삭제하지 않는다. 자세한 접근 조건은 [교실 명세](classrooms.md)를 따른다.
+
 ---
 
 ## notifiable 매핑
@@ -107,6 +114,8 @@ avatar를 표시하고, 클릭하면 수락한 사용자의 프로필로 이동�
 - `profile_jjaek_created` -> `Jjaek`
 - `comment_created` -> `Comment`
 - `requote_created` -> `Jjaek`
+- `classroom_private_jjaek_created` (46) -> `ClassroomJjaek`
+- `classroom_private_comment_created` (47) -> `ClassroomComment`
 
 `requote_created`의 notifiable은 새로 생성된 ReJjaek이다.
 원문 Jjaek이 아니다.

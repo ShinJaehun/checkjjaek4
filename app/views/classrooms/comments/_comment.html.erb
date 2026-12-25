@@ -6,20 +6,25 @@
    else
      {}
    end %>
-<article id="<%= dom_id(comment) %>" class="space-y-2 rounded-2xl bg-stone-50 p-3" <%= tag.attributes(data: edit_data) %>>
+<article id="<%= dom_id(comment) %>" class="rounded-2xl bg-stone-50 px-4 py-3" <%= tag.attributes(data: edit_data) %>>
   <div class="flex flex-wrap items-center justify-between gap-2">
-    <%= render "classrooms/jjaeks/author", author: comment.author %>
+    <%= render "classrooms/jjaeks/author", author: comment.author, classroom: jjaek.classroom %>
     <time class="text-xs text-stone-500" datetime="<%= comment.created_at.iso8601 %>"><%= l(comment.created_at, format: :short) %></time>
+    <% if comment_policy.edit? %>
+      <div class="flex max-w-full flex-wrap items-center justify-end gap-3" data-comment-edit-target="actions">
+        <button type="button" class="shrink-0 whitespace-nowrap text-xs font-medium text-stone-600"
+                data-action="comment-edit#open"><%= t("comments.actions.edit") %></button>
+        <%= button_to t("comments.actions.delete"), classroom_jjaek_comment_path(jjaek.classroom, jjaek, comment),
+                      method: :delete, class: "whitespace-nowrap text-xs text-red-600",
+                      form: { class: "shrink-0", data: { turbo_frame: "_top" } } %>
+      </div>
+    <% end %>
   </div>
-  <p class="whitespace-pre-wrap break-words text-sm text-stone-700" data-comment-edit-target="display"><%= comment.content %></p>
+  <p class="mt-2 whitespace-pre-wrap wrap-anywhere text-sm leading-6 text-stone-700" data-comment-edit-target="display"><%= comment.content %></p>
   <% if comment_policy.edit? %>
-    <div class="flex gap-2" data-comment-edit-target="actions">
-      <button type="button" class="ui-button ui-button-secondary" data-action="comment-edit#open"><%= t("comments.actions.edit") %></button>
-      <%= button_to t("comments.actions.delete"), classroom_jjaek_comment_path(jjaek.classroom, jjaek, comment),
-                    method: :delete, class: "ui-button ui-button-secondary", form: { data: { turbo_frame: "_top" } } %>
-    </div>
-    <p hidden role="alert" class="text-sm text-red-700" data-comment-edit-target="blocked"><%= t("content_edit.locked") %></p>
-    <div class="<%= "hidden" unless editing %>" data-comment-edit-target="form">
+    <p hidden role="alert" class="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+       data-comment-edit-target="blocked"><%= t("content_edit.locked") %></p>
+    <div class="mt-3 <%= "hidden" unless editing %>" data-comment-edit-target="form">
       <%= render "classrooms/comments/form", jjaek:, comment: editing ? @comment : comment, editing: true %>
     </div>
   <% end %>

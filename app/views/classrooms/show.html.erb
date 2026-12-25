@@ -1,6 +1,6 @@
 <section class="mx-auto max-w-5xl space-y-4">
   <%= render "shared/back_link", path: classrooms_path unless current_student %>
-  <%= render "classrooms/identity", classroom: @classroom, show_metadata: @show_history, student_view: current_student.present? %>
+  <%= render "classrooms/identity", classroom: @classroom, show_metadata: @show_history %>
   <% if @can_manage || @can_view_students %>
     <div class="flex flex-wrap justify-end gap-2">
       <% if @can_view_students %>
@@ -18,7 +18,7 @@
   <section class="mx-auto mt-6 w-full max-w-3xl space-y-4">
     <% if @can_write %>
       <%= render "classrooms/jjaeks/composer", classroom: @classroom, jjaek: ClassroomJjaek.new,
-                 books: [], keys: [], edit_version: nil %>
+                 url: classroom_jjaeks_path(@classroom), books: [], keys: [], edit_version: nil %>
     <% else %>
       <p class="rounded-xl bg-stone-100 p-3 text-sm text-stone-600"><%= t("classroom_feed.read_only") %></p>
     <% end %>

@@ -1,0 +1,12 @@
+<section class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+  <%= render "shared/back_link", path: classroom_path(@classroom) %>
+  <% avatar = classroom_actor_avatar(@teacher, size: 512, alt: "", class: "h-24 w-24 shrink-0 rounded-full object-cover") %>
+  <% subtitle = "#{@classroom.name} · #{t('classrooms.fields.teacher')}" %>
+  <%= render "users/profile_title_card", name: @teacher.name, avatar:, subtitle: %>
+
+  <% if @private_jjaek %>
+    <%= render "classrooms/jjaeks/composer", classroom: @classroom, jjaek: @private_jjaek,
+               url: classroom_teacher_profile_jjaeks_path(@classroom), books: [], keys: [], edit_version: nil %>
+  <% end %>
+  <%= render "classrooms/feed", empty_text: t("classrooms.index.empty_news") %>
+</section>

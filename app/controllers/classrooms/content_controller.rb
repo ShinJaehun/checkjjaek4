@@ -54,7 +54,7 @@ module Classrooms
     end
 
     def prepare_comments
-      @comments = @jjaek.comments.includes(:student, user: { avatar_attachment: :blob })
+      @comments = @jjaek.comments.includes(student: :classroom, user: { avatar_attachment: :blob })
                         .order(:created_at, :id).to_a
       @comments.each { |comment| comment.association(:classroom_jjaek).target = @jjaek }
     end

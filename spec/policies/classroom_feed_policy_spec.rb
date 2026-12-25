@@ -54,4 +54,52 @@ RSpec.describe ClassroomFeedPolicy, type: :policy do
     expect(ClassroomLikePolicy.new(student, like).destroy?).to be(true)
     expect(ClassroomLikePolicy.new(teacher, like).destroy?).to be(false)
   end
+
+  it "keeps the classroom feed scope and direct private post checks aligned for each participant" do
+    peer = classroom.students.create!(name: "Peer", student_number: 2, avatar_key: Student::AVATAR_KEYS.first)
+    from_student = classroom.classroom_jjaeks.create!(student:, target_user: teacher, content: "Student to teacher")
+    from_teacher = classroom.classroom_jjaeks.create!(user: teacher, target_student: student, content: "Teacher to student")
+    peer_post = classroom.classroom_jjaeks.create!(student: peer, target_user: teacher, content: "Peer to teacher")
+
+    { teacher => [ post, from_student, from_teacher, peer_post ], student => [ post, from_student, from_teacher ],
+      peer => [ post, peer_post ], admin => [] }.each do |actor, expected|
+      expect(ClassroomJjaekPolicy::Scope.new(actor, ClassroomJjaek.all).resolve).to match_array(expected)
+      records = [ post, from_student, from_teacher, peer_post ]
+      expect(records.select { |record| ClassroomJjaekPolicy.new(actor, record).show? }).to match_array(expected)
+    end
+  end
+
+  it "keeps past private posts readable by the teacher only while inactive or closed and blocks former conversations after reassignment" do
+    sent = classroom.classroom_jjaeks.create!(user: teacher, target_student: student, content: "Private")
+    received = classroom.classroom_jjaeks.create!(student:, target_user: teacher, content: "Reply")
+    comment = sent.comments.create!(user: teacher, content: "Comment")
+    like = sent.likes.create!(user: teacher)
+    student.update!(active: false)
+
+    expect(ClassroomJjaekPolicy::Scope.new(teacher, ClassroomJjaek.all).resolve).to match_array([ sent, received ])
+    expect(ClassroomJjaekPolicy.new(teacher, sent.reload).show?).to be(true)
+    expect(ClassroomJjaekPolicy.new(teacher, sent).update?).to be(false)
+    expect(ClassroomCommentPolicy.new(teacher, comment.reload).update?).to be(false)
+    expect(ClassroomLikePolicy.new(teacher, like.reload).destroy?).to be(false)
+    expect(ClassroomJjaekPolicy::Scope.new(student, ClassroomJjaek.all).resolve).to be_empty
+
+    student.update!(active: true)
+    expect(ClassroomJjaekPolicy.new(student, sent.reload).interact?).to be(true)
+    classroom.update!(operation_suspended_at: Time.current, operation_suspension_reason: "Review")
+    expect(ClassroomJjaekPolicy::Scope.new(teacher, ClassroomJjaek.all).resolve).to be_empty
+    expect(ClassroomJjaekPolicy.new(teacher, sent.reload).show?).to be(false)
+    classroom.update!(lifecycle_status: :inactive, closed_at: Time.current, closure_reason: "Term ended")
+    expect(ClassroomJjaekPolicy.new(teacher, sent.reload).show?).to be(true)
+    expect(ClassroomJjaekPolicy.new(teacher, sent).interact?).to be(false)
+    expect(ClassroomJjaekPolicy::Scope.new(student, ClassroomJjaek.all).resolve).to be_empty
+
+    replacement = User.create!(name: "Replacement", email: "classroom-policy-replacement@example.com", password: "password123!", teacher: true)
+    classroom.update_columns(teacher_id: replacement.id, lifecycle_status: :active, operation_suspended_at: nil)
+    [ teacher, replacement, student ].each do |actor|
+      expect(ClassroomJjaekPolicy::Scope.new(actor, ClassroomJjaek.all).resolve).to be_empty
+      expect(ClassroomJjaekPolicy.new(actor, sent.reload).show?).to be(false)
+      expect(ClassroomJjaekPolicy.new(actor, received.reload).show?).to be(false)
+    end
+    expect(ClassroomJjaek.where(id: [ sent.id, received.id ]).count).to eq(2)
+  end
 end

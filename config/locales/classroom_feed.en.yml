@@ -2,6 +2,11 @@ en:
   classroom_feed:
     student_home: "Classroom feed"
     student_profile: "My profile"
+    classroom_badge: "Classroom"
+    public_header_html: "%{author_name} posted a Jjaek in %{classroom_name}"
+    private_recipient: "Private · To %{name}"
+    audience_unavailable: "This audience is unavailable. Reopen the classroom feed or the recipient's profile before publishing."
+    audience_fixed: "The author, classroom and audience are fixed after publishing."
     members_only: "Only classroom members can see this post and its comments."
     read_only: "This classroom has closed. You can read its past posts."
     clear_tag: "View all classroom posts"

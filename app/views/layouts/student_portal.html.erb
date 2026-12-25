@@ -14,7 +14,12 @@
     <% if student_portal_student %>
       <nav class="mx-auto flex max-w-3xl flex-wrap items-center gap-2 px-5 pt-5" aria-label="<%= t("student_auth.title") %>">
         <%= link_to t("classroom_feed.student_home"), classroom_path(student_portal_student.classroom_id), class: "ui-button ui-button-secondary" %>
-        <%= link_to t("classroom_feed.student_profile"), student_profile_path, class: "ui-button ui-button-secondary" %>
+        <%= link_to t("classroom_feed.student_profile"), classroom_student_profile_path(student_portal_student.classroom_id, student_portal_student),
+                    class: "ui-button ui-button-secondary" %>
+        <%= link_to notifications_path, class: "ui-button ui-button-secondary", data: { turbo_prefetch: false } do %>
+          <%= t("notifications.nav") %>
+          <%= render "shared/notification_badge", unread_count: unread_notifications_count %>
+        <% end %>
         <%= button_to t("student_auth.sign_out"), destroy_student_session_path, method: :delete,
                       class: "ui-button ui-button-secondary", form: { class: "ml-auto", data: { turbo: false } } %>
       </nav>

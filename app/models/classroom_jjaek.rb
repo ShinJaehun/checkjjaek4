@@ -4,7 +4,9 @@ class ClassroomJjaek < ApplicationRecord
   MAX_ATTACHED_BOOKS = 5
 
   belongs_to :classroom
-  attr_readonly :classroom_id
+  belongs_to :target_user, class_name: "User", optional: true
+  belongs_to :target_student, class_name: "Student", optional: true
+  attr_readonly :classroom_id, :target_user_id, :target_student_id
 
   has_many :comments, class_name: "ClassroomComment", dependent: :delete_all, inverse_of: :classroom_jjaek
   has_many :likes, class_name: "ClassroomLike", dependent: :delete_all, inverse_of: :classroom_jjaek
@@ -15,6 +17,7 @@ class ClassroomJjaek < ApplicationRecord
   normalizes :content, with: ->(content) { content.gsub(/\r\n?/, "\n") }
   validates :content, presence: true, length: { maximum: 200 }, unless: :deleted?
   validates :content, absence: true, if: :deleted?
+  validate :valid_target, on: :create
 
   before_update :record_content_edit, if: :will_save_change_to_content?
   after_save :refresh_tags!, if: :saved_change_to_content?
@@ -22,6 +25,24 @@ class ClassroomJjaek < ApplicationRecord
   scope :tagged, ->(name) {
     where(id: ClassroomJjaekTag.where(name:).select(:classroom_jjaek_id))
   }
+
+  scope :public_posts, -> { where(target_user_id: nil, target_student_id: nil) }
+
+  def private_post?
+    target_user_id.present? || target_student_id.present?
+  end
+
+  def recipient
+    target_student || target_user
+  end
+
+  def conversation_student
+    target_student || student
+  end
+
+  def conversation_teacher_id
+    target_user_id || user_id
+  end
 
   def deleted?
     deleted_at.present?
@@ -64,6 +85,23 @@ class ClassroomJjaek < ApplicationRecord
   end
 
   private
+
+  def valid_target
+    targets_user = target_user_id.present? || target_user.present?
+    targets_student = target_student_id.present? || target_student.present?
+    return unless targets_user || targets_student
+
+    if !classroom&.active? || classroom.operation_suspended? || (targets_user && targets_student)
+      errors.add(:base, :invalid)
+    elsif targets_user
+      unless (student_id.present? || student.present?) && target_user&.id == classroom.teacher_id &&
+          target_user&.teacher? && target_user.moderation_status == :active
+        errors.add(:target_user, :invalid)
+      end
+    elsif !(user_id.present? || user.present?) || !target_student&.active? || target_student.classroom_id != classroom.id
+      errors.add(:target_student, :invalid)
+    end
+  end
 
   def record_content_edit
     self.edit_version = edit_version_in_database + 1

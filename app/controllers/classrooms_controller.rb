@@ -76,19 +76,6 @@ class ClassroomsController < Classrooms::PortalController
     action_name == "show"
   end
 
-  def prepare_classroom_feed(posts)
-    @feed_page = FeedPage.new(jjaeks: posts.includes(:classroom, :attached_books, :student,
-      user: { avatar_attachment: :blob }), cursor: params[:cursor])
-    ids = @feed_page.items.map(&:id)
-    @comment_counts = ClassroomComment.where(classroom_jjaek_id: ids).group(:classroom_jjaek_id).count
-    likes = ClassroomLike.where(classroom_jjaek_id: ids)
-    @like_counts = likes.group(:classroom_jjaek_id).count
-    actor = current_student ? { student_id: current_student.id } : { user_id: current_user.id }
-    @actor_likes = likes.where(actor).index_by(&:classroom_jjaek_id)
-    @feed_next_url = yield(@feed_page.next_cursor) if @feed_page.next_cursor
-    render "classrooms/feed_page" if feed_page_request?
-  end
-
   def classroom_params
     params.require(:classroom).permit(:name, :description, :application_purpose, :brand_color)
   end
