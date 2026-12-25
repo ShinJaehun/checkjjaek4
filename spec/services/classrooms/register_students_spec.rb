@@ -17,6 +17,7 @@ RSpec.describe Classrooms::RegisterStudents do
     expect(students.map(&:avatar_key).uniq.size).to eq(32)
     expect(students.group_by(&:avatar_key).values.map(&:size).max).to eq(2)
     expect(classroom.active_students_count).to eq(40)
+    expect(StudentBookshelf.where(student_id: students.map(&:id), is_default: true).count).to eq(40)
     expect { register([ "Over limit" ]) }.to raise_error(described_class::InvalidCount)
     expect(classroom.students.count).to eq(40)
 
@@ -24,6 +25,7 @@ RSpec.describe Classrooms::RegisterStudents do
     Classrooms::UpdateStudent.new(last, actor: teacher).deactivate!
     replacement = register([ "Replacement" ]).sole
     expect(replacement.student_number).to eq(40)
+    expect(replacement.default_bookshelf).to have_attributes(name: "내 책장", position: 0, is_default: true)
     expect(last.reload).to be_inactive
     expect(classroom.active_students_count).to eq(40)
   end
@@ -41,8 +43,10 @@ RSpec.describe Classrooms::RegisterStudents do
 
   it "rolls back every student if any submitted name is invalid" do
     expect {
-      register([ "Valid reader", " ", "Another reader" ])
-    }.to raise_error(ActiveRecord::RecordInvalid)
+      expect {
+        register([ "Valid reader", " ", "Another reader" ])
+      }.to raise_error(ActiveRecord::RecordInvalid)
+    }.not_to change(StudentBookshelf, :count)
     expect(classroom.students.reload).to be_empty
     expect(classroom.next_student_number).to eq(1)
   end

@@ -168,6 +168,10 @@ en:
           attributes:
             base:
               too_many_bookshelves: "You can create up to %{count} bookshelves."
+        student_bookshelf:
+          attributes:
+            base:
+              too_many_bookshelves: "You can create up to %{count} bookshelves."
         group_membership:
           attributes:
             status:

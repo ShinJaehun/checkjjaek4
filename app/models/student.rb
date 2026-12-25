@@ -3,10 +3,16 @@ class Student < ApplicationRecord
   AVATAR_KEYS = (1..32).map { |number| format("user_profile_%02d", number) }.freeze
 
   belongs_to :classroom, inverse_of: :students
+  has_many :student_bookshelves
+  has_many :student_bookshelf_entries
+  has_many :student_books
+  has_many :student_book_activities
+
   encrypts :student_pin
 
   before_validation :assign_initial_pin, on: :create
   before_update :invalidate_authentication, if: :authentication_changed?
+  after_create :create_default_bookshelf!
 
   normalizes :name, with: ->(name) { name.strip }
 
@@ -48,7 +54,15 @@ class Student < ApplicationRecord
     !active?
   end
 
+  def default_bookshelf
+    student_bookshelves.find_by(is_default: true)
+  end
+
   private
+
+  def create_default_bookshelf!
+    student_bookshelves.create!(name: StudentBookshelf::DEFAULT_NAME, is_default: true)
+  end
 
   def assign_initial_pin
     self.student_pin = self.class.generate_pin if student_pin.nil?

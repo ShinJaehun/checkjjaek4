@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_25_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_000002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -563,6 +563,73 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_000001) do
     t.index ["key"], name: "index_sticker_definitions_on_key", unique: true
   end
 
+  create_table "student_book_activities", force: :cascade do |t|
+    t.bigint "student_id", null: false
+    t.bigint "book_id", null: false
+    t.bigint "student_bookshelf_entry_id"
+    t.string "action", null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["book_id", "created_at", "id"], name: "index_student_book_activities_on_book_and_recency"
+    t.index ["student_bookshelf_entry_id"], name: "index_student_book_activities_on_student_bookshelf_entry_id"
+    t.index ["student_id", "created_at", "id"], name: "index_student_book_activities_on_student_and_recency"
+    t.check_constraint "action::text = ANY (ARRAY['added_to_shelf'::character varying, 'status_changed'::character varying, 'status_cleared'::character varying, 'sticker_added'::character varying, 'sticker_removed'::character varying, 'bookshelf_entry_updated'::character varying]::text[])", name: "student_book_activities_valid_action"
+    t.check_constraint "jsonb_typeof(metadata) = 'object'::text", name: "student_book_activities_object_metadata"
+  end
+
+  create_table "student_book_stickers", force: :cascade do |t|
+    t.bigint "student_book_id", null: false
+    t.bigint "sticker_definition_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["sticker_definition_id"], name: "index_student_book_stickers_on_sticker_definition_id"
+    t.index ["student_book_id", "sticker_definition_id"], name: "index_student_book_stickers_on_book_and_sticker", unique: true
+  end
+
+  create_table "student_books", force: :cascade do |t|
+    t.bigint "student_id", null: false
+    t.bigint "book_id", null: false
+    t.integer "status"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["book_id"], name: "index_student_books_on_book_id"
+    t.index ["id", "student_id", "book_id"], name: "index_student_books_on_id_and_student_id_and_book_id", unique: true
+    t.index ["student_id", "book_id"], name: "index_student_books_on_student_id_and_book_id", unique: true
+    t.check_constraint "status = ANY (ARRAY[0, 1, 2])", name: "student_books_valid_status"
+  end
+
+  create_table "student_bookshelf_entries", force: :cascade do |t|
+    t.bigint "student_id", null: false
+    t.bigint "book_id", null: false
+    t.bigint "student_bookshelf_id", null: false
+    t.bigint "student_book_id", null: false
+    t.integer "position", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["book_id"], name: "index_student_bookshelf_entries_on_book_id"
+    t.index ["id", "student_id", "book_id"], name: "index_student_bookshelf_entries_on_id_student_book", unique: true
+    t.index ["student_book_id"], name: "index_student_bookshelf_entries_on_student_book_id", unique: true
+    t.index ["student_bookshelf_id", "position", "id"], name: "index_student_bookshelf_entries_on_shelf_and_order"
+    t.index ["student_id", "book_id"], name: "index_student_bookshelf_entries_on_student_id_and_book_id", unique: true
+    t.check_constraint "\"position\" > 0", name: "student_bookshelf_entries_positive_position"
+  end
+
+  create_table "student_bookshelves", force: :cascade do |t|
+    t.bigint "student_id", null: false
+    t.string "name", null: false
+    t.boolean "is_default", default: false, null: false
+    t.string "color_key", default: "stone", null: false
+    t.integer "position", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["id", "student_id"], name: "index_student_bookshelves_on_id_and_student_id", unique: true
+    t.index ["student_id", "name"], name: "index_student_bookshelves_on_student_id_and_name", unique: true
+    t.index ["student_id"], name: "index_student_bookshelves_on_default_student", unique: true, where: "is_default"
+    t.check_constraint "color_key::text = ANY (ARRAY['stone'::character varying, 'red'::character varying, 'orange'::character varying, 'yellow'::character varying, 'green'::character varying, 'blue'::character varying, 'purple'::character varying, 'pink'::character varying]::text[])", name: "student_bookshelves_valid_color"
+    t.check_constraint "is_default AND \"position\" = 0 AND name::text = '내 책장'::text AND color_key::text = 'stone'::text OR NOT is_default AND \"position\" > 0 AND name::text <> '내 책장'::text", name: "student_bookshelves_default_and_position"
+  end
+
   create_table "student_login_attempts", force: :cascade do |t|
     t.bigint "classroom_id", null: false
     t.bigint "student_id"
@@ -751,6 +818,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_000001) do
   add_foreign_key "notifications", "users", column: "recipient_id"
   add_foreign_key "registration_invitations", "users"
   add_foreign_key "registration_invitations", "users", column: "invited_by_id"
+  add_foreign_key "student_book_activities", "books"
+  add_foreign_key "student_book_activities", "student_bookshelf_entries", column: ["student_bookshelf_entry_id", "student_id", "book_id"], primary_key: ["id", "student_id", "book_id"], name: "fk_student_activities_matching_entry"
+  add_foreign_key "student_book_activities", "students", on_delete: :cascade
+  add_foreign_key "student_book_stickers", "sticker_definitions", on_delete: :cascade
+  add_foreign_key "student_book_stickers", "student_books", on_delete: :cascade
+  add_foreign_key "student_books", "books"
+  add_foreign_key "student_books", "students", on_delete: :cascade
+  add_foreign_key "student_bookshelf_entries", "books"
+  add_foreign_key "student_bookshelf_entries", "student_books", column: ["student_book_id", "student_id", "book_id"], primary_key: ["id", "student_id", "book_id"], name: "fk_student_entries_matching_book"
+  add_foreign_key "student_bookshelf_entries", "student_bookshelves", column: ["student_bookshelf_id", "student_id"], primary_key: ["id", "student_id"], name: "fk_student_entries_matching_shelf"
+  add_foreign_key "student_bookshelf_entries", "students", on_delete: :cascade
+  add_foreign_key "student_bookshelves", "students", on_delete: :cascade
   add_foreign_key "student_login_attempts", "classrooms"
   add_foreign_key "student_login_attempts", "students"
   add_foreign_key "student_management_events", "classrooms"

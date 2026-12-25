@@ -198,6 +198,10 @@ ko:
           attributes:
             base:
               too_many_bookshelves: "책장은 최대 %{count}개까지 만들 수 있습니다"
+        student_bookshelf:
+          attributes:
+            base:
+              too_many_bookshelves: "책장은 최대 %{count}개까지 만들 수 있습니다"
         group_membership:
           attributes:
             status:
