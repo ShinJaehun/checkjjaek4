@@ -19,39 +19,6 @@
         <%= render "classrooms/jjaeks/author", author: classroom.teacher, classroom: %>
       <% end %>
     </div>
-    <% if classroom.description.present? %>
-      <p class="whitespace-pre-wrap break-words text-sm text-stone-800"><%= classroom.description %></p>
-    <% end %>
-    <% if classroom.operation_suspended? %>
-      <div class="rounded-xl bg-red-50 p-3 text-sm text-red-900">
-        <p class="font-semibold"><%= t("classrooms.fields.suspension_reason") %></p>
-        <p class="mt-1 text-xs"><%= l(classroom.operation_suspended_at, format: :short) %></p>
-        <p class="mt-1 whitespace-pre-wrap"><%= classroom.current_suspension_event&.detail_label || classroom.operation_suspension_reason %></p>
-      </div>
-    <% end %>
-    <% if show_metadata %>
-      <dl class="space-y-2 text-sm">
-        <div>
-          <dt class="font-medium text-stone-700"><%= t("classrooms.fields.application_purpose") %></dt>
-          <dd class="mt-1 whitespace-pre-wrap break-words"><%= classroom.application_purpose %></dd>
-        </div>
-        <div>
-          <dt class="font-medium text-stone-700"><%= t("classrooms.fields.applied_at") %></dt>
-          <dd><%= l(classroom.created_at, format: :short) %></dd>
-        </div>
-        <% if classroom.approved_at %>
-          <div>
-            <dt class="font-medium text-stone-700"><%= t("classrooms.fields.approved_at") %></dt>
-            <dd><%= l(classroom.approved_at, format: :short) %></dd>
-          </div>
-        <% end %>
-        <% if classroom.closed_at %>
-          <div>
-            <dt class="font-medium text-stone-700"><%= t("classrooms.fields.closed_at") %></dt>
-            <dd><%= l(classroom.closed_at, format: :short) %></dd>
-          </div>
-        <% end %>
-      </dl>
-    <% end %>
+    <%= render "classrooms/settings_information", classroom:, show_metadata: %>
   </div>
 </section>

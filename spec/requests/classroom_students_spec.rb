@@ -15,6 +15,8 @@ RSpec.describe "Classroom student registration and management", type: :request d
   it "lists the roster and registers a student using only the submitted name" do
     sign_in teacher
     get classroom_path(classroom)
+    expect(Nokogiri::HTML(response.body).at_css("a[href='#{manage_classroom_path(classroom)}']")).to be_present
+    get manage_classroom_path(classroom)
     expect(Nokogiri::HTML(response.body).at_css("a[href='#{classroom_students_path(classroom)}']")).to be_present
     get classroom_students_path(classroom)
     expect(response).to have_http_status(:ok)

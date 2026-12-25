@@ -1,0 +1,44 @@
+<% management_path = classroom_management_settings_path(classroom) unless current_student %>
+<section class="overflow-hidden rounded-[2rem] border border-stone-200 bg-white shadow-sm" data-classroom-title-card>
+  <div class="flex flex-col p-6 lg:flex-row lg:flex-wrap lg:items-start lg:justify-between">
+    <div class="flex min-w-0 flex-1 items-start gap-3 lg:gap-4">
+      <%= render "shared/profile_image_placeholder", image_class: "h-16 w-16 sm:h-24 sm:w-24" %>
+      <div class="min-w-0 space-y-2">
+        <h1 class="wrap-anywhere text-3xl font-semibold tracking-tight text-stone-900"><%= classroom.name %></h1>
+        <%= classroom_status_badge(classroom) %>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-stone-600">
+          <span><%= t("classrooms.fields.teacher") %></span>
+          <%= render "classrooms/jjaeks/author", author: classroom.teacher, classroom: %>
+        </div>
+      </div>
+    </div>
+
+    <% if management_path %>
+      <div class="mt-4 flex flex-wrap items-center justify-end gap-2 lg:mt-0 lg:ml-4 lg:justify-start">
+        <%= link_to t("classrooms.actions.manage"), management_path, class: "ui-button ui-button-secondary" %>
+      </div>
+    <% end %>
+
+    <% if classroom.description.present? %>
+      <p class="mt-4 whitespace-pre-wrap wrap-anywhere text-sm leading-7 text-stone-700 lg:w-full"><%= classroom.description %></p>
+    <% end %>
+    <% unless active_students.nil? %>
+      <div class="mt-4 w-full space-y-2 border-t border-stone-100 pt-4">
+        <p class="text-sm text-stone-600" data-active-student-count><%= t("classrooms.active_student_count", count: active_students.size) %></p>
+        <% if active_students.any? %>
+          <ul class="isolate flex flex-wrap gap-y-2 pr-1.5" aria-label="<%= t("classrooms.fields.active_students") %>" data-classroom-student-avatars>
+            <% active_students.each do |student| %>
+              <li class="relative -mr-1.5 shrink-0 hover:z-10 focus-within:z-10">
+                <%= link_to classroom_student_profile_path(classroom, student),
+                            class: "block rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-600",
+                            aria: { label: t("classrooms.student_profile_label", number: student.student_number) } do %>
+                  <%= student_avatar_image(student, alt: "", class: "size-8 rounded-full border-2 border-white object-cover") %>
+                <% end %>
+              </li>
+            <% end %>
+          </ul>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+</section>

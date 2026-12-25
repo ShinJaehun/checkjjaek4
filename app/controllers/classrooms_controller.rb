@@ -1,6 +1,6 @@
 class ClassroomsController < Classrooms::PortalController
   before_action :prepare_feed_response_format, only: %i[index show]
-  before_action :find_classroom, only: %i[show manage]
+  before_action :find_classroom, only: %i[show manage content settings]
 
   def index
     authorize Classroom
@@ -19,9 +19,7 @@ class ClassroomsController < Classrooms::PortalController
       authorize @classroom, :show?, policy_class: ClassroomFeedPolicy
     else
       authorize @classroom
-      @show_history = policy(@classroom).view_history?
-      @can_manage = policy(@classroom).manage?
-      @can_view_students = policy(@classroom).view_students?
+      @show_application_result = @classroom.lifecycle_status.in?(%w[rejected cancelled]) && policy(@classroom).view_history?
     end
 
     feed_access = ClassroomFeedPolicy.new(pundit_user, @classroom)
@@ -37,13 +35,27 @@ class ClassroomsController < Classrooms::PortalController
       posts = @tag ? posts.tagged(@tag) : posts.none
     end
     prepare_classroom_feed(posts, cursor: params[:cursor]) { |cursor| classroom_path(@classroom, cursor:, tag: @tag) }
+    return if performed?
+
+    @active_students = policy_scope(@classroom.students.active, policy_scope_class: ClassroomStudentProfilePolicy::Scope)
+      .in_roster_order.select(:id, :student_number, :avatar_key).to_a
   end
 
   def manage
     authorize @classroom, :manage?
     @show_history = policy(@classroom).view_history?
-    @can_view_students = policy(@classroom).view_students?
     @operations = %w[cancel close].select { |operation| policy(@classroom).public_send("#{operation}?") }
+  end
+
+  def content
+    authorize @classroom, :manage_content?
+  end
+
+  def settings
+    authorize @classroom, :view_closed_settings?
+    @show_history = true
+    @operations = []
+    render :manage
   end
 
   def new

@@ -31,6 +31,8 @@ Rails.application.routes.draw do
 
   resources :classrooms, only: %i[index show new create] do
     get :manage, on: :member
+    get :content, on: :member
+    get :settings, on: :member
     scope module: :classrooms do
       resources :jjaeks, only: %i[show edit create update destroy] do
         resources :comments, only: %i[index create update destroy]

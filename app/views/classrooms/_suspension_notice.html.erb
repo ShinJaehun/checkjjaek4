@@ -1,0 +1,5 @@
+<div class="rounded-xl bg-red-50 p-3 text-sm text-red-900">
+  <p class="font-semibold"><%= t("classrooms.fields.suspension_reason") %></p>
+  <p class="mt-1 text-xs"><%= l(classroom.operation_suspended_at, format: :short) %></p>
+  <p class="mt-1 whitespace-pre-wrap"><%= classroom.current_suspension_event&.detail_label || classroom.operation_suspension_reason %></p>
+</div>

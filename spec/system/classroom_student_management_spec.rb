@@ -15,7 +15,8 @@ RSpec.describe "Classroom student management", type: :system do
     login_as teacher, scope: :user
 
     visit classroom_path(classroom)
-    click_link "학생 명단"
+    click_link "교실 관리"
+    click_link "학생 관리"
     click_link "여러 명 추가"
     fill_in "추가할 학생 수", with: 2
     click_button "입력칸 만들기"

@@ -423,6 +423,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
   등록 해제 시 active 정지와 pending 취소, 계정 정지 시 active 정지, 탈퇴 시 pending 취소를 처리함. 기존 정지 시각·사유는 보존하고 복구는 별도 global admin 조치로만 수행함.
 - `/classrooms` 목록·상세·관리 화면과 `/admin/classrooms` 운영 전용 화면은 `ClassroomPolicy`의 담당·관리자별 scope와 action policy를 적용함.
   정지 중에는 담당 교사에게 기본 정보와 정지 사유, 종료 조치만 제공함. 종료된 교실은 정상 활성 등록 교사와 global admin의 운영 조사 경계에 따라 조회함.
+- CL-08A의 교실 상세 타이틀은 동아리 기본 이미지와 관리 내비게이션 partial을 공유한다. 콘텐츠 열람이 허용된 타이틀에 담당 교사와 활성 학생 캐릭터 전원을 표시한다. 담당 교사 관리 메뉴는 기존 학생 명단, `/classrooms/:id/content` 준비 화면, 기존 `/classrooms/:id/manage` 설정을 연결한다. 적격 현재 담당 교사는 종료 교실의 설정과 이력을 `/classrooms/:id/settings`에서 읽는다. 콘텐츠 관리 기능은 CL-08C, 대표·배경 이미지는 CL-08D 범위다.
 - `ClassroomAnnualClosureJob`은 production Solid Queue recurring 설정으로 매시간 실행함. 가장 최근 3월 1일 00:00 KST 경계보다 승인 시각이 앞선 active 교실을
   담당 User 및 Classroom 잠금 아래 재검사해 종료하며 실제 종료 시각과 시스템 event를 기록함.
 - `Notifications::ClassroomLifecycleNotifier`는 조치 시점 수신자를 선정하고 핵심 transaction commit 뒤 알림을 전달함.

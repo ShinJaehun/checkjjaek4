@@ -1,0 +1,15 @@
+<header class="space-y-3">
+  <%= render "shared/back_link", path: classroom_path(classroom) %>
+  <div class="flex min-w-0 items-start gap-2 sm:gap-3">
+    <%= render "shared/profile_image_placeholder", image_class: "h-12 w-12 sm:h-16 sm:w-16" %>
+    <div class="min-w-0 flex-1 space-y-1">
+      <h1 class="wrap-anywhere text-xl font-semibold text-stone-900 sm:text-2xl"><%= classroom.name %></h1>
+      <%= classroom_status_badge(classroom) %>
+    </div>
+  </div>
+
+  <% destinations = classroom_management_destinations(classroom) %>
+  <%= render "shared/management_navigation", label: t("classrooms.actions.manage"),
+             destinations: destinations.values, active_path: destinations[section]&.last,
+             layout_classes: "grid grid-cols-2 max-sm:[&>a:last-child:nth-child(odd)]:col-span-2 sm:flex sm:flex-wrap" %>
+</header>
