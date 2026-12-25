@@ -1,6 +1,8 @@
 class StudentBookshelf < ApplicationRecord
+  class InvalidOrder < StandardError; end
+
   DEFAULT_NAME = Bookshelf::DEFAULT_NAME
-  MAX_PER_STUDENT = 20
+  MAX_PER_STUDENT = 10
   COLOR_KEYS = Bookshelf::COLOR_KEYS
 
   belongs_to :student
@@ -21,6 +23,20 @@ class StudentBookshelf < ApplicationRecord
   validate :default_bookshelf_attributes
   validate :default_flag_is_fixed, on: :update
   validate :within_capacity, on: :create
+
+  def self.reorder_for!(student:, ordered_ids:, previous_ids:)
+    raise InvalidOrder unless ordered_ids.is_a?(Array) && previous_ids.is_a?(Array)
+
+    ids = ordered_ids.map(&:to_s)
+    student.with_lock("FOR NO KEY UPDATE") do
+      shelves = student.student_bookshelves.where(is_default: false).default_first.index_by { |shelf| shelf.id.to_s }
+      raise InvalidOrder unless ids.sort == shelves.keys.sort
+      next if ids == shelves.keys
+      raise InvalidOrder unless previous_ids.map(&:to_s) == shelves.keys
+
+      ids.each_with_index { |id, index| shelves.fetch(id).update!(position: index + 1) }
+    end
+  end
 
   private
 

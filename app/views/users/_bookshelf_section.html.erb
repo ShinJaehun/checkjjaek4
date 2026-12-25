@@ -9,11 +9,16 @@
   <% bookshelf_sort_options = local_assigns[:bookshelf_sort_options] || [] %>
   <% new_bookshelf = local_assigns[:new_bookshelf] %>
   <% managed_bookshelf = local_assigns[:managed_bookshelf] %>
-  <% show_management_modal = local_assigns[:show_create_form] && new_bookshelf.present? %>
+  <% classroom = local_assigns[:classroom] %>
+  <% show_management_modal = local_assigns[:show_create_form] && (classroom || new_bookshelf.present?) %>
   <% bookshelf_management_modal_mode = local_assigns[:bookshelf_management_modal_mode] %>
   <% bookshelf_visibility_options = local_assigns[:bookshelf_visibility_options] || [] %>
   <% bookshelf_color_options = local_assigns[:bookshelf_color_options] || [] %>
   <% empty_message = local_assigns[:empty_message] || t("users.profile.empty_bookshelf") %>
+  <% library_path = classroom ? classroom_student_library_path(classroom, user) : user_library_path(user) %>
+  <% nav_options = classroom ? { path_for_bookshelf: ->(shelf) {
+       classroom_student_library_path(classroom, user, bookshelf_id: shelf.id, sort: bookshelf_sort)
+     } } : {} %>
 
   <% if bookshelves.any? || selected_bookshelf.present? %>
     <div class="space-y-2 md:space-y-0">
@@ -21,7 +26,7 @@
 
   <% if bookshelves.any? %>
     <%= render "users/libraries/bookshelf_navigation", user:, bookshelves:, selected_bookshelf:,
-               bookshelf_sort:, bookshelf_entry_counts:, library_tab_options: %>
+               bookshelf_sort:, bookshelf_entry_counts:, library_tab_options:, **nav_options %>
   <% end %>
 
   <% if selected_bookshelf.present? %>
@@ -30,7 +35,7 @@
            data-controller="bookshelf-entries-sort"
            data-action="pointerdown->bookshelf-entries-sort#prepareInput:capture mousedown->bookshelf-entries-sort#prepareInput:capture touchstart->bookshelf-entries-sort#prepareInput:capture turbo:before-visit@document->bookshelf-entries-sort#clearSelection turbo:before-cache@document->bookshelf-entries-sort#clearSelection"
            data-bookshelf-entries-sort-bookshelf-id-value="<%= selected_bookshelf.id %>"
-           data-bookshelf-entries-sort-reorder-url-value="<%= reorder_bookshelf_entries_path %>"
+           data-bookshelf-entries-sort-reorder-url-value="<%= classroom ? reorder_classroom_student_bookshelf_entries_path(classroom) : reorder_bookshelf_entries_path %>"
            data-bookshelf-entries-sort-error-message-value="<%= t('bookshelf_entries.alerts.reorder_failed') %>"
            data-bookshelf-entries-sort-move-up-label-value="<%= t('users.profile.bookshelf_sort.move_up', title: '%{title}') %>"
            data-bookshelf-entries-sort-move-down-label-value="<%= t('users.profile.bookshelf_sort.move_down', title: '%{title}') %>"
@@ -40,11 +45,11 @@
                aria-labelledby="library-selected-bookshelf-title">
         <%= render layout: "users/libraries/bookshelf_header", locals: {
           bookshelf: selected_bookshelf, title_id: "library-selected-bookshelf-title",
-          bookshelf_entry_count: bookshelf_entry_counts.fetch(selected_bookshelf.id, 0)
+          bookshelf_entry_count: bookshelf_entry_counts.fetch(selected_bookshelf.id, 0), show_visibility: !classroom
         } do %>
           <div class="flex min-w-0 flex-wrap items-center gap-2 sm:shrink-0">
             <% if bookshelf_sort_options.any? %>
-              <%= form_with url: user_library_path(user), method: :get, class: "flex min-w-0 flex-wrap items-center gap-2" do |form| %>
+              <%= form_with url: library_path, method: :get, class: "flex min-w-0 flex-wrap items-center gap-2" do |form| %>
                 <% library_tab_options.each do |name, value| %>
                   <%= form.hidden_field name, value:, id: nil %>
                 <% end %>
@@ -72,7 +77,7 @@
         <% end %>
 
         <div class="space-y-3 px-2 pb-2">
-          <% if bookshelf_entries.any? %>
+          <% if bookshelf_entries.any? && !classroom %>
             <% book_detail_options = book_navigation_params %>
             <% book_detail_options[:tab] = "reading" if local_assigns[:show_move_control] %>
           <% end %>
@@ -81,13 +86,23 @@
                  data-bookshelf-entries-sort-target="list"
                <% end %>>
             <% bookshelf_entries.each do |bookshelf_entry| %>
+              <% classroom_entry_options = if classroom
+                   {
+                     detail_path: classroom_book_path(classroom, bookshelf_entry.book,
+                       return_to: nav_options.fetch(:path_for_bookshelf).call(selected_bookshelf), tab: ("reading" if local_assigns[:show_move_control])),
+                     reading_record: bookshelf_entry.student_book,
+                     removal_path: classroom_student_bookshelf_entry_path(classroom, bookshelf_entry)
+                   }
+                 else
+                   {}
+                 end %>
               <%= render "bookshelf_entries/shelf_bookshelf_entry",
                          bookshelf_entry:,
                          book_detail_options:,
                          show_status: show_status,
                          removal_params: ({ return_to: "library", bookshelf_id: selected_bookshelf.id, sort: bookshelf_sort, **library_tab_options } if local_assigns[:show_move_control]),
                          show_sort_handle: bookshelf_sort_enabled,
-                         enable_mobile_reorder: mobile_reorder_enabled %>
+                         enable_mobile_reorder: mobile_reorder_enabled, **classroom_entry_options %>
             <% end %>
           </div>
           <% if bookshelf_entries.empty? %>
@@ -136,8 +151,8 @@
                bookshelf_sort: bookshelf_sort,
                bookshelf_visibility_options: bookshelf_visibility_options,
                bookshelf_color_options: bookshelf_color_options,
-               bookshelf_entry_counts: bookshelf_entry_counts %>
+               bookshelf_entry_counts: bookshelf_entry_counts, classroom: %>
     <%= render "users/libraries/bookshelf_order_modal", user:, bookshelves:,
-               context: { bookshelf_id: selected_bookshelf&.id, sort: bookshelf_sort, **library_tab_options } %>
+               context: { bookshelf_id: selected_bookshelf&.id, sort: bookshelf_sort, **library_tab_options }, classroom: %>
   <% end %>
 </section>

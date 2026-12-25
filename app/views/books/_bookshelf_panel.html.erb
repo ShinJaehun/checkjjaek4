@@ -1,4 +1,9 @@
 <% if bookshelf_entry.present? %>
+  <% classroom = local_assigns[:classroom] %>
+  <% move_path = classroom ? move_classroom_student_bookshelf_entry_path(classroom, bookshelf_entry) : move_bookshelf_entry_path(bookshelf_entry) %>
+  <% remove_path = classroom ? classroom_student_bookshelf_entry_path(classroom, bookshelf_entry) : bookshelf_entry_path(bookshelf_entry) %>
+  <% shelf_id = classroom ? bookshelf_entry.student_bookshelf_id : bookshelf_entry.bookshelf_id %>
+  <% return_path = local_assigns.fetch(:return_path, @book_return_path) %>
   <% can_move = local_assigns[:bookshelves]&.size.to_i > 1 %>
   <% dialog_title = t("books.show.manage_bookshelf") %>
   <div class="min-w-0" data-controller="book-modal" data-action="turbo:before-cache@document->book-modal#close">
@@ -11,11 +16,11 @@
         <%= render "shared/modal_close_button", action: "book-modal#close", label: t("bookshelves.actions.close") %>
       </div>
       <% if can_move %>
-        <%= form_with url: move_bookshelf_entry_path(bookshelf_entry), method: :patch, class: "min-w-0 space-y-5" do %>
-          <%= hidden_field_tag :expected_bookshelf_id, bookshelf_entry.bookshelf_id, id: nil %>
+        <%= form_with url: move_path, method: :patch, class: "min-w-0 space-y-5" do %>
+          <%= hidden_field_tag :expected_bookshelf_id, shelf_id, id: nil %>
           <%= hidden_field_tag :return_to, "book" %>
           <%= hidden_field_tag :tab, "reading", id: nil %>
-          <%= hidden_field_tag :book_return_to, @book_return_path if @book_return_path %>
+          <%= hidden_field_tag :book_return_to, return_path if return_path %>
           <%= hidden_field_tag :group_id, local_assigns[:group_id] if local_assigns[:group_id].present? %>
 
           <fieldset class="min-w-0 space-y-3">
@@ -23,7 +28,7 @@
             <div class="flex flex-wrap gap-2">
               <% bookshelves.each do |bookshelf| %>
                 <label class="ui-choice">
-                  <%= radio_button_tag :bookshelf_id, bookshelf.id, bookshelf.id == bookshelf_entry.bookshelf_id, required: true, class: "shrink-0" %>
+                  <%= radio_button_tag :bookshelf_id, bookshelf.id, bookshelf.id == shelf_id, required: true, class: "shrink-0" %>
                   <span class="min-w-0 break-words"><%= bookshelf.name %></span>
                 </label>
               <% end %>
@@ -32,9 +37,10 @@
           <%= submit_tag t("bookshelf_entries.actions.move"), class: "ui-button ui-button-primary" %>
         <% end %>
       <% end %>
-      <%= button_to t("bookshelf_entries.actions.remove"), bookshelf_entry_path(bookshelf_entry),
+      <%= button_to t("bookshelf_entries.actions.remove"), remove_path,
                     method: :delete,
-                    params: { return_to: "book", group_id: local_assigns[:group_id], book_return_to: @book_return_path }.compact,
+                    params: { return_to: "book", group_id: local_assigns[:group_id], book_return_to: return_path,
+                              bookshelf_id: (shelf_id if classroom) }.compact,
                     form: { class: ("mt-5 border-t border-stone-200 pt-4" if can_move), data: { turbo_confirm: bookshelf_removal_confirmation } },
                     class: "ui-button ui-button-secondary text-red-700" %>
     </dialog>

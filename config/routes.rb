@@ -42,7 +42,17 @@ Rails.application.routes.draw do
         get :lookup, on: :collection
       end
       resources :student_bookshelf_entries, only: :create
+      resources :student_bookshelf_entries, only: :destroy, controller: "student_bookshelf_placements" do
+        patch :move, on: :member
+        patch :bulk_move, on: :collection
+        delete :bulk_destroy, on: :collection
+        patch :reorder, on: :collection
+      end
+      resources :student_bookshelves, only: %i[create update destroy] do
+        patch :reorder, on: :collection
+      end
       get "students/:student_id/library", to: "student_libraries#show", as: :student_library
+      get "students/:student_id/library/transfer", to: "student_libraries#transfer", as: :student_library_transfer
       get "teacher", to: "teacher_profiles#show", as: :teacher_profile
       post "teacher/jjaeks", to: "jjaeks#create", as: :teacher_profile_jjaeks, defaults: { recipient_profile: "teacher" }
       post "students/:student_id/jjaeks", to: "jjaeks#create", as: :student_profile_jjaeks,

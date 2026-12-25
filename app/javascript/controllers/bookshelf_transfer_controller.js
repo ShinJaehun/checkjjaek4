@@ -19,6 +19,7 @@ export default class extends Controller {
   ]
   static values = {
     organize: Boolean,
+    moveUrl: String,
     moveErrorMessage: String,
     reorderErrorMessage: String,
     reorderUrl: String,
@@ -244,7 +245,8 @@ export default class extends Controller {
 
     this.setSaving(true)
     try {
-      const response = await fetch(`/bookshelf_entries/${entryId}/move`, {
+      const url = this.hasMoveUrlValue ? this.moveUrlValue.replace("ENTRY_ID", entryId) : `/bookshelf_entries/${entryId}/move`
+      const response = await fetch(url, {
         method: "PATCH",
         body: formData,
         credentials: "same-origin",

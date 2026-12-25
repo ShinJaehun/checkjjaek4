@@ -1,6 +1,9 @@
 <% modal_mode = local_assigns[:modal_mode].presence %>
 <% create_title = t("bookshelves.form.title") %>
 <% edit_title = t("bookshelves.form.edit_dialog_title") %>
+<% classroom = local_assigns[:classroom] %>
+<% create_url = classroom ? classroom_student_bookshelves_path(classroom) : bookshelves_path %>
+<% form_scope = classroom ? { scope: :bookshelf } : {} %>
 <% color_swatch_classes = {
   "stone" => "border-stone-300 bg-stone-300",
   "red" => "border-red-300 bg-red-300",
@@ -34,7 +37,7 @@
 
     <% if new_bookshelf.present? %>
       <div class="mt-5 <%= "hidden" unless modal_mode == "create" %>" data-bookshelf-management-modal-target="createPanel">
-        <%= form_with model: new_bookshelf, url: bookshelves_path, class: "mt-3 space-y-3" do |form| %>
+        <%= form_with model: new_bookshelf, url: create_url, class: "mt-3 space-y-3", **form_scope do |form| %>
           <%= hidden_field_tag :bookshelf_id, selected_bookshelf.id, id: nil if selected_bookshelf %>
           <%= hidden_field_tag :sort, bookshelf_sort, id: nil %>
 
@@ -53,11 +56,13 @@
     <% end %>
 
     <% if managed_bookshelf.present? && !managed_bookshelf.is_default? %>
+      <% settings_path = classroom ? classroom_student_bookshelf_path(classroom, managed_bookshelf) : bookshelf_path(managed_bookshelf) %>
       <% saved_settings = if managed_bookshelf.errors.any?
-           %w[name visibility color_key].index_with { |attribute| managed_bookshelf.attribute_in_database(attribute) }
+           attributes = classroom ? %w[name color_key] : %w[name visibility color_key]
+           attributes.index_with { |attribute| managed_bookshelf.attribute_in_database(attribute) }
          end %>
       <div class="mt-5 <%= "hidden" unless modal_mode == "edit" %>" data-bookshelf-management-modal-target="editPanel">
-        <%= form_with model: managed_bookshelf, class: "mt-3 space-y-3",
+        <%= form_with model: managed_bookshelf, url: settings_path, class: "mt-3 space-y-3", **form_scope,
                       data: { bookshelf_management_modal_target: "editForm", saved_settings: saved_settings } do |form| %>
           <%= hidden_field_tag :sort, bookshelf_sort, id: nil %>
 
@@ -76,8 +81,9 @@
         <div class="mt-4 border-t border-stone-200 pt-4">
           <% if bookshelf_entry_counts.fetch(managed_bookshelf.id, 0).zero? %>
             <%= button_to t("bookshelves.actions.destroy"),
-                          bookshelf_path(managed_bookshelf),
+                          settings_path,
                           method: :delete,
+                          params: ({ sort: bookshelf_sort } if classroom),
                           form: { data: { turbo_confirm: t("bookshelves.confirm_destroy") } },
                           class: "ui-button ui-button-danger" %>
           <% else %>

@@ -31,7 +31,7 @@ RSpec.describe "Concurrent student library writes" do
           start.pop
           yield student, index
           :saved
-        rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
+        rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique, StudentBookshelfEntry::PlacementConflict
           :rejected
         end
       end
@@ -42,12 +42,12 @@ RSpec.describe "Concurrent student library writes" do
   end
 
   it "serializes two attempts to fill the last bookshelf place" do
-    18.times { |index| @student.student_bookshelves.create!(name: "Shelf #{index}") }
+    8.times { |index| @student.student_bookshelves.create!(name: "Shelf #{index}") }
 
     results = concurrently { |student, index| student.student_bookshelves.create!(name: "Candidate #{index}") }
 
     expect(results).to contain_exactly(:saved, :rejected)
-    expect(@student.student_bookshelves.count).to eq(20)
+    expect(@student.student_bookshelves.count).to eq(10)
     expect(@student.student_bookshelves.where(is_default: true).count).to eq(1)
   end
 
@@ -61,5 +61,23 @@ RSpec.describe "Concurrent student library writes" do
     expect(@student.student_books.where(book_id:).count).to eq(1)
     expect(@student.student_bookshelf_entries.where(book_id:).count).to eq(1)
     expect(@student.student_book_activities.where(book_id:).count).to eq(1)
+  end
+
+  it "rejects one of two moves from the same placement snapshot" do
+    @book = Book.create!(title: "Shared novel")
+    entry = @student.student_bookshelf_entries.create!(book: @book)
+    source_id = entry.student_bookshelf_id
+    target_ids = %w[Comics Novels].map { |name| @student.student_bookshelves.create!(name:).id }
+
+    results = concurrently do |student, index|
+      student.student_bookshelf_entries.find(entry.id).move_to_bookshelf!(
+        student.student_bookshelves.find(target_ids.fetch(index)), expected_bookshelf_id: source_id
+      )
+    end
+
+    expect(results).to contain_exactly(:saved, :rejected)
+    expect(target_ids).to include(entry.reload.student_bookshelf_id)
+    expect(@student.student_bookshelf_entries.where(book: @book).count).to eq(1)
+    expect(@student.student_book_activities.where(book: @book).count).to eq(1)
   end
 end

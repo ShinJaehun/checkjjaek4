@@ -10,7 +10,8 @@ module ClassroomLibraryHelper
     route = Rails.application.routes.recognize_path(uri.path, method: :get)
     return unless route[:classroom_id] == classroom.id.to_s
     return candidate if route.values_at(:controller, :action).in?([
-      [ "classrooms/student_libraries", "show" ], [ "classrooms/books", "show" ],
+      [ "classrooms/student_libraries", "show" ], [ "classrooms/student_libraries", "transfer" ],
+      [ "classrooms/books", "show" ],
       [ "classrooms/books", "lookup" ], [ "classrooms/student_profiles", "show" ],
       [ "classrooms/teacher_profiles", "show" ], [ "classrooms/jjaeks", "show" ]
     ])

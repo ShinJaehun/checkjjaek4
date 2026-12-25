@@ -61,7 +61,7 @@
     </div>
     <div class="mt-5 flex flex-wrap justify-end gap-2 border-t border-stone-200 pt-4">
       <% if local_assigns[:removal_params] %>
-        <%= button_to t("bookshelf_entries.actions.remove"), bookshelf_entry_path(bookshelf_entry),
+        <%= button_to t("bookshelf_entries.actions.remove"), local_assigns.fetch(:removal_path) { bookshelf_entry_path(bookshelf_entry) },
                       method: :delete, params: removal_params,
                       form: { data: {
                         turbo_confirm: bookshelf_removal_confirmation,

@@ -41,11 +41,11 @@ RSpec.describe StudentBookshelf, type: :model do
     expect(student.student_bookshelves.build(name: "Novels")).to be_invalid
     expect(student.student_bookshelves.build(name: "Unknown color", color_key: "teal")).to be_invalid
 
-    18.times { |index| student.student_bookshelves.create!(name: "Shelf #{index}") }
+    8.times { |index| student.student_bookshelves.create!(name: "Shelf #{index}") }
     extra = student.student_bookshelves.build(name: "Over the limit")
     expect(extra.save).to be(false)
-    expect(extra.errors.added?(:base, :too_many_bookshelves, count: 20)).to be(true)
-    expect(student.student_bookshelves.count).to eq(20)
+    expect(extra.errors.added?(:base, :too_many_bookshelves, count: 10)).to be(true)
+    expect(student.student_bookshelves.count).to eq(10)
   end
 
   it "enforces the unique default, bookshelf names, and allowed attributes in PostgreSQL" do

@@ -289,4 +289,279 @@ RSpec.describe "Classroom student libraries and books", type: :request do
     expect { post bookshelf_entries_path, params: { book_id: book.id } }
       .to change(BookshelfEntry, :count).by(1).and change(StudentBookshelfEntry, :count).by(0)
   end
+
+  describe "bookshelf management and Transfer Mode" do
+    let(:shelves_path) { classroom_student_bookshelves_path(classroom) }
+    let(:transfer_path) { classroom_student_library_transfer_path(classroom, student) }
+    let(:json) { { "Accept" => "application/json" } }
+    let(:default_shelf) { student.default_bookshelf }
+    let(:novels) { student.student_bookshelves.create!(name: "Novels", color_key: "blue") }
+    let(:comics) { student.student_bookshelves.create!(name: "Comics", color_key: "pink") }
+
+    it "uses the shared shelf UI, selects a shelf, and sorts only that shelf" do
+      first = student.student_bookshelf_entries.create!(book:, student_bookshelf: novels)
+      second = student.student_bookshelf_entries.create!(book: Book.create!(title: "A Comic"), student_bookshelf: novels)
+      student.student_bookshelf_entries.create!(book: Book.create!(title: "Another shelf"))
+      login_student
+
+      get library_path, params: { bookshelf_id: novels.id }
+      expect(page.css("[data-bookshelf-entry-id]").map { |card| card["data-bookshelf-entry-id"] }).to eq([ first.id.to_s, second.id.to_s ])
+      expect(page.at_css("select[name='sort'] option[selected]")["value"]).to eq("manual")
+      expect(page.at_css("[data-library-mobile-bookshelf-picker]")).to be_present
+      expect(page.at_css("[data-controller='horizontal-scroll']")).to be_present
+      expect(page.at_css("main [name='bookshelf[visibility]']")).to be_nil
+      expect(page.at_css("[data-library-notes-link]")).to be_nil
+
+      get library_path, params: { bookshelf_id: novels.id, sort: "title" }
+      expect(page.css("[data-bookshelf-entry-id]").map { |card| card["data-bookshelf-entry-id"] }).to eq([ second.id.to_s, first.id.to_s ])
+    end
+
+    it "shows the shared empty shelf and supports organization with a single bookshelf" do
+      login_student
+      get library_path
+      expect(page.at_css("main .bookshelf-shelf")).to be_present
+      expect(page.text).to include(I18n.t("users.profile.empty_bookshelf"))
+      expect(page.at_css("main button[aria-controls='global-book-search-dialog']")).to be_present
+
+      get transfer_path
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css("[data-bookshelf-transfer-organize-value='true']")).to be_present
+      expect(page.css("[data-bookshelf-transfer-list-role]").map { |list| list["data-bookshelf-transfer-list-role"] }).to eq([ "source" ])
+      expect(page.at_css("form[action='#{bulk_destroy_classroom_student_bookshelf_entries_path(classroom)}']")).to be_present
+    end
+
+    it "creates and edits a shelf, protects the default and deletes only an empty regular shelf" do
+      login_student
+      expect {
+        post shelves_path, params: { bookshelf: { name: "Poems", color_key: "purple", is_default: true, position: 0, visibility: "private" } }
+      }.to change(StudentBookshelf, :count).by(1)
+      poems = student.student_bookshelves.find_by!(name: "Poems")
+      expect(poems).to have_attributes(is_default: false, position: 1, color_key: "purple")
+      expect(response).to redirect_to(classroom_student_library_path(classroom, student, bookshelf_id: poems.id))
+
+      shelf_path = classroom_student_bookshelf_path(classroom, poems)
+      patch shelf_path, params: { bookshelf: { name: "Poetry", color_key: "orange" } }
+      expect(poems.reload).to have_attributes(name: "Poetry", color_key: "orange")
+      patch classroom_student_bookshelf_path(classroom, default_shelf), params: { bookshelf: { name: "Renamed" } }
+      expect(response).to have_http_status(:forbidden)
+      expect { delete classroom_student_bookshelf_path(classroom, default_shelf) }.not_to change { student.student_bookshelves.count }
+      expect(response).to have_http_status(:see_other)
+      expect(default_shelf.reload.name).to eq(StudentBookshelf::DEFAULT_NAME)
+
+      entry = student.student_bookshelf_entries.create!(book:, student_bookshelf: poems)
+      expect { delete shelf_path }.not_to change { student.student_bookshelves.count }
+      expect(response).to have_http_status(:see_other)
+      entry.destroy!
+      expect { delete shelf_path }.to change { student.student_bookshelves.count }.by(-1)
+    end
+
+    it "hides creation at 10 shelves and shows the server error for a direct create request" do
+      9.times { |index| student.student_bookshelves.create!(name: "Shelf #{index}") }
+      login_student
+      get library_path
+      expect(page.at_css("button[data-action='bookshelf-management-modal#openCreate']")).to be_nil
+      expect(page.at_css("form[action='#{shelves_path}']")).to be_nil
+      expect(page.at_css("button[data-action='bookshelf-management-modal#openOrder']")).to be_present
+
+      expect { post shelves_path, params: { bookshelf: { name: "Overflow" } }, headers: stream }.not_to change(StudentBookshelf, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(page.at_css("#library-bookshelf-management-dialog[data-open-on-connect]")).to be_present
+      expect(page.text).to include(I18n.t("activerecord.errors.models.student_bookshelf.attributes.base.too_many_bookshelves", count: 10))
+    end
+
+    it "reorders only regular shelves and refreshes Turbo with the saved or current order" do
+      original = [ novels.id, comics.id ]
+      reorder_path = reorder_classroom_student_bookshelves_path(classroom)
+      login_student
+      patch reorder_path, params: { bookshelf_ids: original.reverse, previous_bookshelf_ids: original, bookshelf_id: novels.id }, headers: stream
+      expect(response).to have_http_status(:ok)
+      expect(page.css("turbo-stream").map { |tag| tag["target"] }).to contain_exactly("library-bookshelf-order-list", "library-bookshelf-navigation")
+      expect(student.student_bookshelves.default_first.pluck(:id)).to eq([ default_shelf.id, *original.reverse ])
+
+      [ original, [ default_shelf.id, novels.id ] ].each do |requested|
+        patch reorder_path, params: { bookshelf_ids: requested, previous_bookshelf_ids: original }, headers: stream
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(page.at_css("turbo-stream[target='library-bookshelf-order-list'] [role='alert']")).to be_present
+        expect(student.student_bookshelves.default_first.pluck(:id)).to eq([ default_shelf.id, *original.reverse ])
+      end
+    end
+
+    it "opens two shelves and moves an existing placement before another book, rejecting stale drags" do
+      entry = student.student_bookshelf_entries.create!(book:)
+      anchor = student.student_bookshelf_entries.create!(book: Book.create!(title: "Anchor"), student_bookshelf: novels)
+      reading_record = entry.student_book
+      reading_record.update!(status: :finished)
+      login_student
+      get transfer_path, params: { source_bookshelf_id: default_shelf.id, target_bookshelf_id: novels.id }
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css("section[data-controller='bookshelf-transfer'] > header a")).to be_nil
+      panels = page.css("[data-controller='bookshelf-transfer'] .contents [data-bookshelf-transfer-list-role]")
+      expect(panels.map { |list| list["data-bookshelf-transfer-bookshelf-id"] }).to eq([ default_shelf.id.to_s, novels.id.to_s ])
+      expect(page.at_css("form[action='#{bulk_move_classroom_student_bookshelf_entries_path(classroom)}']")).to be_present
+
+      move_path = move_classroom_student_bookshelf_entry_path(classroom, entry)
+      move = { bookshelf_id: novels.id, expected_bookshelf_id: default_shelf.id, before_entry_id: anchor.id,
+               source_bookshelf_id: default_shelf.id, target_bookshelf_id: novels.id, return_to: "library_transfer" }
+      expect { patch move_path, params: move, headers: json }.not_to change(StudentBookActivity, :count)
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["location"]).to eq(classroom_student_library_transfer_path(classroom, student,
+        source_bookshelf_id: default_shelf.id, target_bookshelf_id: novels.id))
+      expect(novels.student_bookshelf_entries.in_position_order.pluck(:id)).to eq([ entry.id, anchor.id ])
+      expect(entry.reload.student_book).to eq(reading_record)
+      expect(reading_record.reload).to be_finished
+
+      patch move_path, params: move, headers: json
+      expect(response).to have_http_status(:conflict)
+      expect(novels.student_bookshelf_entries.in_position_order.pluck(:id)).to eq([ entry.id, anchor.id ])
+    end
+
+    it "moves one book from the shared book detail dialog and keeps the link back to Transfer Mode" do
+      entry = student.student_bookshelf_entries.create!(book:)
+      origin = classroom_student_library_transfer_path(classroom, student, source_bookshelf_id: default_shelf.id,
+        target_bookshelf_id: novels.id)
+      login_student
+      get origin
+      link = page.at_css("[data-bookshelf-entry-id='#{entry.id}'] dialog a[href^='#{detail_path}?']")
+      get link["href"]
+      move_path = move_classroom_student_bookshelf_entry_path(classroom, entry)
+      form = page.at_css("#book-move-dialog form[action='#{move_path}']")
+      expect(form.at_css("input[name='expected_bookshelf_id']")["value"]).to eq(default_shelf.id.to_s)
+      expect(form.at_css("input[name='book_return_to']")["value"]).to eq(origin)
+
+      patch move_path, params: { expected_bookshelf_id: default_shelf.id, bookshelf_id: novels.id,
+                                 return_to: "book", book_return_to: origin }
+      expect(response).to redirect_to(classroom_book_path(classroom, book, return_to: origin, tab: "reading"))
+      expect(entry.reload.student_bookshelf).to eq(novels)
+      follow_redirect!
+      expect(page.at_css("main a[href='#{origin}']")).to be_present
+    end
+
+    it "validates entry order snapshots and rejects foreign ids before changing any positions" do
+      first = student.student_bookshelf_entries.create!(book:)
+      second = student.student_bookshelf_entries.create!(book: Book.create!(title: "Second"))
+      foreign = peer.student_bookshelf_entries.create!(book:)
+      original = [ first.id, second.id ]
+      path = reorder_classroom_student_bookshelf_entries_path(classroom)
+      login_student
+
+      patch path, params: { bookshelf_id: default_shelf.id, bookshelf_entry_ids: original.reverse, previous_bookshelf_entry_ids: original }, headers: json
+      expect(response).to have_http_status(:no_content)
+      patch path, params: { bookshelf_id: default_shelf.id, bookshelf_entry_ids: original, previous_bookshelf_entry_ids: original }, headers: json
+      expect(response).to have_http_status(:conflict)
+      patch path, params: { bookshelf_id: default_shelf.id, bookshelf_entry_ids: [ foreign.id, first.id ], previous_bookshelf_entry_ids: original.reverse }, headers: json
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(default_shelf.student_bookshelf_entries.in_position_order.pluck(:id)).to eq(original.reverse)
+    end
+
+    it "moves the entire selection or none and removes placements without deleting reading history" do
+      first = student.student_bookshelf_entries.create!(book:)
+      second = student.student_bookshelf_entries.create!(book: Book.create!(title: "Second"))
+      other = peer.student_bookshelf_entries.create!(book:)
+      selected_ids = [ second.id, first.id ]
+      activities = student.student_book_activities
+      reading_record = first.student_book
+      reading_record.update!(status: :finished)
+      sticker = StickerDefinition.create!(key: "student-library-transfer", name: "Recommended")
+      reading_record.student_book_stickers.create!(sticker_definition: sticker)
+      login_student
+
+      move_path = bulk_move_classroom_student_bookshelf_entries_path(classroom)
+      move = { source_bookshelf_id: default_shelf.id, target_bookshelf_id: novels.id, bookshelf_entry_ids: selected_ids,
+               return_to: "library_organize" }
+      expect {
+        patch move_path, params: move.merge(bookshelf_entry_ids: [ first.id, other.id ])
+      }.not_to change { first.reload.student_bookshelf_id }
+      expect(response).to have_http_status(:see_other)
+      expect(flash[:alert]).to eq(I18n.t("bookshelf_entries.alerts.placement_conflict"))
+
+      expect { patch move_path, params: move }.not_to change(StudentBookActivity, :count)
+      expect(response).to redirect_to(classroom_student_library_transfer_path(classroom, student,
+        mode: "organize", source_bookshelf_id: default_shelf.id))
+      expect(novels.student_bookshelf_entries.in_position_order.pluck(:id)).to eq(selected_ids)
+
+      delete bulk_destroy_classroom_student_bookshelf_entries_path(classroom),
+        params: { source_bookshelf_id: novels.id, bookshelf_entry_ids: [ first.id, other.id ], return_to: "library_organize" }
+      expect(response).to have_http_status(:not_found)
+      expect(novels.student_bookshelf_entries.count).to eq(2)
+
+      delete classroom_student_bookshelf_entry_path(classroom, first),
+        params: { bookshelf_id: novels.id, return_to: "library" }
+      expect(response).to redirect_to(classroom_student_library_path(classroom, student, bookshelf_id: novels.id))
+      delete bulk_destroy_classroom_student_bookshelf_entries_path(classroom),
+        params: { source_bookshelf_id: novels.id, bookshelf_entry_ids: [ second.id ], return_to: "library_organize" }
+      expect(response).to redirect_to(classroom_student_library_transfer_path(classroom, student,
+        mode: "organize", source_bookshelf_id: novels.id))
+      expect(novels.student_bookshelf_entries).to be_empty
+      expect(reading_record.reload).to be_finished
+      expect(reading_record.sticker_definitions).to contain_exactly(sticker)
+      expect(activities.count).to eq(2)
+      expect(activities.pluck(:student_bookshelf_entry_id)).to eq([ nil, nil ])
+    end
+
+    it "keeps a peer's library read-only in recent registration order and scopes all mutation targets to the owner" do
+      older = student.student_bookshelf_entries.create!(book:)
+      recent = student.student_bookshelf_entries.create!(book: Book.create!(title: "Recent"))
+      older.touch(time: 1.minute.from_now)
+      login_student(peer)
+      get library_path
+      expect(response).to have_http_status(:ok)
+      expect(page.css("[data-bookshelf-entry-id]").map { |card| card["data-bookshelf-entry-id"] }).to eq([ recent.id.to_s, older.id.to_s ])
+      expect(page.at_css("select[name='sort'] option[selected]")["value"]).to eq("recent")
+      expect(page.at_css("[data-library-bookshelf-management], [data-controller='bookshelf-entries-sort']")).to be_nil
+      get transfer_path
+      expect(response).to have_http_status(:forbidden)
+
+      patch classroom_student_bookshelf_path(classroom, novels), params: { bookshelf: { name: "Tampered" } }
+      expect(response).to have_http_status(:not_found)
+      entry = peer.student_bookshelf_entries.create!(book:)
+      patch move_classroom_student_bookshelf_entry_path(classroom, entry),
+        params: { bookshelf_id: novels.id, expected_bookshelf_id: peer.default_bookshelf.id }, headers: json
+      expect(response).to have_http_status(:not_found)
+      expect(entry.reload.student_bookshelf).to eq(peer.default_bookshelf)
+      delete classroom_student_bookshelf_entry_path(classroom, older)
+      expect(response).to have_http_status(:not_found)
+      expect(older.reload.student_bookshelf).to eq(default_shelf)
+    end
+
+    it "denies transfer and mutations for teachers and outsiders, including after the classroom ends" do
+      sign_in teacher
+      get transfer_path
+      expect(response).to have_http_status(:forbidden)
+      post shelves_path, params: { bookshelf: { name: "Teacher shelf" } }
+      expect(response).to have_http_status(:forbidden)
+
+      classroom.close_operation!(actor: teacher, reason: "Term over")
+      get library_path
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css("[data-library-bookshelf-management]")).to be_nil
+      patch reorder_classroom_student_bookshelf_entries_path(classroom), params: { bookshelf_id: default_shelf.id }, headers: json
+      expect(response).to have_http_status(:forbidden)
+
+      [ other_teacher, create_user("LibraryAdmin", global_admin: true) ].each do |actor|
+        sign_in actor
+        get transfer_path
+        expect(response).to have_http_status(:not_found)
+
+        sign_in actor
+        delete classroom_student_bookshelf_path(classroom, default_shelf)
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+
+    it "blocks shelf changes when an existing student session loses access" do
+      entry = student.student_bookshelf_entries.create!(book:)
+      login_student
+      Classrooms::UpdateStudent.new(student, actor: teacher).deactivate!
+
+      expect { delete classroom_student_bookshelf_entry_path(classroom, entry) }.not_to change(StudentBookshelfEntry, :count)
+      expect(response).to redirect_to(public_student_login_path(student_login_token: classroom.student_login_token))
+
+      Classrooms::UpdateStudent.new(student.reload, actor: teacher).reactivate!
+      login_student
+      classroom.suspend_operation!(actor: create_user("SuspensionAdmin", global_admin: true), reason: "Review")
+
+      expect { post shelves_path, params: { bookshelf: { name: "Suspended" } } }.not_to change(StudentBookshelf, :count)
+      expect(response).to redirect_to(new_student_session_path)
+    end
+  end
 end

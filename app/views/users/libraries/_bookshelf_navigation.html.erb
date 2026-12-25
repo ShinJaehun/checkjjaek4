@@ -1,6 +1,9 @@
+<% path_for_bookshelf = local_assigns.fetch(:path_for_bookshelf) do
+     ->(bookshelf) { user_library_path(user, **library_tab_options, bookshelf_id: bookshelf.id, sort: bookshelf_sort) }
+   end %>
 <div id="library-bookshelf-navigation">
   <%= render "users/libraries/mobile_bookshelf_picker", bookshelves:, selected_bookshelf:, bookshelf_entry_counts:,
-             path_for_bookshelf: ->(bookshelf) { user_library_path(user, **library_tab_options, bookshelf_id: bookshelf.id, sort: bookshelf_sort) } %>
+             path_for_bookshelf: %>
 
   <div class="relative z-10 mx-[calc(0.5rem+1px)] hidden items-center gap-1 md:flex" data-controller="horizontal-scroll">
     <button type="button"
@@ -19,7 +22,7 @@
       <% bookshelves.each do |bookshelf| %>
         <% selected = bookshelf == selected_bookshelf %>
         <% tab_data = selected ? { horizontal_scroll_target: "selected" } : {} %>
-        <%= link_to user_library_path(user, **library_tab_options, bookshelf_id: bookshelf.id, sort: bookshelf_sort),
+        <%= link_to path_for_bookshelf.call(bookshelf),
                     class: [
                       "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-t-xl border-2 px-4 py-2 text-sm font-semibold transition",
                       ("max-w-48" unless selected),

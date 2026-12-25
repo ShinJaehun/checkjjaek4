@@ -1,5 +1,6 @@
 <%
   panel_role = local_assigns.fetch(:panel_role)
+  classroom = local_assigns[:classroom]
   target_panel = panel_role == :target
   transfer_mode = !@organizing_bookshelf
   title_id = "library-transfer-#{panel_role}-title"
@@ -11,7 +12,11 @@
       action: "dragover->bookshelf-transfer#dragoverAppend drop->bookshelf-transfer#dropOnAppend"
     }
   end
-  book_detail_options = book_navigation_params
+  if classroom
+    return_path = transfer_path_for(source_bookshelf: @source_bookshelf, target_bookshelf: @target_bookshelf, changed: nil)
+  else
+    book_detail_options = book_navigation_params
+  end
   unless @organizing_bookshelf
     removal_params = {
       return_to: "library_transfer",
@@ -82,7 +87,7 @@
   <section class="relative z-0 mx-[calc(0.25rem+1px)] rounded-xl border shadow-sm md:rounded-tl-none <%= bookshelf_selected_border_class(bookshelf) %>"
            aria-labelledby="<%= title_id %>">
     <%= render "users/libraries/bookshelf_header", bookshelf:, title_id:, title_label:, header_data:,
-               bookshelf_entry_count: bookshelf_entry_counts.fetch(bookshelf.id, 0) %>
+               bookshelf_entry_count: bookshelf_entry_counts.fetch(bookshelf.id, 0), show_visibility: !classroom %>
 
     <div class="px-2 pb-2">
       <div class="bookshelf-shelf"
@@ -90,13 +95,22 @@
            data-bookshelf-transfer-bookshelf-id="<%= bookshelf.id %>"
            data-bookshelf-transfer-list-role="<%= panel_role %>">
         <% bookshelf_entries.each do |bookshelf_entry| %>
+          <% classroom_entry_options = if classroom
+               {
+                 detail_path: classroom_book_path(classroom, bookshelf_entry.book, tab: "reading", return_to: return_path),
+                 reading_record: bookshelf_entry.student_book,
+                 removal_path: classroom_student_bookshelf_entry_path(classroom, bookshelf_entry)
+               }
+             else
+               {}
+             end %>
           <%= render "bookshelf_entries/shelf_bookshelf_entry",
                      bookshelf_entry:,
                      book_detail_options:,
                      show_status: true,
                      show_sort_handle: !@organizing_bookshelf,
                      removal_params:,
-                     show_transfer_selection: !target_panel %>
+                     show_transfer_selection: !target_panel, **classroom_entry_options %>
         <% end %>
       </div>
 
