@@ -12,6 +12,9 @@
       <%= render "shared/modal_close_button", action: "book-modal#close", label: t("bookshelves.actions.close") %>
     </div>
     <div id="<%= dialog_id %>_error" class="mb-5 empty:hidden"></div>
-    <%= render "book_searches/add_to_shelf_form", book: book, bookshelves: bookshelves, group_id: local_assigns[:group_id], return_path: return_path, source: local_assigns[:source], dom_prefix: local_assigns[:dom_prefix], shelf_error_target: signed_shelf_error_target("#{dialog_id}_error", source: local_assigns[:source] || "book_search") %>
+    <%= render "book_searches/add_to_shelf_form", book:, bookshelves:, classroom: local_assigns[:classroom],
+               group_id: local_assigns[:group_id], return_path:, source: local_assigns[:source], dom_prefix: local_assigns[:dom_prefix],
+               shelf_error_target: signed_shelf_error_target("#{dialog_id}_error", source: local_assigns[:source] || "book_search",
+                                                            classroom: local_assigns[:classroom]) %>
   </dialog>
 </div>

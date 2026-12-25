@@ -10,5 +10,6 @@
     <p class="mt-4 break-words rounded-2xl bg-stone-50 px-4 py-3 text-sm font-medium text-stone-700"><%= t("book_search.modal.group_destination", group_name: group.name) %></p>
   <% end %>
   <%= render "book_searches/search_form", query: "", query_id: "#{id_prefix}-query", group_id: group&.id,
-             search_origin: book_search_entry_origin_path, autofocus: true %>
+             url: local_assigns[:url], search_origin: local_assigns.fetch(:search_origin) { book_search_entry_origin_path },
+             autofocus: true %>
 </dialog>

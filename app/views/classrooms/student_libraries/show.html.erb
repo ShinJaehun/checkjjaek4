@@ -1,0 +1,37 @@
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+<section class="mx-auto flex w-full max-w-4xl flex-col gap-4">
+  <%= render "shared/back_link", path: classroom_student_profile_path(@classroom, @student) %>
+  <header class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+    <div class="flex min-w-0 items-center gap-3">
+      <%= student_avatar_image(@student, alt: "", class: "h-12 w-12 shrink-0 rounded-full object-cover") %>
+      <h1 class="min-w-0 wrap-anywhere text-2xl font-semibold tracking-tight text-stone-900"><%= t("users.library.title_with_name", name: @student.name) %></h1>
+    </div>
+    <% if @can_manage_library %>
+      <button type="button" class="ui-button ui-button-primary" aria-haspopup="dialog" aria-controls="global-book-search-dialog"
+              data-action="book-modal#open"><%= t("book_search.nav") %></button>
+    <% end %>
+  </header>
+
+  <% @bookshelves.each do |shelf| %>
+    <% entries = @entries_by_shelf.fetch(shelf.id, []) %>
+    <% title_id = dom_id(shelf, :title) %>
+    <section class="rounded-xl border shadow-sm <%= bookshelf_selected_border_class(shelf) %>" aria-labelledby="<%= title_id %>">
+      <%= render "users/libraries/bookshelf_header", bookshelf: shelf, title_id:, bookshelf_entry_count: entries.size, show_visibility: false %>
+      <div class="px-3 py-4">
+        <% if entries.empty? %>
+          <p class="text-sm text-stone-500"><%= t("users.profile.empty_bookshelf_preview") %></p>
+        <% else %>
+          <div class="bookshelf-shelf group">
+            <% entries.each do |entry| %>
+              <%= render "bookshelf_entries/shelf_bookshelf_entry", bookshelf_entry: entry, reading_record: entry.student_book,
+                         show_status: true, detail_path: classroom_book_path(@classroom, entry.book,
+                           return_to: classroom_student_library_path(@classroom, @student)) %>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+</section>

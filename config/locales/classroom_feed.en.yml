@@ -1,4 +1,7 @@
 en:
+  classroom_library:
+    registration_failed: "The book could not be added to your library. Please try again."
+    book_jjaeks_pending: "Classroom Jjaeks for this book are coming later."
   classroom_feed:
     student_home: "Classroom feed"
     student_profile: "My profile"

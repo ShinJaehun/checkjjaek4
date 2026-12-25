@@ -1,4 +1,6 @@
-<%= form_with url: bookshelf_entries_path, method: :post, local: true, class: "min-w-0 space-y-5" do |form| %>
+<% classroom = local_assigns[:classroom] %>
+<% form_path = classroom ? classroom_student_bookshelf_entries_path(classroom) : bookshelf_entries_path %>
+<%= form_with url: form_path, method: :post, local: true, class: "min-w-0 space-y-5" do |form| %>
   <% if book[:search_result_token].present? %>
     <%= hidden_field_tag :search_result_token, book[:search_result_token], id: nil %>
   <% else %>

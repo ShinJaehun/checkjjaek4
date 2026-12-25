@@ -10,7 +10,7 @@ module BookSearchResults
     @meta = {}
     @has_previous_page = false
     @has_next_page = false
-    @bookshelves = book_search_user&.bookshelves&.default_first
+    @bookshelves = book_search_bookshelves
     @local_results = []
     unless @query.blank?
       @bookshelves = @bookshelves.to_a
@@ -58,6 +58,10 @@ module BookSearchResults
 
   def book_search_user
     current_user
+  end
+
+  def book_search_bookshelves
+    book_search_user&.bookshelves&.default_first
   end
 
   def book_search_shelf_entries(books)

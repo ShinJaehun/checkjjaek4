@@ -1,5 +1,7 @@
 module BookSearchesHelper
-  def book_search_page_path(page)
+  def book_search_page_path(page, classroom: nil)
+    return classroom_book_search_path(classroom, query: @query, page: page, search_origin: @search_origin) if classroom
+
     return book_search_path(book_selection_search_params(page: page)) if @book_selection_context
     book_search_path(query: @query, page: page, group_id: @group&.id, search_origin: book_search_origin_path)
   end
@@ -33,9 +35,10 @@ module BookSearchesHelper
     "book_search_result_#{Digest::SHA256.hexdigest(identifier)[0, 12]}"
   end
 
-  def signed_shelf_error_target(target, source:)
+  def signed_shelf_error_target(target, source:, classroom: nil)
+    purpose = classroom ? classroom_shelf_error_purpose(classroom, source:) : "user:#{current_user.id}:#{source}"
     Rails.application.message_verifier("shelf_error_target").generate(
-      target, purpose: "user:#{current_user.id}:#{source}"
+      target, purpose:
     )
   end
 

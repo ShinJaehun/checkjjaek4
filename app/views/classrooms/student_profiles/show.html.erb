@@ -3,9 +3,12 @@
   <% avatar = classroom_actor_avatar(@student, alt: "", class: "h-24 w-24 shrink-0 rounded-full object-cover") %>
   <% subtitle = "#{@classroom.name} · #{t('students.number_value', number: @student.student_number)}" %>
   <%= render layout: "users/profile_title_card", locals: { name: @student.name, avatar:, subtitle: } do %>
-    <% if policy(@student).change_pin? %>
-      <%= link_to t("student_auth.change_pin"), edit_student_pin_path, class: "ui-button ui-button-secondary" %>
-    <% end %>
+    <div class="flex flex-wrap items-center gap-2">
+      <%= link_to t("users.profile.view_library"), classroom_student_library_path(@classroom, @student), class: "ui-button ui-button-primary" %>
+      <% if policy(@student).change_pin? %>
+        <%= link_to t("student_auth.change_pin"), edit_student_pin_path, class: "ui-button ui-button-secondary" %>
+      <% end %>
+    </div>
   <% end %>
   <% if @private_jjaek %>
     <%= render "classrooms/jjaeks/composer", classroom: @classroom, jjaek: @private_jjaek,

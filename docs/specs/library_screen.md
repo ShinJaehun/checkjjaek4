@@ -77,6 +77,8 @@ Users::LibrariesController#show
 
 `Library`는 사용자별 하위 화면이라는 의미가 강하므로 `Users::LibrariesController`를 사용한다.
 
+학생 서재는 [교실 명세](classrooms.md)에 따라 `/classrooms/:classroom_id/students/:student_id/library`에서 제공한다. 학생 내비게이션은 본인 서재를, 교실 학생 프로필은 해당 학생의 서재를 연결한다.
+
 ---
 
 ## 화면 배치 원칙

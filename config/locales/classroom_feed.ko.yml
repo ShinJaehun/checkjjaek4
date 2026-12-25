@@ -1,4 +1,7 @@
 ko:
+  classroom_library:
+    registration_failed: "책을 서재에 담지 못했습니다. 다시 시도해 주세요."
+    book_jjaeks_pending: "교실 책짹 목록은 준비 중입니다."
   classroom_feed:
     student_home: "교실 소식"
     student_profile: "내 정보"

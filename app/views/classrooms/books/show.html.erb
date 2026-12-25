@@ -1,0 +1,6 @@
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+<%= render "classrooms/books/detail", classroom: @classroom, book: @book, entry: @bookshelf_entry,
+           selected_tab: @selected_tab, return_path: @book_return_path, bookshelves: @bookshelves,
+           search_result_token: @search_result_token %>

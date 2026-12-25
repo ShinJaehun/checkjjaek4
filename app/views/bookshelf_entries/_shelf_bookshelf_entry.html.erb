@@ -4,7 +4,7 @@
   title_id = "#{dialog_id}_title"
   transfer_selection = local_assigns.fetch(:show_transfer_selection, false)
   mobile_reorder = local_assigns.fetch(:enable_mobile_reorder, false)
-  detail_path = book_path(book, book_detail_options)
+  detail_path = local_assigns.fetch(:detail_path) { book_path(book, book_detail_options) }
   details_label = t("bookshelf_entries.actions.details")
 %>
 
@@ -56,7 +56,7 @@
         <%= render "books/thumbnail", title: book.title, thumbnail: book.thumbnail, url: nil, size: :medium, loading: "lazy" %>
       </div>
       <div class="min-w-0 flex-1">
-        <%= render "bookshelf_entries/card_information", bookshelf_entry:, show_status:, title_id: %>
+        <%= render "bookshelf_entries/card_information", bookshelf_entry:, show_status:, title_id:, reading_record: local_assigns[:reading_record] %>
       </div>
     </div>
     <div class="mt-5 flex flex-wrap justify-end gap-2 border-t border-stone-200 pt-4">

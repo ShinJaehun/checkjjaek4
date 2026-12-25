@@ -6,7 +6,7 @@
                  aria: { label: local_assigns[:title_label] } %>
       <span class="shrink-0 text-sm text-stone-600" data-bookshelf-book-count><%= t("reading_experience.book_count", count: bookshelf_entry_count) %></span>
     </div>
-    <%= bookshelf_visibility_badge(bookshelf) %>
+    <%= bookshelf_visibility_badge(bookshelf) if local_assigns.fetch(:show_visibility, true) %>
   </div>
   <%= yield if block_given? %>
 <% end %>

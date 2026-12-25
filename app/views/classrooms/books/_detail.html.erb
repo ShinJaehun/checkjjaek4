@@ -1,0 +1,42 @@
+<section id="classroom-book-detail" class="mx-auto flex w-full max-w-6xl flex-col gap-4 sm:gap-6" data-controller="book-detail">
+  <%= render "shared/back_link", path: return_path || classroom_path(classroom) %>
+  <%= render "books/book_header", book: %>
+
+  <div class="mx-auto w-full max-w-3xl space-y-4">
+    <% if entry %>
+      <%= render "books/detail_tabs", book:, selected_tab:,
+                 tab_path: ->(tab) { classroom_book_path(classroom, book, tab:, return_to: return_path) } %>
+      <section id="book-my-reading" role="tabpanel" aria-labelledby="book-reading-tab"
+               <%= "hidden" unless selected_tab == "reading" %>>
+        <% reading_record = entry.student_book %>
+        <div class="space-y-3 rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
+          <p class="text-sm font-medium text-stone-700">
+            <%= t("book_search.actions.in_bookshelf", bookshelf_name: entry.student_bookshelf.name) %>
+          </p>
+          <% if reading_record.status.present? || reading_record.sticker_definitions.any? %>
+            <div class="flex flex-wrap items-center gap-2">
+              <%= reading_status_badge(reading_record.status) %>
+              <% reading_record.sticker_definitions.sort_by { |sticker| [sticker.position, sticker.id] }.each do |sticker| %>
+                <%= reading_sticker_badge(sticker) %>
+              <% end %>
+            </div>
+          <% else %>
+            <p class="text-sm text-stone-500"><%= t("books.show.reading_record_empty") %></p>
+          <% end %>
+        </div>
+      </section>
+      <section id="book-sharing" role="tabpanel" aria-labelledby="book-jjaeks-tab" <%= "hidden" unless selected_tab == "jjaeks" %>>
+        <p class="rounded-3xl border border-stone-200 bg-white p-5 text-sm text-stone-600"><%= t("classroom_library.book_jjaeks_pending") %></p>
+      </section>
+    <% elsif bookshelves.any? %>
+      <% book_result = { existing_book_id: book.id, search_result_token:, isbn: book.isbn, url: book.external_url, title: book.title } %>
+      <% if bookshelves.many? %>
+        <%= render "book_searches/shelf_selection_modal", book: book_result, bookshelves:, classroom:,
+                   return_path:, source: "book_detail", opener_class: "ui-button ui-button-primary" %>
+      <% else %>
+        <%= render "book_searches/add_to_shelf_form", book: book_result, bookshelves:, classroom:,
+                   return_path:, source: "book_detail" %>
+      <% end %>
+    <% end %>
+  </div>
+</section>

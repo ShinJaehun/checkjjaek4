@@ -1,4 +1,6 @@
 <%= tag.span hidden: true, data: { book_selection_results_state: true, query: @query, page: @page } if @book_selection_context %>
+<% classroom = local_assigns[:classroom] %>
+<% card_options = classroom ? { classroom:, return_path: @return_path } : { group_id: @group&.id } %>
 <% if @query.present? %>
   <div class="space-y-5">
     <% if @external_search_failed %>
@@ -9,7 +11,7 @@
         <h2 class="text-lg font-semibold"><%= t("book_search.results.title") %></h2>
         <% (@local_results + @results).each do |book| %>
           <%= render(@book_selection_context ? "book_searches/book_selection_result" : "book_searches/result_card",
-                     book: book, bookshelves: @bookshelves, group_id: @group&.id) %>
+                     book: book, bookshelves: @bookshelves, **card_options) %>
         <% end %>
       </section>
     <% elsif !@external_search_failed %>
@@ -18,7 +20,7 @@
         <p class="mt-2 text-sm text-stone-500"><%= t("book_search.empty.description") %></p>
       </section>
     <% end %>
-    <%= render "book_searches/pagination", query: @query, page: @page, group_id: @group&.id,
+    <%= render "book_searches/pagination", query: @query, page: @page, group_id: @group&.id, classroom:,
                has_previous_page: @has_previous_page, has_next_page: @has_next_page %>
   </div>
 <% end %>

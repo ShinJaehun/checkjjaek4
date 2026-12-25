@@ -1,0 +1,59 @@
+<% classroom = student.classroom %>
+<% home = classroom_path(classroom) %>
+<header class="border-b border-stone-200 bg-white/80 backdrop-blur" data-controller="mobile-navigation">
+  <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-y-3 px-5 py-4 max-sm:px-3 lg:flex-nowrap">
+    <%= link_to home, class: "mr-auto shrink-0" do %>
+      <%= image_tag "logo/logo_black_mini.png", alt: "책짹4", width: 75, height: 50,
+                    class: "block h-auto w-[75px] max-[360px]:w-14" %>
+    <% end %>
+    <nav class="contents text-sm text-stone-700 lg:flex lg:items-center lg:gap-2 lg:whitespace-nowrap xl:gap-3" aria-label="<%= t("student_auth.title") %>">
+      <div id="mobile-navigation-links"
+           class="order-2 hidden w-full flex-col gap-1 border-t border-stone-200 pt-3 max-lg:[&>a]:flex max-lg:[&>a]:min-h-11 max-lg:[&>a]:items-center max-lg:[&>a]:px-2 lg:order-none lg:flex lg:w-auto lg:flex-row lg:items-center lg:gap-2 lg:border-0 lg:pt-0 xl:gap-3"
+           data-mobile-navigation-target="links">
+        <%= link_to t("home.nav"), home, class: "font-medium" %>
+        <button type="button" class="hidden text-left font-medium lg:block" aria-haspopup="dialog" aria-controls="global-book-search-dialog"
+                data-action="mobile-navigation#close book-modal#open"><%= t("book_search.nav") %></button>
+        <%= link_to t("bookshelf_entries.nav"), classroom_student_library_path(classroom, student), class: "font-medium" %>
+      </div>
+      <div class="order-1 ml-1.5 flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:gap-2 lg:contents">
+        <button type="button" class="ui-button ui-button-secondary size-11 shrink-0 p-0 lg:hidden"
+                aria-label="<%= t("book_search.nav") %>" aria-haspopup="dialog" aria-controls="global-book-search-dialog"
+                data-action="mobile-navigation#close book-modal#open">
+          <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="m15.25 15.25 4.25 4.25" />
+          </svg>
+        </button>
+        <%= link_to notifications_path, class: "flex shrink-0 items-center whitespace-nowrap font-medium max-lg:relative max-lg:size-11 max-lg:justify-center",
+                    data: { turbo_prefetch: false } do %>
+          <svg aria-hidden="true" class="size-5 lg:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0" />
+          </svg>
+          <span class="sr-only lg:not-sr-only"><%= t("notifications.nav") %></span>
+          <span id="notification-badge-container" class="max-lg:absolute max-lg:right-0 max-lg:top-0">
+            <%= render "shared/notification_badge", unread_count: unread_notifications_count %>
+          </span>
+        <% end %>
+        <%= link_to classroom_student_profile_path(classroom, student),
+                    class: "flex min-w-10 items-center font-medium max-lg:size-11 max-lg:shrink-0 max-lg:justify-center lg:gap-2",
+                    aria: { label: student.name } do %>
+          <%= student_avatar_image(student, alt: "", class: "h-8 w-8 shrink-0 rounded-full object-cover") %>
+          <span class="hidden min-w-0 truncate lg:block lg:max-w-28 xl:max-w-48"><%= student.name %></span>
+        <% end %>
+        <button type="button" class="ui-button ui-button-secondary size-11 shrink-0 p-0 lg:hidden"
+                aria-label="<%= t("navigation.menu") %>" aria-controls="mobile-navigation-links mobile-navigation-account" aria-expanded="false"
+                data-mobile-navigation-target="button" data-action="mobile-navigation#toggle">
+          <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+      </div>
+      <div id="mobile-navigation-account" class="order-3 hidden w-full flex-col pb-1 lg:order-none lg:flex lg:w-auto lg:shrink-0 lg:pb-0" data-mobile-navigation-target="links">
+        <%= button_to t("student_auth.sign_out"), destroy_student_session_path, method: :delete,
+                      class: "ui-button ui-button-secondary", form: { data: { turbo: false } } %>
+      </div>
+    </nav>
+  </div>
+  <% origin = @search_origin || classroom_library_navigation_path(request.fullpath, classroom, include_search: false) %>
+  <%= render "book_searches/search_modal", url: classroom_book_search_path(classroom), search_origin: origin %>
+</header>

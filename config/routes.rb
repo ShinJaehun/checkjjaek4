@@ -37,6 +37,12 @@ Rails.application.routes.draw do
         resource :like, only: %i[create destroy]
       end
       resource :book_selection, only: :show, controller: :book_selections
+      resource :book_search, only: :show, controller: :book_searches
+      resources :books, only: :show do
+        get :lookup, on: :collection
+      end
+      resources :student_bookshelf_entries, only: :create
+      get "students/:student_id/library", to: "student_libraries#show", as: :student_library
       get "teacher", to: "teacher_profiles#show", as: :teacher_profile
       post "teacher/jjaeks", to: "jjaeks#create", as: :teacher_profile_jjaeks, defaults: { recipient_profile: "teacher" }
       post "students/:student_id/jjaeks", to: "jjaeks#create", as: :student_profile_jjaeks,

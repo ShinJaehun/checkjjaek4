@@ -8,7 +8,8 @@
       <span class="text-sm text-stone-500" aria-hidden="true">/</span>
     <% end %>
     <% selected = selected_tab == tab %>
-    <%= link_to t("books.show.tabs.#{tab}"), book_path(book, options.merge(tab:)),
+    <% path = local_assigns[:tab_path] ? tab_path.call(tab) : book_path(book, options.merge(tab:)) %>
+    <%= link_to t("books.show.tabs.#{tab}"), path,
                 id: "book-#{tab}-tab", role: "tab", tabindex: (selected ? 0 : -1),
                 class: tab_classes,
                 aria: { controls: panel_id, selected: selected },

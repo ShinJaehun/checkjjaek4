@@ -1,9 +1,10 @@
 <%
   book = bookshelf_entry.book
+  reading_record = (local_assigns[:reading_record] || bookshelf_entry.user_book) if show_status
   title_id = local_assigns[:title_id]
   metadata = [ book.authors_text.presence, book.publisher.presence ].compact.join(" · ").presence
   stickers = if show_status
-    bookshelf_entry.user_book.sticker_definitions.sort_by { |sticker| [sticker.position, sticker.id] }
+    reading_record.sticker_definitions.sort_by { |sticker| [sticker.position, sticker.id] }
   else
     []
   end
@@ -31,7 +32,7 @@
 
   <div class="mt-2 space-y-1">
     <div class="flex h-7 min-w-0 items-center" data-reading-status-row>
-      <%= reading_status_badge(bookshelf_entry.user_book.status) if show_status %>
+      <%= reading_status_badge(reading_record.status) if show_status %>
     </div>
     <div class="flex h-7 min-w-0 items-center gap-0.5 overflow-hidden"
          data-reading-stickers-row

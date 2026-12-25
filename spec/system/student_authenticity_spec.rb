@@ -43,7 +43,7 @@ RSpec.describe "Student authentication with browser CSRF protection", type: :sys
       fill_in "PIN", with: "0074"
       click_button "로그인"
       expect(page).to have_current_path(classroom_path(classroom))
-      click_link I18n.t("classroom_feed.student_profile")
+      find("a[href='#{classroom_student_profile_path(classroom, student)}']").click
       expect(page).to have_current_path(classroom_student_profile_path(classroom, student))
       expect(page).to have_content(student.name)
     end
@@ -53,6 +53,8 @@ RSpec.describe "Student authentication with browser CSRF protection", type: :sys
     expect(origin).to eq(base_url)
     expect(referer).to eq("#{base_url}/")
 
+    menu = "button[data-action='mobile-navigation#toggle']"
+    find(menu).click if page.has_css?(menu, wait: 0)
     click_button "로그아웃"
     expect(page).to have_current_path(login_path)
   end
