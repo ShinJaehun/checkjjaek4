@@ -6,5 +6,5 @@
   <%= render "shared/back_link", path: back_path %>
   <h1 class="text-2xl font-semibold"><%= @classroom.name %></h1>
   <%= render "classrooms/jjaeks/composer", classroom: @classroom, jjaek: @jjaek,
-             url: @form_url, books: @selected_books, keys: @selected_book_keys, edit_version: @edit_version %>
+             url: @form_url, books: @selected_books, keys: @selected_book_keys, edit_version: @edit_version, return_path: @composer_return_path %>
 </section>

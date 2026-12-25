@@ -12,7 +12,11 @@ module Classrooms
       end
       posts = policy_scope(@classroom.classroom_jjaeks)
       posts = posts.where(student_id: @student.id).or(posts.where(target_student_id: @student.id))
-      prepare_classroom_feed(posts) { |cursor| classroom_student_profile_path(@classroom, @student, cursor:) }
+      activities = policy_scope(@student.student_book_activities).added_to_shelf
+        .includes(:book, student: :classroom)
+      prepare_classroom_feed(posts, book_activities: activities, cursor: params[:cursor]) do |cursor|
+        classroom_student_profile_path(@classroom, @student, cursor:)
+      end
     end
   end
 end

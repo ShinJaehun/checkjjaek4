@@ -10,10 +10,12 @@
       <p class="mt-1 truncate text-xs text-stone-500"><%= book.authors_text.presence || "-" %></p>
     </div>
     <div class="col-start-2 flex min-w-0 max-w-full items-center justify-end gap-2 sm:col-start-3 sm:row-start-1 sm:max-w-60 sm:justify-start sm:gap-3" data-field="actions">
-      <div class="min-w-11 sm:max-w-48">
-        <% result = attachment_shelf_result(book) %>
-        <%= render "jjaeks/attachment_shelf", book: result, bookshelves: current_user.bookshelves.default_first %>
-      </div>
+      <% unless local_assigns[:classroom] %>
+        <div class="min-w-11 sm:max-w-48">
+          <% result = attachment_shelf_result(book) %>
+          <%= render "jjaeks/attachment_shelf", book: result, bookshelves: current_user.bookshelves.default_first %>
+        </div>
+      <% end %>
       <button type="button" data-attachment-remove aria-label="<%= t("jjaek_books.remove_book", title: book.title) %>"
               class="ui-button ui-button-secondary jjaek-attachment-button shrink-0 whitespace-nowrap">
         <%= t("jjaek_books.remove") %>

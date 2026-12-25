@@ -1,0 +1,20 @@
+<%= tag.article id: card_id, class: "rounded-3xl border border-amber-200 bg-amber-50/60 p-5 text-sm text-stone-700 shadow-sm",
+                data: local_assigns[:card_data] do %>
+  <div class="flex items-start gap-3">
+    <%= avatar %>
+    <div class="min-w-0 flex-1">
+      <p class="leading-6"><%= message %></p>
+      <p class="mt-1 text-xs text-stone-500"><%= l(activity.created_at, format: :short) %></p>
+    </div>
+  </div>
+
+  <% if local_assigns[:book_url] %>
+    <div class="mt-4 flex items-start gap-4">
+      <%= render "books/thumbnail", title: activity.book.title, thumbnail: activity.book.thumbnail, url: book_url, size: :small %>
+      <div class="min-w-0 flex-1">
+        <%= link_to activity.book.title, book_url, class: "text-base font-semibold leading-6 text-stone-900 hover:text-stone-700" %>
+        <p class="mt-1 text-xs leading-5 text-stone-500"><%= activity.book.authors_text.presence || "-" %></p>
+      </div>
+    </div>
+  <% end %>
+<% end %>

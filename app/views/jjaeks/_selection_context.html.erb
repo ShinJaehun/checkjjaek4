@@ -1,9 +1,12 @@
+<% classroom = local_assigns[:classroom] %>
 <%= hidden_field_tag :attachment, "1", id: nil %>
-<%= hidden_field_tag :group_id, @jjaek.group_id, id: nil if @jjaek.group_id %>
-<%= hidden_field_tag :target_user_id, @jjaek.target_user_id, id: nil if @jjaek.target_user_id %>
+<% unless classroom %>
+  <%= hidden_field_tag :group_id, @jjaek.group_id, id: nil if @jjaek.group_id %>
+  <%= hidden_field_tag :target_user_id, @jjaek.target_user_id, id: nil if @jjaek.target_user_id %>
+<% end %>
 <%= hidden_field_tag :editing_jjaek_id, @jjaek.id, id: nil if @jjaek.persisted? %>
 <%= hidden_field_tag :search_origin, @selection_origin, id: nil %>
-<%= hidden_field_tag :return_to, validated_jjaek_return_path(params[:return_to]), id: nil %>
+<%= hidden_field_tag :return_to, book_selection_return_path(classroom), id: nil %>
 <%= hidden_field_tag :query, @query, id: nil unless local_assigns[:search] %>
 <%= hidden_field_tag :page, @page, id: nil unless local_assigns[:search] %>
 <%= hidden_field_tag "selected_books[]", "", id: nil %>

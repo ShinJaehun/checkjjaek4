@@ -1,7 +1,8 @@
 ko:
   classroom_library:
     registration_failed: "책을 서재에 담지 못했습니다. 다시 시도해 주세요."
-    book_jjaeks_pending: "교실 책짹 목록은 준비 중입니다."
+    recent_activities: "교실의 최근 독서 활동"
+    empty_activities: "이 책에 대한 교실 독서 활동이 없습니다."
   classroom_feed:
     student_home: "교실 소식"
     student_profile: "내 정보"
@@ -16,12 +17,6 @@ ko:
     empty_tag: "이 해시태그가 들어간 글이 없습니다."
     save_failed: "짹을 저장하지 못했습니다. 첨부한 책을 확인하고 다시 시도해 주세요."
     unlike: "좋아요 %{count}개 · 취소"
-    no_books: "검색 결과가 없습니다."
-    book_picker_failed: "책 선택 화면을 불러올 수 없습니다. 교실 접근 상태를 확인해 주세요."
-    external_search_failed: "외부 도서 검색에 연결하지 못했습니다."
-    choose_book: "%{title} 첨부하기"
-    previous: "이전"
-    next: "다음"
   activerecord:
     attributes:
       classroom_jjaek:

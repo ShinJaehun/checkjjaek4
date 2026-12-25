@@ -117,7 +117,7 @@ RSpec.describe "Classroom student libraries and books", type: :request do
     get detail_path
     expect(page.at_css("form[action='#{registration_path}'] input[type=radio]")).to be_nil
     expect {
-      post registration_path, params: { book_id: book.id, bookshelf_entry_source: "book_detail" }, headers: stream
+      post registration_path, params: { book_id: book.id, bookshelf_entry_source: "book_detail", cursor: "invalid" }, headers: stream
     }.to change(StudentBookshelfEntry, :count).by(1).and change(StudentBookActivity, :count).by(1)
     expect(response).to have_http_status(:ok)
     expect(page.at_css("turbo-stream[target='classroom-book-detail'] #book-reading-tab")).to be_present

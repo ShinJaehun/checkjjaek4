@@ -1,6 +1,6 @@
 module Classrooms
   class JjaeksController < ContentController
-    include BookSelection
+    include BookAttachmentSelection
 
     before_action :prepare_feed_response_format, only: %i[show edit]
 
@@ -70,10 +70,21 @@ module Classrooms
       when "teacher" then assign_teacher_recipient(submitted)
       when "student" then assign_student_recipient(submitted)
       else
-        @form_url = classroom_jjaeks_path(@classroom)
-        @return_path = classroom_path(@classroom)
+        prepare_public_post_paths
         submitted.empty? && params.slice(:recipient_profile, :target_user_id, :target_student_id, :student_id).empty?
       end
+    end
+
+    def prepare_public_post_paths
+      @form_url = classroom_jjaeks_path(@classroom)
+      @return_path = classroom_path(@classroom)
+      book_id = request.path_parameters[:book_id]
+      return unless book_id
+
+      book = Book.find(book_id)
+      @composer_return_path = helpers.classroom_library_navigation_path(params[:return_to], @classroom)
+      @form_url = classroom_book_jjaeks_path(@classroom, book)
+      @return_path = classroom_book_path(@classroom, book, tab: "jjaeks", return_to: @composer_return_path)
     end
 
     def assign_teacher_recipient(submitted)
@@ -130,7 +141,7 @@ module Classrooms
           render turbo_stream: turbo_stream.replace(view_context.dom_id(@jjaek, :composer),
             partial: "classrooms/jjaeks/composer",
             locals: { classroom: @classroom, jjaek: @jjaek, url: @form_url, books: @selected_books,
-                      keys: @selected_book_keys, edit_version: @edit_version }), status: :unprocessable_content
+                      keys: @selected_book_keys, edit_version: @edit_version, return_path: @composer_return_path }), status: :unprocessable_content
         end
         format.html { render :editor, status: :unprocessable_content }
       end
@@ -138,14 +149,6 @@ module Classrooms
 
     def jjaek_params
       params.require(:classroom_jjaek).permit(:content, :edit_version)
-    end
-
-    def book_selection_actor
-      pundit_user
-    end
-
-    def external_book_selection_token(key)
-      key.delete_prefix("result:") if key.start_with?("result:") && key.bytesize <= 16.kilobytes
     end
   end
 end

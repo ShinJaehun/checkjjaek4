@@ -1,7 +1,8 @@
 en:
   classroom_library:
     registration_failed: "The book could not be added to your library. Please try again."
-    book_jjaeks_pending: "Classroom Jjaeks for this book are coming later."
+    recent_activities: "Recent classroom reading activity"
+    empty_activities: "There is no classroom reading activity for this book."
   classroom_feed:
     student_home: "Classroom feed"
     student_profile: "My profile"
@@ -16,12 +17,6 @@ en:
     empty_tag: "No posts include this hashtag."
     save_failed: "The post could not be saved. Check the attached books and try again."
     unlike: "Remove like (%{count})"
-    no_books: "No books found."
-    book_picker_failed: "The book picker could not load. Check your classroom access."
-    external_search_failed: "The external book search is unavailable."
-    choose_book: "Attach %{title}"
-    previous: "Previous"
-    next: "Next"
   activerecord:
     attributes:
       classroom_jjaek:

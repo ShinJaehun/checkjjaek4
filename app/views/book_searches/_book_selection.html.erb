@@ -1,6 +1,7 @@
+<% classroom = local_assigns[:classroom] %>
 <section data-book-selection-target="selection"
          class="min-w-0" aria-label="<%= t("jjaek_books.attached") %>">
-  <h3 class="text-sm font-semibold max-sm:hidden"><%= t("jjaek_books.selected_count", count: @selected_books.size, max: Jjaek::MAX_ATTACHED_BOOKS) %></h3>
+  <h3 class="text-sm font-semibold max-sm:hidden"><%= t("jjaek_books.selected_count", count: @selected_books.size, max: book_selection_limit(classroom)) %></h3>
   <% if @selected_books.empty? %>
     <p class="mt-3 text-sm text-stone-500"><%= t("jjaek_books.empty") %></p>
   <% else %>
@@ -15,10 +16,12 @@
             <p class="text-sm font-medium max-sm:truncate max-sm:text-xs max-sm:leading-tight sm:break-words sm:[overflow-wrap:anywhere]"><%= book.title %></p>
             <p class="truncate text-[11px] leading-tight text-stone-500 sm:hidden"><%= book.authors_text.presence || "-" %></p>
           </div>
-          <%= form_with url: jjaek_book_path(@selected_book_keys[index]), method: :delete,
-                        data: { book_selection_form: "remove" },
+          <% key = @selected_book_keys[index] %>
+          <%= form_with url: (classroom ? classroom_book_selection_path(classroom) : jjaek_book_path(key)), method: :delete,
+                        data: { book_selection_form: "remove", book_selection_key: key },
                         class: "shrink-0" do %>
-            <%= render "jjaeks/selection_context" %>
+            <%= render "jjaeks/selection_context", classroom: %>
+            <%= hidden_field_tag :selection_key, key, id: nil if classroom %>
             <%= button_tag t("jjaek_books.deselect"), aria: { label: t("jjaek_books.deselect_book", title: book.title) },
                            class: "ui-button ui-button-secondary h-11 whitespace-nowrap px-1.5 py-1 text-[11px] font-medium leading-tight sm:px-2" %>
           <% end %>

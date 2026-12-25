@@ -1,0 +1,11 @@
+<% context = local_assigns.fetch(:context, :feed) %>
+<% student = activity.student %>
+<% avatar = classroom_actor_profile_link(student, classroom) do %>
+  <%= classroom_actor_avatar(student, alt: student.name, class: "h-10 w-10 shrink-0 rounded-full object-cover") %>
+<% end %>
+<% actor_link = classroom_actor_profile_link(student, classroom, class: "font-semibold text-stone-900 hover:text-stone-700") { student.name } %>
+<%= render "book_activities/card", activity:, avatar:,
+           card_id: (context == :book ? dom_id(activity, :classroom_book_activity) : dom_id(activity)),
+           card_data: ({ classroom_book_activity: true } if context == :book),
+           message: book_activity_card_message(activity, context:, actor_link:, sticker_definitions: local_assigns.fetch(:sticker_definitions, {})),
+           book_url: (classroom_book_path(classroom, activity.book, return_to: classroom_student_profile_path(classroom, student)) if context == :feed) %>

@@ -12,11 +12,14 @@
   </head>
   <% student = student_portal_student %>
   <body class="<%= student ? "flex min-h-screen flex-col bg-[linear-gradient(180deg,#f5efe4_0%,#f8f7f3_38%,#fcfcfb_100%)]" : "min-h-screen bg-stone-50" %> text-stone-900"
-        data-controller="book-modal" data-action="turbo:before-visit@document->book-modal#close turbo:before-cache@document->book-modal#close">
+        data-controller="book-modal" data-action="book-selection:open-search->book-modal#open turbo:before-visit@document->book-modal#close turbo:before-cache@document->book-modal#close">
     <%= render "student_portal/nav", student: student if student %>
-    <main class="mx-auto flex w-full flex-1 flex-col gap-6 px-5 py-8 <%= student ? "max-w-6xl" : "max-w-xl" %>">
-      <div id="flash-messages"><%= render "shared/flash" %></div>
-      <%= yield %>
-    </main>
+    <div id="book-selection-layout" class="contents">
+      <main class="mx-auto flex w-full flex-1 flex-col gap-6 px-5 py-8 <%= student ? "max-w-6xl" : "max-w-xl" %>">
+        <div id="flash-messages"><%= render "shared/flash" %></div>
+        <%= yield %>
+      </main>
+      <%= render "jjaeks/book_selection_window" if student %>
+    </div>
   </body>
 </html>

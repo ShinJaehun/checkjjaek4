@@ -16,29 +16,73 @@
             </p>
             <%= render "books/bookshelf_panel", bookshelf_entry: entry, bookshelves:, classroom:, return_path: %>
           </div>
-          <% if reading_record.status.present? || reading_record.sticker_definitions.any? %>
-            <div class="flex flex-wrap items-center gap-2">
-              <%= reading_status_badge(reading_record.status) %>
-              <% reading_record.sticker_definitions.sort_by { |sticker| [sticker.position, sticker.id] }.each do |sticker| %>
-                <%= reading_sticker_badge(sticker) %>
+          <section class="space-y-2 border-t border-stone-200 pt-3" aria-labelledby="book-reading-activity-title">
+            <div class="flex items-center justify-between gap-3">
+              <h2 id="book-reading-activity-title" class="min-w-0 text-base font-semibold text-stone-900"><%= t("books.show.reading_record_title") %></h2>
+              <%= render "books/reading_record_panel", bookshelf_entry: entry, reading_record:,
+                         sticker_definitions: @sticker_definitions, form_values: @reading_state_form_values,
+                         update_path: classroom_student_bookshelf_entry_path(classroom, entry), return_path: %>
+            </div>
+            <% if reading_record.status.present? || reading_record.sticker_definitions.any? %>
+              <div class="flex flex-wrap items-center gap-2">
+                <%= reading_status_badge(reading_record.status) %>
+                <% reading_record.sticker_definitions.sort_by { |sticker| [sticker.position, sticker.id] }.each do |sticker| %>
+                  <%= reading_sticker_badge(sticker) %>
+                <% end %>
+              </div>
+            <% else %>
+              <p class="text-sm text-stone-500"><%= t("books.show.reading_record_empty") %></p>
+            <% end %>
+          </section>
+        </div>
+      </section>
+    <% end %>
+
+    <%= tag.section id: "book-sharing", class: "space-y-4 sm:space-y-6",
+                    role: ("tabpanel" if entry), aria: { labelledby: ("book-jjaeks-tab" if entry) },
+                    hidden: (entry && selected_tab != "jjaeks") do %>
+      <% if (!entry && bookshelves.any?) || @classroom_book_jjaek %>
+        <div class="flex flex-wrap items-start gap-2">
+          <% if !entry && bookshelves.any? %>
+            <% book_result = { existing_book_id: book.id, search_result_token:, isbn: book.isbn, url: book.external_url, title: book.title } %>
+            <% if bookshelves.many? %>
+              <%= render "book_searches/shelf_selection_modal", book: book_result, bookshelves:, classroom:,
+                         return_path:, source: "book_detail", opener_class: "ui-button ui-button-primary" %>
+            <% else %>
+              <%= render "book_searches/add_to_shelf_form", book: book_result, bookshelves:, classroom:,
+                         return_path:, source: "book_detail" %>
+            <% end %>
+          <% end %>
+          <%= render "books/jjaek_form_toggle" if @classroom_book_jjaek %>
+        </div>
+      <% end %>
+
+      <% if @classroom_book_jjaek %>
+        <section id="book-jjaek-form" data-book-detail-target="composer" hidden>
+          <%= render "classrooms/jjaeks/composer", classroom:, jjaek: @classroom_book_jjaek,
+                     url: classroom_book_jjaeks_path(classroom, book), books: [ book ], keys: [ book.id.to_s ],
+                     edit_version: nil, return_path: %>
+        </section>
+      <% end %>
+
+      <% if @feed_page %>
+        <section id="book-timeline" class="space-y-4">
+          <h2 class="text-2xl font-semibold tracking-tight text-stone-900"><%= t("books.show.timeline_title") %></h2>
+          <%= render "classrooms/feed", empty_text: t("books.show.empty_jjaeks") %>
+        </section>
+        <section id="classroom-book-activities" class="space-y-4">
+          <h2 class="text-2xl font-semibold text-stone-900"><%= t("classroom_library.recent_activities") %></h2>
+          <% if @recent_classroom_book_activities.any? %>
+            <div class="space-y-3">
+              <% @recent_classroom_book_activities.each do |activity| %>
+                <%= render "classrooms/student_book_activities/card", activity:, classroom:, context: :book,
+                           sticker_definitions: @classroom_activity_stickers %>
               <% end %>
             </div>
           <% else %>
-            <p class="text-sm text-stone-500"><%= t("books.show.reading_record_empty") %></p>
+            <p class="rounded-3xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-500"><%= t("classroom_library.empty_activities") %></p>
           <% end %>
-        </div>
-      </section>
-      <section id="book-sharing" role="tabpanel" aria-labelledby="book-jjaeks-tab" <%= "hidden" unless selected_tab == "jjaeks" %>>
-        <p class="rounded-3xl border border-stone-200 bg-white p-5 text-sm text-stone-600"><%= t("classroom_library.book_jjaeks_pending") %></p>
-      </section>
-    <% elsif bookshelves.any? %>
-      <% book_result = { existing_book_id: book.id, search_result_token:, isbn: book.isbn, url: book.external_url, title: book.title } %>
-      <% if bookshelves.many? %>
-        <%= render "book_searches/shelf_selection_modal", book: book_result, bookshelves:, classroom:,
-                   return_path:, source: "book_detail", opener_class: "ui-button ui-button-primary" %>
-      <% else %>
-        <%= render "book_searches/add_to_shelf_form", book: book_result, bookshelves:, classroom:,
-                   return_path:, source: "book_detail" %>
+        </section>
       <% end %>
     <% end %>
   </div>

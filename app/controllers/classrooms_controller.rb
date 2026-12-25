@@ -5,7 +5,7 @@ class ClassroomsController < Classrooms::PortalController
   def index
     authorize Classroom
     posts = policy_scope(ClassroomJjaek).where(classroom_id: Classroom.active.select(:id))
-    prepare_classroom_feed(posts) { |cursor| classrooms_path(cursor:) }
+    prepare_classroom_feed(posts, cursor: params[:cursor]) { |cursor| classrooms_path(cursor:) }
     return if performed?
 
     scope = policy_scope(Classroom).order(created_at: :desc, id: :desc)
@@ -36,7 +36,7 @@ class ClassroomsController < Classrooms::PortalController
       @tag = Tag.canonical_name(params[:tag])
       posts = @tag ? posts.tagged(@tag) : posts.none
     end
-    prepare_classroom_feed(posts) { |cursor| classroom_path(@classroom, cursor:, tag: @tag) }
+    prepare_classroom_feed(posts, cursor: params[:cursor]) { |cursor| classroom_path(@classroom, cursor:, tag: @tag) }
   end
 
   def manage

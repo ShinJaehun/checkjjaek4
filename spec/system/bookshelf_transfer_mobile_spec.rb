@@ -30,7 +30,7 @@ RSpec.describe "Bookshelf transfer", type: :system do
     end.click
   end
 
-  it "opens the source shelf in the organizer from the old mobile URL and preserves selection on cancel" do
+  it "returns to the source shelf from the old mobile URL and preserves organizer selection on cancel" do
     driven_by :selenium, using: :headless_chrome, screen_size: [ 390, 700 ]
     page.driver.browser.manage.window.resize_to(390, 700)
     source_shelf = first_entry.bookshelf
@@ -38,10 +38,12 @@ RSpec.describe "Bookshelf transfer", type: :system do
     target_label = "#{target_shelf.name} #{I18n.t("reading_experience.book_count", count: 1)}"
     visit transfer_user_library_path(user, source_bookshelf_id: source_shelf.id, target_bookshelf_id: target_shelf.id)
 
+    expect(page).to have_current_path(user_library_path(user, bookshelf_id: source_shelf.id))
+    visit transfer_user_library_path(user, mode: "organize", source_bookshelf_id: source_shelf.id)
+
     expect(page).to have_current_path(transfer_user_library_path(user, mode: "organize", source_bookshelf_id: source_shelf.id))
     expect(page).to have_selector("h1", text: I18n.t("users.library.transfer.organize"), exact_text: true)
     expect(page).to have_css("[data-bookshelf-transfer-list-role='source'] [data-bookshelf-entry-id]", count: 2)
-    expect(page).to have_no_css("[data-bookshelf-transfer-list-role='target']", visible: :all)
     first_card = find("[data-bookshelf-entry-id='#{first_entry.id}']")
     second_card = find("[data-bookshelf-entry-id='#{second_entry.id}']")
     expect(page).to have_css("[data-bookshelf-transfer-target='selectionBar']", visible: true)
@@ -413,8 +415,7 @@ RSpec.describe "Bookshelf transfer", type: :system do
     expect(page).to have_no_css("[data-bookshelf-transfer-target='selectionCheckboxWrapper']", visible: true)
 
     page.driver.browser.manage.window.resize_to(390, 700)
-    expect(page).to have_link(I18n.t("users.library.transfer.organize"),
-                              href: transfer_user_library_path(user, mode: "organize", source_bookshelf_id: first_entry.bookshelf_id))
+    expect(page).to have_no_link(I18n.t("users.library.transfer.organize"), exact: true)
     expect(page).to have_no_css("[data-bookshelf-transfer-target='list']", visible: true)
     expect(page).to have_no_css("[data-bookshelf-transfer-target='selectionBar']", visible: true)
 

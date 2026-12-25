@@ -48,6 +48,7 @@ module Classrooms
     end
 
     def prepare_jjaek_summary
+      prepare_classroom_reading_states([ @jjaek ])
       @comment_counts = { @jjaek.id => @jjaek.comments.count }
       @like_counts = { @jjaek.id => @jjaek.likes.count }
       @actor_likes = @jjaek.likes.where(actor_ids).index_by(&:classroom_jjaek_id)

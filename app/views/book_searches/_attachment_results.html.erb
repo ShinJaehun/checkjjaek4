@@ -1,0 +1,7 @@
+<div hidden><div id="jjaek-composer" data-turbo-permanent></div></div>
+<section class="mx-auto flex w-full max-w-4xl flex-col gap-6" data-book-selection-page>
+  <%= render "shared/back_link", path: @selection_origin %>
+  <%= turbo_frame_tag "book-selection-search-results", data: { turbo_action: "advance" } do %>
+    <%= render "book_searches/results", classroom: local_assigns[:classroom] %>
+  <% end %>
+</section>

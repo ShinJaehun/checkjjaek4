@@ -1,16 +1,27 @@
 module BookSearchesHelper
   def book_search_page_path(page, classroom: nil)
+    if @book_selection_context
+      options = book_selection_search_params(page:, classroom:)
+      return classroom ? classroom_book_selection_path(classroom, options) : book_search_path(options)
+    end
     return classroom_book_search_path(classroom, query: @query, page: page, search_origin: @search_origin) if classroom
 
-    return book_search_path(book_selection_search_params(page: page)) if @book_selection_context
     book_search_path(query: @query, page: page, group_id: @group&.id, search_origin: book_search_origin_path)
   end
 
-  def book_selection_search_params(page: @page)
+  def book_selection_search_params(page: @page, classroom: nil)
     { attachment: 1, query: @query, page: page, selected_books: [ "", *@selected_book_keys ],
-      group_id: @jjaek.group_id, target_user_id: @jjaek.target_user_id,
+      group_id: (@jjaek.group_id unless classroom), target_user_id: (@jjaek.target_user_id unless classroom),
       editing_jjaek_id: @jjaek.id, search_origin: @selection_origin,
-      return_to: validated_jjaek_return_path(params[:return_to]) }.compact
+      return_to: book_selection_return_path(classroom) }.compact
+  end
+
+  def book_selection_return_path(classroom)
+    classroom ? classroom_library_navigation_path(params[:return_to], classroom) : validated_jjaek_return_path(params[:return_to])
+  end
+
+  def book_selection_limit(classroom)
+    classroom ? ClassroomJjaek::MAX_ATTACHED_BOOKS : Jjaek::MAX_ATTACHED_BOOKS
   end
 
   def book_selection_result_isbn(book)

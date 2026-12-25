@@ -11,6 +11,7 @@
       <h2 id="book-reading-dialog-title" class="text-lg font-semibold text-stone-900"><%= t("books.show.reading_record_title") %></h2>
       <%= render "shared/modal_close_button", action: "book-modal#close", label: t("bookshelves.actions.close") %>
     </div>
-    <%= render "books/reading_state", bookshelf_entry: bookshelf_entry, sticker_definitions: sticker_definitions, form_values: local_assigns[:form_values] || {} %>
+    <%= render "books/reading_state", bookshelf_entry:, sticker_definitions:, form_values: local_assigns[:form_values] || {},
+               **local_assigns.slice(:reading_record, :update_path, :return_path) %>
   </dialog>
 </div>

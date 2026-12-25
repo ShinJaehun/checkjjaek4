@@ -1,8 +1,11 @@
 module Classrooms
   class StudentBookshelfEntriesController < ContentController
+    include BookDetailContext
+    include StudentLibraryContext
+
     def create
       attempts ||= 0
-      @book_return_path = helpers.classroom_library_navigation_path(params[:return_to], @classroom)
+      @book_return_path = classroom_book_return_path
       result = with_classroom_write do
         authorize current_student, :manage?, policy_class: StudentLibraryPolicy
         shelf = selected_bookshelf
@@ -29,9 +32,11 @@ module Classrooms
           elsif @search_result_attributes
             redirect_to saved_book_path, status: :see_other
           else
+            @bookshelf_entry = @entry
+            prepare_classroom_book_detail(selected_tab: "reading")
             render turbo_stream: turbo_stream.replace("classroom-book-detail", partial: "classrooms/books/detail",
               locals: { classroom: @classroom, book: @book, entry: @entry, selected_tab: "reading",
-                        return_path: @book_return_path, bookshelves: [], search_result_token: nil })
+                        return_path: @book_return_path, bookshelves: @bookshelves, search_result_token: nil })
           end
         end
       end
@@ -53,7 +58,57 @@ module Classrooms
       registration_error(t("classroom_library.registration_failed"), status: :not_found)
     end
 
+    def update
+      @book_return_path = classroom_book_return_path
+      with_student_library_write do
+        @bookshelf_entry = @student.student_bookshelf_entries.find(params[:id])
+        @book = @bookshelf_entry.book
+        @reading_state_form_values = reading_state_params.to_h
+        record = @bookshelf_entry.student_book
+        previous_status = record.status
+        previous_ids = record.sticker_definition_ids
+        begin
+          record.update!(@reading_state_form_values)
+        rescue ActiveRecord::RecordNotFound
+          record.errors.add(:sticker_definition_ids, :invalid)
+          raise ActiveRecord::RecordInvalid, record
+        end
+        @bookshelf_entry.touch if record.saved_change_to_status?
+        StudentBookActivity.record_reading_change!(@bookshelf_entry, previous_status:, previous_sticker_definition_ids: previous_ids)
+      end
+
+      respond_to do |format|
+        format.json { render json: reading_state }
+        format.any(:html, :turbo_stream) do
+          redirect_to saved_book_path, notice: t("bookshelf_entries.notices.updated"), status: :see_other
+        end
+      end
+    rescue ActiveRecord::RecordInvalid => error
+      message = error.record.errors.full_messages.to_sentence
+      @bookshelf_entry.reload
+      @bookshelf_entry.errors.add(:base, message)
+      respond_to do |format|
+        format.json { render json: reading_state.merge(error: message), status: :unprocessable_content }
+        format.any(:html, :turbo_stream) do
+          prepare_classroom_book_detail(selected_tab: "reading")
+          render "classrooms/books/show", formats: :html, status: :unprocessable_content
+        end
+      end
+    end
+
     private
+
+    def reading_state_params
+      form = params[:bookshelf_entry]
+      raise ActionController::BadRequest unless form.is_a?(ActionController::Parameters)
+
+      form.permit(:status, sticker_definition_ids: [])
+    end
+
+    def reading_state
+      record = @bookshelf_entry.student_book
+      { status: record.status, sticker_definition_ids: record.sticker_definition_ids }
+    end
 
     def selected_bookshelf
       form = params[:bookshelf_entry]

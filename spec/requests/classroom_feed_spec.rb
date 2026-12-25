@@ -183,15 +183,50 @@ RSpec.describe "Classroom feed", type: :request do
   it "issues student book selections without writes or shelf controls and binds external references to actor type and id" do
     login_student
     external = { title: "Remote choice", isbn: "9780140328721", url: "https://example.com/remote-choice" }
-    allow(BookSearches::SearchService).to receive(:call).and_return(results: [ external ], meta: { is_end: true })
-    expect {
-      get classroom_book_selection_path(classroom), params: { query: "Remote" },
-          headers: { "Turbo-Frame" => "classroom_book_selection" }
-    }.not_to change { [ Book.count, ClassroomJjaek.count, BookshelfEntry.count ] }
+    allow(BookSearches::SearchService).to receive(:call).and_return(results: [ external ], meta: { is_end: false })
+    selection_path = classroom_book_selection_path(classroom)
+    get classroom_path(classroom)
     page = Nokogiri::HTML(response.body)
-    key = page.at_css("[data-classroom-book-selection-target='result']")["data-key"]
+    expect(page.at_css("#jjaek-composer[data-selection-url='#{selection_path}'] [data-book-selection-open]")).to be_present
+    expect(page.at_css("#book-selection-window[data-controller='book-selection']")).to be_present
+
+    get selection_path, headers: { "Turbo-Frame" => "book_selection" }
+    expect(Nokogiri::HTML(response.body).at_css("turbo-frame#book_selection form[action='#{selection_path}']")).to be_present
+
+    search = { attachment: "1", query: "Remote", search_origin: classroom_path(classroom) }
+    expect {
+      get selection_path, params: search, headers: { "Turbo-Frame" => "book-selection-search-results" }
+    }.not_to change { [ Book.count, ClassroomJjaek.count, StudentBookshelfEntry.count, BookshelfEntry.count ] }
+    page = Nokogiri::HTML(response.body)
+    result = page.at_css("#book-selection-search-results [data-book-selection-result]")
+    form = result.at_css("form[action='#{selection_path}'][data-book-selection-form='add']")
+    token = form.at_css("input[name='search_result_token']")["value"]
+    expect(page.at_css("a[data-book-selection-navigation='true']")["href"])
+      .to start_with("#{selection_path}?").and include("attachment=1", "page=2")
+    expect(page.css("form[action='#{bookshelf_entries_path}'], form[action='#{classroom_student_bookshelf_entries_path(classroom)}']")).to be_empty
+
+    revision = SecureRandom.uuid
+    headers = stream.merge("X-Book-Selection-Revision" => revision)
+    expect {
+      post selection_path, params: search.merge(search_result_token: token), headers:
+    }.not_to change { [ Book.count, ClassroomJjaek.count, StudentBookshelfEntry.count, BookshelfEntry.count ] }
+    expect(response).to have_http_status(:ok)
+    expect(response.headers["X-Book-Selection-Revision"]).to eq(revision)
+    page = Nokogiri::HTML(response.body)
+    key = page.at_css("turbo-stream[target='jjaek-attached-books'] [data-book-key]")["data-book-key"]
     expect(key).to start_with("result:")
-    expect(page.css("form[action='#{bookshelf_entries_path}']")).to be_empty
+    removal = page.at_css("turbo-stream[target='book-selection-selected-books'] form[data-book-selection-form='remove']")
+    expect(removal.at_css("input[name='selection_key']")["value"]).to eq(key)
+
+    expect {
+      delete selection_path, params: search.merge(selected_books: [ key ], selection_key: key), headers:
+    }.not_to change { [ Book.count, ClassroomJjaek.count, StudentBookshelfEntry.count, BookshelfEntry.count ] }
+    expect(response).to have_http_status(:ok)
+    expect(Nokogiri::HTML(response.body).at_css("turbo-stream[target='jjaek-attached-books'] [data-book-key]")).to be_nil
+
+    foreign_token = selection_for(User.new(id: student.id)).delete_prefix("result:")
+    post selection_path, params: search.merge(search_result_token: foreign_token), headers: headers
+    expect(response).to have_http_status(:unprocessable_content)
 
     [
       selection_for(User.new(id: student.id)),
@@ -214,6 +249,21 @@ RSpec.describe "Classroom feed", type: :request do
     travel_to(31.minutes.ago) { expired = selection_for(teacher) }
     expect { publish("Expired", selected_books: [ expired ]) }.not_to change(ClassroomJjaek, :count)
     expect(response).to have_http_status(:unprocessable_content)
+  end
+
+  it "retains the existing limit and edit permission during temporary attachment changes" do
+    login_student
+    selection_path = classroom_book_selection_path(classroom)
+    books = Array.new(6) { |index| Book.create!(title: "Attached book #{index}") }
+    post selection_path, params: { selected_books: books.first(5).map(&:id), book_id: books.last.id }, headers: stream
+    expect(response).to have_http_status(:unprocessable_content)
+    page = Nokogiri::HTML(response.body)
+    expect(page.css("turbo-stream[target='jjaek-attached-books'] [data-book-key]").map { |row| row["data-book-key"] })
+      .to eq(books.first(5).map { |book| book.id.to_s })
+
+    post selection_path, params: { editing_jjaek_id: classroom_post.id, book_id: books.first.id }, headers: stream
+    expect(response).to have_http_status(:forbidden)
+    expect(classroom_post.reload.attached_books).to be_empty
   end
 
   it "rolls back the first imported book, content, tags, links, and edit version if a later attachment fails" do
@@ -321,6 +371,8 @@ RSpec.describe "Classroom feed", type: :request do
     expect(response).to have_http_status(:forbidden)
     get classroom_book_selection_path(classroom)
     expect(response).to have_http_status(:forbidden)
+    post classroom_book_selection_path(classroom), params: { book_id: Book.create!(title: "Blocked").id }, headers: stream
+    expect(response).to have_http_status(:forbidden)
     get classrooms_path
     expect(feed_ids).to be_empty
   end
@@ -346,6 +398,14 @@ RSpec.describe "Classroom feed", type: :request do
     next_url = Nokogiri::HTML(response.body).at_css("#feed-pagination a")["href"]
     get next_url, headers: page_headers
     expect(feed_ids).to eq(posts.last(3).map { |record| "classroom_jjaek_#{record.id}" })
+    expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+
+    head next_url, headers: page_headers
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to be_empty
+    head classroom_path(classroom, cursor: "invalid")
+    expect(response).to have_http_status(:bad_request)
+    expect(response.body).to be_empty
 
     classroom.suspend_operation!(actor: admin, reason: "Review")
     get next_url, headers: page_headers

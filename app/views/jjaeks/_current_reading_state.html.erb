@@ -1,10 +1,10 @@
-<% user_book = current_reading_state_for(jjaek) %>
-<% if user_book && (user_book.status.present? || user_book.sticker_definitions.any?) %>
+<% reading_record = local_assigns.fetch(:reading_record) { current_reading_state_for(jjaek) } %>
+<% if reading_record && (reading_record.status.present? || reading_record.sticker_definitions.any?) %>
   <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs" data-current-reading-state>
-    <% if user_book.status.present? %>
-      <%= reading_status_badge(user_book.status) %>
+    <% if reading_record.status.present? %>
+      <%= reading_status_badge(reading_record.status) %>
     <% end %>
-    <% user_book.sticker_definitions.each do |sticker| %>
+    <% reading_record.sticker_definitions.each do |sticker| %>
       <%= reading_sticker_badge(sticker) %>
     <% end %>
   </div>

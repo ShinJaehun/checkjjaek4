@@ -1,0 +1,7 @@
+<% items.each do |item| %>
+  <% if item.is_a?(ClassroomJjaek) %>
+    <%= render "classrooms/jjaeks/card", jjaek: item %>
+  <% else %>
+    <%= render "classrooms/student_book_activities/card", activity: item, classroom: @classroom %>
+  <% end %>
+<% end %>

@@ -1,3 +1,4 @@
+<% classroom = local_assigns[:classroom] %>
 <%= render layout: "book_searches/result_card_layout",
            locals: { book: book,
                      card_data: { book_selection_result: true, book_id: book[:existing_book_id],
@@ -6,20 +7,20 @@
     <button type="button" disabled class="ui-button ui-button-secondary max-w-full"><%= t("jjaek_books.selected") %></button>
   </div>
   <div data-book-selection-add <%= "hidden" if book_selection_result_selected?(book) %>>
-    <%= form_with url: jjaek_books_path,
+    <%= form_with url: (classroom ? classroom_book_selection_path(classroom) : jjaek_books_path),
                   data: { book_selection_form: "add" },
                   class: "space-y-2" do %>
-      <%= render "jjaeks/selection_context" %>
+      <%= render "jjaeks/selection_context", classroom: %>
       <% if book[:existing_book_id].present? %>
         <%= hidden_field_tag :book_id, book[:existing_book_id], id: nil %>
       <% else %>
         <%= hidden_field_tag :search_result_token, book[:search_result_token], id: nil %>
       <% end %>
-      <%= submit_tag t("jjaek_books.choose"), name: nil, disabled: @selected_books.size >= Jjaek::MAX_ATTACHED_BOOKS,
+      <%= submit_tag t("jjaek_books.choose"), name: nil, disabled: @selected_books.size >= book_selection_limit(classroom),
                      class: "ui-button ui-button-primary max-w-full" %>
     <% end %>
   </div>
   <%= render "jjaeks/attachment_shelf", book: book, bookshelves: bookshelves,
              source: "jjaek_attachment_search", dom_prefix: "attachment_search_",
-             return_path: @selection_origin %>
+             return_path: @selection_origin unless classroom %>
 <% end %>

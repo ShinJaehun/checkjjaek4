@@ -1,6 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 import { Turbo } from "@hotwired/turbo-rails"
 
+const composerContext = ["selectionUrl", "editingId", "groupId", "targetUserId"]
+
 function newRequestRevision() {
   if (typeof crypto.randomUUID === "function") return crypto.randomUUID()
 
@@ -63,7 +65,7 @@ export default class extends Controller {
       const row = remove.closest("[data-book-key]")
       if (!this.element.hidden && this.hasPanelTarget) {
         const form = Array.from(this.panelTarget.querySelectorAll("form[data-book-selection-form='remove']"))
-          .find(form => decodeURIComponent(new URL(form.action).pathname.split("/").pop()) === row.dataset.bookKey)
+          .find(form => form.dataset.bookSelectionKey === row.dataset.bookKey)
         form?.requestSubmit()
       } else row.remove()
       return
@@ -133,7 +135,7 @@ export default class extends Controller {
       return
     }
 
-    const search = new URL(form.action)
+    const search = new URL(this.panelTarget.querySelector("form[data-book-selection-form='search']").action)
     search.searchParams.set("query", query)
     for (const name of this.contextNames) {
       this.valuesFor(name).forEach(value => search.searchParams.append(name, value))
@@ -197,9 +199,10 @@ export default class extends Controller {
 
   selectionPage(url) {
     if (url.origin !== window.location.origin) return false
-    const selectionSearch = url.pathname === "/book_search" && url.searchParams.get("attachment") === "1" &&
+    const classroomSearchPath = this.composer?.dataset.selectionSearchUrl
+    const selectionSearch = url.pathname === (classroomSearchPath || "/book_search") && url.searchParams.get("attachment") === "1" &&
       ["editing_jjaek_id", "group_id", "target_user_id"].every(name => (url.searchParams.get(name) || "") === (this.valuesFor(name)[0] || ""))
-    return selectionSearch || /^\/books\/(?:[1-9]\d*|lookup)$/.test(url.pathname)
+    return selectionSearch || (!classroomSearchPath && /^\/books\/(?:[1-9]\d*|lookup)$/.test(url.pathname))
   }
 
   finish() {
@@ -236,12 +239,12 @@ export default class extends Controller {
 
     // Resolve the live form after Turbo has restored/replaced the page DOM.
     const composer = document.getElementById("jjaek-composer")
-    if (!composer || !["editingId", "groupId", "targetUserId"].every(key => composer.dataset[key] === context[key])) return
+    if (!composer || !composerContext.every(key => composer.dataset[key] === context[key])) return
     if (!focusBody) {
       composer.querySelector("[data-book-selection-open]")?.focus({ preventScroll: true })
       return
     }
-    const textarea = composer.querySelector("textarea[name='jjaek[content]']")
+    const textarea = composer.querySelector("textarea[name$='[content]']")
     if (!textarea) return
     textarea.focus({ preventScroll: true })
     textarea.scrollIntoView({ block: "center", behavior: "instant" })
@@ -275,7 +278,7 @@ export default class extends Controller {
       this.returning = true
     }
     const current = this.composer
-    const sameContext = current && incoming && ["editingId", "groupId", "targetUserId"]
+    const sameContext = current && incoming && composerContext
       .every(key => current.dataset[key] === incoming.dataset[key])
     if (!sameContext) {
       this.close()
@@ -410,7 +413,8 @@ export default class extends Controller {
   }
 
   syncResults() {
-    const atLimit = this.valuesFor("selected_books[]").filter(Boolean).length >= this.maxBooksValue
+    const maxBooks = this.composer?.dataset.selectionMaxBooks || this.maxBooksValue
+    const atLimit = this.valuesFor("selected_books[]").filter(Boolean).length >= maxBooks
     document.querySelectorAll("[data-book-selection-result]").forEach(result => {
       const selected = this.bookTargets.some(book => ["bookId", "isbn", "url"].some(key => result.dataset[key] && result.dataset[key] === book.dataset[key]))
       result.querySelector("[data-book-selection-selected]").hidden = !selected

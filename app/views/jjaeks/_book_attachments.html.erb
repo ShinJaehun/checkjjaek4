@@ -15,7 +15,8 @@
       <li class="min-w-0 break-words">
         <div class="text-sm font-semibold leading-5 text-stone-900">
           <% if local_assigns.fetch(:link, true) %>
-            <%= link_to book.title, book_path(book, book_navigation_params), class: "hover:text-stone-700" %>
+            <% url = local_assigns[:book_url] ? book_url.call(book) : book_path(book, book_navigation_params) %>
+            <%= link_to book.title, url, class: "hover:text-stone-700" %>
           <% else %>
             <%= book.title %>
           <% end %>

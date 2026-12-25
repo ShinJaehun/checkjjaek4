@@ -11,7 +11,7 @@ module Classrooms
 
       posts = policy_scope(@classroom.classroom_jjaeks)
       posts = posts.where(user_id: @teacher.id).or(posts.where(target_user_id: @teacher.id))
-      prepare_classroom_feed(posts) { |cursor| classroom_teacher_profile_path(@classroom, cursor:) }
+      prepare_classroom_feed(posts, cursor: params[:cursor]) { |cursor| classroom_teacher_profile_path(@classroom, cursor:) }
     end
   end
 end

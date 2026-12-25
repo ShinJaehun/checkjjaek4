@@ -36,18 +36,19 @@ Rails.application.routes.draw do
         resources :comments, only: %i[index create update destroy]
         resource :like, only: %i[create destroy]
       end
-      resource :book_selection, only: :show, controller: :book_selections
+      resource :book_selection, only: %i[show create destroy], controller: :book_selections
       resource :book_search, only: :show, controller: :book_searches
       resources :books, only: :show do
         get :lookup, on: :collection
       end
-      resources :student_bookshelf_entries, only: :create
+      post "books/:book_id/jjaeks", to: "jjaeks#create", as: :book_jjaeks
       resources :student_bookshelf_entries, only: :destroy, controller: "student_bookshelf_placements" do
         patch :move, on: :member
         patch :bulk_move, on: :collection
         delete :bulk_destroy, on: :collection
         patch :reorder, on: :collection
       end
+      resources :student_bookshelf_entries, only: %i[create update]
       resources :student_bookshelves, only: %i[create update destroy] do
         patch :reorder, on: :collection
       end

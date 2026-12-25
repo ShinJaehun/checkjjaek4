@@ -1,10 +1,14 @@
 module Classrooms
   class BooksController < ContentController
+    include BookDetailContext
+
+    before_action :prepare_feed_response_format
+
     def show
       @book = Book.find(params[:id])
       authorize @book
       @bookshelf_entry = current_student&.student_bookshelf_entries&.includes(:student_bookshelf, student_book: :sticker_definitions)&.find_by(book: @book)
-      prepare_detail
+      prepare_classroom_book_detail(cursor: params[:cursor])
     end
 
     def lookup
@@ -19,10 +23,10 @@ module Classrooms
       authorize @book, :show?
       return redirect_to_search_error("invalid_result") if @book.invalid?
       if @book.persisted?
-        return redirect_to classroom_book_path(@classroom, @book, return_to: book_return_path)
+        return redirect_to classroom_book_path(@classroom, @book, return_to: classroom_book_return_path)
       end
 
-      prepare_detail
+      prepare_classroom_book_detail
       render :show
     rescue Book::IdentityConflict
       redirect_to_search_error("identity_conflict")
@@ -30,18 +34,8 @@ module Classrooms
 
     private
 
-    def book_return_path
-      helpers.classroom_library_navigation_path(params[:return_to], @classroom)
-    end
-
-    def prepare_detail
-      @book_return_path = book_return_path
-      @selected_tab = params[:tab] == "jjaeks" ? "jjaeks" : "reading"
-      @bookshelves = current_student&.student_bookshelves&.default_first&.to_a || []
-    end
-
     def redirect_to_search_error(key)
-      redirect_to book_return_path || classroom_book_search_path(@classroom),
+      redirect_to classroom_book_return_path || classroom_book_search_path(@classroom),
                   alert: t("book_search.errors.#{key}"), status: :see_other
     end
   end

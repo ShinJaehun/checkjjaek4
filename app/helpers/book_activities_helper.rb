@@ -1,6 +1,6 @@
 module BookActivitiesHelper
-  def book_activity_card_message(activity, context: :feed, sticker_definitions: {})
-    user_link = link_to(activity.user.name, user_path(activity.user), class: "font-semibold text-stone-900 hover:text-stone-700")
+  def book_activity_card_message(activity, context: :feed, sticker_definitions: {}, actor_link: nil)
+    actor_link ||= link_to(activity.user.name, user_path(activity.user), class: "font-semibold text-stone-900 hover:text-stone-700")
     copy_key = context
     copy_options = {}
     if context == :book
@@ -10,18 +10,18 @@ module BookActivitiesHelper
     end
 
     if activity.added_to_shelf?
-      return safe_join([ user_link, t("book_activities.card_copy.added_to_shelf.#{copy_key}", **copy_options) ])
+      return safe_join([ actor_link, t("book_activities.card_copy.added_to_shelf.#{copy_key}", **copy_options) ])
     end
 
     clauses = book_activity_change_clauses(activity, sticker_definitions)
     if clauses.empty?
-      return safe_join([ user_link, t("book_activities.card_copy.changed.#{copy_key}", **copy_options) ])
+      return safe_join([ actor_link, t("book_activities.card_copy.changed.#{copy_key}", **copy_options) ])
     end
 
     parts = clauses.each_with_index.flat_map do |clause, index|
       [ (", " if index.positive?), *book_activity_clause_parts(clause, final: index == clauses.size - 1) ].compact
     end
-    safe_join([ user_link, t("book_activities.card_copy.change_prefix.#{copy_key}", **copy_options), *parts, ("." unless I18n.locale.to_s.start_with?("ko")) ])
+    safe_join([ actor_link, t("book_activities.card_copy.change_prefix.#{copy_key}", **copy_options), *parts, ("." unless I18n.locale.to_s.start_with?("ko")) ])
   end
 
   private

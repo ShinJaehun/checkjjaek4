@@ -1,11 +1,11 @@
-<%= turbo_stream.update "book-selection-selected-books", partial: "book_searches/book_selection" %>
+<%= turbo_stream.update "book-selection-selected-books", partial: "book_searches/book_selection", locals: { classroom: @classroom } %>
 <%= turbo_stream.update "book-selection-selected-count",
-                        t("jjaek_books.selected_count", count: @selected_books.size, max: Jjaek::MAX_ATTACHED_BOOKS) %>
+                        t("jjaek_books.selected_count", count: @selected_books.size, max: book_selection_limit(@classroom)) %>
 <%= turbo_stream.update "book-selection-fields" do %>
-  <%= render "jjaeks/selection_context" %>
+  <%= render "jjaeks/selection_context", classroom: @classroom %>
 <% end %>
 <%= turbo_stream.update "book-selection-alert", flash[:alert] %>
 <%= turbo_stream.update "jjaek-attached-books" do %>
-  <%= render "jjaeks/attached_books", books: @selected_books, keys: @selected_book_keys %>
+  <%= render "jjaeks/attached_books", books: @selected_books, keys: @selected_book_keys, classroom: @classroom %>
 <% end %>
-<%= turbo_stream.update "book-selection-search-results", partial: "book_searches/results" %>
+<%= turbo_stream.update "book-selection-search-results", partial: "book_searches/results", locals: { classroom: @classroom } %>
