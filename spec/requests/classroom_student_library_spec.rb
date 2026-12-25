@@ -325,6 +325,10 @@ RSpec.describe "Classroom student libraries and books", type: :request do
 
       get transfer_path
       expect(response).to have_http_status(:ok)
+      expect(page.at_css("main h1").text).to eq(I18n.t("users.library.transfer.organize"))
+      expect(page.at_css("#transfer-target-title").text).to eq(I18n.t("users.library.transfer.organize"))
+      expect(page.at_css("main a[data-back-link]")["href"]).to eq(classroom_student_library_path(classroom, student,
+        bookshelf_id: default_shelf.id))
       expect(page.at_css("[data-bookshelf-transfer-organize-value='true']")).to be_present
       expect(page.css("[data-bookshelf-transfer-list-role]").map { |list| list["data-bookshelf-transfer-list-role"] }).to eq([ "source" ])
       expect(page.at_css("form[action='#{bulk_destroy_classroom_student_bookshelf_entries_path(classroom)}']")).to be_present
@@ -392,9 +396,22 @@ RSpec.describe "Classroom student libraries and books", type: :request do
       reading_record = entry.student_book
       reading_record.update!(status: :finished)
       login_student
+
+      get library_path
+      mode_links = page.css("[data-library-bookshelf-management] a").map { |link| [ link.text.squish, link["href"] ] }
+      expect(mode_links).to eq([
+        [ I18n.t("users.library.transfer.title"), classroom_student_library_transfer_path(classroom, student, source_bookshelf_id: default_shelf.id) ],
+        [ I18n.t("users.library.transfer.organize"), classroom_student_library_transfer_path(classroom, student, mode: "organize", source_bookshelf_id: default_shelf.id) ]
+      ])
+
       get transfer_path, params: { source_bookshelf_id: default_shelf.id, target_bookshelf_id: novels.id }
       expect(response).to have_http_status(:ok)
+      back_path = classroom_student_library_path(classroom, student, bookshelf_id: default_shelf.id)
+      expect(page.at_css("main h1").text).to eq(I18n.t("users.library.transfer.title"))
       expect(page.at_css("section[data-controller='bookshelf-transfer'] > header a")).to be_nil
+      expect(page.at_css("main a[data-back-link]")["href"]).to eq(back_path)
+      expect(page.at_css("#mobile-bookshelf-library-link")["href"]).to eq(back_path)
+      expect(page.css("main a[href*='mode=organize']")).to be_empty
       panels = page.css("[data-controller='bookshelf-transfer'] .contents [data-bookshelf-transfer-list-role]")
       expect(panels.map { |list| list["data-bookshelf-transfer-bookshelf-id"] }).to eq([ default_shelf.id.to_s, novels.id.to_s ])
       expect(page.at_css("form[action='#{bulk_move_classroom_student_bookshelf_entries_path(classroom)}']")).to be_present

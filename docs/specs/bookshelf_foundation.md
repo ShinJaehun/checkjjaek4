@@ -148,7 +148,7 @@ user_id + book_id = unique
 
 `BookshelfEntry.position`은 같은 `bookshelf_id` 안에서 책의 사용자 지정 순서를 저장한다.
 새 BookshelfEntry는 해당 책장의 마지막 position으로 들어간다.
-책 이동은 사용자 행 잠금 안에서 실제 출발 책장을 확인한다. 단일 이동은 `expected_bookshelf_id`, 일괄 이동은 `source_bookshelf_id`를 사용한다. 일괄 이동은 선택한 모든 배치가 본인 출발 책장에 남아 있을 때만 요청 순서대로 이동하고, 출발과 목적지가 같으면 변경 없이 성공한다.
+책장 정리의 드래그 이동과 선택 정리의 일괄 이동은 사용자 행 잠금 안에서 실제 출발 책장을 확인한다. 단일 이동은 `expected_bookshelf_id`, 일괄 이동은 `source_bookshelf_id`를 사용한다. 일괄 이동은 선택한 모든 배치가 본인 출발 책장에 남아 있을 때만 요청 순서대로 이동하고, 출발과 목적지가 같으면 변경 없이 성공한다. [책장 정리와 선택 정리](bookshelf_ui.md#책장-정리와-선택-정리)
 이동은 현재 목적지의 마지막 position에 넣는 것을 기본으로 한다. 단일 드래그가 지정한 삽입 기준 배치는 현재 목적지에 있어야 한다.
 책장 안 재정렬은 사용자 행 잠금 안에서 변경 전 ID 순서를 현재 목록(`position ASC, id ASC`)과 비교한다. 변경 후 목록도 현재 구성원 전체를 정확히 포함할 때만 한 트랜잭션에서 position을 재배정한다.
 본인 Library의 기본 책 목록 정렬은 `manual`이며, visitor / book_friend 등 타인이 보는 Library의 기본 정렬은 `recent`이다.

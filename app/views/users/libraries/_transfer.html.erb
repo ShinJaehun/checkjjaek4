@@ -21,12 +21,12 @@
 %>
 
 <% unless @organizing_bookshelf %>
-  <%= link_to t("users.library.transfer.organize"),
-              organize_path.call(@source_bookshelf),
-              id: "mobile-bookshelf-organize-link", class: "ui-button ui-button-secondary w-fit md:hidden" %>
+  <%= link_to t("users.library.transfer.back_to_library"),
+              library_path,
+              id: "mobile-bookshelf-library-link", class: "ui-button ui-button-secondary w-fit md:hidden" %>
   <%= javascript_tag nonce: true do %>
     if (!window.matchMedia("(min-width: 768px)").matches) {
-      window.location.replace(document.getElementById("mobile-bookshelf-organize-link").href)
+      window.location.replace(document.getElementById("mobile-bookshelf-library-link").href)
     }
   <% end %>
 <% end %>

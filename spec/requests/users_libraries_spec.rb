@@ -167,6 +167,11 @@ RSpec.describe "User libraries", type: :request do
     entry = user.bookshelf_entries.find_by!(book:)
 
     expect(response).to have_http_status(:ok)
+    library_path = user_library_path(user, bookshelf_id: selected_bookshelf.id)
+    expect(document.at_css("main h1").text).to eq(I18n.t("users.library.transfer.title"))
+    expect(document.at_css("main a[data-back-link]")["href"]).to eq(library_path)
+    expect(document.at_css("#mobile-bookshelf-library-link")["href"]).to eq(library_path)
+    expect(document.css("main a[href*='mode=organize']")).to be_empty
     expect(response.body).to include("Target Shelf")
     expect(response.body).to include(I18n.t("users.library.transfer.source_label"))
     expect(response.body).to include(I18n.t("users.library.transfer.target_label"))
@@ -221,6 +226,11 @@ RSpec.describe "User libraries", type: :request do
 
     expect(response).to have_http_status(:ok)
     document = Nokogiri::HTML(response.body)
+    expect(document.at_css("main h1").text).to eq(I18n.t("users.library.transfer.organize"))
+    expect(document.at_css("#transfer-target-title").text).to eq(I18n.t("users.library.transfer.organize"))
+    expect(document.at_css("main a[data-back-link]")["href"]).to eq(user_library_path(user, bookshelf_id: target_bookshelf.id))
+    arrange_path = transfer_user_library_path(user, source_bookshelf_id: target_bookshelf.id)
+    expect(document.at_css(%(main a[href="#{arrange_path}"]))).to be_nil
     lists = document.css(%([data-bookshelf-transfer-target="list"]))
     expect(lists.map { |list| list["data-bookshelf-transfer-bookshelf-id"] }).to eq([ target_bookshelf.id.to_s ])
     expect(document.at_css(%([data-bookshelf-entries-sort-handle]))).to be_nil
