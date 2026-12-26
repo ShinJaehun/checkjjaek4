@@ -14,7 +14,7 @@
     <div class="flex min-w-0 items-baseline gap-2 text-xs text-stone-600" data-field="location">
       <% if group %>
         <span class="shrink-0"><%= t("admin.user_content.locations.group") %></span>
-        <%= link_to group.name, admin_group_path(group), title: group.name,
+        <%= link_to truncate(group.name, length: 15), admin_group_path(group), title: group.name,
                     class: "min-w-0 wrap-anywhere font-medium text-stone-800 underline-offset-2 hover:underline focus-visible:underline" %>
       <% else %>
         <%= t("admin.user_content.locations.personal") %>

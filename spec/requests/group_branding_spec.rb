@@ -384,12 +384,23 @@ RSpec.describe "Group branding", type: :request do
     expect(group.cover_image_attachment.id).to eq(cover_id)
   end
 
-  it "starts the group header with its identity when no cover is attached" do
+  it "shows the group color stripe both with and without the cover image" do
+    group.update!(brand_color: "red")
     sign_in admin
     get group_path(group)
 
     header = Nokogiri::HTML(response.body).at_css("main > section > section")
     expect(header.element_children.first.at_css("h1").text).to include(group.name)
+    expect(header.at_css("[data-group-color='red']")["style"]).to include(group.brand_color_hex)
+
+    upload_branding
+    get group_path(group)
+
+    header = Nokogiri::HTML(response.body).at_css("main > section > section")
+    cover_path = group_image_path(group, group.cover_image_attachment, size: :cover)
+    expect(header.element_children.first.at_css("img")["src"]).to eq(cover_path)
+    expect(header.at_css("h1").text).to include(group.name)
+    expect(header.at_css("[data-group-color='red']")["style"]).to include(group.brand_color_hex)
   end
 
   it "shows profile thumbnails on accessible cards and uses an icon for private name-only search results" do

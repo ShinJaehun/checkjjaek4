@@ -75,6 +75,11 @@ RSpec.describe "My content history", type: :request do
 
     get group_my_content_history_path(group), params: { user_id: other.id, group_id: other_group.id, location: "personal" }
     expect(response).to have_http_status(:ok)
+    header = document.at_css("#my-content-history-title").ancestors("header").first
+    expect(header.text.squish).to eq("#{group.name} #{I18n.t('my_content_history.group_title')} #{reader.name}")
+    author = header.at_css("a[href='#{user_path(reader)}']")
+    expect(author.text.strip).to eq(reader.name)
+    expect(author.at_css("img")).to be_present
     expect(history_ids).to match_array([ club_post, club_quote, club_comment ].map { |record| history_id(record) })
     expect_history_cards_to_match_rows
   end

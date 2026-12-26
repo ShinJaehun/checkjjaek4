@@ -4,7 +4,11 @@
 <% moderation_action = local_assigns[:moderation_action] %>
 <% show_view_link = local_assigns.fetch(:show_view_link, false) %>
 
-<% avatar = user_avatar_image(jjaek.user, size: 128, alt: jjaek.user.name, class: "h-10 w-10 shrink-0 rounded-full object-cover") %>
+<% private_conversation = jjaek.profile_conversation? %>
+<% avatar = user_avatar_image(jjaek.user, size: 128, alt: (private_conversation ? "" : jjaek.user.name), class: "h-10 w-10 shrink-0 rounded-full object-cover") %>
+<% if private_conversation %>
+  <% avatar = link_to avatar, user_path(jjaek.user), class: "shrink-0", aria: { label: jjaek.user.name } %>
+<% end %>
 <% context_label = jjaek_context_label(jjaek) if book_friend_preview || show_context %>
 <% attribution = capture do %>
   <% if context_label.present? %>
@@ -15,7 +19,17 @@
     </div>
   <% end %>
 <% end %>
-<% context = tag.span("· #{jjaek_visibility_label(jjaek)}") if jjaek.group_id.blank? %>
+<% context = capture do %>
+  <% if private_conversation %>
+    <span class="inline-flex items-center gap-1">
+      <span aria-hidden="true">·</span>
+      <span aria-hidden="true">🔒</span>
+      <%= jjaek_visibility_label(jjaek) %>
+    </span>
+  <% elsif jjaek.group_id.blank? %>
+    <%= tag.span("· #{jjaek_visibility_label(jjaek)}") %>
+  <% end %>
+<% end %>
 
 <% actions = capture do %>
   <% if show_actions && (show_view_link || policy(jjaek).update? || policy(jjaek).destroy? || moderation_action.present?) %>

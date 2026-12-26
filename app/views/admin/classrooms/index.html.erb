@@ -1,30 +1,69 @@
-<section class="mx-auto max-w-5xl space-y-4">
-  <section class="rounded-3xl border border-stone-200 bg-white p-5">
+<section class="w-full min-w-0 space-y-5 lg:relative lg:left-1/2 lg:w-[95vw] lg:-translate-x-1/2">
+  <section id="admin_classroom_inventory_controls" class="mx-auto max-w-5xl space-y-4 rounded-3xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
     <%= render "admin/shared/page_heading", title: t("classrooms.admin.nav") %>
-    <%= form_with url: admin_classrooms_path, method: :get, class: "mt-4 flex flex-wrap gap-2" do |form| %>
+    <%= form_with url: admin_classrooms_path, method: :get, class: "flex flex-col gap-3 lg:flex-row lg:items-center" do |form| %>
       <%= form.select :status,
                       options_for_select([[t("admin.filters.all"), ""]] + Classroom.lifecycle_statuses.keys.map { |key| [t("classrooms.statuses.#{key}"), key] }, params[:status]),
-                      {}, class: "rounded-xl border border-stone-300 px-3 py-2", aria: { label: t("classrooms.fields.status") } %>
-      <%= form.submit t("admin.users.index.search"), class: "ui-button ui-button-primary" %>
+                      {}, class: "rounded-xl border border-stone-200 px-3 py-2",
+                      aria: { label: t("classrooms.fields.status") } %>
+      <%= form.submit t("admin.users.index.search"), class: "ui-button ui-button-primary whitespace-nowrap" %>
+      <%= link_to t("admin.filters.reset"), admin_classrooms_path,
+                  class: "whitespace-nowrap px-2 py-2 text-sm font-medium text-stone-600 hover:text-stone-900 hover:underline" %>
     <% end %>
   </section>
+
   <% if @classrooms.any? %>
-    <ul class="space-y-3">
-      <% @classrooms.each do |classroom| %>
-        <li class="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-stone-200 bg-white p-4 shadow-sm">
-          <div class="min-w-0">
-            <h2 class="break-words font-semibold text-stone-900"><%= classroom.name %></h2>
-            <p class="mt-1 text-xs text-stone-600"><%= classroom.teacher.name %> · <%= l(classroom.created_at, format: :short) %></p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <%= classroom_status_badge(classroom) %>
-            <%= link_to t("admin.actions.show"), admin_classroom_path(classroom), class: "ui-button ui-button-secondary" %>
-          </div>
-        </li>
-      <% end %>
+    <ul id="admin_classroom_inventory_cards" class="min-w-0 space-y-3 lg:hidden" aria-labelledby="admin-page-title" role="list">
+      <%= render partial: "admin/classrooms/inventory_card", collection: @classrooms, as: :classroom %>
     </ul>
-    <%= render "shared/pagination", page: @page if @page.total_pages > 1 %>
   <% else %>
-    <p class="rounded-3xl border border-stone-200 bg-white p-5 text-sm text-stone-500"><%= t("classrooms.empty") %></p>
+    <p class="rounded-3xl border border-stone-200 bg-white p-6 text-center shadow-sm lg:hidden"><%= t("classrooms.empty") %></p>
+  <% end %>
+
+  <div class="hidden overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm lg:block">
+    <table id="admin_classroom_inventory_table" class="min-w-full text-sm">
+      <thead class="bg-stone-50/80 text-xs font-semibold text-stone-500">
+        <tr class="border-b border-stone-200 text-left whitespace-nowrap">
+          <th scope="col" class="px-4 py-3"><%= t("classrooms.fields.name") %></th>
+          <th scope="col" class="px-4 py-3"><%= t("classrooms.fields.teacher") %></th>
+          <th scope="col" class="px-4 py-3"><%= t("classrooms.fields.applied_at") %></th>
+          <th scope="col" class="px-4 py-3"><%= t("admin.groups.fields.actions") %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @classrooms.each do |classroom| %>
+          <tr id="<%= dom_id(classroom) %>" class="border-b border-stone-100 hover:bg-stone-50/60 last:border-b-0">
+            <td class="px-4 py-3.5" data-field="classroom-name">
+              <div class="font-medium text-stone-900" title="<%= classroom.name %>"><%= truncate(classroom.name, length: 15) %></div>
+              <div class="mt-1.5 whitespace-nowrap" data-field="current-status">
+                <%= classroom_status_badge(classroom, badge_class: "rounded-full px-2 py-1 text-xs font-medium") %>
+              </div>
+            </td>
+            <td class="px-4 py-3.5" data-field="teacher">
+              <div class="flex items-center gap-2">
+                <%= user_avatar_image(classroom.teacher, size: 128, alt: classroom.teacher.name, class: "h-8 w-8 shrink-0 rounded-full object-cover") %>
+                <span title="<%= classroom.teacher.name %>"><%= truncate(classroom.teacher.name, length: 15) %></span>
+              </div>
+            </td>
+            <td class="px-4 py-3.5 whitespace-nowrap">
+              <time datetime="<%= classroom.created_at.iso8601 %>"><%= l(classroom.created_at, format: :short) %></time>
+            </td>
+            <td class="px-4 py-3.5 whitespace-nowrap" data-field="actions">
+              <%= link_to t("admin.actions.show"), admin_classroom_path(classroom), class: "ui-button ui-button-secondary" %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+
+    <% if @classrooms.empty? %>
+      <p class="p-6 text-center"><%= t("classrooms.empty") %></p>
+    <% end %>
+  </div>
+
+  <% if @page.total_pages > 1 %>
+    <div class="mx-auto max-w-5xl">
+      <%= render "admin/shared/pagination", page: @page %>
+    </div>
   <% end %>
 </section>

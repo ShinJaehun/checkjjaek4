@@ -399,7 +399,7 @@ RSpec.describe "Admin user inventory", type: :request do
   it "shows the user's personal and Group content with direct links without exposing secrets" do
     group_admin = User.create!(name: "Content group admin", email: "content-group-admin@example.com", password: "password123!")
     target_user = User.create!(name: "Target reader", email: "target-reader@example.com", password: "password123!")
-    group = Group.create!(lifecycle_status: :active, group_admin:, name: "Reader club", group_type: :private_group)
+    group = Group.create!(lifecycle_status: :active, group_admin:, name: "A reading club with a deliberately long name", group_type: :private_group)
     book = Book.create!(title: "Admin detail book", authors_text: "Author")
     personal_jjaek = reader.jjaeks.create!(content: "USER_PERSONAL_CONTENT", visibility: :private_jjaek)
     targeted_jjaek = reader.jjaeks.create!(target_user:, content: "USER_TARGETED_CONTENT")
@@ -477,7 +477,9 @@ RSpec.describe "Admin user inventory", type: :request do
     expect(targeted_row.text).not_to include(target_user.name)
     group_location = group_row.at_css("[data-field='location']")
     expect(group_location.at_css("div").text.strip).to eq("동아리")
-    expect(group_location.at_css("a[href='#{admin_group_path(group)}']").text.strip).to eq(group.name)
+    group_link = group_location.at_css("a[href='#{admin_group_path(group)}']")
+    expect(group_link.text.strip).to eq(group.name.truncate(15))
+    expect(group_link["title"]).to eq(group.name)
     expect(group_location.text).not_to include("·")
     expect(book_row.at_css("[data-field='metadata']").text).to include("#{book.title} 외 4권")
     expect(book_row.text).not_to include("Extra attachment")
@@ -527,6 +529,7 @@ RSpec.describe "Admin user inventory", type: :request do
     group_card = timeline.at_css("#timeline_card_jjaek_#{group_jjaek.id}")
     expect(group_card.at_css("header time + [data-field='status']").text.strip).to eq(I18n.t("content_statuses.active"))
     expect(group_card.at_css("[data-field='location'] a")["href"]).to eq(admin_group_path(group))
+    expect(group_card.at_css("[data-field='location'] a")["title"]).to eq(group.name)
     expect(group_card.at_css("[data-field='excerpt'].truncate").text.strip).to eq(group_jjaek.content)
   end
 
@@ -561,8 +564,11 @@ RSpec.describe "Admin user inventory", type: :request do
       expect(rows.text).not_to include(books.last.title)
       if location == "group"
         expect(requote.at_css("td").text.strip).to eq("다시짹")
-        expect(requote.at_css("[data-field='location'] a").text.strip).to eq(group.name)
-        expect(requote.at_css("[data-field='body']").text).not_to include(group.name)
+        group_link = requote.at_css("[data-field='location'] a")
+        expect(group_link.text.strip).to eq(group.name.truncate(15))
+        expect(group_link["title"]).to eq(group.name)
+        expect(group_link["href"]).to eq(admin_group_path(group))
+        expect(requote.at_css("[data-field='body']").text).not_to include(group.name, group.name.truncate(15))
       end
     end
 

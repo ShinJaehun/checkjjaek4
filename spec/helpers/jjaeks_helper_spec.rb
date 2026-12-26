@@ -22,11 +22,12 @@ RSpec.describe JjaeksHelper, type: :helper do
 
   it "names the other participant in each viewer's language and keeps observer wording neutral" do
     post = author.jjaeks.new(target_user: viewer, content: "Private conversation")
+    observer = User.create!(name: "Observer", email: "context-helper-observer@example.com", password: "password123!")
     { ko: [ "Reader님과 나만 보기", "Author님과 나만 보기", "당사자만 보기" ],
       en: [ "Only Reader and me", "Only Author and me", "Participants only" ] }.each do |locale, labels|
       I18n.with_locale(locale) do
-        [ author, viewer, nil ].zip(labels).each do |actor, label|
-          allow(helper).to receive(:current_user).and_return(actor)
+        [ author, viewer, observer, nil ].zip([ *labels, labels.last ]).each do |actor, label|
+          helper.define_singleton_method(:current_user) { actor }
           expect(helper.jjaek_visibility_label(post)).to eq(label)
         end
       end
@@ -120,14 +121,17 @@ RSpec.describe JjaeksHelper, type: :helper do
   end
 
   it "links the recipient's 20px avatar and name in the original sentence" do
-    post = author.jjaeks.create!(target_user: viewer, content: "For Reader")
-    label = Nokogiri::HTML.fragment(helper.jjaek_context_label(post))
-    link = label.at_css("a[href='#{user_path(viewer)}']")
+    source = viewer.jjaeks.create!(content: "Public source")
+    [ nil, source ].each do |quoted_jjaek|
+      post = author.jjaeks.create!(target_user: viewer, content: "For Reader", quoted_jjaek:)
+      label = Nokogiri::HTML.fragment(helper.jjaek_context_label(post))
+      link = label.at_css("a[href='#{user_path(viewer)}']")
 
-    expect(label.text).to eq("Author님이 Reader님에게 남긴 짹")
-    expect(link.at_css("img")["src"]).to include("user_profile_")
-    expect(link.at_css("img")["class"]).to include("h-5", "w-5")
-    expect(link.at_css("img").next_element.text).to eq(viewer.name)
+      expect(label.text).to eq("Author님이 Reader님에게 남긴 짹")
+      expect(link.at_css("img")["src"]).to include("user_profile_")
+      expect(link.at_css("img")["class"]).to include("h-5", "w-5")
+      expect(link.at_css("img").next_element.text).to eq(viewer.name)
+    end
   end
 
   %i[personal group_quote group_share].each do |context|

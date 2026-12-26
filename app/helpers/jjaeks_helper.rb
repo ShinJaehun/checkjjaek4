@@ -421,7 +421,9 @@ module JjaeksHelper
   end
 
   def jjaek_context_translation_key(jjaek)
-    if jjaek.group_id.present? && jjaek.requote?
+    if jjaek.profile_conversation?
+      "jjaeks.contexts.profile_html"
+    elsif jjaek.group_id.present? && jjaek.requote?
       return "jjaeks.contexts.group_requote_unavailable_html" unless policy(jjaek).view_quoted_source?
 
       jjaek.quoted_jjaek.group_id.blank? ? "jjaeks.contexts.group_share_html" : "jjaeks.contexts.group_quote_html"
@@ -435,8 +437,6 @@ module JjaeksHelper
       "jjaeks.contexts.group_requote_html"
     elsif jjaek.quoted_jjaek.present? && policy(jjaek).view_quoted_source?
       "jjaeks.contexts.requote_html"
-    elsif profile_context_label?(jjaek)
-      "jjaeks.contexts.profile_html"
     else
       "jjaeks.contexts.general_html"
     end
@@ -445,7 +445,9 @@ module JjaeksHelper
   def jjaek_context_translation_options(jjaek)
     options = { author_name: jjaek_context_user_link(jjaek.user) }
 
-    if jjaek.group_id.present?
+    if jjaek.profile_conversation?
+      options[:target_user_name] = jjaek_context_user_link(jjaek.target_user, avatar: true)
+    elsif jjaek.group_id.present?
       options[:group_name] = jjaek_context_group_link(jjaek.group)
       if jjaek.quoted_jjaek.present? && policy(jjaek).view_quoted_source?
         options[:quoted_user_name] = jjaek_context_user_link(jjaek.quoted_jjaek.user, avatar: true)
@@ -456,8 +458,6 @@ module JjaeksHelper
         group = jjaek.quoted_jjaek.group
         options[:group_name] = jjaek_context_group_link(group)
       end
-    elsif profile_context_label?(jjaek)
-      options[:target_user_name] = jjaek_context_user_link(jjaek.target_user, avatar: true)
     end
 
     options
@@ -469,10 +469,6 @@ module JjaeksHelper
       " ",
       link_to(group.name, group_path(group), class: "font-semibold text-stone-900 hover:text-stone-700")
     ])
-  end
-
-  def profile_context_label?(jjaek)
-    jjaek.target_user.present? && jjaek.target_user != jjaek.user
   end
 
   def jjaek_context_user_link(user, avatar: false)

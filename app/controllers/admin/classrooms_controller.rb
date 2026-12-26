@@ -5,7 +5,7 @@ module Admin
       scope = policy_scope(Classroom, policy_scope_class: ClassroomPolicy::AdminScope)
       scope = scope.where(lifecycle_status: params[:status]) if Classroom.lifecycle_statuses.key?(params[:status])
       @page = InventoryPage.new(scope.order(created_at: :desc, id: :desc), page: params[:page], fixed_per_page: 30)
-      @classrooms = @page.records.includes(:teacher)
+      @classrooms = @page.records.includes(teacher: { avatar_attachment: :blob })
     end
 
     def show

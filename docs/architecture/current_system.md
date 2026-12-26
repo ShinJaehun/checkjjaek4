@@ -152,6 +152,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - accepted 책친구의 타인 프로필에서만 profile-context Jjaek을 작성할 수 있고, 자기 프로필의 일반 Jjaek 작성은 홈(`/`)에서 시작함
 - 타인 프로필 짹은 저장 visibility와 무관하게 작성자·대상자만 읽고 현재 책친구·Follow 관계가 없어도 과거 대화에 접근함.
   두 당사자의 프로필에는 보낸 짹·받은 짹을 함께 표시하며 작성·수정 폼에는 공개 범위 선택 대신 두 사람 전용 안내를 표시함
+  피드·프로필·상세의 카드 헤더에는 두 사람의 썸네일과 프로필 링크를, 시각 옆에는 자물쇠와 열람자 기준 상대방 이름을 표시함.
 - 로그인 사용자는 프로필의 최근 활동 섹션을 볼 수 있다
 - stranger / follow-only는 프로필에서 `public` 책 목록을 flat summary 형태로 볼 수 있다
 - self / accepted book_friend는 프로필에서 접근 가능한 책 목록 요약을 볼 수 있다
@@ -277,7 +278,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - active 동아리 관리자는 동아리를 inactive로 운영 종료하거나 재활성화 승인을 요청할 수 있음
 - 운영 종료와 재활성화 요청은 동아리 관리 화면에서 전용 Action page로 진입해 확인·입력 후 수행함
 - 운영 종료·재운영 요청·관리자 이전·승인·운영 정지·복구 Action page는 동아리 이름·종류·현재 상태·`group_admin`을 공통 context로 표시함. 현재 상태는 운영 정지와 재운영 승인 대기를 반영하는 공용 badge를 사용하고, 종료 시각·종료 사유 및 운영 이력은 과거 기록으로 별도 표시함
-- Group 상세는 동아리 소식 피드와 사용자의 참여 상태를 표시한다. 읽기 권한이 있으면 타이틀 카드의 공지사항 버튼에서 별도 목록으로 연결하고, 내가 쓴 글 모아보기는 소식 영역에서 제공한다.
+- Group 상세는 동아리 소식 피드와 사용자의 참여 상태를 표시한다. 읽기 권한이 있으면 타이틀 카드의 공지사항 버튼에서 별도 목록으로 연결한다. 소식 영역에서 진입하는 내가 쓴 글 모아보기 페이지의 타이틀 카드에는 현재 작성자의 프로필 썸네일과 이름을 표시한다.
 - `/groups/:id/manage`는 현재 동아리 관리자를 기존 공지 관리로 안내하며 공지 관리가 불가능한 운영 상태에서는 회원 관리로 안내한다. 기존 관리 페이지들은 동아리 이름과 공통 내비게이션을 표시한다. `/groups/:id/members`는 동아리 관리자의 회원 관리와 global admin의 회원 조사 화면으로 사용한다.
 - `/groups/:id/edit`는 기본 설정과 운영 lifecycle·이력에 집중하며 관리자 이전은 회원 관리 화면에서 전용 Action page로 진입해 수행함
 - B04는 `Group`의 독립 `profile_image`·`cover_image`와 nullable `brand_color`를 추가함.
@@ -295,7 +296,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
   교집합에만 첨부를 preload하고 접근 불가 시 URL 없이 기본 아이콘을 표시함.
   다시짹 목적지 선택은 기존 허용 목록·라디오·강조·공개 안내를 유지하면서 48px 대표 이미지·유형 배지·색상 띠를 사용하며,
   선택지의 대표 첨부를 일괄 preload함. 저장·정렬·게시 권한과 인증 이미지 제공 경로는 유지함.
-  `/groups`의 현재·과거 동아리 카드, 최근 소식과 동아리 상세 피드에 공통 `groups/color_stripe`의 4px 띠를 표시함.
+  `/groups`의 현재·과거 동아리 카드, 최근 소식, 배너 유무와 관계없이 동아리 상세 타이틀 카드와 상세 피드에 공통 `groups/color_stripe`의 4px 띠를 표시함.
   과거 카드 조회에 `brand_color`를 포함하고 다시짹도 자신의 목적지 동아리를 사용함.
   인용 원문·홈·검색·개인 프로필·단건 짹 상세에는 띠를 추가하지 않음.
   `GroupImageChanges`가 5MiB JPEG/PNG/WebP를 검증·축소 WebP로 저장하고 Group 잠금 안의 첨부 변경을 처리함.
@@ -305,6 +306,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
   교체·삭제 파일은 `PurgeGroupImageJob`, 중단된 staging은 `CleanupGroupImagesJob`이 정리함.
   상세 계약과 검증 기준은 `docs/specs/group_profile_branding_b04.md`를 따름.
 - global admin 운영 관리에는 User·Group monitoring inventory가 있으며, 고밀도 표에서 검색·기본 상태/역할/종류 필터·허용된 정렬·30/50/100건 선택 페이지네이션(기본 30건)을 조합할 수 있음. User 콘텐츠는 통합 테이블 항목, Group 콘텐츠는 전체 댓글을 포함한 root thread 단위로 같은 건수 선택을 제공함. 상세 정책은 `docs/specs/moderation_mvp.md`를 따름. Group은 lifecycle 상태, 재활성화 대기와 platform 운영 정지를 하나의 현재 상태 필터로 제공하며 운영 정지가 다른 lifecycle 표시보다 우선함. 가입·생성 기간 필터는 아직 없음
+- 관리자 교실 목록은 동아리와 같은 데스크톱 표·모바일 카드 구성에서 교실 이름·현재 상태·담당 교사·신청 시각·상세 링크를 표시함. 기존 lifecycle 상태 필터와 30건 페이지네이션을 사용함.
 - User 상세는 계정 lifecycle, 관리 중인 Group, membership 상태별 수와 안전한 콘텐츠 개수 요약을 표시하고 인증 비밀정보는 노출하지 않음
 - Group inventory는 `closed_at` 유무로 개설 신청과 재활성화 요청을 구분하고 전용 승인 Action page로 연결함
 - 일반 사용자의 신규 `pending_approval`이면서 `closed_at`이 없는 신청은 동시에 1개로 제한함. `GroupsController#create`는 User 행 잠금 아래 검사·생성·event 기록을 수행하며 기존 5회/24시간 rate limit과 global admin 직접 생성 예외를 유지함

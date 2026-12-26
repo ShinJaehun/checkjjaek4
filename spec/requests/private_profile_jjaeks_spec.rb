@@ -22,7 +22,16 @@ RSpec.describe "Private profile conversations", type: :request do
         expect(response).to have_http_status(:ok)
         expect(response.body).to include("PRIVATE_CONVERSATION_BODY")
         counterpart = participant == author ? owner : author
-        expect(response.body).to include(I18n.t("jjaeks.labels.profile_conversation", name: counterpart.name))
+        card = Nokogiri::HTML(response.body).at_css("article#jjaek_#{conversation.id}")
+        expect(card.at_css("a[href='#{user_path(author)}'] img")).to be_present
+        recipient_link = card.at_css("a[href='#{user_path(owner)}'] img").ancestors("a").first
+        expect(recipient_link.text.strip).to eq(owner.name)
+        expect(recipient_link.parent.text.squish).to eq(
+          I18n.t("jjaeks.contexts.profile_html", author_name: author.name, target_user_name: owner.name)
+        )
+        expect(card.css("a[href='#{user_path(author)}']").map { |link| link.text.strip }).to include(author.name)
+        timestamp = card.at_css("time").ancestors("div").first
+        expect(timestamp.text.squish).to include("· 🔒 #{I18n.t('jjaeks.labels.profile_conversation', name: counterpart.name)}")
       end
       get jjaek_comments_path(conversation), headers: turbo_headers
       expect(response.body).to include(reply.content)

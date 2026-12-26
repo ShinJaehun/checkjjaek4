@@ -1,6 +1,6 @@
 <section class="mx-auto flex w-full max-w-5xl flex-col gap-6">
   <%= render "shared/back_link", path: groups_path %>
-  <section class="overflow-hidden rounded-[2rem] border border-stone-200 bg-white shadow-sm">
+  <section class="relative overflow-hidden rounded-[2rem] border border-stone-200 bg-white shadow-sm">
     <% if @group.cover_image.attached? %>
       <div class="h-32 bg-stone-100 sm:h-48">
         <%= image_tag group_image_path(@group, @group.cover_image_attachment, size: :cover),
@@ -50,6 +50,7 @@
         <% end %>
       </div>
     </div>
+    <%= render "groups/color_stripe", group: @group %>
   </section>
 
   <% unless @group.active? %>

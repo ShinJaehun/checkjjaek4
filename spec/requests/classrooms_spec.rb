@@ -66,6 +66,19 @@ RSpec.describe "Classroom operations", type: :request do
     expect(response).to redirect_to(root_path)
 
     sign_in admin
+    get admin_classrooms_path, params: { status: "pending_approval" }
+    expect(response).to have_http_status(:ok)
+    inventory = Nokogiri::HTML(response.body)
+    expect(inventory.at_css("#admin_classroom_inventory_controls select[name='status'] option[selected]")["value"]).to eq("pending_approval")
+    expect(inventory.at_css("#admin_classroom_inventory_controls a[href='#{admin_classrooms_path}']")).to be_present
+    row = inventory.at_css("#admin_classroom_inventory_table #classroom_#{classroom.id}")
+    expect(row.at_css("[data-field='classroom-name']").text).to include(classroom.name.truncate(15), I18n.t("classrooms.statuses.pending_approval"))
+    expect(row.at_css("[data-field='teacher'] img")["alt"]).to eq(teacher.name)
+    expect(row.at_css("time")["datetime"]).to eq(classroom.created_at.iso8601)
+    card = inventory.at_css("#admin_inventory_card_classroom_#{classroom.id}")
+    expect(card.at_css("[data-field='actions'] a")["href"]).to eq(admin_classroom_path(classroom))
+    expect(row.at_css("[data-field='actions'] a")["href"]).to eq(admin_classroom_path(classroom))
+
     get admin_classroom_path(classroom)
     expect(response.body).to include("Introduction", "개설 승인", "개설 거절")
     get new_admin_classroom_operation_path(classroom, operation: :approve)

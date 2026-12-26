@@ -1,10 +1,11 @@
 <% card = local_assigns.fetch(:card, false) %>
-<div class="<%= card ? "flex min-w-0 items-center gap-2" : "space-y-1" %>">
+<div class="flex min-w-0 items-center gap-x-2 <%= 'flex-wrap gap-y-1' unless card %>">
   <%= render "admin/shared/content_badges", record: activity.record %>
   <% if activity.record.is_a?(Jjaek) && activity.record.group %>
-    <div class="<%= class_names("truncate text-xs text-stone-500", card ? "min-w-0" : "mt-1 max-w-48") %>" data-field="group-name"><%= activity.record.group.name %></div>
+    <% group_name = activity.record.group.name %>
+    <div class="min-w-0 truncate text-xs text-stone-500" data-field="group-name" title="<%= group_name %>"><%= truncate(group_name, length: 15) %></div>
   <% end %>
   <% activity_path = activity.comment? ? jjaek_path(activity.record.jjaek, anchor: dom_id(activity.record)) : jjaek_path(activity.record) %>
   <%= link_to l(activity.created_at, format: :short), activity_path,
-              class: class_names("block text-stone-500 underline-offset-2 hover:underline", card ? "shrink-0 whitespace-nowrap text-xs" : "text-sm") %>
+              class: class_names("shrink-0 whitespace-nowrap text-stone-500 underline-offset-2 hover:underline", card ? "text-xs" : "text-sm") %>
 </div>

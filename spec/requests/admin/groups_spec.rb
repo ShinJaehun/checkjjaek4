@@ -99,6 +99,7 @@ RSpec.describe "Admin group approvals", type: :request do
   it "lets a global admin list and approve pending groups" do
     allow(ActionController::Parameters).to receive(:action_on_unpermitted_parameters).and_return(:raise)
     long_name = "아주 긴 이름으로 테이블 너비를 확인하는 어린이 독서 토론 동아리"
+    group_admin.update!(name: "An administrator with a long display name")
     active_group = Group.create!(lifecycle_status: :active, group_admin:, name: long_name, group_type: :private_group)
     sign_in admin
 
@@ -122,7 +123,8 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(group_name_cell.text).to include(group.name)
     expect(group_name_cell.at_css("[data-group-type='public_group']").text.strip).to eq("공개 동아리")
     expect(group_name_cell.at_css("[data-field='current-status']").text.strip).to eq("승인 대기")
-    expect(group_admin_cell.text).to include(group_admin.name, group_admin.email)
+    expect(group_admin_cell.text).to include(group_admin.name.truncate(15), group_admin.email)
+    expect(group_admin_cell.at_css("span[title]")["title"]).to eq(group_admin.name)
     expect(group_admin_cell.at_css(%(img[alt="#{group_admin.name}"]))).to be_present
     group_actions = group_row.at_css("[data-field='actions']")
     expect(group_actions.css("a").map { |link| link.text.strip }).to eq([ "상세", "활동", "회원", "승인" ])
@@ -135,9 +137,8 @@ RSpec.describe "Admin group approvals", type: :request do
     active_name_cell = active_row.at_css("[data-field='group-name']")
     name_element = active_name_cell.at_css("[data-group-name]")
     expect(name_element["href"]).to eq(group_path(active_group))
-    expect(name_element.text.strip).to eq(long_name)
+    expect(name_element.text.strip).to eq(long_name.truncate(15))
     expect(name_element["title"]).to eq(long_name)
-    expect(name_element["class"]).to include("max-w-56", "truncate")
     expect(active_name_cell.at_css("[data-group-type='private_group']").text.strip).to eq("비공개 동아리")
     expect(active_name_cell.at_css("[data-field='current-status']").text.strip).to eq("운영 중")
     active_actions = active_row.at_css("[data-field='actions']")
@@ -154,7 +155,8 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(pending_card.at_css("[data-field='group-name'] a").text.strip).to eq(group.name)
     expect(pending_card.at_css("header [data-group-type='public_group']").text.strip).to eq(I18n.t("groups.types.public_group"))
     expect(pending_card.at_css("header [data-field='current-status']").text.strip).to eq(I18n.t("groups.current_statuses.pending_approval"))
-    expect(pending_card.at_css("[data-field='group-admin']").text).to include(group_admin.name)
+    expect(pending_card.at_css("[data-field='group-admin']").text).to include(group_admin.name.truncate(15))
+    expect(pending_card.at_css("[data-field='group-admin'] span[title]")["title"]).to eq(group_admin.name)
     expect(pending_card.at_css("[data-field='group-admin'] img")["alt"]).to eq(group_admin.name)
     active_card = document.at_css("#admin_inventory_card_group_#{active_group.id}")
     expect(active_card.at_css("[data-field='active-member-count']").text).to eq(
@@ -239,7 +241,11 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(book_cell.at_css("[data-activity-kind='group_general']")).to be_present
     expect(book_cell.at_css("[data-activity-kind='group_general']")["class"]).to include("bg-emerald-100")
     book_card_activity = document.at_css("#admin_inventory_card_group_#{book_group.id} [data-field='latest-activity']")
-    expect(book_card_activity.at_css("[data-field='group-name'].truncate").text).to eq(book_group.name)
+    [ book_cell, book_card_activity ].each do |activity|
+      name = activity.at_css("[data-field='group-name'].truncate")
+      expect(name.text.strip).to eq(book_group.name.truncate(15))
+      expect(name["title"]).to eq(book_group.name)
+    end
     expect(book_card_activity.at_css("a")["href"]).to eq(jjaek_path(group_book))
 
     expect(document.at_css("#group_#{group.id} [data-field='latest-activity']").text.strip).to eq("-")
@@ -843,7 +849,7 @@ RSpec.describe "Admin group approvals", type: :request do
   it "shows only the Group's content as dense post threads with authors and direct links" do
     active_group = Group.create!(lifecycle_status: :active, group_admin:, name: "Content group", group_type: :private_group)
     other_group = Group.create!(lifecycle_status: :active, group_admin:, name: "Other content group", group_type: :public_group)
-    member = User.create!(name: "Content member", email: "group-content-member@example.com", password: "password123!")
+    member = User.create!(name: "A member with a long display name", email: "group-content-member@example.com", password: "password123!")
     book = Book.create!(title: "Group content book", authors_text: "Author")
     general = group_admin.jjaeks.create!(group: active_group, content: "GROUP_GENERAL_CONTENT")
     book_jjaek = create_jjaek_with_books(legacy_source_kind: "book", books: [ book ], user: member, group: active_group, content: "GROUP_BOOK_CONTENT")
@@ -913,7 +919,9 @@ RSpec.describe "Admin group approvals", type: :request do
     [ [ general_row, group_admin ], [ book_row, member ], [ comment_row, member ] ].each do |row, author|
       author_cell = row.at_css("[data-field='author']")
       expect(author_cell.at_css("img")['alt']).to eq(author.name)
-      expect(author_cell.at_css("a[href='#{admin_user_path(author)}']").text.strip).to eq(author.name)
+      author_link = author_cell.at_css("a[href='#{admin_user_path(author)}']")
+      expect(author_link.text.strip).to eq(author.name.truncate(15))
+      expect(author_link["title"]).to eq(author.name)
     end
     expect(general_row.at_css("[data-field='reference']")).to be_nil
     expect(general_row["data-thread-row"]).to eq("root")
@@ -975,6 +983,8 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(comment_card.at_css("header time + [data-field='status']").text.strip).to eq(I18n.t("content_statuses.active"))
     expect(comment_card.at_css("[data-field='author'] img")["alt"]).to eq(member.name)
     expect(comment_card.at_css("[data-field='author'] a")["href"]).to eq(admin_user_path(member))
+    expect(comment_card.at_css("[data-field='author'] a").text.strip).to eq(member.name.truncate(15))
+    expect(comment_card.at_css("[data-field='author'] a")["title"]).to eq(member.name)
 
     navigation = controls.at_css("nav[aria-label='유형']")
     expect(navigation.css("a").map { |link| link.text.strip }).to eq([ "전체", "동아리짹", "다시짹", "댓글" ])
