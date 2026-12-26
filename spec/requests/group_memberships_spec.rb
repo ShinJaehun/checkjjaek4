@@ -483,6 +483,8 @@ RSpec.describe "Group memberships", type: :request do
     public_membership = public_group.group_memberships.create!(user: member, status: :active)
     approval_membership = approval_group.group_memberships.create!(user: member, status: :active)
     private_membership = private_group.group_memberships.create!(user: member, status: :active)
+    member.jjaeks.create!(group: approval_group, content: "My old reading notes")
+    group_admin.jjaeks.create!(group: approval_group, content: "Other reader notes")
 
     sign_in group_admin
     delete remove_group_group_membership_path(public_group, public_membership)
@@ -491,19 +493,46 @@ RSpec.describe "Group memberships", type: :request do
     expect(GroupMembershipRemoval.where(user: member).count).to eq(3)
 
     sign_in member
-    post group_group_memberships_path(public_group)
-    post group_group_memberships_path(approval_group)
+    get group_path(public_group)
+    join_form = Nokogiri::HTML(response.body).at_css("form[action='#{group_group_memberships_path(public_group)}']")
+    expect(join_form.text).to include(I18n.t("group_memberships.actions.join"))
+    post join_form["action"]
+
+    get group_path(approval_group.id)
+    expect(response.body).to include("My old reading notes")
+    expect(response.body).not_to include(approval_group.name, "Other reader notes")
+    request_path = group_group_memberships_path(approval_group.id)
+    request_form = Nokogiri::HTML(response.body).at_css("form[action='#{request_path}']")
+    expect(request_form.text).to include(I18n.t("group_memberships.actions.request"))
+    post request_form["action"]
     expect(public_group.group_memberships.find_by!(user: member)).to be_active
     expect(approval_group.group_memberships.find_by!(user: member)).to be_pending
     expect(GroupMembershipRemoval.exists?(group: public_group, user: member)).to be(false)
     expect(GroupMembershipRemoval.exists?(group: approval_group, user: member)).to be(true)
 
+    follow_redirect!
+    page = Nokogiri::HTML(response.body)
+    expect(page.text).to include(I18n.t("group_memberships.statuses.pending"))
+    expect(page.at_css("form[action='#{request_path}']")).to be_nil
+    pending = approval_group.group_memberships.find_by!(user: member)
+    cancel_form = page.at_css("form[action='#{group_group_membership_path(approval_group.id, pending)}']")
+    expect(cancel_form.text).to include(I18n.t("group_memberships.actions.cancel"))
+    delete cancel_form["action"]
+    expect(approval_group.group_memberships.exists?(user: member)).to be(false)
+    expect(GroupMembershipRemoval.exists?(group: approval_group, user: member)).to be(true)
+
+    get group_path(approval_group.id)
+    expect(Nokogiri::HTML(response.body).at_css("form[action='#{request_path}']")).to be_present
+    post request_path
     sign_in group_admin
     patch group_group_membership_path(approval_group, approval_group.group_memberships.find_by!(user: member))
     expect(GroupMembershipRemoval.exists?(group: approval_group, user: member)).to be(false)
 
+    get user_path(member)
+    invite_form = Nokogiri::HTML(response.body).at_css("form[action='#{invite_group_group_memberships_path(private_group)}']")
+    expect(invite_form.at_css("input[name='user_id']")["value"]).to eq(member.id.to_s)
     expect {
-      post invite_group_group_memberships_path(private_group), params: { user_id: member.id }
+      post invite_form["action"], params: { user_id: member.id, return_context: "profile" }
     }.to change(GroupMembership, :count).by(1)
     invitation = private_group.group_memberships.find_by!(user: member)
     expect(invitation).to be_invited

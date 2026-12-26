@@ -227,7 +227,7 @@ GroupMembership 대상 `ModerationAction`은 membership hard delete 후에도 �
 
 - 별도의 사용자 관리 페이지를 만들지 않는다. `/groups/:id`는 기존 읽기 권한이 있으면 일반 상세를 유지한다(탈퇴 후 공개 동아리 포함). 읽기 권한 없는 과거 실제 회원에게만 자기 콘텐츠 제한 화면을 제공하며 일반 상세 데이터 준비 전에 분기한다.
 - 서버에서 current user, 실제 참여 이력, 해당 Group을 검증한다. 본인의 삭제되지 않은 동아리 짹·책짹과 댓글만 종류별 50개씩 페이지네이션한다. 댓글은 tombstone 부모 아래에서도 정리할 수 있다. 타인·다른 Group·개인 영역은 제외한다.
-- 숫자 Group ID, 콘텐츠 종류·본인 본문·작성 시각·삭제 버튼만 표시한다. 현재 Group 이름·책·인용 원문·다른 사용자·부모 본문·회원/관리자 정보와 내부 피드 링크를 표시하지 않는다. 숨김 글·댓글 및 숨김 부모 아래 댓글은 본문 대신 안내만 표시한다.
+- 숫자 Group ID, 콘텐츠 종류·본인 본문·작성 시각·삭제 버튼을 표시한다. 운영 중인 승인 동아리에서는 기존 가입 정책이 허용할 때 가입 신청을 제공하며, 본인 신청이 대기 중이면 상태와 취소 버튼을 표시한다. 내보내기 표식인 `GroupMembershipRemoval`은 가입 신청을 막지 않으며 `GroupMemberBan`에 따른 가입·신청·초대 차단은 유지한다. 현재 Group 이름·책·인용 원문·다른 사용자·부모 본문·회원/관리자 정보와 내부 피드 링크는 표시하지 않는다. 숨김 글·댓글 및 숨김 부모 아래 댓글은 본문 대신 안내만 표시한다.
 - 기존 `JjaekPolicy#destroy?`, `CommentPolicy#destroy?`, `Jjaek#destroy_or_tombstone!`와 댓글 삭제 처리를 사용한다. 댓글 있는 Jjaek의 tombstone·댓글·moderation 이력은 보존한다. 삭제 후 고정 return context를 검증하고 삭제한 콘텐츠의 Group ID 경로로 303 복귀한다. 클라이언트가 다른 Group이나 외부 URL을 복귀 대상으로 지정할 수 없다.
 - 일반 Group/Jjaek/Comment·홈·프로필·피드 열람 scope, `GroupPolicy#read_jjaeks?`, `JjaekPolicy#show?`, 수정·작성·인용 원문 권한과 기존 membership/moderation/lifecycle은 완화하지 않는다.
 

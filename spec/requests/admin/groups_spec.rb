@@ -533,10 +533,10 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(page.css("h2").count { |heading| heading.text.strip == "운영 이력" }).to eq(1)
     expect(page.at_css("#group_lifecycle_history")).to be_nil
     expect(entries.map { |entry| entry["data-history-entry"] }).to eq(
-      %w[opening_requested suspend_group_operation restore_group_operation suspend_group_operation]
+      %w[suspend_group_operation restore_group_operation suspend_group_operation opening_requested]
     )
-    expect(entries.map { |entry| entry["data-history-kind"] }).to eq(%w[lifecycle platform platform platform])
-    request_entry, first_suspension_entry, restoration_entry, second_suspension_entry = entries
+    expect(entries.map { |entry| entry["data-history-kind"] }).to eq(%w[platform platform platform lifecycle])
+    second_suspension_entry, restoration_entry, first_suspension_entry, request_entry = entries
     expect(request_entry.text).to include("개설 신청", "Reading together")
     expect(request_entry.text).not_to include("동아리 운영", "운영 관리", "First review", "Appeal accepted", "Third review")
     expect(first_suspension_entry.text).to include(
@@ -553,8 +553,8 @@ RSpec.describe "Admin group approvals", type: :request do
       "운영 정지", "운영 관리", "시스템 관리자", admin.name,
       I18n.l(second_suspension.created_at, format: :short), "기타 운영 정책 위반", "Third review"
     )
-    entries.drop(1).each { |entry| expect(entry.text).to include("운영 관리") }
-    expect(entries.drop(1).map(&:text).join).not_to include("Reading together", "repeated_policy_violations")
+    entries.first(3).each { |entry| expect(entry.text).to include("운영 관리") }
+    expect(entries.first(3).map(&:text).join).not_to include("Reading together", "repeated_policy_violations")
   end
 
   it "shows the roles used for past operations after the actors change roles" do
@@ -574,22 +574,22 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(history.at_css('[data-history-entry="suspend_group_operation"]').text).to include("시스템 관리자 #{admin.name}")
   end
 
-  it "orders lifecycle events and platform actions by time and ascending ID" do
+  it "orders operations newest first with the member history tie breakers" do
     active_group = Group.create!(lifecycle_status: :active, group_admin:, name: "Ordered history", group_type: :public_group)
     base_time = Time.zone.local(2026, 1, 1, 12)
     active_group.lifecycle_events.create!(actor: admin, event_type: :opening_approved, created_at: base_time)
-    closure = active_group.lifecycle_events.create!(actor: admin, event_type: :operations_closed, detail: "Season ended", created_at: base_time + 2.hours)
+    active_group.lifecycle_events.create!(actor: admin, event_type: :operations_closed, detail: "Season ended", created_at: base_time + 2.hours)
     active_group.lifecycle_events.create!(actor: admin, event_type: :reactivation_approved, created_at: base_time + 3.hours)
 
     first_suspension = ModerationAction.create!(
       target: active_group, actor: admin, action_type: :suspend_group_operation,
       public_reason: "other", created_at: base_time + 1.hour
     )
-    restoration = ModerationAction.create!(
+    ModerationAction.create!(
       target: active_group, actor: admin, action_type: :restore_group_operation,
       public_reason: "Review complete", reversal_of: first_suspension, created_at: base_time + 2.hours
     )
-    second_suspension = ModerationAction.create!(
+    ModerationAction.create!(
       target: active_group, actor: admin, action_type: :suspend_group_operation,
       public_reason: "other", created_at: base_time + 2.hours
     )
@@ -599,13 +599,11 @@ RSpec.describe "Admin group approvals", type: :request do
     get admin_group_path(active_group)
 
     entries = Nokogiri::HTML(response.body).css("#group_operation_history [data-history-entry]")
-    tied_events = { closure => "operations_closed", restoration => "restore_group_operation", second_suspension => "suspend_group_operation" }
-    tied_order = tied_events.keys.sort_by { |record| [ record.id, record == closure ? 0 : 1 ] }
     expect(entries.map { |entry| entry["data-history-entry"] }).to eq(
-      [ "opening_approved", "suspend_group_operation", *tied_events.values_at(*tied_order), "reactivation_approved" ]
+      %w[reactivation_approved suspend_group_operation restore_group_operation operations_closed suspend_group_operation opening_approved]
     )
-    expect(entries.first.at_css("h3").text).to eq("개설 승인")
-    expect(entries.last.at_css("h3").text).to eq("재운영 승인")
+    expect(entries.first.at_css("h3").text).to eq("재운영 승인")
+    expect(entries.last.at_css("h3").text).to eq("개설 승인")
     closure_entry = entries.find { |entry| entry["data-history-entry"] == "operations_closed" }
     expect(closure_entry.text).to include("종료", "Season ended")
     expect(closure_entry.text).not_to include("Review complete")
@@ -1404,10 +1402,10 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(opening_entry).to be_present
     expect(reactivation_entries.size).to eq(2)
     expect(close_entries.map { |entry| entry.at_css("[data-history-detail='closure_reason'] p.whitespace-pre-wrap").text.strip }).to eq(
-      [ "First season ended", "Second season ended" ]
+      [ "Second season ended", "First season ended" ]
     )
 
-    expected_order = [ opening_entry, close_entries.first, reactivation_entries.first, close_entries.second, reactivation_entries.second ]
+    expected_order = [ reactivation_entries.first, close_entries.first, reactivation_entries.second, close_entries.second, opening_entry ]
     expect(entries.select { |entry| expected_order.include?(entry) }).to eq(expected_order)
     expect(response.body).to include("운영 종료 사유", "First season ended", "Second season ended")
   end

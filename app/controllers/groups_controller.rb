@@ -146,6 +146,7 @@ class GroupsController < ApplicationController
   end
 
   def prepare_restricted_content
+    prepare_group_membership_actions if @group.approval_group? && @group.active?
     @content_section = params[:content] == "comments" ? "comments" : "jjaeks"
     scope = if @content_section == "comments"
       policy_scope(Comment, policy_scope_class: CommentPolicy::GroupCleanupScope)

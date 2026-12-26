@@ -764,6 +764,7 @@ RSpec.describe "Groups", type: :request do
       end
       expect(response.body).not_to include("HIDDEN BAN NOTE")
       expect(page.at_css(%(form[action="#{group_group_memberships_path(group)}"]))).to be_nil
+      expect(page.at_css(%(form[action="#{group_group_memberships_path(group.id)}"]))).to be_nil
     end
   end
 
@@ -1642,7 +1643,7 @@ RSpec.describe "Groups", type: :request do
       expect(admin_entries.map { |entry| entry["data-history-kind"] }).to eq(
         entries.map { |entry| entry["data-history-kind"] }
       )
-      expect(admin_signatures).to eq(group_admin_signatures)
+      expect(admin_signatures).to eq(group_admin_signatures.reverse)
       expect(admin_history.text).to include("ADMIN_ONLY_SUSPEND_NOTE", "ADMIN_ONLY_RESTORE_NOTE")
       expect(admin_page.at_css(%(a[href="#{new_group_closure_path(group)}"]))).to be_nil
       expect(admin_page.at_css(%(a[href="#{new_group_reactivation_request_path(group)}"]))).to be_nil

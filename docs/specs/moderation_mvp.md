@@ -131,7 +131,7 @@ legacy 자유 텍스트의 원문 표시를 함께 지원한다. GroupMembership
 Group 개설·자발적 운영 종료·재운영은 `GroupLifecycleEvent`의 lifecycle history이고, global admin의
 operation suspend/restore는 Group 대상 `ModerationAction`의 platform moderation history다.
 admin Group 상세에서는 두 의미를 합치지 않으면서 lifecycle event와 platform moderation action을
-하나의 운영 이력으로 표시한다. 오래된 시각부터 표시하고, 같은 시각이면 이력 ID 오름차순으로 정렬한다. 시각과 ID가 모두 같으면 lifecycle event를 먼저 표시한다. 최초 승인은 ‘개설 승인’으로 표시하고 시스템 관리자 이름에는 내부 사용자 ID를 붙이지 않는다. 각 항목에는 action, 실제 actor, 공개 사유, 선택적 내부 메모, 시각을 표시한다.
+하나의 운영 이력으로 표시한다. 관리자 상세는 회원 운영 이력과 같이 최신순으로 표시한다. 시각이 같으면 운영 정지·복구 기록을 lifecycle 이력보다 먼저 표시하고, 같은 종류에서는 이력 ID 내림차순으로 정렬한다. 일반 동아리 설정은 시간과 이력 ID 오름차순을 유지한다. 최초 승인은 ‘개설 승인’으로 표시하고 시스템 관리자 이름에는 내부 사용자 ID를 붙이지 않는다. 각 항목에는 action, 실제 actor, 공개 사유, 선택적 내부 메모, 시각을 표시한다.
 현재 Group admin은 동아리 관리 화면에서 lifecycle event와 과거 platform operation suspend/restore의 공개 이력·공개 사유를 확인하지만 platform 내부 메모는 볼 수 없다.
 일반 회원에게는 허용된 현재 운영 정지 상태와 공개 사유만 제공하며 과거 전체 운영 이력은 노출하지 않는다.
 

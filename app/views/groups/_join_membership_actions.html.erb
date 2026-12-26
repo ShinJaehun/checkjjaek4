@@ -1,0 +1,13 @@
+<% if @membership&.pending? %>
+  <div class="flex flex-wrap items-center justify-end gap-3 lg:justify-start">
+    <span class="text-sm font-medium text-amber-700"><%= t("group_memberships.statuses.pending") %></span>
+    <% if @can_destroy_membership %>
+      <%= button_to t("group_memberships.actions.cancel"),
+                    group_group_membership_path(group, @membership),
+                    method: :delete, class: "ui-button ui-button-secondary" %>
+    <% end %>
+  </div>
+<% elsif @can_create_membership %>
+  <%= button_to t(public_group ? "group_memberships.actions.join" : "group_memberships.actions.request"),
+                group_group_memberships_path(group), class: "ui-button ui-button-primary" %>
+<% end %>

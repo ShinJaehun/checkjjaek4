@@ -3,6 +3,11 @@
   <header>
     <h1 class="text-2xl font-semibold text-stone-900"><%= t("groups.past_membership.group", id: @group.id) %></h1>
     <p class="mt-2 text-sm text-stone-600"><%= t("groups.restricted_content.description") %></p>
+    <% if @membership&.pending? || @can_create_membership %>
+      <div class="mt-3">
+        <%= render "groups/join_membership_actions", group: @group.id, public_group: false %>
+      </div>
+    <% end %>
   </header>
 
   <nav class="flex gap-4 text-sm" aria-label="<%= t("groups.restricted_content.title") %>">
