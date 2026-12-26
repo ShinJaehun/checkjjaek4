@@ -1,6 +1,6 @@
 class ClassroomsController < Classrooms::PortalController
   before_action :prepare_feed_response_format, only: %i[index show]
-  before_action :find_classroom, only: %i[show manage content settings]
+  before_action :find_classroom, only: %i[show edit update content]
 
   def index
     authorize Classroom
@@ -19,11 +19,13 @@ class ClassroomsController < Classrooms::PortalController
       authorize @classroom, :show?, policy_class: ClassroomFeedPolicy
     else
       authorize @classroom
+      @can_view_login_info = current_user.teacher? && policy(@classroom).manage_students?
       @show_application_result = @classroom.lifecycle_status.in?(%w[rejected cancelled]) && policy(@classroom).view_history?
     end
 
     feed_access = ClassroomFeedPolicy.new(pundit_user, @classroom)
-    unless feed_access.show?
+    @can_read_classroom_content = feed_access.show?
+    unless @can_read_classroom_content
       raise ActiveRecord::RecordNotFound if params[:cursor].present? || params.key?(:tag)
       return
     end
@@ -38,24 +40,32 @@ class ClassroomsController < Classrooms::PortalController
     return if performed?
 
     @active_students = policy_scope(@classroom.students.active, policy_scope_class: ClassroomStudentProfilePolicy::Scope)
-      .in_roster_order.select(:id, :student_number, :avatar_key).to_a
+      .in_roster_order.select(:id, :student_number, :avatar_key, :name).to_a
   end
 
-  def manage
-    authorize @classroom, :manage?
-    @show_history = policy(@classroom).view_history?
-    @operations = %w[cancel close].select { |operation| policy(@classroom).public_send("#{operation}?") }
+  def edit
+    authorize @classroom
+    prepare_settings
+  end
+
+  def update
+    authorize @classroom
+    attributes = params.require(:classroom).permit(:name, :description)
+    current_user.with_lock("FOR NO KEY UPDATE") do
+      @classroom.with_lock do
+        authorize @classroom, :update?
+        @classroom.update!(attributes)
+      end
+    end
+    redirect_to @classroom, notice: t("classrooms.notices.information_updated"), status: :see_other
+  rescue ActiveRecord::RecordInvalid
+    @classroom.assign_attributes(attributes)
+    prepare_settings
+    render :edit, formats: :html, status: :unprocessable_content
   end
 
   def content
     authorize @classroom, :manage_content?
-  end
-
-  def settings
-    authorize @classroom, :view_closed_settings?
-    @show_history = true
-    @operations = []
-    render :manage
   end
 
   def new
@@ -75,6 +85,15 @@ class ClassroomsController < Classrooms::PortalController
 
   private
 
+  def prepare_settings
+    access = policy(@classroom)
+    @show_history = access.view_history?
+    @can_update_information = access.update?
+    @can_read_classroom_content = ClassroomFeedPolicy.new(current_user, @classroom).show?
+    @can_cancel = access.cancel?
+    @can_close = access.close?
+  end
+
   def find_classroom
     classrooms = if current_student
       policy_scope(Classroom, policy_scope_class: ClassroomFeedPolicy::Scope)
@@ -89,6 +108,6 @@ class ClassroomsController < Classrooms::PortalController
   end
 
   def classroom_params
-    params.require(:classroom).permit(:name, :description, :application_purpose, :brand_color)
+    params.require(:classroom).permit(:name, :description, :brand_color)
   end
 end

@@ -2,6 +2,15 @@ en:
   my_content_history:
     title: "My posts and comments"
     group_title: "My club posts and comments"
+    classroom_title: "My classroom posts"
+    classroom_visibility: "Audience"
+    classroom_public: "Classroom"
+    classroom_private: "Private"
+    classroom_recipient: "To %{name}"
+    classroom_comment: "Comment"
+    classroom_hidden_unavailable: "Hidden (unavailable)"
+    classroom_deleted_filter: "Deleted"
+    classroom_empty: "No posts or comments to display."
     kind: "Content type"
     kinds:
       all: "All"

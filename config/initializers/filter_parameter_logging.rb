@@ -8,6 +8,6 @@ Rails.application.config.filter_parameters += [
   "book_note.title", "book_note.body", /\Aq\z/, /\Areturn_to\z/,
   "jjaek.content", "comment.content", "moderation_action.internal_note", "moderation_action.public_reason",
   "teacher_qualification_change.reason", "classroom.name", "classroom.description",
-  "classroom.application_purpose", "classroom_operation.reason",
-  "student.name", "bulk_student_registration.names", :student_pin
+  "classroom_operation.reason",
+  "student.name", "bulk_student_registration.names", /\Astudents\z/, :student_pin
 ]

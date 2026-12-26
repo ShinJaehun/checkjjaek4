@@ -102,7 +102,7 @@ RSpec.describe Notification, type: :model do
 
   it "distinguishes User and Student identities with matching IDs and deduplicates each direction in PostgreSQL" do
     actor.update!(teacher: true)
-    classroom = Classroom.create!(teacher: actor, name: "Notification classroom", application_purpose: "Read",
+    classroom = Classroom.create!(teacher: actor, name: "Notification classroom", description: "Read",
                                   lifecycle_status: :active, approved_at: Time.current)
     student = classroom.students.create!(id: actor.id, name: "Student", student_number: 1, avatar_key: Student::AVATAR_KEYS.first)
     post = classroom.classroom_jjaeks.create!(user: actor, target_student: student, content: "Private")
@@ -129,7 +129,7 @@ RSpec.describe Notification, type: :model do
   end
 
   it "requires exactly one typed recipient and exactly one typed actor in the model and database" do
-    classroom = Classroom.create!(teacher: actor, name: "Classroom", application_purpose: "Read",
+    classroom = Classroom.create!(teacher: actor, name: "Classroom", description: "Read",
                                   lifecycle_status: :active, approved_at: Time.current)
     student = classroom.students.create!(name: "Student", student_number: 1, avatar_key: Student::AVATAR_KEYS.first)
     invalid = [
@@ -149,7 +149,7 @@ RSpec.describe Notification, type: :model do
   end
 
   it "rejects self notifications for either actor type independently of matching cross-type IDs" do
-    classroom = Classroom.create!(teacher: actor, name: "Classroom", application_purpose: "Read",
+    classroom = Classroom.create!(teacher: actor, name: "Classroom", description: "Read",
                                   lifecycle_status: :active, approved_at: Time.current)
     student = classroom.students.create!(name: "Student", student_number: 1, avatar_key: Student::AVATAR_KEYS.first)
     [ { actor_id: actor.id, recipient_id: actor.id }, { actor_student_id: student.id, recipient_student_id: student.id } ].each do |participants|

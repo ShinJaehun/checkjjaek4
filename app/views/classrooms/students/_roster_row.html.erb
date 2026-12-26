@@ -1,0 +1,8 @@
+<%= tag.tr(**row_attributes) do %>
+  <td class="py-3 pr-3 align-top">
+    <%= student_avatar_image(student, class: "h-10 w-10 shrink-0 rounded-full object-cover", alt: "") %>
+  </td>
+  <td class="py-3 align-top">
+    <%= yield %>
+  </td>
+<% end %>

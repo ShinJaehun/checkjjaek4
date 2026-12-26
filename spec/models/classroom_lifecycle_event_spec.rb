@@ -2,7 +2,7 @@ require "rails_helper"
 
 RSpec.describe ClassroomLifecycleEvent, type: :model do
   let(:teacher) { User.create!(name: "Teacher", email: "classroom-audit-teacher@example.com", password: "password123!", teacher: true) }
-  let(:classroom) { Classroom.create!(teacher:, name: "Reading", application_purpose: "Read together") }
+  let(:classroom) { Classroom.create!(teacher:, name: "Reading", description: "Read together") }
 
   it "requires a human actor except for annual system closure and preserves the teacher snapshot" do
     event = described_class.new(classroom:, teacher:, event_type: :opening_requested, detail: "Read")

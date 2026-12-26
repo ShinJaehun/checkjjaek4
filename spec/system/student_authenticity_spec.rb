@@ -6,7 +6,7 @@ RSpec.describe "Student authentication with browser CSRF protection", type: :sys
 
   let(:teacher) { User.create!(name: "Teacher", email: "student-csrf-teacher@example.com", password: "password123!", teacher: true) }
   let(:classroom) do
-    Classroom.create!(teacher:, name: "Reading classroom", application_purpose: "Read together", lifecycle_status: :active, approved_at: Time.current)
+    Classroom.create!(teacher:, name: "Reading classroom", description: "Read together", lifecycle_status: :active, approved_at: Time.current)
   end
   let!(:student) do
     Classrooms::RegisterStudents.new(classroom, actor: teacher, names: [ "Reader" ], student_pin: "0074").call!.sole
@@ -61,7 +61,7 @@ RSpec.describe "Student authentication with browser CSRF protection", type: :sys
     expect(page).to have_current_path(login_path)
   end
 
-  it "reveals a PIN and downloads Excel after returning from sensitive pages with Turbo" do
+  it "reveals a PIN in the roster modal and downloads Excel after returning from the QR page with Turbo" do
     Dir.mktmpdir("student-csrf-downloads") do |directory|
       driven_by :selenium, using: :headless_chrome do |options|
         options.add_preference("download.default_directory", directory)
@@ -72,13 +72,20 @@ RSpec.describe "Student authentication with browser CSRF protection", type: :sys
       visit roster_path
       click_button "로그인 주소 및 QR"
       expect(page).to have_content("교실 로그인 URL")
-      find("a[data-back-link][href='#{roster_path}']").click
-      expect(page).to have_current_path(roster_path)
+      active_roster_path = classroom_students_path(classroom, status: "active")
+      find("a[data-back-link][href='#{active_roster_path}']").click
+      expect(page).to have_current_path(active_roster_path)
 
+      expect(page).to have_no_text(:all, "0074")
       within("#student_#{student.id}") { click_button "PIN 조회" }
-      expect(page).to have_content("0074")
-      find("a[data-back-link][href='#{roster_path}']").click
-      expect(page).to have_current_path(roster_path)
+      within("#classroom_student_pin_modal[open]") do
+        expect(page).to have_text("0074")
+        click_link "닫기"
+      end
+      expect(page).to have_no_css("#classroom_student_pin_modal[open]", visible: :all)
+      expect(page).to have_no_css("#classroom_student_pin_title", visible: :all)
+      expect(page).to have_no_text(:all, "0074")
+      expect(page).to have_current_path(active_roster_path)
 
       click_button "로그인 정보 Excel 다운로드"
       file = File.join(directory, "classroom-logins-#{classroom.id}.xlsx")

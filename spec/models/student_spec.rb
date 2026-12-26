@@ -2,7 +2,7 @@ require "rails_helper"
 
 RSpec.describe Student, type: :model do
   let(:teacher) { User.create!(name: "Teacher", email: "student-model-teacher@example.com", password: "password123!", teacher: true) }
-  let(:classroom) { Classroom.create!(teacher:, name: "Reading", application_purpose: "Read together") }
+  let(:classroom) { Classroom.create!(teacher:, name: "Reading", description: "Read together") }
 
   def create_student(number:, active: true, classroom: self.classroom)
     described_class.create!(classroom:, name: "Student", student_number: number, avatar_key: Student::AVATAR_KEYS.first, active:)
@@ -53,13 +53,13 @@ RSpec.describe Student, type: :model do
     expect(original.update(active: true)).to be(false)
     expect(original.reload).to be_inactive
 
-    other = Classroom.create!(teacher:, name: "Other", application_purpose: "Read together")
+    other = Classroom.create!(teacher:, name: "Other", description: "Read together")
     expect(create_student(number: 7, classroom: other)).to be_persisted
   end
 
   it "keeps the student's classroom immutable and collects only the required profile information" do
     student = create_student(number: 1)
-    other = Classroom.create!(teacher:, name: "Other", application_purpose: "Read together")
+    other = Classroom.create!(teacher:, name: "Other", description: "Read together")
     expect(student.update(classroom: other)).to be(false)
     expect(student.reload.classroom).to eq(classroom)
     expect(described_class.column_names & %w[user_id email gender phone student_pin_digest]).to be_empty

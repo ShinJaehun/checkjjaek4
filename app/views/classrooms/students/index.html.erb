@@ -1,100 +1,85 @@
-<section class="mx-auto max-w-5xl space-y-5">
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+<section class="mx-auto w-full max-w-5xl space-y-5" data-controller="student-pin-modal"
+         data-action="turbo:before-cache@document->student-pin-modal#clear pagehide@window->student-pin-modal#clear">
   <% if current_user.global_admin? %>
     <%= render "shared/back_link", path: admin_classroom_path(@classroom) %>
   <% else %>
     <%= render "classrooms/management_header", classroom: @classroom, section: :students %>
   <% end %>
-  <section class="rounded-[2rem] border border-stone-200 bg-white p-6 shadow-sm">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <% if current_user.global_admin? %>
-          <h1 class="text-3xl font-semibold tracking-tight text-stone-900"><%= t("students.title") %></h1>
-          <p class="mt-2 text-sm text-stone-600"><%= @classroom.name %></p>
-        <% else %>
-          <h2 class="text-2xl font-semibold tracking-tight text-stone-900"><%= t("students.title") %></h2>
+
+  <%= turbo_frame_tag "classroom_student_roster", target: "_top", class: "block space-y-5" do %>
+    <section class="space-y-3 rounded-3xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
+      <% if current_user.global_admin? %>
+        <h1 class="text-xl font-semibold text-stone-900"><%= t("students.title") %> · <%= @classroom.name %></h1>
+      <% else %>
+        <h2 class="text-xl font-semibold text-stone-900"><%= t("students.title") %></h2>
+      <% end %>
+
+      <p class="text-sm text-stone-500"><%= t("students.active_count", count: @counts.fetch(true, 0)) %></p>
+      <% if @can_manage %>
+        <div class="flex flex-wrap items-center gap-2">
+          <%= render "classrooms/student_credentials/login_info_button", classroom: @classroom, status: @status %>
+          <% if @counts.fetch(true, 0).positive? %>
+            <%= button_to t("student_auth.download"), download_classroom_student_credentials_path(@classroom), class: "ui-button ui-button-secondary", form: { data: { turbo: false } } %>
+            <%= button_to t("student_auth.print_cards"), print_cards_classroom_student_credentials_path(@classroom), class: "ui-button ui-button-secondary", form: { data: { turbo: false } } %>
+            <%= button_to t("student_auth.reset_pins"), reset_pins_classroom_student_credentials_path(@classroom), method: :patch, class: "ui-button ui-button-warning", form: { data: { turbo_confirm: t("student_auth.confirm_reset_pins") } } %>
+          <% end %>
+        </div>
+      <% end %>
+    </section>
+
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <nav class="flex flex-wrap items-center gap-2" aria-label="<%= t("students.status_filter") %>">
+        <% %w[active inactive all].each do |status| %>
+          <% count = status == "all" ? @counts.values.sum : @counts.fetch(status == "active", 0) %>
+          <%= link_to "#{t("students.statuses.#{status}")} (#{count})",
+                      classroom_students_path(@classroom, status:),
+                      class: "ui-button #{@status == status ? 'ui-button-primary' : 'ui-button-secondary'}",
+                      aria: { current: ("page" if @status == status) } %>
         <% end %>
-        <p class="mt-2 text-sm text-stone-500"><%= t("students.capacity", count: @counts.fetch(true, 0), maximum: Classroom::MAX_ACTIVE_STUDENTS) %></p>
-      </div>
-      <% if @can_register %>
-        <div class="flex flex-wrap gap-2">
-          <%= link_to t("students.actions.new"), new_classroom_student_path(@classroom), class: "ui-button ui-button-primary" %>
-          <%= link_to t("students.actions.bulk_new"), new_classroom_bulk_student_registration_path(@classroom), class: "ui-button ui-button-secondary" %>
+      </nav>
+      <% if @can_manage %>
+        <div class="ml-auto flex flex-wrap items-center gap-2">
+          <% if @can_register %>
+            <%= link_to t("students.actions.new"), new_classroom_student_path(@classroom, status: @status),
+                        class: "ui-button ui-button-primary", data: { turbo_frame: "classroom_student_roster" } %>
+            <%= link_to t("students.actions.bulk_new"), new_classroom_bulk_student_registration_path(@classroom), class: "ui-button ui-button-secondary" %>
+          <% end %>
+          <% if @counts.fetch(true, 0).positive? %>
+            <%= link_to t("students.actions.bulk_edit"), bulk_edit_classroom_students_path(@classroom, status: @status),
+                        class: "ui-button ui-button-secondary" %>
+          <% end %>
         </div>
       <% end %>
     </div>
-  </section>
 
-  <% if @can_manage %>
-    <section class="rounded-3xl border border-stone-200 bg-white p-5">
-      <h2 class="font-semibold"><%= t("student_auth.login_information") %></h2>
-      <div class="mt-3 flex flex-wrap gap-2">
-        <%= button_to t("student_auth.login_info"), login_info_classroom_student_credentials_path(@classroom), class: "ui-button ui-button-secondary", form: { data: { turbo: false } } %>
-        <% if @counts.fetch(true, 0).positive? %>
-          <%= button_to t("student_auth.download"), download_classroom_student_credentials_path(@classroom), class: "ui-button ui-button-secondary", form: { data: { turbo: false } } %>
-          <%= button_to t("student_auth.print_cards"), print_cards_classroom_student_credentials_path(@classroom), class: "ui-button ui-button-secondary", form: { data: { turbo: false } } %>
-          <%= button_to t("student_auth.reset_pins"), reset_pins_classroom_student_credentials_path(@classroom), method: :patch, class: "ui-button ui-button-warning", form: { data: { turbo_confirm: t("student_auth.confirm_reset_pins") } } %>
+    <%= render "classrooms/students/roster_table", show_table: @students.any? || @new_student.present? do %>
+      <% @students.each do |student| %>
+        <%= render "classrooms/students/roster_row", student:, row_attributes: { id: dom_id(student) } do %>
+          <% if @editing_student&.id == student.id %>
+            <%= render "classrooms/students/inline_form", student: @editing_student %>
+          <% else %>
+            <%= render "classrooms/students/row", student: %>
+          <% end %>
         <% end %>
-      </div>
-    </section>
+      <% end %>
+      <% if @new_student %>
+        <tr id="new_student_row">
+          <td class="py-3"></td>
+          <td class="py-3 align-top"><%= render "classrooms/students/inline_form", student: @new_student %></td>
+        </tr>
+      <% end %>
+    <% end %>
   <% end %>
 
-  <section class="space-y-4">
-    <nav class="flex flex-wrap items-center gap-2" aria-label="<%= t("students.status_filter") %>">
-      <% %w[active inactive all].each do |status| %>
-        <% count = status == "all" ? @counts.values.sum : @counts.fetch(status == "active", 0) %>
-        <%= link_to "#{t("students.statuses.#{status}")} (#{count})",
-                    classroom_students_path(@classroom, status:),
-                    class: "ui-button #{@status == status ? 'ui-button-primary' : 'ui-button-secondary'}",
-                    aria: { current: ("page" if @status == status) } %>
-      <% end %>
-    </nav>
-
-    <% if @students.any? %>
-      <ul class="divide-y divide-stone-200 overflow-hidden rounded-3xl border border-stone-200 bg-white">
-        <% @students.each do |student| %>
-          <li id="<%= dom_id(student) %>" class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 <%= "bg-stone-50" unless student.active? %>">
-            <div class="flex min-w-0 flex-1 items-center gap-3">
-              <span class="min-w-12 shrink-0 text-sm font-medium text-stone-500" data-student-number>
-                <%= t("students.number_value", number: student.student_number) %>
-              </span>
-              <%= student_avatar_image(student, class: "size-10 shrink-0 rounded-xl object-cover", alt: "") %>
-              <% if @can_view_profiles %>
-                <%= link_to student.name, classroom_student_profile_path(@classroom, student),
-                            class: "min-w-0 break-words font-semibold text-stone-900 hover:underline" %>
-              <% else %>
-                <span class="min-w-0 break-words font-semibold text-stone-900"><%= student.name %></span>
-              <% end %>
-              <span class="shrink-0 rounded-full px-2 py-0.5 text-xs <%= student.active? ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-stone-700' %>">
-                <%= t("students.statuses.#{student.active? ? 'active' : 'inactive'}") %>
-              </span>
-            </div>
-            <% if @can_manage %>
-              <div class="flex flex-wrap justify-end gap-2">
-                <%= link_to t("students.actions.edit"), edit_classroom_student_path(@classroom, student, status: @status), class: "ui-button ui-button-secondary" %>
-                <%= button_to t("student_auth.view_pin"), pin_classroom_student_credentials_path(@classroom), params: { student_id: student.id }, class: "ui-button ui-button-secondary", form: { data: { turbo: false } } %>
-                <%= link_to t("student_auth.change_pin"), edit_pin_classroom_student_credentials_path(@classroom, student_id: student.id), class: "ui-button ui-button-secondary" %>
-                <%= button_to t("student_auth.reset_pin"), reset_pin_classroom_student_credentials_path(@classroom, status: @status), params: { student_id: student.id }, method: :patch, class: "ui-button ui-button-warning", form: { data: { turbo_confirm: t("student_auth.confirm_reset_pin") } } %>
-                <% if @blocked_student_ids.include?(student.id) %>
-                  <%= button_to t("student_auth.unlock"), unlock_classroom_student_credentials_path(@classroom, status: @status), params: { student_id: student.id }, method: :patch, class: "ui-button ui-button-warning" %>
-                <% end %>
-                <% if student.active? %>
-                  <%= button_to t("student_auth.print_card"), print_cards_classroom_student_credentials_path(@classroom), params: { student_id: student.id }, class: "ui-button ui-button-secondary", form: { data: { turbo: false } } %>
-                  <%= button_to t("students.actions.deactivate"),
-                                deactivate_classroom_student_path(@classroom, student, status: @status),
-                                method: :patch, class: "ui-button ui-button-warning",
-                                form: { data: { turbo_confirm: t("students.confirm_deactivate", name: student.name) } } %>
-                <% else %>
-                  <%= link_to t("students.actions.reactivate"),
-                              reactivation_classroom_student_path(@classroom, student, status: @status),
-                              class: "ui-button ui-button-secondary" %>
-                <% end %>
-              </div>
-            <% end %>
-          </li>
-        <% end %>
-      </ul>
-    <% else %>
-      <p class="rounded-3xl border border-dashed border-stone-300 bg-white/70 p-8 text-center text-sm text-stone-500"><%= t("students.empty") %></p>
-    <% end %>
-  </section>
+  <% if @can_manage %>
+    <dialog id="classroom_student_pin_modal" aria-labelledby="classroom_student_pin_title"
+            class="m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_2rem)] max-w-md overflow-auto rounded-3xl bg-white text-stone-900 shadow-xl backdrop:bg-stone-900/50"
+            data-student-pin-modal-target="dialog"
+            data-action="turbo:frame-load->student-pin-modal#open cancel->student-pin-modal#dismiss click->student-pin-modal#backdrop">
+      <%= turbo_frame_tag "classroom_student_pin", class: "block", data: { student_pin_modal_target: "frame" } %>
+    </dialog>
+  <% end %>
 </section>

@@ -1,0 +1,66 @@
+<% record = item.record %>
+<% post = item.post %>
+<% is_comment = record.is_a?(ClassroomComment) %>
+<% kind_badge = timeline_content_badge(is_comment ? :comments : :classroom_general) %>
+<% kind_badge[:label] = t("my_content_history.classroom_comment") if is_comment %>
+<% deleted = !is_comment && post.deleted? %>
+<% status = deleted ? :deleted : :active %>
+<% audience = capture do %>
+  <% if post.private_post? %>
+    <%= render "shared/content_timeline_badge", badge: { kind: "private", label: t("my_content_history.classroom_private"), classes: "bg-amber-50 text-amber-900" } %>
+    <% unless post.deleted? %>
+      <% recipient = t("my_content_history.classroom_recipient", name: post.recipient.name) %>
+      <p class="mt-0.5 truncate text-xs text-stone-500" title="<%= recipient %>"><%= recipient %></p>
+    <% end %>
+  <% else %>
+    <%= render "shared/content_timeline_badge", badge: { kind: "classroom", label: t("my_content_history.classroom_public"), classes: "bg-sky-100 text-sky-800" } %>
+  <% end %>
+<% end %>
+<% body = capture do %>
+  <p class="<%= card ? 'truncate' : 'whitespace-pre-wrap' %>"><%= deleted ? t("jjaeks.labels.deleted") : record.content %></p>
+  <% if is_comment %>
+    <p class="mt-1 truncate text-xs text-stone-500" data-field="source">
+      <% if post.deleted? %>
+        <%= t("jjaeks.labels.deleted") %>
+      <% else %>
+        <%= classroom_actor_profile_link(post.author, classroom, class: "hover:underline") { post.author.name } %>
+        <span aria-hidden="true">·</span>
+        <%= link_to truncate(post.content.squish, length: 140), classroom_jjaek_path(classroom, post), class: "hover:underline" %>
+      <% end %>
+    </p>
+  <% elsif !deleted && (books = timeline_book_summary(post.attached_books.to_a)) %>
+    <p class="mt-1 text-xs text-stone-500 <%= 'truncate' if card %>"><%= books %></p>
+  <% end %>
+<% end %>
+<% time = tag.time(l(record.created_at, format: :short), datetime: record.created_at.iso8601) %>
+<% destination = is_comment ? classroom_jjaek_path(classroom, post, comments: "1", anchor: dom_id(record)) : classroom_jjaek_path(classroom, post) %>
+<% direct_link = link_to t("admin.user_content.actions.direct"), destination,
+                         class: "ui-button ui-button-secondary whitespace-nowrap px-2 lg:px-3" %>
+
+<% if card %>
+  <li id="<%= dom_id(record, :history_card) %>" class="min-w-0 rounded-3xl border border-stone-200 bg-white px-3 py-2.5 shadow-sm">
+    <article class="space-y-1.5">
+      <header class="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 text-xs text-stone-600">
+        <div class="flex min-w-0 items-start gap-2">
+          <span class="shrink-0" data-field="kind"><%= render "shared/content_timeline_badge", badge: kind_badge %></span>
+          <div class="min-w-0" data-field="audience"><%= audience %></div>
+        </div>
+        <div class="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+          <%= time %>
+          <span data-field="status"><%= content_status_badge(status) %></span>
+        </div>
+      </header>
+      <div class="min-w-0 text-sm leading-5 text-stone-800"><%= body %></div>
+      <div class="flex justify-end"><%= direct_link %></div>
+    </article>
+  </li>
+<% else %>
+  <tr id="<%= dom_id(record, :history) %>" class="border-b border-stone-100 last:border-b-0 hover:bg-stone-50">
+    <td class="px-3 py-3.5 align-middle" data-field="kind"><%= render "shared/content_timeline_badge", badge: kind_badge %></td>
+    <td class="overflow-hidden px-2 py-3.5 align-middle" data-field="audience"><%= audience %></td>
+    <td class="wrap-anywhere px-4 py-3.5 align-middle leading-6 text-stone-800"><%= body %></td>
+    <td class="whitespace-nowrap px-3 py-3.5 align-middle" data-field="status"><%= content_status_badge(status) %></td>
+    <td class="whitespace-nowrap px-4 py-3.5 align-middle"><%= time %></td>
+    <td class="px-4 py-3.5 align-middle"><%= direct_link %></td>
+  </tr>
+<% end %>

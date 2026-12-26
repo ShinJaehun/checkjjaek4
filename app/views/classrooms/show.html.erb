@@ -1,32 +1,43 @@
-<section class="mx-auto w-full max-w-5xl space-y-4">
+<section class="mx-auto flex w-full max-w-5xl flex-col gap-6">
   <%= render "shared/back_link", path: classrooms_path unless current_student %>
-  <%= render "classrooms/title_card", classroom: @classroom, active_students: @active_students %>
+  <%= render "classrooms/title_card", classroom: @classroom, active_students: @active_students,
+             show_description: @can_read_classroom_content %>
   <%= render "classrooms/suspension_notice", classroom: @classroom if @classroom.operation_suspended? %>
   <% if @show_application_result %>
-    <section class="space-y-3 rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
+    <section class="space-y-3 rounded-3xl border border-amber-200 bg-amber-50/60 p-5 text-sm text-amber-900">
       <%= render "classrooms/settings_information", classroom: @classroom, show_metadata: true %>
     </section>
     <%= render "classrooms/history", classroom: @classroom %>
   <% end %>
-</section>
 
-<% if @feed_page %>
-  <section class="mx-auto mt-6 w-full max-w-3xl space-y-4">
-    <% if @can_write %>
-      <%= render "classrooms/jjaeks/composer", classroom: @classroom, jjaek: ClassroomJjaek.new,
-                 url: classroom_jjaeks_path(@classroom), books: [], keys: [], edit_version: nil %>
-    <% else %>
-      <p class="rounded-xl bg-stone-100 p-3 text-sm text-stone-600"><%= t("classroom_feed.read_only") %></p>
-    <% end %>
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <h2 class="text-2xl font-semibold"><%= t("classrooms.index.news") %></h2>
-      <% if params.key?(:tag) %>
-        <%= link_to t("classroom_feed.clear_tag"), classroom_path(@classroom), class: "ui-button ui-button-secondary" %>
-      <% end %>
+  <% if @feed_page %>
+    <div class="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-end gap-3">
+      <%= link_to t("my_content_history.classroom_title"), classroom_my_content_history_path(@classroom),
+                  class: "ui-button ui-button-secondary" %>
     </div>
-    <% if @tag %>
-      <p class="font-medium text-amber-800">#<%= @tag %></p>
-    <% end %>
-    <%= render "classrooms/feed", empty_text: t(params.key?(:tag) ? "classroom_feed.empty_tag" : "classrooms.index.empty_news") %>
-  </section>
-<% end %>
+  <% end %>
+
+  <% if @feed_page && @can_write %>
+    <%= render "classrooms/jjaeks/composer", classroom: @classroom, jjaek: ClassroomJjaek.new,
+               url: classroom_jjaeks_path(@classroom), books: [], keys: [], edit_version: nil,
+               layout_class: "mx-auto w-full max-w-3xl rounded-3xl p-6" %>
+  <% end %>
+
+  <% if @feed_page %>
+    <section class="mx-auto w-full max-w-3xl space-y-4">
+      <% unless @can_write %>
+        <p class="rounded-xl bg-stone-100 p-3 text-sm text-stone-600"><%= t("classroom_feed.read_only") %></p>
+      <% end %>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-2xl font-semibold tracking-tight text-stone-900"><%= t("classrooms.index.news") %></h2>
+        <% if params.key?(:tag) %>
+          <%= link_to t("classroom_feed.clear_tag"), classroom_path(@classroom), class: "ui-button ui-button-secondary" %>
+        <% end %>
+      </div>
+      <% if @tag %>
+        <p class="font-medium text-amber-800">#<%= @tag %></p>
+      <% end %>
+      <%= render "classrooms/feed", empty_text: t(params.key?(:tag) ? "classroom_feed.empty_tag" : "classrooms.index.empty_news") %>
+    </section>
+  <% end %>
+</section>

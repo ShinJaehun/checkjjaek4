@@ -1,0 +1,25 @@
+<% adding = student.new_record? %>
+<% path = adding ? classroom_students_path(@classroom, status: @status) : classroom_student_path(@classroom, student, status: @status) %>
+<%= form_with model: student, url: path, class: "space-y-3",
+              data: { turbo_frame: "_top", controller: ("student-registration-focus" if adding) } do |form| %>
+  <% if @error_message || student.errors.any? %>
+    <p role="alert" class="rounded-xl bg-red-50 p-3 text-sm text-red-700"><%= @error_message || student.errors.full_messages.to_sentence %></p>
+  <% end %>
+  <div class="grid grid-cols-[6rem_minmax(0,1fr)] items-end gap-3 lg:grid-cols-[6rem_minmax(0,1fr)_auto]">
+    <div>
+      <%= form.label :student_number, class: "block text-sm font-medium text-stone-700" %>
+      <%= form.number_field :student_number, min: 1, max: Student::MAX_STUDENT_NUMBER, step: 1, required: true,
+                           class: "mt-1 w-24 rounded-xl border border-stone-300 px-3 py-2" %>
+    </div>
+    <div class="min-w-0">
+      <%= form.label :name, class: "block text-sm font-medium text-stone-700" %>
+      <%= form.text_field :name, required: true, maxlength: 30, class: "mt-1 w-full rounded-xl border border-stone-300 px-3 py-2",
+                          data: { student_registration_focus_target: ("name" if adding) } %>
+    </div>
+    <div class="col-span-2 flex flex-wrap gap-2 lg:col-span-1">
+      <%= form.submit t("students.actions.save"), class: "ui-button ui-button-primary", disabled: adding && !@can_register %>
+      <%= link_to t("students.actions.cancel"), classroom_students_path(@classroom, status: @status),
+                  class: "ui-button ui-button-secondary", data: { turbo_frame: "classroom_student_roster" } %>
+    </div>
+  </div>
+<% end %>

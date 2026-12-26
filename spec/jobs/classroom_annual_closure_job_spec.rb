@@ -6,7 +6,7 @@ RSpec.describe ClassroomAnnualClosureJob, type: :job do
   let(:teacher) { User.create!(name: "Teacher", email: "classroom-annual-teacher@example.com", password: "password123!", teacher: true) }
 
   def active_classroom(name, approved_at:)
-    Classroom.create!(teacher:, name:, application_purpose: "Read together", lifecycle_status: :active, approved_at:)
+    Classroom.create!(teacher:, name:, description: "Read together", lifecycle_status: :active, approved_at:)
   end
 
   it "uses midnight KST on March 1 and catches up without closing classrooms approved at or after the boundary" do
@@ -16,7 +16,7 @@ RSpec.describe ClassroomAnnualClosureJob, type: :job do
     suspended.update!(operation_suspended_at: boundary - 1.hour, operation_suspension_reason: "Review")
     exact = active_classroom("Exact", approved_at: boundary)
     newer = active_classroom("Newer", approved_at: boundary + 1.minute)
-    pending = Classroom.create!(teacher:, name: "Pending", application_purpose: "Read together")
+    pending = Classroom.create!(teacher:, name: "Pending", description: "Read together")
 
     travel_to(boundary - 1.second) do
       described_class.perform_now

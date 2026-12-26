@@ -3,12 +3,12 @@ require "rails_helper"
 RSpec.describe ClassroomFeedPolicy, type: :policy do
   let(:teacher) { User.create!(name: "Teacher", email: "classroom-policy-owner@example.com", password: "password123!", teacher: true) }
   let(:admin) { User.create!(name: "Admin", email: "classroom-policy-admin@example.com", password: "password123!", global_admin: true) }
-  let(:classroom) { Classroom.create!(teacher:, name: "Classroom", application_purpose: "Read", lifecycle_status: :active, approved_at: Time.current) }
+  let(:classroom) { Classroom.create!(teacher:, name: "Classroom", description: "Read", lifecycle_status: :active, approved_at: Time.current) }
   let(:student) { classroom.students.create!(name: "Student", student_number: 1, avatar_key: Student::AVATAR_KEYS.first) }
   let(:post) { classroom.classroom_jjaeks.create!(student:, content: "A post") }
 
   it "restricts feed scopes to the current teacher or an active member student" do
-    other_classroom = Classroom.create!(teacher:, name: "Other", application_purpose: "Read", lifecycle_status: :active, approved_at: Time.current)
+    other_classroom = Classroom.create!(teacher:, name: "Other", description: "Read", lifecycle_status: :active, approved_at: Time.current)
     other_post = other_classroom.classroom_jjaeks.create!(user: teacher, content: "Other post")
     expect(ClassroomJjaekPolicy::Scope.new(teacher, ClassroomJjaek.all).resolve).to contain_exactly(post, other_post)
     expect(ClassroomJjaekPolicy::Scope.new(student, ClassroomJjaek.all).resolve).to contain_exactly(post)

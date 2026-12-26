@@ -4,7 +4,7 @@ RSpec.describe "Private classroom notification inboxes", type: :request do
   let(:teacher) { create_user("Teacher", teacher: true) }
   let(:replacement) { create_user("Replacement", teacher: true) }
   let(:classroom) do
-    Classroom.create!(teacher:, name: "Reading classroom", application_purpose: "Read",
+    Classroom.create!(teacher:, name: "Reading classroom", description: "Read",
                       lifecycle_status: :active, approved_at: Time.current)
   end
   let(:student) { create_student(1, "Reader") }

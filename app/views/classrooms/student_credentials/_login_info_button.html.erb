@@ -1,0 +1,2 @@
+<%= button_to t("student_auth.login_info"), login_info_classroom_student_credentials_path(classroom),
+              params: local_assigns.slice(:origin, :status), class: "ui-button ui-button-secondary", form: { data: { turbo: false } } %>

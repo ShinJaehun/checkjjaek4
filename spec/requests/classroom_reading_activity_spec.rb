@@ -18,7 +18,7 @@ RSpec.describe "Classroom reading records and activity", type: :request do
   end
 
   def create_classroom(teacher)
-    Classroom.create!(teacher:, name: "Readers", application_purpose: "Read together", lifecycle_status: :active,
+    Classroom.create!(teacher:, name: "Readers", description: "Read together", lifecycle_status: :active,
       approved_at: Time.current)
   end
 

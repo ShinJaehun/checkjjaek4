@@ -18,7 +18,7 @@ RSpec.describe "Classroom feed", type: :request do
   end
 
   def create_classroom(teacher, name)
-    Classroom.create!(teacher:, name:, application_purpose: "Read together", lifecycle_status: :active, approved_at: Time.current)
+    Classroom.create!(teacher:, name:, description: "Read together", lifecycle_status: :active, approved_at: Time.current)
   end
 
   def create_student(room, number)
@@ -90,6 +90,11 @@ RSpec.describe "Classroom feed", type: :request do
     expect(response).to have_http_status(:ok)
     expect(response.body).to include("Keep #CommentTag")
     comment = parent.comments.sole
+    comment_card = Nokogiri::HTML(response.body).at_css("#classroom_comment_#{comment.id}")
+    expect(comment_card.at_css("a[href='#{classroom_student_profile_path(classroom, student)}'] img")).to be_present
+    expect(comment_card.at_css("time")["datetime"]).to eq(comment.created_at.iso8601)
+    panel = Nokogiri::HTML(response.body).at_css("turbo-frame#comments_classroom_jjaek_#{parent.id}")
+    expect(panel.at_css("h2 + button").text.strip).to eq(I18n.t("comments.actions.close_inline"))
     comment_path = classroom_jjaek_comment_path(classroom, parent, comment)
     expect(ClassroomJjaekTag.where(name: "commenttag")).to be_empty
     expect { 2.times { post like_path, headers: stream } }.to change(parent.likes, :count).by(1)

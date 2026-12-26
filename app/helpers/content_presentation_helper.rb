@@ -3,6 +3,7 @@ module ContentPresentationHelper
     "general" => "bg-sky-100 text-sky-800",
     "group_general" => "bg-emerald-100 text-emerald-800",
     "requote" => "bg-violet-100 text-violet-800",
+    "classroom_general" => "bg-orange-100 text-orange-700",
     "comments" => "bg-amber-100 text-amber-900"
   }.freeze
 
@@ -15,6 +16,7 @@ module ContentPresentationHelper
     end
     return "comments" if kind.to_s == "comments"
     return "requote" if kind.to_s == "requote"
+    return "classroom_general" if kind.to_s == "classroom_general"
     return "group_general" if context == :group || kind.to_s.in?(%w[group group_general])
 
     "general"

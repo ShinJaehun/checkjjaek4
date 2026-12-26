@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_25_000002) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_26_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -266,7 +266,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_000002) do
     t.bigint "teacher_id", null: false
     t.string "name", null: false
     t.text "description"
-    t.text "application_purpose", null: false
     t.string "brand_color", default: "stone", null: false
     t.integer "lifecycle_status", default: 0, null: false
     t.datetime "approved_at"

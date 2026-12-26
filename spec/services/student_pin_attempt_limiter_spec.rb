@@ -2,7 +2,7 @@ require "rails_helper"
 
 RSpec.describe StudentPinAttemptLimiter do
   let(:teacher) { User.create!(name: "Teacher", email: "pin-attempt-teacher@example.com", password: "password123!", teacher: true) }
-  let(:classroom) { Classroom.create!(teacher:, name: "Reading", application_purpose: "Read", lifecycle_status: :active, approved_at: Time.current) }
+  let(:classroom) { Classroom.create!(teacher:, name: "Reading", description: "Read", lifecycle_status: :active, approved_at: Time.current) }
   let!(:students) { Classrooms::RegisterStudents.new(classroom, actor: teacher, names: [ "One", "Two" ]).call! }
   let(:student) { students.first }
   let(:other) { students.last }

@@ -21,7 +21,7 @@ RSpec.describe "Private classroom Jjaeks and student profiles", type: :request d
   end
 
   def create_classroom(teacher)
-    Classroom.create!(teacher:, name: "#{teacher.name}'s classroom", application_purpose: "Read together",
+    Classroom.create!(teacher:, name: "#{teacher.name}'s classroom", description: "Read together",
                       lifecycle_status: :active, approved_at: Time.current)
   end
 
@@ -232,7 +232,8 @@ RSpec.describe "Private classroom Jjaeks and student profiles", type: :request d
     get teacher_profile_path
     expect(feed_ids).to match_array([ public_post, student_post, teacher_post ].map { |post| "classroom_jjaek_#{post.id}" })
     expect(response.body).not_to include("Peer conversation", "Student public entry", "Teacher's other classroom", "Outside the classroom")
-    expect(response.body).to include(I18n.t("classroom_feed.private_recipient", name: teacher.name))
+    card = Nokogiri::HTML(response.body).at_css("#classroom_jjaek_#{student_post.id}")
+    expect(card.text).to include(I18n.t("jjaeks.labels.profile_conversation", name: teacher.name))
 
     login_student(peer)
     get teacher_profile_path
@@ -268,7 +269,8 @@ RSpec.describe "Private classroom Jjaeks and student profiles", type: :request d
     expect(card.at_css("a[href='#{user_path(teacher)}']")).to be_nil
 
     get classroom_jjaek_path(classroom, parent, comments: "1")
-    comment_card = Nokogiri::HTML(response.body).at_css("#classroom_comment_#{comment.id}")
+    page = Nokogiri::HTML(response.body)
+    comment_card = page.at_css("#classroom_comment_#{comment.id}")
     teacher_link = comment_card.at_css("a[href='#{teacher_profile_path}']")
     expect(teacher_link.text).to include(teacher.name)
     expect(teacher_link.at_css("img")).to be_present
@@ -291,7 +293,7 @@ RSpec.describe "Private classroom Jjaeks and student profiles", type: :request d
     expect(header.at_css("a[href='#{profile_path}']").text).to eq(student.name)
   end
 
-  it "names and links both participants in each direction and keeps the private badge" do
+  it "links both participants and shows the other participant in the private visibility line" do
     sent = student_post
     received = teacher_post
     login_student(student)
@@ -303,11 +305,23 @@ RSpec.describe "Private classroom Jjaeks and student profiles", type: :request d
       author_link = card.css("a[href='#{author_path}']").find { |link| link.text == record.author.name }
       expect(author_link).to be_present
       expect(author_link.parent.text.squish).to eq(
-        I18n.t("jjaeks.contexts.profile_html", author_name: record.author.name, target_user_name: record.recipient.name)
+        I18n.t("classroom_feed.private_header_html", author_name: record.author.name,
+          classroom_name: "#{I18n.t('classroom_feed.classroom_badge')} #{classroom.name}", recipient_name: record.recipient.name)
       )
-      expect(author_link.parent.at_css("a[href='#{recipient_path}']").text).to eq(record.recipient.name)
-      expect(card.text).to include("🔒", I18n.t("classroom_feed.private_recipient", name: record.recipient.name))
+      expect(author_link.parent.at_css("a[href='#{classroom_path(classroom)}']").text).to eq(classroom.name)
+      recipient_link = author_link.parent.at_css("a[href='#{recipient_path}']")
+      expect(recipient_link.text).to eq(record.recipient.name)
+      expect(recipient_link.at_css("img")).to be_present
+      metadata = card.at_css("time").parent.parent
+      expect(metadata.text.squish).to include("· 🔒 #{I18n.t('jjaeks.labels.profile_conversation', name: teacher.name)}")
+      expect(metadata.at_css("a[href='#{classroom_path(classroom)}']")).to be_nil
+      expect(card.text).not_to include(I18n.t("classroom_feed.private_recipient", name: record.recipient.name))
     end
+
+    sign_in teacher
+    get classroom_jjaek_path(classroom, sent)
+    detail = Nokogiri::HTML(response.body).at_css("article#classroom_jjaek_#{sent.id}")
+    expect(detail.at_css("time").parent.parent.text.squish).to include(I18n.t("jjaeks.labels.profile_conversation", name: student.name))
   end
 
   it "limits both pages of the teacher profile to posts the viewing student can read" do
@@ -378,6 +392,14 @@ RSpec.describe "Private classroom Jjaeks and student profiles", type: :request d
     }.to change(Notification, :count).by(1)
     teacher_comment = parent.comments.find_by!(user: teacher)
     expect(Notification.find_by!(notifiable: teacher_comment)).to have_attributes(recipient_student: student, actor: teacher)
+    get classroom_jjaek_path(classroom, parent, comments: "1")
+    page = Nokogiri::HTML(response.body)
+    expect(page.at_css("#classroom_jjaek_#{parent.id} summary").text.strip).to eq(I18n.t("jjaeks.meta.comments", count: 2))
+    comment_card = page.at_css("#classroom_comment_#{comment.id}")
+    expect(comment_card.at_css("a[href='#{classroom_student_profile_path(classroom, student)}']").text).to include(student.name)
+    expect(comment_card.at_css("time")).to be_present
+    panel = page.at_css("turbo-frame#comments_classroom_jjaek_#{parent.id}")
+    expect(panel.at_css("h2 + button").text.strip).to eq(I18n.t("comments.actions.close_inline"))
     delete show_path
     expect(parent.reload).to be_deleted
 

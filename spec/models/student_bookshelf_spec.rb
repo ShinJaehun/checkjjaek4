@@ -2,7 +2,7 @@ require "rails_helper"
 
 RSpec.describe StudentBookshelf, type: :model do
   let(:teacher) { User.create!(name: "Teacher", email: "student-bookshelf-teacher@example.com", password: "password123!", teacher: true) }
-  let(:classroom) { Classroom.create!(teacher:, name: "Reading", application_purpose: "Read together") }
+  let(:classroom) { Classroom.create!(teacher:, name: "Reading", description: "Read together") }
   let(:student) { classroom.students.create!(name: "Reader", student_number: 1, avatar_key: Student::AVATAR_KEYS.first) }
 
   it "starts with a fixed first bookshelf and appends regular shelves in order" do

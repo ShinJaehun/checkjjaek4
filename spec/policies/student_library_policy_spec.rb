@@ -13,7 +13,7 @@ RSpec.describe StudentLibraryPolicy, type: :policy do
   end
 
   def create_classroom(teacher)
-    Classroom.create!(teacher:, name: "Reading", application_purpose: "Read together", lifecycle_status: :active, approved_at: Time.current)
+    Classroom.create!(teacher:, name: "Reading", description: "Read together", lifecycle_status: :active, approved_at: Time.current)
   end
 
   def create_student(classroom, number)

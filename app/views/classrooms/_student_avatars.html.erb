@@ -1,0 +1,15 @@
+<% if active_students.any? %>
+  <ul class="isolate flex max-w-full flex-wrap gap-y-2 pr-1.5" aria-label="<%= t("classrooms.fields.active_students") %>" data-classroom-student-avatars>
+    <% active_students.each do |student| %>
+      <li class="group/student-avatar relative -mr-1.5 shrink-0 hover:z-10 focus-within:z-10">
+        <%= link_to classroom_student_profile_path(classroom, student),
+                    class: "block rounded-full bg-stone-100 p-0.5 ring-1 ring-stone-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-600",
+                    title: student.name,
+                    aria: { label: t("classrooms.student_profile_label", number: student.student_number, name: student.name) } do %>
+          <%= student_avatar_image(student, alt: "", class: "h-8 w-8 rounded-full object-cover") %>
+        <% end %>
+        <span aria-hidden="true" class="pointer-events-none absolute bottom-full left-1/2 mb-1 hidden w-max max-w-36 -translate-x-1/2 wrap-anywhere rounded bg-stone-900 px-2 py-1 text-xs text-white group-focus-within/student-avatar:block"><%= student.name %></span>
+      </li>
+    <% end %>
+  </ul>
+<% end %>

@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe Classrooms::RegisterStudents do
   let(:teacher) { User.create!(name: "Teacher", email: "student-registration-teacher@example.com", password: "password123!", teacher: true) }
   let(:classroom) do
-    Classroom.create!(teacher:, name: "Reading", application_purpose: "Read together", lifecycle_status: :active, approved_at: Time.current)
+    Classroom.create!(teacher:, name: "Reading", description: "Read together", lifecycle_status: :active, approved_at: Time.current)
   end
 
   def register(names, actor: teacher)

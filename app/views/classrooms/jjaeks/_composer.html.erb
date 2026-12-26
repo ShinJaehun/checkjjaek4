@@ -12,7 +12,7 @@
    else
      {}
    end %>
-<section id="<%= dom_id(jjaek, :composer) %>" class="rounded-[2rem] border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
+<section id="<%= dom_id(jjaek, :composer) %>" class="border border-stone-200 bg-white shadow-sm <%= local_assigns.fetch(:layout_class, 'rounded-[2rem] p-4 sm:p-6') %>">
   <% selection_path = classroom_book_selection_path(classroom) %>
   <div id="jjaek-composer" data-selection-url="<%= selection_path %>" data-selection-search-url="<%= selection_path %>"
        data-selection-max-books="<%= ClassroomJjaek::MAX_ATTACHED_BOOKS %>" data-editing-id="<%= jjaek.id %>"

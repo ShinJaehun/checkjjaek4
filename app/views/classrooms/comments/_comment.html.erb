@@ -7,11 +7,16 @@
      {}
    end %>
 <article id="<%= dom_id(comment) %>" class="rounded-2xl bg-stone-50 px-4 py-3" <%= tag.attributes(data: edit_data) %>>
-  <div class="flex flex-wrap items-center justify-between gap-2">
-    <%= render "classrooms/jjaeks/author", author: comment.author, classroom: jjaek.classroom %>
-    <time class="text-xs text-stone-500" datetime="<%= comment.created_at.iso8601 %>"><%= l(comment.created_at, format: :short) %></time>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex min-w-0 flex-1 basis-36 items-center gap-2">
+      <%= classroom_actor_profile_link(comment.author, jjaek.classroom, class: "flex min-w-0 items-center gap-2 hover:underline") do %>
+        <%= classroom_actor_avatar(comment.author, alt: "", class: "h-8 w-8 shrink-0 rounded-full object-cover") %>
+        <span class="min-w-0 wrap-anywhere text-sm font-medium text-stone-800"><%= comment.author.name %></span>
+      <% end %>
+      <time class="text-xs text-stone-500" datetime="<%= comment.created_at.iso8601 %>"><%= l(comment.created_at, format: :short) %></time>
+    </div>
     <% if comment_policy.edit? %>
-      <div class="flex max-w-full flex-wrap items-center justify-end gap-3" data-comment-edit-target="actions">
+      <div class="flex max-w-full flex-wrap items-center justify-end gap-3 <%= 'hidden' if editing %>" data-comment-edit-target="actions">
         <button type="button" class="shrink-0 whitespace-nowrap text-xs font-medium text-stone-600"
                 data-action="comment-edit#open"><%= t("comments.actions.edit") %></button>
         <%= button_to t("comments.actions.delete"), classroom_jjaek_comment_path(jjaek.classroom, jjaek, comment),
@@ -20,7 +25,7 @@
       </div>
     <% end %>
   </div>
-  <p class="mt-2 whitespace-pre-wrap wrap-anywhere text-sm leading-6 text-stone-700" data-comment-edit-target="display"><%= comment.content %></p>
+  <p class="mt-2 whitespace-pre-wrap wrap-anywhere text-sm leading-6 text-stone-700 <%= 'hidden' if editing %>" data-comment-edit-target="display"><%= comment.content %></p>
   <% if comment_policy.edit? %>
     <p hidden role="alert" class="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
        data-comment-edit-target="blocked"><%= t("content_edit.locked") %></p>

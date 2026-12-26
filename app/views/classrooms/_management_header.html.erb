@@ -4,7 +4,10 @@
     <%= render "shared/profile_image_placeholder", image_class: "h-12 w-12 sm:h-16 sm:w-16" %>
     <div class="min-w-0 flex-1 space-y-1">
       <h1 class="wrap-anywhere text-xl font-semibold text-stone-900 sm:text-2xl"><%= classroom.name %></h1>
-      <%= classroom_status_badge(classroom) %>
+      <div class="flex items-start gap-1.5 sm:gap-2">
+        <%= render "classrooms/badges", classroom:,
+                   badge_class: "min-w-0 wrap-anywhere rounded-full px-2 py-1 text-xs font-medium sm:px-3" %>
+      </div>
     </div>
   </div>
 

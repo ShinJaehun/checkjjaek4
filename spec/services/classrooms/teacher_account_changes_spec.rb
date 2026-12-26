@@ -5,7 +5,7 @@ RSpec.describe "Classroom account lifecycle integration" do
   let(:admin) { User.create!(name: "Admin", email: "classroom-account-admin@example.com", password: "password123!", global_admin: true) }
 
   def apply(name)
-    Classrooms::Apply.new(Classroom.new(name:, application_purpose: "Read together"), actor: teacher).call!
+    Classrooms::Apply.new(Classroom.new(name:, description: "Read together"), actor: teacher).call!
   end
 
   def change(classroom, operation, actor: admin, reason: nil)

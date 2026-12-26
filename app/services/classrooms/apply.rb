@@ -12,7 +12,7 @@ module Classrooms
 
         classroom.teacher = actor
         classroom.save!
-        classroom.record_event!(event_type: :opening_requested, actor:, detail: classroom.application_purpose)
+        classroom.record_event!(event_type: :opening_requested, actor:, detail: classroom.description.presence)
       end
       classroom
     end

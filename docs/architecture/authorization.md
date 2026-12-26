@@ -485,8 +485,9 @@ CL-03 학생 관리에 CL-04에서 global admin의 명단 및 인증 정보 관�
 
 - `ClassroomPolicy#view_students?`, `#manage_students?`, `StudentManagementScope`를 적용한다. 정상 운영 교실은 정상 활성 등록 담당 교사와 정상 활성 global admin이 관리한다. 정지 교실의 global admin 및 종료 교실의 적격 담당 교사·global admin은 읽기 전용 명단만 조회한다. pending·rejected·cancelled 접근 및 다른 교사 접근은 차단한다.
 - 교실은 학생 관리 scope에서, 학생은 해당 교실 association에서 조회한다. 기존 일반 Classroom scope는 유지한다. 관리자 교실 상세에서 기존 학생 관리 화면으로 진입한다.
-- CL-08A의 타이틀 카드에서 학생 캐릭터는 열람 가능한 교실의 활성 학생을 학생 프로필 scope로 제한한다. 교사용 관리 메뉴의 학생 명단은 기존 학생 관리 권한을 적용한다. 교실 설정의 `/manage`는 기존 관리 권한을, 종료 교실의 `/settings`는 기존 운영 이력 열람 권한을 적용한다. 콘텐츠 관리 메뉴와 준비 화면은 `ClassroomPolicy#manage_content?`로 정상 운영 교실의 현재 담당 교사에게 제한한다.
-- `Classrooms::RegisterStudents`, `UpdateStudent`, `ManageStudentCredentials`는 actor User → Classroom → 필요한 Student를 잠근 뒤 관리 권한을 다시 확인한다. PIN 조회 및 다운로드 등 인증 정보 요청도 같은 권한 경계를 사용한다. `StudentManagementEvent`는 관리자 명단 및 관리 조치와 인증 정보 관련 조치를 기록한다.
+- 타이틀 카드의 활성 학생 캐릭터·이름·프로필 링크는 `ClassroomStudentProfilePolicy::Scope`를 따른다. 타이틀과 교사용 운영 이력의 소개 표시는 `ClassroomFeedPolicy#show?`를 따른다. 시스템 관리자 개설 심사와 감사 이력은 기존 관리자 경계를 적용한다.
+- 교실 설정은 `ClassroomPolicy#edit?`를 사용하는 `/classrooms/:id/edit`에 통합한다. 승인 대기·운영 중에는 기존 담당 교사 관리 권한을, 종료 뒤에는 기존 운영 이력 열람 권한을 적용한다. `PATCH /classrooms/:id`의 이름·소개 수정은 교사 자격과 승인 대기·정상 운영 상태를 별도로 확인한다. 정지 교실의 기존 종료 권한을 유지한다. 콘텐츠 관리 준비 화면은 `ClassroomPolicy#manage_content?`로 정상 운영 교실의 현재 담당 교사에게 제한한다.
+- `Classrooms::RegisterStudents`, `UpdateStudent`, `UpdateStudentRoster`, `ManageStudentCredentials`는 actor User → Classroom → 필요한 Student를 잠근 뒤 관리 권한을 다시 확인한다. 일괄 편집은 해당 교실의 최신 활성 학생과 제출 명단·수정 시각의 일치를 검증한다. PIN 조회 및 다운로드 등 인증 정보 요청도 같은 권한 경계를 사용한다. `StudentManagementEvent`는 관리자 명단 및 관리 조치와 인증 정보 관련 조치를 기록한다.
 - `StudentPortal::BaseController`와 `StudentSessionsController`가 Devise와 분리된 Student용 Rails session을 관리한다. Student 로그인 시 User와 remember-me를 제거하며 Warden User 인증 시 Student context를 제거한다. 기존 User용 controller의 인증 경계는 유지한다.
 - `StudentPolicy`는 현재 로그인한 본인의 정보 열람 및 PIN 변경을 인가한다. 학생 전용 요청은 현재 Student·Classroom 소속과 상태, 양쪽 `session_version`, 20분 미사용 TTL을 확인한다. PIN 변경·비활성화 및 교실 정지·종료와 인증 세대 변경을 같은 저장에 적용한다. QR 교체는 인증 세대를 변경하지 않는다.
 - 교사와 global admin의 PIN 열람·변경 및 명단 관리 권한은 학생 콘텐츠 열람 권한과 독립적이다. 학생 로그인 토큰은 교실 선택 URL이며, 인증 완료에는 Student PIN이 필요하다.

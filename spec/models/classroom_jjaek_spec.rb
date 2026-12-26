@@ -3,8 +3,8 @@ require "rails_helper"
 RSpec.describe ClassroomJjaek, type: :model do
   let(:teacher) { User.create!(name: "Teacher", email: "classroom-model@example.com", password: "password123!", teacher: true) }
   let(:other_user) { User.create!(name: "Other", email: "classroom-model-other@example.com", password: "password123!", teacher: true) }
-  let(:classroom) { Classroom.create!(teacher:, name: "Reading", application_purpose: "Read", lifecycle_status: :active, approved_at: Time.current) }
-  let(:other_classroom) { Classroom.create!(teacher:, name: "Other", application_purpose: "Read", lifecycle_status: :active, approved_at: Time.current) }
+  let(:classroom) { Classroom.create!(teacher:, name: "Reading", description: "Read", lifecycle_status: :active, approved_at: Time.current) }
+  let(:other_classroom) { Classroom.create!(teacher:, name: "Other", description: "Read", lifecycle_status: :active, approved_at: Time.current) }
   let(:student) { classroom.students.create!(name: "Reader", student_number: 1, avatar_key: Student::AVATAR_KEYS.first) }
   let(:outsider) { other_classroom.students.create!(name: "Other student", student_number: 1, avatar_key: Student::AVATAR_KEYS.first) }
   let(:post) { classroom.classroom_jjaeks.create!(student:, content: "A #BOOK #book #책") }

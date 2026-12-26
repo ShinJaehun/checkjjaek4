@@ -1,0 +1,40 @@
+<div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+  <div class="flex min-h-10 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm lg:flex-1">
+    <span class="text-stone-600" data-student-number><%= t("students.number_value", number: student.student_number) %></span>
+    <% if @can_view_profiles %>
+      <%= link_to student.name, classroom_student_profile_path(@classroom, student),
+                  class: "min-w-0 wrap-anywhere rounded-sm font-medium text-stone-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 max-sm:underline" %>
+    <% else %>
+      <span class="min-w-0 wrap-anywhere font-medium text-stone-800"><%= student.name %></span>
+    <% end %>
+    <span class="rounded-full px-2 py-1 text-xs font-medium <%= student.active? ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-stone-700' %>">
+      <%= t("students.statuses.#{student.active? ? 'active' : 'inactive'}") %>
+    </span>
+  </div>
+  <% if @can_manage %>
+    <div class="flex flex-wrap items-center gap-2 lg:max-w-[75%] lg:justify-end">
+      <%= link_to t("students.actions.edit"), edit_classroom_student_path(@classroom, student, status: @status),
+                  class: "ui-button ui-button-secondary", data: { turbo_frame: "classroom_student_roster" } %>
+      <%= button_to t("student_auth.view_pin"), pin_classroom_student_credentials_path(@classroom, status: @status),
+                    params: { student_id: student.id }, class: "ui-button ui-button-secondary",
+                    data: { action: "student-pin-modal#remember" }, form: { data: { turbo_frame: "classroom_student_pin" } } %>
+      <%= link_to t("student_auth.change_pin"), edit_pin_classroom_student_credentials_path(@classroom, student_id: student.id, status: @status),
+                  class: "ui-button ui-button-secondary", data: { turbo_frame: "classroom_student_pin", action: "student-pin-modal#remember" } %>
+      <%= button_to t("student_auth.reset_pin"), reset_pin_classroom_student_credentials_path(@classroom, status: @status), params: { student_id: student.id }, method: :patch, class: "ui-button ui-button-warning", form: { data: { turbo_confirm: t("student_auth.confirm_reset_pin") } } %>
+      <% if @blocked_student_ids.include?(student.id) %>
+        <%= button_to t("student_auth.unlock"), unlock_classroom_student_credentials_path(@classroom, status: @status), params: { student_id: student.id }, method: :patch, class: "ui-button ui-button-warning" %>
+      <% end %>
+      <% if student.active? %>
+        <%= button_to t("student_auth.print_card"), print_cards_classroom_student_credentials_path(@classroom), params: { student_id: student.id }, class: "ui-button ui-button-secondary", form: { data: { turbo: false } } %>
+        <%= button_to t("students.actions.deactivate"),
+                      deactivate_classroom_student_path(@classroom, student, status: @status),
+                      method: :patch, class: "ui-button ui-button-danger",
+                      form: { data: { turbo_confirm: t("students.confirm_deactivate", name: student.name) } } %>
+      <% else %>
+        <%= link_to t("students.actions.reactivate"),
+                    reactivation_classroom_student_path(@classroom, student, status: @status),
+                    class: "ui-button ui-button-secondary" %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

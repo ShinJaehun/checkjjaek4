@@ -22,7 +22,7 @@ class Classroom < ApplicationRecord
   scope :counted_towards_limit, -> { where(lifecycle_status: %i[pending_approval active]) }
 
   validates :name, presence: true
-  validates :application_purpose, presence: true, length: { maximum: REASON_LIMIT }
+  validates :description, length: { maximum: REASON_LIMIT }, if: :will_save_change_to_description?
   validates :brand_color, inclusion: { in: BRAND_COLORS.keys }
   validates :approved_at, presence: true, if: -> { active? || inactive? }
   validates :closed_at, :closure_reason, presence: true, if: :inactive?

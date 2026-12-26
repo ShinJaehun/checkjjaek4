@@ -1,0 +1,15 @@
+<div class="rounded-3xl border border-stone-200 bg-white px-4 py-1 shadow-sm sm:px-6 sm:py-3">
+  <% if local_assigns.fetch(:show_table) { @students.any? } %>
+    <table class="w-full table-fixed" aria-label="<%= t("students.roster_title") %>">
+      <colgroup>
+        <col class="w-[3.25rem]">
+        <col>
+      </colgroup>
+      <tbody class="divide-y divide-stone-100">
+        <%= yield %>
+      </tbody>
+    </table>
+  <% else %>
+    <p class="py-4 text-center text-sm text-stone-500"><%= t("students.empty") %></p>
+  <% end %>
+</div>

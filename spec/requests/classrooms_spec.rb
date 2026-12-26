@@ -6,7 +6,7 @@ RSpec.describe "Classroom operations", type: :request do
   let(:admin) { User.create!(name: "Admin", email: "classroom-request-admin@example.com", password: "password123!", global_admin: true) }
 
   def apply_classroom
-    Classrooms::Apply.new(Classroom.new(name: "Reading classroom", application_purpose: "Private application purpose"), actor: teacher).call!
+    Classrooms::Apply.new(Classroom.new(name: "Reading classroom", description: "Private application purpose"), actor: teacher).call!
   end
 
   def change_classroom(classroom, operation, actor: admin, reason: nil)
@@ -38,7 +38,7 @@ RSpec.describe "Classroom operations", type: :request do
 
     expect {
       post classrooms_path, params: { classroom: {
-        name: "Reading classroom", description: "Introduction", application_purpose: "Read together",
+        name: "Reading classroom", description: "Introduction",
         brand_color: "teal", teacher_id: other.id, lifecycle_status: "active"
       } }
     }.to change(Classroom, :count).by(1)
@@ -54,11 +54,11 @@ RSpec.describe "Classroom operations", type: :request do
     expect(classroom_card.text).to include(I18n.t("classrooms.statuses.pending_approval"))
     expect(page.at_css("#classroom-news").text).to include(I18n.t("classrooms.index.empty_news"))
 
-    get manage_classroom_path(classroom)
+    get edit_classroom_path(classroom)
     expect(response).to have_http_status(:ok)
     expect(response.body).to include("신청 취소")
     nav = Nokogiri::HTML(response.body).at_css("nav[aria-label='#{I18n.t('classrooms.actions.manage')}']")
-    expect(nav.css("a").map { |link| link["href"] }).to eq([ manage_classroom_path(classroom) ])
+    expect(nav.css("a").map { |link| link["href"] }).to eq([ edit_classroom_path(classroom) ])
     sign_in other
     get classroom_path(classroom)
     expect(response).to have_http_status(:not_found)
@@ -67,9 +67,10 @@ RSpec.describe "Classroom operations", type: :request do
 
     sign_in admin
     get admin_classroom_path(classroom)
-    expect(response.body).to include("Read together", "개설 승인", "개설 거절")
+    expect(response.body).to include("Introduction", "개설 승인", "개설 거절")
     get new_admin_classroom_operation_path(classroom, operation: :approve)
     expect(response).to have_http_status(:ok)
+    expect(response.body).to include("Introduction")
     expect {
       submit_operation(admin_classroom_operations_path(classroom), classroom, :approve)
     }.to change(ClassroomLifecycleEvent, :count).by(1)
@@ -78,7 +79,89 @@ RSpec.describe "Classroom operations", type: :request do
     expect(classroom.approved_at).to be_present
   end
 
-  it "shows all active student avatars in attendance order without displaying student names in the title card" do
+  it "accepts a blank application introduction and limits subsequent changes and display to authorized contexts" do
+    sign_in teacher
+    get new_classroom_path
+    introduction = Nokogiri::HTML(response.body).at_css("textarea[name='classroom[description]']")
+    expect(introduction).to be_present
+    expect(introduction["required"]).to be_nil
+    existing_ids = teacher.taught_classrooms.ids
+    expect {
+      post classrooms_path, params: { classroom: { name: "No introduction" } }
+    }.to change { teacher.taught_classrooms.count }.by(1)
+    classroom = teacher.taught_classrooms.where.not(id: existing_ids).sole
+    expect(response).to redirect_to(classroom_path(classroom))
+    expect(classroom).to have_attributes(name: "No introduction", description: nil)
+    expect(classroom.lifecycle_events.opening_requested.sole.detail).to be_nil
+
+    patch classroom_path(classroom), params: { classroom: {
+      description: "Our private introduction", name: "Updated classroom", teacher_id: other.id, brand_color: "red"
+    } }
+    expect(response).to redirect_to(classroom_path(classroom))
+    expect(classroom.reload).to have_attributes(description: "Our private introduction", name: "Updated classroom", teacher:, brand_color: "stone")
+    get classroom_path(classroom)
+    expect(response.body).not_to include(classroom.description)
+
+    change_classroom(classroom, :approve)
+    get classroom_path(classroom)
+    expect(Nokogiri::HTML(response.body).at_css("[data-classroom-title-card]").text).to include(classroom.description)
+    overlong_description = "a" * 501
+    patch classroom_path(classroom), params: { classroom: { description: overlong_description, name: "Draft classroom" } }
+    expect(response).to have_http_status(:unprocessable_content)
+    form = Nokogiri::HTML(response.body).at_css("#classroom-information-settings form")
+    expect(form.at_css("input[name='classroom[name]']")["value"]).to eq("Draft classroom")
+    expect(form.at_css("textarea[name='classroom[description]']").text.strip).to eq(overlong_description)
+    expect(form.at_css("[role='alert']").text).to include(I18n.t("classrooms.fields.description"))
+    expect(classroom.reload).to have_attributes(description: "Our private introduction", name: "Updated classroom")
+
+    patch classroom_path(classroom), params: { classroom: { description: "Draft introduction", name: "" } }
+    expect(response).to have_http_status(:unprocessable_content)
+    form = Nokogiri::HTML(response.body).at_css("#classroom-information-settings form")
+    expect(form.at_css("input[name='classroom[name]']")["value"]).to eq("")
+    expect(form.at_css("textarea[name='classroom[description]']").text.strip).to eq("Draft introduction")
+    expect(form.at_css("[role='alert']").text).to include(I18n.t("classrooms.fields.name"))
+    expect(classroom.reload).to have_attributes(description: "Our private introduction", name: "Updated classroom")
+    expect(classroom.lifecycle_events.opening_requested.sole.detail).to be_nil
+
+    other_browser = ActionDispatch::Integration::Session.new(Rails.application)
+    other_browser.post user_session_path, params: { user: { email: other.email, password: "password123!" } }
+    other_browser.get classroom_path(classroom)
+    expect(other_browser.response).to have_http_status(:not_found)
+    expect(other_browser.response.body).not_to include(classroom.description)
+    other_browser.patch classroom_path(classroom), params: { classroom: { description: "Forbidden", name: "Forbidden" } }
+    expect(other_browser.response).to have_http_status(:not_found)
+    expect(classroom.reload).to have_attributes(description: "Our private introduction", name: "Updated classroom")
+  end
+
+  it "labels request and approval history by the recorded action, including after an approver loses admin status" do
+    classroom = apply_classroom
+    change_classroom(classroom, :approve)
+
+    sign_in admin
+    get admin_classroom_path(classroom)
+    page = Nokogiri::HTML(response.body)
+    expect(page.text).to include("신청 시각", "운영 시작 시각")
+    admin_approval = page.at_css("[data-classroom-event='opening_approved']")
+    expect(admin_approval.at_css("h3").text).to eq("개설 승인")
+    expect(admin_approval.at_css("a[href='#{admin_user_path(admin)}']").text).to eq("시스템 관리자 ##{admin.id} #{admin.name}")
+
+    admin.update!(global_admin: false)
+    sign_in teacher
+    patch classroom_path(classroom), params: { classroom: { name: "Renamed classroom", description: "" } }
+    expect(response).to redirect_to(classroom_path(classroom))
+    expect(classroom.reload).to have_attributes(name: "Renamed classroom", description: "")
+    get edit_classroom_path(classroom)
+    history = Nokogiri::HTML(response.body).at_css("#classroom_history")
+    expect(history.at_css("h2").text).to eq("운영 이력")
+    approval_entry, request_entry = history.css("[data-classroom-event]")
+    expect([ approval_entry["data-classroom-event"], request_entry["data-classroom-event"] ]).to eq(%w[opening_approved opening_requested])
+    expect(request_entry.at_css("a[href='#{user_path(teacher)}']").text).to eq("#{teacher.name} 선생님")
+    expect(request_entry.text).to include("Private application purpose")
+    expect(approval_entry.at_css("h3").text).to eq("승인")
+    expect(approval_entry.at_css("a[href='#{user_path(admin)}']").text).to eq("시스템 관리자 #{admin.name}")
+  end
+
+  it "shows all active student avatars in attendance order with profile tooltips in the title card" do
     classroom = apply_classroom
     change_classroom(classroom, :approve)
     students = Classroom::MAX_ACTIVE_STUDENTS.downto(1).map do |number|
@@ -94,7 +177,7 @@ RSpec.describe "Classroom operations", type: :request do
     card = Nokogiri::HTML(response.body).at_css("[data-classroom-title-card]")
     expect(card.at_css("h1").text).to eq(classroom.name)
     teacher_link = card.at_css("a[href='#{classroom_teacher_profile_path(classroom)}']")
-    expect(teacher_link.text).to include(teacher.name)
+    expect(teacher_link.text).to include(I18n.t("classrooms.teacher_name", name: teacher.name))
     expect(teacher_link.at_css("img")).to be_present
     expect(card.at_css("[data-active-student-count]").text)
       .to eq(I18n.t("classrooms.active_student_count", count: Classroom::MAX_ACTIVE_STUDENTS))
@@ -102,13 +185,14 @@ RSpec.describe "Classroom operations", type: :request do
     expect(avatars.map { |link| link["href"] })
       .to eq(students.reverse.map { |student| classroom_student_profile_path(classroom, student) })
     expect(avatars.size).to eq(40)
-    expect(avatars.first["aria-label"]).to eq(I18n.t("classrooms.student_profile_label", number: 1))
+    expect(avatars.first["aria-label"]).to eq(I18n.t("classrooms.student_profile_label", number: 1, name: students.last.name))
     expect(avatars).to all(have_attributes(text: a_string_matching(/\A\s*\z/)))
     expect(card.css("[data-classroom-student-avatars] a > img[alt='']").size).to eq(40)
-    expect(card.to_html).not_to include("Private reader", inactive.name, classroom_student_profile_path(classroom, inactive))
-    expect(card.at_css("a[href='#{manage_classroom_path(classroom)}']")).to be_present
+    expect(avatars.map { |link| link["title"] }).to eq(students.reverse.map(&:name))
+    expect(card.to_html).not_to include(inactive.name, classroom_student_profile_path(classroom, inactive))
+    expect(card.at_css("a[href='#{edit_classroom_path(classroom)}']")).to be_present
     expect(card.at_css("a[href='#{classroom_students_path(classroom)}']")).to be_nil
-    expect(response.body).not_to include("Private application purpose")
+    expect(card.text).to include(classroom.description)
     expect(Nokogiri::HTML(response.body).at_css("#classroom_history")).to be_nil
   end
 
@@ -116,7 +200,7 @@ RSpec.describe "Classroom operations", type: :request do
     classroom = apply_classroom
     change_classroom(classroom, :approve)
     sign_in teacher
-    settings_path = manage_classroom_path(classroom)
+    settings_path = edit_classroom_path(classroom)
     student_path = classroom_students_path(classroom)
     content_path = content_classroom_path(classroom)
     [ settings_path, student_path, content_path ].each do |path|
@@ -129,11 +213,21 @@ RSpec.describe "Classroom operations", type: :request do
       expect(page.at_css("a[data-back-link][href='#{classroom_path(classroom)}']")).to be_present
       case path
       when settings_path
-        expect(response.body).to include("Private application purpose")
+        information = page.at_css("#classroom-information-settings")
+        expect(information.at_css("h2").text).to eq("교실 정보")
+        form = information.at_css("form[action='#{classroom_path(classroom)}']")
+        expect(form.at_css("input[name='classroom[name]'][required]")["value"]).to eq(classroom.name)
+        introduction = form.at_css("textarea[name='classroom[description]'][rows='5']")
+        expect(introduction.text.strip).to eq("Private application purpose")
+        expect(introduction["required"]).to be_nil
+        expect(form.at_css("a[href='#{classroom_path(classroom)}']").text).to eq("취소")
+        expect(page.text).not_to include("신청 시각", "운영 시작 시각")
         expect(page.at_css("#classroom_history")).to be_present
-        expect(page.at_css("a[href='#{new_classroom_operation_path(classroom, operation: :close)}']")).to be_present
+        close_link = page.at_css("a[href='#{new_classroom_operation_path(classroom, operation: :close)}']")
+        expect(close_link.text).to eq("교실 운영 종료")
+        expect(close_link.ancestors("section").first.at_css("h2").text).to eq(close_link.text)
       when student_path
-        expect(page.at_css("a[href='#{new_classroom_student_path(classroom)}']")).to be_present
+        expect(page.at_css("a[href='#{new_classroom_student_path(classroom, status: 'active')}']")).to be_present
         expect(page.at_css("form[action='#{login_info_classroom_student_credentials_path(classroom)}']")).to be_present
       when content_path
         expect(response.body).to include(I18n.t("classrooms.management.content_pending"))
@@ -152,14 +246,24 @@ RSpec.describe "Classroom operations", type: :request do
     expect(response).to redirect_to(classroom_path(classroom))
     get classroom_path(classroom)
     card = Nokogiri::HTML(response.body).at_css("[data-classroom-title-card]")
+    identity = card.at_css("[data-classroom-title-identity]")
+    expect(identity.at_css("h1").text).to eq(classroom.name)
+    expect(identity.text).to include(I18n.t("classrooms.teacher_name", name: teacher.name), I18n.t("classrooms.statuses.active"))
+    description = card.at_css("[data-classroom-title-description]")
+    expect(description.text).to eq(classroom.description)
+    expect(description.parent).to eq(identity.parent)
+    expect(card.at_css("[data-classroom-title-actions]")).to be_nil
+    expect(card.at_css("form[action='#{login_info_classroom_student_credentials_path(classroom)}']")).to be_nil
     link = card.at_css("[data-classroom-student-avatars] a")
     expect(link["href"]).to eq(classroom_student_profile_path(classroom, student))
-    expect(card.to_html).not_to include(student.name)
+    expect(link["title"]).to eq(student.name)
+    expect(link["aria-label"]).to include(student.name)
+    expect(card.text).to include(classroom.description)
     get link["href"]
     expect(response).to have_http_status(:ok)
 
-    destinations = [ manage_classroom_path(classroom), classroom_students_path(classroom),
-      content_classroom_path(classroom), settings_classroom_path(classroom) ]
+    destinations = [ edit_classroom_path(classroom), classroom_students_path(classroom),
+      content_classroom_path(classroom) ]
     get classroom_path(classroom)
     expect(Nokogiri::HTML(response.body).css("[data-classroom-title-card] a").map { |item| item["href"] } & destinations).to be_empty
     destinations.each do |path|
@@ -175,18 +279,21 @@ RSpec.describe "Classroom operations", type: :request do
     sign_in teacher
     get classroom_path(classroom)
     page = Nokogiri::HTML(response.body)
-    expect(page.at_css("[data-classroom-title-card] a[href='#{settings_classroom_path(classroom)}']")).to be_present
+    expect(page.at_css("[data-classroom-title-card] a[href='#{edit_classroom_path(classroom)}']")).to be_present
     expect(page.at_css("#classroom_history")).to be_nil
 
-    get settings_classroom_path(classroom)
+    get edit_classroom_path(classroom)
     expect(response).to have_http_status(:ok)
     page = Nokogiri::HTML(response.body)
     expect(page.at_css("#classroom_history").text).to include("Finished")
+    expect(page.at_css("#classroom-information-settings").text).to include(classroom.description)
+    expect(page.at_css("#classroom-information-settings form")).to be_nil
     expect(page.at_css("a[href='#{classroom_students_path(classroom)}']")).to be_present
     expect(page.at_css("a[href='#{content_classroom_path(classroom)}']")).to be_nil
     expect(page.at_css("a[href^='#{new_classroom_operation_path(classroom)}']")).to be_nil
-    get manage_classroom_path(classroom)
+    patch classroom_path(classroom), params: { classroom: { description: "Forbidden update", name: "Forbidden update" } }
     expect(response).to redirect_to(root_path)
+    expect(classroom.reload).to have_attributes(description: "Private application purpose", name: "Reading classroom")
     get content_classroom_path(classroom)
     expect(response).to redirect_to(root_path)
 
@@ -195,7 +302,7 @@ RSpec.describe "Classroom operations", type: :request do
       browser = open_session
       browser.post user_session_path, params: { user: { email: actor.email, password: "password123!" } }
       expect(browser.response).to redirect_to(root_path)
-      [ manage_classroom_path(classroom), content_classroom_path(classroom), settings_classroom_path(classroom) ].each do |path|
+      [ edit_classroom_path(classroom), content_classroom_path(classroom) ].each do |path|
         browser.get path
         expect(browser.response).to have_http_status(:not_found),
           "actor=#{actor.email}, path=#{path}, status=#{browser.response.status}"
@@ -209,7 +316,7 @@ RSpec.describe "Classroom operations", type: :request do
     get new_classroom_path
     expect(response).to redirect_to(root_path)
     expect {
-      post classrooms_path, params: { classroom: { name: "Blocked", application_purpose: "Read" } }
+      post classrooms_path, params: { classroom: { name: "Blocked", description: "Read" } }
     }.not_to change(Classroom, :count)
     expect(response).to redirect_to(root_path)
 
@@ -221,7 +328,7 @@ RSpec.describe "Classroom operations", type: :request do
     expect(page.at_css("a[href='#{new_classroom_path}']")).to be_nil
     expect(page.css("#classroom-list article").size).to eq(3)
     expect {
-      post classrooms_path, params: { classroom: { name: "Over limit", application_purpose: "Read" } }
+      post classrooms_path, params: { classroom: { name: "Over limit", description: "Read" } }
     }.not_to change(Classroom, :count)
   end
 
@@ -237,10 +344,13 @@ RSpec.describe "Classroom operations", type: :request do
     expect(Nokogiri::HTML(response.body).at_css("#classroom_history")).to be_nil
     expect(Nokogiri::HTML(response.body).at_css("[data-classroom-student-avatars], [data-active-student-count]")).to be_nil
 
-    get manage_classroom_path(classroom)
+    get edit_classroom_path(classroom)
     expect(response.body).to include("운영 종료")
     nav = Nokogiri::HTML(response.body).at_css("nav[aria-label='#{I18n.t('classrooms.actions.manage')}']")
-    expect(nav.css("a").map { |link| link["href"] }).to eq([ manage_classroom_path(classroom) ])
+    expect(nav.css("a").map { |link| link["href"] }).to eq([ edit_classroom_path(classroom) ])
+    patch classroom_path(classroom), params: { classroom: { name: "Forbidden update", description: "Forbidden update" } }
+    expect(response).to redirect_to(root_path)
+    expect(classroom.reload).to have_attributes(name: "Reading classroom", description: "Private application purpose")
     get content_classroom_path(classroom)
     expect(response).to redirect_to(root_path)
     get new_classroom_operation_path(classroom, operation: :close)
@@ -296,7 +406,7 @@ RSpec.describe "Classroom operations", type: :request do
     sign_in teacher
     get classroom_path(rejected)
     expect(response.body).to include("Review purpose")
-    expect(Nokogiri::HTML(response.body).at_css("a[href='#{manage_classroom_path(rejected)}']")).to be_nil
+    expect(Nokogiri::HTML(response.body).at_css("a[href='#{edit_classroom_path(rejected)}']")).to be_nil
 
     get new_classroom_operation_path(cancelled, operation: :cancel)
     expect(response).to have_http_status(:ok)

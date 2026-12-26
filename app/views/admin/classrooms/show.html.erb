@@ -18,5 +18,5 @@
       <%= link_to t("students.title"), classroom_students_path(@classroom), class: "ui-button ui-button-secondary" %>
     </section>
   <% end %>
-  <%= render "classrooms/history", classroom: @classroom %>
+  <%= render "classrooms/history", classroom: @classroom, show_application_description: true, admin_view: true %>
 </section>

@@ -1,0 +1,54 @@
+<section class="mx-auto w-full max-w-5xl space-y-5">
+  <%= render "classrooms/management_header", classroom: @classroom, section: :settings %>
+
+  <% if @can_update_information || (@can_read_classroom_content && @classroom.description.present?) %>
+    <section id="classroom-information-settings" class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm" aria-labelledby="classroom-information-title">
+      <h2 id="classroom-information-title" class="text-xl font-semibold text-stone-900"><%= t("classrooms.management.information_title") %></h2>
+      <% if @can_update_information %>
+        <%= form_with model: @classroom, class: "mt-5 space-y-5" do |form| %>
+          <% if @classroom.errors.any? %>
+            <div role="alert" class="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+              <%= form_error_messages(@classroom.errors.full_messages) %>
+            </div>
+          <% end %>
+
+          <div>
+            <%= form.label :name, t("classrooms.fields.name"), class: "mb-2 block text-sm font-medium text-stone-800" %>
+            <%= form.text_field :name, required: true, class: "w-full rounded-2xl border border-stone-300 bg-white px-4 py-3 text-sm" %>
+          </div>
+          <div>
+            <%= render "classrooms/description_field", form:, rows: 5,
+                       label_class: "mb-2 block text-sm font-medium text-stone-800" %>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <%= form.submit t("classrooms.actions.save"), class: "ui-button ui-button-primary" %>
+            <%= link_to t("classrooms.actions.discard_changes"), classroom_path(@classroom), class: "ui-button ui-button-secondary" %>
+          </div>
+        <% end %>
+      <% else %>
+        <p class="mt-5 whitespace-pre-wrap wrap-anywhere text-sm leading-7 text-stone-700"><%= @classroom.description %></p>
+      <% end %>
+    </section>
+  <% end %>
+
+  <%= render "classrooms/suspension_notice", classroom: @classroom if @classroom.operation_suspended? %>
+
+  <% if @can_cancel %>
+    <section class="rounded-3xl border border-amber-200 bg-amber-50/60 p-6">
+      <%= link_to t("classrooms.actions.cancel"), new_classroom_operation_path(@classroom, operation: :cancel),
+                  class: "ui-button ui-button-warning" %>
+    </section>
+  <% end %>
+
+  <% if @can_close %>
+    <section class="rounded-3xl border border-red-200 bg-red-50/60 p-6">
+      <h2 class="text-xl font-semibold text-red-900"><%= t("classrooms.management.close_title") %></h2>
+      <p class="mt-2 text-sm text-red-700"><%= t("classrooms.management.close_description") %></p>
+      <%= link_to t("classrooms.management.close_title"), new_classroom_operation_path(@classroom, operation: :close),
+                  class: "ui-button ui-button-danger mt-5" %>
+    </section>
+  <% end %>
+
+  <%= render "classrooms/history", classroom: @classroom, show_application_description: @can_read_classroom_content if @show_history %>
+</section>

@@ -668,6 +668,7 @@ en:
         requote: "ReJjaeks"
         group_general: "Club Jjaeks"
         group_book: "Club Jjaeks"
+        classroom_general: "Classroom Jjaek"
         comments: "Comments"
       locations:
         personal: "Personal"

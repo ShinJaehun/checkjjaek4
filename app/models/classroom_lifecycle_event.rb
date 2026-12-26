@@ -18,7 +18,7 @@ class ClassroomLifecycleEvent < ApplicationRecord
   validates :actor, absence: true, if: :automatically_closed?
   validates :detail, length: { maximum: Classroom::REASON_LIMIT }, allow_nil: true
   validates :detail, presence: true, if: -> {
-    opening_requested? || opening_rejected? || operation_suspended? || operation_restored? ||
+    opening_rejected? || operation_suspended? || operation_restored? ||
       operations_closed? || automatically_closed?
   }
   validates :cause, inclusion: {

@@ -38,13 +38,13 @@ RSpec.describe "Concurrent classroom lifecycle changes" do
 
   it "allows only one of two simultaneous applications for the last slot" do
     2.times do |index|
-      Classrooms::Apply.new(Classroom.new(name: "Existing #{index}", application_purpose: "Read"), actor: @teacher).call!
+      Classrooms::Apply.new(Classroom.new(name: "Existing #{index}", description: "Read"), actor: @teacher).call!
     end
     teacher_id = @teacher.id
     operations = 2.times.map do |index|
       lambda do
         Classrooms::Apply.new(
-          Classroom.new(name: "Candidate #{index}", application_purpose: "Read"),
+          Classroom.new(name: "Candidate #{index}", description: "Read"),
           actor: User.find(teacher_id)
         ).call!
         :applied
@@ -59,7 +59,7 @@ RSpec.describe "Concurrent classroom lifecycle changes" do
   end
 
   it "serializes approval against withdrawal without leaving an active classroom for a withdrawn teacher" do
-    classroom = Classrooms::Apply.new(Classroom.new(name: "Candidate", application_purpose: "Read"), actor: @teacher).call!
+    classroom = Classrooms::Apply.new(Classroom.new(name: "Candidate", description: "Read"), actor: @teacher).call!
     classroom_id = classroom.id
     event_id = classroom.lifecycle_events.maximum(:id)
     admin_id = @admin.id
@@ -98,7 +98,7 @@ RSpec.describe "Concurrent classroom lifecycle changes" do
     teacher_id = @teacher.id
     apply = lambda do
       Classrooms::Apply.new(
-        Classroom.new(name: "Concurrent application", application_purpose: "Read"),
+        Classroom.new(name: "Concurrent application", description: "Read"),
         actor: User.find(teacher_id)
       ).call!
       :applied

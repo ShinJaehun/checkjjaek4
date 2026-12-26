@@ -19,6 +19,7 @@
         <%= render "classrooms/jjaeks/author", author: classroom.teacher, classroom: %>
       <% end %>
     </div>
-    <%= render "classrooms/settings_information", classroom:, show_metadata: %>
+    <%= render "classrooms/settings_information", classroom:, show_metadata:,
+               show_description: local_assigns[:admin_view] && classroom.pending_approval? %>
   </div>
 </section>

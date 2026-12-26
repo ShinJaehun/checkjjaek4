@@ -21,7 +21,7 @@ RSpec.describe "Classroom student libraries and books", type: :request do
   end
 
   def create_classroom(teacher)
-    Classroom.create!(teacher:, name: "Readers", application_purpose: "Read together", lifecycle_status: :active, approved_at: Time.current)
+    Classroom.create!(teacher:, name: "Readers", description: "Read together", lifecycle_status: :active, approved_at: Time.current)
   end
 
   def create_student(room, number)

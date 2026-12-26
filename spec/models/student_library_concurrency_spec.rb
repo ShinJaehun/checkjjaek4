@@ -6,7 +6,7 @@ RSpec.describe "Concurrent student library writes" do
   before do
     @teacher = User.create!(name: "Teacher", email: "student-library-#{SecureRandom.hex(6)}@example.com",
                             password: "password123!", teacher: true)
-    @classroom = Classroom.create!(teacher: @teacher, name: "Reading", application_purpose: "Read together")
+    @classroom = Classroom.create!(teacher: @teacher, name: "Reading", description: "Read together")
     @student = @classroom.students.create!(name: "Reader", student_number: 1, avatar_key: Student::AVATAR_KEYS.first)
   end
 

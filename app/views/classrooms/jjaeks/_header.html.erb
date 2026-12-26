@@ -7,23 +7,30 @@
 <% end %>
 <% name_class = "font-semibold text-stone-900 hover:text-stone-700" %>
 <% author_name = classroom_actor_profile_link(author, classroom, class: name_class) { author.name } %>
+<% badge = tag.span(t("classroom_feed.classroom_badge"),
+                   class: "inline-block rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 align-middle text-[10px] font-normal leading-none text-sky-700") %>
+<% classroom_name = safe_join([ badge, link_to(classroom.name, classroom_path(classroom), class: name_class) ], " ") %>
 <% attribution = capture do %>
   <div class="text-sm text-stone-600">
     <% if jjaek.private_post? %>
       <% recipient = jjaek.recipient %>
-      <% target_user_name = classroom_actor_profile_link(recipient, classroom, class: name_class) { recipient.name } %>
-      <%= t("jjaeks.contexts.profile_html", author_name:, target_user_name:) %>
+      <% recipient_name = classroom_actor_profile_link(recipient, classroom, class: "inline-flex items-center gap-1 align-middle #{name_class}") do
+           safe_join([ classroom_actor_avatar(recipient, alt: "", class: "h-5 w-5 rounded-full object-cover"), tag.span(recipient.name) ])
+         end %>
+      <%= t("classroom_feed.private_header_html", author_name:, classroom_name:, recipient_name:) %>
     <% else %>
-      <% badge = tag.span(t("classroom_feed.classroom_badge"),
-                         class: "inline-block rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 align-middle text-[10px] font-normal leading-none text-sky-700") %>
-      <% classroom_name = safe_join([ badge, link_to(classroom.name, classroom_path(classroom), class: name_class) ], " ") %>
       <%= t("classroom_feed.public_header_html", author_name:, classroom_name:) %>
     <% end %>
   </div>
 <% end %>
 <% context = capture do %>
   <% if jjaek.private_post? %>
-    <span>· <%= link_to classroom.name, classroom_path(classroom), class: "hover:text-stone-700" %></span>
+    <% counterpart = jjaek.authored_by?(student_portal_student || current_user) ? jjaek.recipient : author %>
+    <span class="inline-flex items-center gap-1">
+      <span aria-hidden="true">·</span>
+      <span aria-hidden="true">🔒</span>
+      <%= t("jjaeks.labels.profile_conversation", name: counterpart.name) %>
+    </span>
   <% end %>
 <% end %>
 <% actions = capture do %>

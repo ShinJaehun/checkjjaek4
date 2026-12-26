@@ -6,7 +6,7 @@ RSpec.describe "Concurrent student registrations" do
   before do
     suffix = SecureRandom.hex(6)
     @teacher = User.create!(name: "Teacher", email: "student-concurrent-#{suffix}@example.com", password: "password123!", teacher: true)
-    @classroom = Classroom.create!(teacher: @teacher, name: "Reading", application_purpose: "Read together",
+    @classroom = Classroom.create!(teacher: @teacher, name: "Reading", description: "Read together",
                                   lifecycle_status: :active, approved_at: Time.current)
   end
 

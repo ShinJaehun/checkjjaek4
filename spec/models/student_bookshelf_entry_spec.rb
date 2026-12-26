@@ -2,7 +2,7 @@ require "rails_helper"
 
 RSpec.describe StudentBookshelfEntry, type: :model do
   let(:teacher) { User.create!(name: "Teacher", email: "student-entry-teacher@example.com", password: "password123!", teacher: true) }
-  let(:classroom) { Classroom.create!(teacher:, name: "Reading", application_purpose: "Read together") }
+  let(:classroom) { Classroom.create!(teacher:, name: "Reading", description: "Read together") }
   let(:student) { classroom.students.create!(name: "Reader", student_number: 1, avatar_key: Student::AVATAR_KEYS.first) }
   let(:peer) { classroom.students.create!(name: "Peer", student_number: 2, avatar_key: Student::AVATAR_KEYS.first) }
   let(:book) { Book.create!(title: "Novel") }

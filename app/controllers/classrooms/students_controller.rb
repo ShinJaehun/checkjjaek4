@@ -7,21 +7,7 @@ module Classrooms
 
     def index
       authorize @classroom, :view_students?
-      @can_manage = policy(@classroom).manage_students?
-      @can_view_profiles = ClassroomFeedPolicy.new(current_user, @classroom).show?
-      @counts = @classroom.students.group(:active).count
-      @can_register = @can_manage && @counts.fetch(true, 0) < Classroom::MAX_ACTIVE_STUDENTS
-      @students = case @status
-      when "active" then @classroom.students.active.in_roster_order
-      when "inactive" then @classroom.students.inactive.in_roster_order
-      else @classroom.students.order(active: :desc).in_roster_order
-      end
-      @blocked_student_ids = if @can_manage
-        StudentLoginAttempt.currently_blocked.where(classroom: @classroom)
-                           .where.not(student_id: nil).distinct.pluck(:student_id)
-      else
-        []
-      end
+      prepare_roster
       if current_user.global_admin?
         @students.load
         StudentManagementEvent.record!(classroom: @classroom, actor: current_user, event_type: "roster_viewed", student_ids: @students.map(&:id))
@@ -29,39 +15,64 @@ module Classrooms
     end
 
     def new
-      @student = @classroom.students.build
-      prepare_registration
+      @student = @classroom.students.build(student_number: @classroom.next_student_number)
+      render_inline_registration
     end
 
     def create
-      attributes = params.require(:student).permit(:name, :student_pin)
-      @student = @classroom.students.build(name: attributes[:name])
-      RegisterStudents.new(@classroom, actor: current_user, names: [ @student.name ], student_pin: attributes[:student_pin].presence).call!
-      redirect_to classroom_students_path(@classroom), notice: t("students.notices.created"), status: :see_other
+      attributes = params.require(:student).permit(:name, :student_number)
+      @student = @classroom.students.build(attributes)
+      RegisterStudents.new(@classroom, actor: current_user, names: [ @student.name ], student_number: attributes[:student_number]).call!
+      redirect_to classroom_students_path(@classroom, status: ("all" if @status == "all")),
+                  notice: t("students.notices.created"), status: :see_other
     rescue RegisterStudents::InvalidCount
       @error_message = capacity_error
-      prepare_registration
-      render :new, formats: :html, status: :unprocessable_content
+      render_inline_registration(status: :unprocessable_content)
     rescue ActiveRecord::RecordInvalid => error
+      raise unless error.record.is_a?(Student)
+
       @student = error.record
-      prepare_registration
-      render :new, formats: :html, status: :unprocessable_content
+      render_inline_registration(status: :unprocessable_content)
     rescue ActiveRecord::RecordNotUnique
       @error_message = t("students.errors.number_conflict")
-      prepare_registration
-      render :new, formats: :html, status: :unprocessable_content
+      render_inline_registration(status: :unprocessable_content)
     end
 
-    def edit; end
+    def edit
+      render_inline_editor
+    end
 
     def update
       UpdateStudent.new(@student, actor: current_user).call!(student_params)
       redirect_to roster_path, notice: t("students.notices.updated"), status: :see_other
     rescue ActiveRecord::RecordInvalid
-      render :edit, formats: :html, status: :unprocessable_content
+      render_inline_editor(status: :unprocessable_content)
     rescue ActiveRecord::RecordNotUnique
       @error_message = t("students.errors.number_conflict")
-      render :edit, formats: :html, status: :unprocessable_content
+      render_inline_editor(status: :unprocessable_content)
+    end
+
+    def bulk_edit
+      @students = @classroom.students.active.in_roster_order
+    end
+
+    def bulk_update
+      rows = params.expect(students: [ %i[student_number name deactivate updated_at] ])
+      raise ActionController::BadRequest unless rows.is_a?(ActionController::Parameters)
+
+      @rows = rows.to_h
+      UpdateStudentRoster.new(@classroom, actor: current_user, rows: @rows).call!
+      redirect_to roster_path, notice: t("students.notices.updated"), status: :see_other
+    rescue UpdateStudentRoster::StaleRoster
+      redirect_to bulk_edit_classroom_students_path(@classroom, status: @status),
+                  alert: t("students.errors.stale_roster"), status: :see_other
+    rescue ActiveRecord::RecordInvalid => error
+      @row_error_id = error.record.id if error.record.is_a?(Student)
+      @row_errors = error.record.errors.full_messages
+      render_bulk_editor
+    rescue ActiveRecord::RecordNotUnique
+      @row_errors = [ t("students.errors.number_conflict") ]
+      render_bulk_editor
     end
 
     def destroy
@@ -99,6 +110,45 @@ module Classrooms
 
     private
 
+    def prepare_roster
+      @can_manage = policy(@classroom).manage_students?
+      @can_view_profiles = ClassroomFeedPolicy.new(current_user, @classroom).show?
+      @counts = @classroom.students.group(:active).count
+      @can_register = @can_manage && @counts.fetch(true, 0) < Classroom::MAX_ACTIVE_STUDENTS
+      @students = case @status
+      when "active" then @classroom.students.active.in_roster_order
+      when "inactive" then @classroom.students.inactive.in_roster_order
+      else @classroom.students.order(active: :desc).in_roster_order
+      end
+      @blocked_student_ids = if @can_manage
+        StudentLoginAttempt.currently_blocked.where(classroom: @classroom)
+                           .where.not(student_id: nil).distinct.pluck(:student_id)
+      else
+        []
+      end
+    end
+
+    def render_inline_editor(status: :ok)
+      @status = @student.active? ? "active" : "inactive" unless @status == "all"
+      @editing_student = @student
+      prepare_roster
+      render :index, formats: :html, status:
+    end
+
+    def render_inline_registration(status: :ok)
+      @status = "active" if @status == "inactive"
+      @new_student = @student
+      prepare_roster
+      @error_message ||= capacity_error unless @can_register
+      render :index, formats: :html, status:
+    end
+
+    def render_bulk_editor
+      students = @classroom.students.active.in_roster_order.index_by { |student| student.id.to_s }
+      @students = students.values_at(*@rows.keys).compact + students.except(*@rows.keys).values
+      render :bulk_edit, formats: :html, status: :unprocessable_content
+    end
+
     def find_classroom
       @classroom = policy_scope(Classroom, policy_scope_class: ClassroomPolicy::StudentManagementScope).find(params[:classroom_id])
       @status = params[:status].presence_in(%w[active inactive all]) || "active"
@@ -122,11 +172,6 @@ module Classrooms
 
     def capacity_error
       t("students.errors.capacity", maximum: Classroom::MAX_ACTIVE_STUDENTS)
-    end
-
-    def prepare_registration
-      @remaining_capacity = @classroom.remaining_student_capacity
-      @next_number = @classroom.next_student_number
     end
 
     def prepare_reactivation

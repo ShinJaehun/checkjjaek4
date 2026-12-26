@@ -5,7 +5,7 @@ RSpec.describe ClassroomPolicy do
   let(:other) { User.create!(name: "Other teacher", email: "classroom-policy-other@example.com", password: "password123!", teacher: true) }
   let(:admin) { User.create!(name: "Admin", email: "classroom-policy-admin@example.com", password: "password123!", global_admin: true) }
   let(:classroom) do
-    Classroom.create!(teacher:, name: "Reading", application_purpose: "Read together", lifecycle_status: :active, approved_at: Time.current)
+    Classroom.create!(teacher:, name: "Reading", description: "Read together", lifecycle_status: :active, approved_at: Time.current)
   end
 
   it "limits the teacher scope and keeps the admin inventory separate" do
@@ -46,7 +46,7 @@ RSpec.describe ClassroomPolicy do
     expect(admin_policy.view_students?).to be(true)
     expect(admin_policy.manage_students?).to be(false)
 
-    pending = Classroom.create!(teacher:, name: "Pending", application_purpose: "Read together")
+    pending = Classroom.create!(teacher:, name: "Pending", description: "Read together")
     expect(described_class.new(teacher, pending).view_students?).to be(false)
     expect(described_class.new(teacher, pending).manage_students?).to be(false)
     expect(described_class.new(admin, pending).view_students?).to be(false)

@@ -1,39 +1,29 @@
 <% detail = local_assigns.fetch(:detail, false) %>
 <% jjaek_policy = policy(jjaek) %>
 <% show_comments = detail && !@comments.nil? %>
-<article id="<%= dom_id(jjaek) %>" class="relative rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
-  <span class="pointer-events-none absolute inset-y-0 left-0 w-1 rounded-l-3xl"
-        style="background-color: <%= jjaek.classroom.brand_color_hex %>" aria-hidden="true"></span>
-  <%= render "classrooms/jjaeks/header", jjaek:, jjaek_policy:, detail: %>
-
-  <% if jjaek.private_post? %>
-    <% recipient = jjaek.recipient %>
-    <p class="mt-3 w-fit rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900">
-      <%= classroom_actor_profile_link(recipient, jjaek.classroom, class: "hover:underline") do %>
-        <span class="inline-flex items-center gap-1.5">
-          <span aria-hidden="true">🔒</span>
-          <%= classroom_actor_avatar(recipient, alt: "", class: "size-6 shrink-0 rounded-full object-cover") %>
-          <span><%= t("classroom_feed.private_recipient", name: recipient.name) %></span>
-        </span>
-      <% end %>
-    </p>
+<article id="<%= dom_id(jjaek) %>" class="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm <%= 'relative' unless detail %>">
+  <% unless detail %>
+    <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+      <%= render "shared/brand_color_stripe", color: jjaek.classroom.brand_color_hex %>
+    </div>
   <% end %>
+  <%= render "classrooms/jjaeks/header", jjaek:, jjaek_policy:, detail: %>
 
   <%= render "classrooms/jjaeks/body", jjaek: %>
 
-  <div class="mt-4 flex items-start gap-4 text-xs text-stone-500">
-    <%= render "classrooms/likes/action", jjaek: %>
-    <details class="group/comments min-w-0 flex-1" <%= "open" if show_comments %>>
-      <summary class="flex w-fit cursor-pointer list-none flex-wrap items-center gap-1.5 font-medium text-stone-700 [&::-webkit-details-marker]:hidden">
+  <div class="mt-4 flow-root text-xs text-stone-500">
+    <div class="float-start me-4"><%= render "classrooms/likes/action", jjaek: %></div>
+    <details class="min-w-0" data-controller="classroom-comments" <%= "open" if show_comments %>>
+      <summary class="flex w-fit cursor-pointer list-none flex-wrap items-center gap-1.5 font-medium text-stone-700 [&::-webkit-details-marker]:hidden"
+               data-classroom-comments-target="toggle">
         <%= jjaek_reaction_icon(:comment) %>
         <%= render "classrooms/comments/count", jjaek:, count: @comment_counts.fetch(jjaek.id, 0) %>
-        <span class="group-open/comments:hidden"><%= t("comments.actions.view_inline") %></span>
-        <span class="hidden group-open/comments:inline"><%= t("comments.actions.close_inline") %></span>
       </summary>
       <% if show_comments %>
         <%= render "classrooms/comments/panel", jjaek:, comments: @comments %>
       <% else %>
-        <%= turbo_frame_tag dom_id(jjaek, :comments), src: classroom_jjaek_comments_path(jjaek.classroom, jjaek), loading: :lazy do %>
+        <%= turbo_frame_tag dom_id(jjaek, :comments), src: classroom_jjaek_comments_path(jjaek.classroom, jjaek),
+                            loading: :lazy, class: "clear-both block" do %>
           <%= link_to t("comments.actions.view_inline"), classroom_jjaek_path(jjaek.classroom, jjaek, comments: "1"),
                       data: { turbo_frame: "_top" }, class: "text-sm underline" %>
         <% end %>

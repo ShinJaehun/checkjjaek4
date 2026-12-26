@@ -5,7 +5,7 @@ RSpec.describe "Classroom student credentials", type: :request do
   let(:teacher) { User.create!(name: "Teacher", email: "credentials-teacher@example.com", password: "password123!", teacher: true) }
   let(:admin) { User.create!(name: "Admin", email: "credentials-admin@example.com", password: "password123!", global_admin: true) }
   let(:other) { User.create!(name: "Other", email: "credentials-other@example.com", password: "password123!", teacher: true) }
-  let(:classroom) { Classroom.create!(teacher:, name: "Reading", application_purpose: "Read", lifecycle_status: :active, approved_at: Time.current) }
+  let(:classroom) { Classroom.create!(teacher:, name: "Reading", description: "Read", lifecycle_status: :active, approved_at: Time.current) }
   let!(:student) { Classrooms::RegisterStudents.new(classroom, actor: teacher, names: [ "=1+1" ], student_pin: "0097").call!.sole }
 
   def fail_student_pin
@@ -13,6 +13,61 @@ RSpec.describe "Classroom student credentials", type: :request do
       limiter = StudentPinAttemptLimiter.new(classroom:, student:, remote_ip: "203.0.113.10")
       5.times { limiter.record_failure! }
     end
+  end
+
+  it "shows the teacher QR entry in the title card and returns to the authorized source" do
+    sign_in teacher
+    get classroom_path(classroom)
+    card = Nokogiri::HTML(response.body).at_css("[data-classroom-title-card]")
+    form = card.at_css("form[action='#{login_info_classroom_student_credentials_path(classroom)}']")
+    expect(form.at_css("input[name='origin']")["value"]).to eq("classroom")
+    expect(card.to_html).not_to include(classroom.reload.student_login_token)
+
+    post login_info_classroom_student_credentials_path(classroom), params: { origin: "classroom" }
+    expect(response).to have_http_status(:ok)
+    page = Nokogiri::HTML(response.body)
+    expect(page.at_css("a[data-back-link]")["href"]).to eq(classroom_path(classroom))
+    expect(page.at_css("input#login_url")["value"]).to include(classroom.student_login_token)
+
+    get classroom_students_path(classroom, status: "all")
+    form = Nokogiri::HTML(response.body).at_css("form[action='#{login_info_classroom_student_credentials_path(classroom)}']")
+    expect(form.at_css("input[name='status']")["value"]).to eq("all")
+    post login_info_classroom_student_credentials_path(classroom),
+         params: { origin: "https://example.com", return_to: "https://example.com", status: "all" }
+    expect(Nokogiri::HTML(response.body).at_css("a[data-back-link]")["href"]).to eq(classroom_students_path(classroom, status: "all"))
+
+    patch regenerate_token_classroom_student_credentials_path(classroom), params: { origin: "classroom" }
+    expect(response).to redirect_to(classroom_path(classroom))
+  end
+
+  it "does not expose the QR entry or token to students or in a classroom that cannot be managed" do
+    post public_student_login_path(student_login_token: classroom.reload.student_login_token),
+         params: { student_id: student.id, student_pin: "0097" }
+    expect(response).to redirect_to(classroom_path(classroom))
+    get classroom_path(classroom)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).not_to include(I18n.t("student_auth.login_info"), classroom.student_login_token)
+    post login_info_classroom_student_credentials_path(classroom), params: { origin: "classroom" }
+    expect(response).to redirect_to(new_user_session_path)
+
+    sign_in teacher
+    pending = Classroom.create!(teacher:, name: "Pending classroom")
+    get classroom_path(pending)
+    expect(response.body).not_to include(I18n.t("student_auth.login_info"))
+    post login_info_classroom_student_credentials_path(pending), params: { origin: "classroom" }
+    expect(response).to redirect_to(root_path)
+
+    classroom.update!(operation_suspended_at: Time.current, operation_suspension_reason: "Review")
+    get classroom_path(classroom)
+    expect(response.body).not_to include(I18n.t("student_auth.login_info"), classroom.student_login_token)
+    post login_info_classroom_student_credentials_path(classroom), params: { origin: "classroom" }
+    expect(response).to redirect_to(root_path)
+
+    classroom.update!(lifecycle_status: :inactive, closed_at: Time.current, closure_reason: "Finished")
+    get classroom_path(classroom)
+    expect(response.body).not_to include(I18n.t("student_auth.login_info"), classroom.student_login_token)
+    post login_info_classroom_student_credentials_path(classroom), params: { origin: "classroom" }
+    expect(response).to redirect_to(root_path)
   end
 
   it "only reveals an individual PIN on an explicit authorized request and audits it without storing credentials" do
@@ -26,6 +81,9 @@ RSpec.describe "Classroom student credentials", type: :request do
     expect(response.headers["Cache-Control"]).to include("no-store")
     expect(response.headers["Referrer-Policy"]).to eq("strict-origin")
     expect(Nokogiri::HTML(response.body).at_css("meta[name='referrer']")["content"]).to eq("strict-origin")
+    frame = Nokogiri::HTML(response.body).at_css("turbo-frame#classroom_student_pin")
+    expect(frame.text).to include(student.name, "1번", "0097")
+    expect(frame.at_css("img")["src"]).to include(student.avatar_key)
     event = StudentManagementEvent.find_by!(event_type: "pin_viewed")
     expect(event).to have_attributes(classroom:, student:, actor: teacher)
     expect(event.attributes.keys & %w[student_pin pin student_login_token token]).to be_empty
@@ -33,10 +91,10 @@ RSpec.describe "Classroom student credentials", type: :request do
 
   it "lets the admin register, edit, deactivate, reactivate and change PINs while auditing each operation" do
     sign_in admin
-    post classroom_students_path(classroom), params: { student: { name: "New reader", student_pin: "0008" } }
+    post classroom_students_path(classroom), params: { student: { name: "New reader", student_pin: "invalid" } }
     expect(response).to redirect_to(classroom_students_path(classroom))
     added = classroom.students.find_by!(name: "New reader")
-    expect(added.student_pin).to eq("0008")
+    expect(added.student_pin).to match(/\A[0-9]{4}\z/)
     patch classroom_student_path(classroom, added), params: { student: { name: "Updated reader", student_number: 3 } }
     expect(added.reload.name).to eq("Updated reader")
     patch deactivate_classroom_student_path(classroom, added)
@@ -48,6 +106,33 @@ RSpec.describe "Classroom student credentials", type: :request do
     expect(StudentManagementEvent.where(classroom:, actor: admin).pluck(:event_type)).to include(
       "students_registered", "student_updated", "student_deactivated", "student_reactivated", "pin_changed"
     )
+  end
+
+  it "returns PIN validation failure to the frame and sends the existing success notice after saving" do
+    sign_in teacher
+    headers = { "Turbo-Frame" => "classroom_student_pin", "Accept" => "text/vnd.turbo-stream.html, text/html" }
+    get edit_pin_classroom_student_credentials_path(classroom, student_id: student.id), headers: headers
+    expect(response).to have_http_status(:ok)
+    frame = Nokogiri::HTML(response.body).at_css("turbo-frame#classroom_student_pin")
+    expect(frame.text).to include(student.name, "1번")
+    expect(frame.to_html).not_to include("0097")
+
+    version = student.session_version
+    patch update_pin_classroom_student_credentials_path(classroom), params: { student_id: student.id, student_pin: "bad-pin" }, headers: headers
+    expect(response).to have_http_status(:unprocessable_content)
+    frame = Nokogiri::HTML(response.body).at_css("turbo-frame#classroom_student_pin")
+    expect(frame.at_css("[role='alert']").text).to include(I18n.t("student_auth.invalid_new_pin"))
+    expect(response.body).not_to include("bad-pin")
+    expect(student.reload).to have_attributes(student_pin: "0097", session_version: version)
+    expect(StudentManagementEvent.where(student:, event_type: "pin_changed")).to be_empty
+
+    patch update_pin_classroom_student_credentials_path(classroom), params: { student_id: student.id, student_pin: "1280" }, headers: headers
+    expect(response).to have_http_status(:ok)
+    expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+    expect(response.body).to include('target="flash-messages"', I18n.t("student_auth.notices.pin_changed"))
+    expect(response.body).not_to include("1280")
+    expect(student.reload).to have_attributes(student_pin: "1280", session_version: version + 1)
+    expect(StudentManagementEvent.where(student:, actor: teacher, event_type: "pin_changed")).to exist
   end
 
   it "lets the admin bulk register and assigns a separate generated PIN to each student" do
@@ -89,7 +174,7 @@ RSpec.describe "Classroom student credentials", type: :request do
     sign_in other
     post pin_classroom_student_credentials_path(classroom), params: { student_id: student.id }
     expect(response).to have_http_status(:not_found)
-    other_classroom = Classroom.create!(teacher: other, name: "Other classroom", application_purpose: "Read", lifecycle_status: :active, approved_at: Time.current)
+    other_classroom = Classroom.create!(teacher: other, name: "Other classroom", description: "Read", lifecycle_status: :active, approved_at: Time.current)
     sign_in admin
     patch update_pin_classroom_student_credentials_path(other_classroom), params: { student_id: student.id, student_pin: "1234" }
     expect(response).to have_http_status(:not_found)

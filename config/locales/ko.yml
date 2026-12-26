@@ -690,6 +690,7 @@ ko:
         requote: "다시짹"
         group_general: "동아리짹"
         group_book: "동아리짹"
+        classroom_general: "교실짹"
         comments: "댓글"
       locations:
         personal: "개인"

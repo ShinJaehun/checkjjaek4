@@ -9,14 +9,18 @@ en:
       news: "Classroom news"
       empty_news: "No classroom news yet."
     active_student_count:
-      one: "%{count} active student"
-      other: "%{count} active students"
-    student_profile_label: "Profile for student number %{number}"
+      one: "%{count} student"
+      other: "%{count} students"
+    teacher_name: "Teacher %{name}"
+    student_profile_label: "%{name}, student number %{number}, profile"
     management:
       students: "Manage students"
       content: "Manage content"
       settings: "Classroom settings"
+      information_title: "Classroom information"
       content_pending: "Content management is coming later."
+      close_title: "Close classroom"
+      close_description: "Closing blocks student access and the classroom cannot reopen."
     limit_hint: "You can apply for or operate up to %{maximum} classrooms, including pending and active classrooms."
     withdrawal_warning: "Close all active classrooms you teach before withdrawing your account."
     withdrawal_blocked: "Close your active classrooms before withdrawing. (%{classrooms})"
@@ -32,10 +36,9 @@ en:
       suspended: "Suspended"
     fields:
       name: "Classroom name"
-      description: "Introduction (optional)"
-      application_purpose: "Application purpose (up to 500 characters)"
+      description: "Classroom introduction"
       teacher: "Teacher"
-      active_students: "Active students"
+      active_students: "Students"
       status: "Operation status"
       applied_at: "Applied at"
       approved_at: "Opened at"
@@ -43,6 +46,8 @@ en:
       suspension_reason: "Suspension reason"
       reason: "Reason (up to 500 characters)"
     actions:
+      save: "Save"
+      discard_changes: "Cancel"
       apply: "Apply to open a classroom"
       manage: "Manage classroom"
       approve: "Approve application"
@@ -59,6 +64,7 @@ en:
       restore_operation: "Restore classroom operation?"
       close: "Close this classroom? It cannot be reopened."
     notices:
+      information_updated: "The classroom information was saved."
       applied: "The classroom application was submitted."
       approve: "The classroom application was approved."
       reject: "The classroom application was rejected."
@@ -70,7 +76,13 @@ en:
       application_failed: "The classroom application could not be saved."
       stale_action: "The classroom status has changed. Check the current status and try again."
     history:
-      title: "Classroom operation history"
+      approver: "System administrator %{name}"
+      admin_approver: "System administrator #%{id} %{name}"
+      title: "Operation history"
+      admin_title: "Classroom operation history"
+      approved: "Approved"
+      empty: "No operation history has been recorded."
+      reason: "Reason"
       system: "System"
     events:
       opening_requested: "Application submitted"
@@ -100,8 +112,7 @@ en:
     attributes:
       classroom:
         name: "Classroom name"
-        description: "Introduction"
-        application_purpose: "Application purpose"
+        description: "Classroom introduction"
         brand_color: "Brand color"
         operation_suspension_reason: "Suspension reason"
         closure_reason: "Closure reason"

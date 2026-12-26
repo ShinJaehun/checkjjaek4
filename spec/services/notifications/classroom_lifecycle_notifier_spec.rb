@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe Notifications::ClassroomLifecycleNotifier do
   let(:teacher) { User.create!(name: "Teacher", email: "classroom-notifier-teacher@example.com", password: "password123!", teacher: true) }
   let(:admin) { User.create!(name: "Admin", email: "classroom-notifier-admin@example.com", password: "password123!", global_admin: true) }
-  let(:classroom) { Classroom.create!(teacher:, name: "Reading", application_purpose: "Read together") }
+  let(:classroom) { Classroom.create!(teacher:, name: "Reading", description: "Read together") }
 
   before do
     @commit_callbacks = []

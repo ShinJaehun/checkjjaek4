@@ -29,10 +29,9 @@ Rails.application.routes.draw do
   get "/student/pin/edit", to: "student_portal/profiles#edit", as: :edit_student_pin
   patch "/student/pin", to: "student_portal/profiles#update", as: :student_pin
 
-  resources :classrooms, only: %i[index show new create] do
-    get :manage, on: :member
+  resources :classrooms, only: %i[index show new create edit update] do
+    resource :my_content_history, only: :show, module: :classrooms
     get :content, on: :member
-    get :settings, on: :member
     scope module: :classrooms do
       resources :jjaeks, only: %i[show edit create update destroy] do
         resources :comments, only: %i[index create update destroy]
@@ -63,6 +62,8 @@ Rails.application.routes.draw do
     end
     resources :operations, only: %i[new create], module: :classrooms
     resources :students, only: %i[index new create edit update destroy], module: :classrooms do
+      get :bulk_edit, on: :collection
+      patch :bulk_update, on: :collection
       patch :deactivate, on: :member
       get :reactivation, on: :member
       patch :reactivate, on: :member

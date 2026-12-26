@@ -6,7 +6,7 @@ RSpec.describe "Student PIN sessions", type: :request do
   let(:teacher) { User.create!(name: "Teacher", email: "portal-teacher@example.com", password: "password123!", teacher: true) }
   let(:admin) { User.create!(name: "Admin", email: "portal-admin@example.com", password: "password123!", global_admin: true) }
   let(:classroom) do
-    Classroom.create!(teacher:, name: "Reading classroom", application_purpose: "Read together", lifecycle_status: :active, approved_at: Time.current)
+    Classroom.create!(teacher:, name: "Reading classroom", description: "Read together", lifecycle_status: :active, approved_at: Time.current)
   end
   let!(:student) do
     Classrooms::RegisterStudents.new(classroom, actor: teacher, names: [ "Private student name" ], student_pin: "0074").call!.sole
@@ -52,7 +52,7 @@ RSpec.describe "Student PIN sessions", type: :request do
   end
 
   it "rejects unknown, cross-classroom, inactive and revoked login links and students" do
-    other_classroom = Classroom.create!(teacher:, name: "Other", application_purpose: "Read", lifecycle_status: :active, approved_at: Time.current)
+    other_classroom = Classroom.create!(teacher:, name: "Other", description: "Read", lifecycle_status: :active, approved_at: Time.current)
     other = Classrooms::RegisterStudents.new(other_classroom, actor: teacher, names: [ "Other" ], student_pin: "0074").call!.sole
     login(student_id: other.id)
     expect(response).to have_http_status(:unprocessable_content)

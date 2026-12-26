@@ -5,7 +5,7 @@ RSpec.describe "Concurrent student authentication limits" do
 
   before do
     @teacher = User.create!(name: "Teacher", email: "pin-concurrent-#{SecureRandom.hex(6)}@example.com", password: "password123!", teacher: true)
-    @classroom = Classroom.create!(teacher: @teacher, name: "Reading", application_purpose: "Read", lifecycle_status: :active, approved_at: Time.current)
+    @classroom = Classroom.create!(teacher: @teacher, name: "Reading", description: "Read", lifecycle_status: :active, approved_at: Time.current)
     @student = Classrooms::RegisterStudents.new(@classroom, actor: @teacher, names: [ "Reader" ]).call!.sole
   end
 

@@ -1,0 +1,60 @@
+<section class="mx-auto w-full max-w-5xl space-y-5">
+  <%= render "shared/back_link", path: classroom_students_path(@classroom, status: @status) %>
+  <%= form_with url: bulk_update_classroom_students_path(@classroom, status: @status), method: :patch,
+                class: "space-y-5", data: { controller: "student-roster-editor" } do |form| %>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h1 class="text-xl font-semibold text-stone-900"><%= t("students.actions.bulk_edit") %></h1>
+      <% if @students.any? %>
+        <div class="ml-auto flex flex-wrap items-center gap-2">
+          <%= form.submit t("students.actions.save_all"), class: "ui-button ui-button-primary" %>
+          <%= link_to t("students.actions.cancel"), classroom_students_path(@classroom, status: @status), class: "ui-button ui-button-secondary" %>
+        </div>
+      <% end %>
+    </div>
+
+    <% if @row_errors.present? && @row_error_id.nil? %>
+      <p role="alert" class="rounded-xl bg-red-50 p-3 text-sm text-red-700"><%= @row_errors.to_sentence %></p>
+    <% end %>
+
+    <%= render "classrooms/students/roster_table" do %>
+      <% @students.each do |student| %>
+        <% row = @rows&.fetch(student.id.to_s, nil) %>
+        <% marked = row&.fetch("deactivate", nil) == "1" %>
+        <% input_name = "students[#{student.id}]" %>
+        <%= render "classrooms/students/roster_row", student:,
+                   row_attributes: { tabindex: -1, data: { student_roster_editor_target: "row", student_id: student.id } } do %>
+          <%= hidden_field_tag "#{input_name}[updated_at]", row ? row["updated_at"] : student.updated_at.iso8601(6) %>
+          <div class="grid grid-cols-[6rem_minmax(0,1fr)] items-end gap-3 lg:grid-cols-[6rem_minmax(0,1fr)_auto]">
+            <div>
+              <%= label_tag "student_#{student.id}_number", t("students.fields.student_number"), class: "block text-sm font-medium text-stone-700" %>
+              <%= number_field_tag "#{input_name}[student_number]", row ? row["student_number"] : student.student_number,
+                                   id: "student_#{student.id}_number", min: 1, max: Student::MAX_STUDENT_NUMBER,
+                                   required: true, class: "mt-1 w-24 rounded-xl border border-stone-300 px-3 py-2",
+                                   data: { student_roster_editor_target: "number" } %>
+            </div>
+            <div class="min-w-0">
+              <%= label_tag "student_#{student.id}_name", t("students.fields.name"), class: "block text-sm font-medium text-stone-700" %>
+              <%= text_field_tag "#{input_name}[name]", row ? row["name"] : student.name, id: "student_#{student.id}_name",
+                                 required: true, maxlength: 30, class: "mt-1 w-full rounded-xl border border-stone-300 px-3 py-2" %>
+            </div>
+            <div class="col-span-2 flex flex-wrap gap-2 lg:col-span-1">
+              <button type="button" class="ui-button ui-button-secondary" aria-label="<%= t("students.actions.move_up") %>"
+                      data-student-roster-editor-target="up" data-action="student-roster-editor#up" disabled>↑</button>
+              <button type="button" class="ui-button ui-button-secondary" aria-label="<%= t("students.actions.move_down") %>"
+                      data-student-roster-editor-target="down" data-action="student-roster-editor#down" disabled>↓</button>
+              <%= hidden_field_tag "#{input_name}[deactivate]", marked ? "1" : "0", data: { student_roster_editor_target: "deactivate" } %>
+              <button type="button" class="peer ui-button ui-button-danger aria-pressed:ring-2 aria-pressed:ring-red-500"
+                      aria-pressed="<%= marked %>" data-action="student-roster-editor#toggle">
+                <%= t("students.actions.deactivate") %>
+              </button>
+              <span class="hidden self-center text-xs text-red-700 peer-aria-pressed:block"><%= t("students.pending_deactivation") %></span>
+            </div>
+          </div>
+          <% if @row_error_id == student.id %>
+            <p role="alert" class="mt-2 text-sm text-red-700"><%= @row_errors.to_sentence %></p>
+          <% end %>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+</section>

@@ -1,0 +1,14 @@
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+  <meta name="referrer" content="strict-origin">
+<% end %>
+<%= turbo_frame_tag "classroom_student_pin", target: "_top", class: "block" do %>
+  <section class="mx-auto max-w-md space-y-4 p-6">
+    <h2 id="classroom_student_pin_title" class="text-xl font-semibold"><%= title %></h2>
+    <div class="flex items-center gap-3 text-sm text-stone-800">
+      <%= student_avatar_image(@student, class: "h-10 w-10 shrink-0 rounded-full object-cover", alt: "") %>
+      <p><%= t("students.number_value", number: @student.student_number) %> · <%= @student.name %></p>
+    </div>
+    <%= yield %>
+  </section>
+<% end %>

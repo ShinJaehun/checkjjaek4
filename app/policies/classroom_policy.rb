@@ -34,6 +34,14 @@ class ClassroomPolicy < ApplicationPolicy
     show? && (record.pending_approval? || record.active?)
   end
 
+  def edit?
+    manage? || view_closed_settings?
+  end
+
+  def update?
+    manage? && user.teacher? && !record.operation_suspended?
+  end
+
   def manage_content?
     show? && user.teacher? && record.active? && !record.operation_suspended?
   end

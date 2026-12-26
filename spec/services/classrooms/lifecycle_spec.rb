@@ -5,7 +5,7 @@ RSpec.describe "Classroom lifecycle" do
   let(:admin) { User.create!(name: "Admin", email: "classroom-service-admin@example.com", password: "password123!", global_admin: true) }
 
   def apply(name = "Reading", actor: teacher)
-    Classrooms::Apply.new(Classroom.new(name:, application_purpose: "Read together"), actor:).call!
+    Classrooms::Apply.new(Classroom.new(name:, description: "Read together"), actor:).call!
   end
 
   def change(classroom, operation, actor:, reason: nil, expected_event_id: classroom.lifecycle_events.maximum(:id))
@@ -55,7 +55,7 @@ RSpec.describe "Classroom lifecycle" do
   it "revalidates the aggregate limit at approval" do
     classroom = apply
     3.times do |index|
-      Classroom.create!(teacher:, name: "Existing #{index}", application_purpose: "Read")
+      Classroom.create!(teacher:, name: "Existing #{index}", description: "Read")
     end
 
     expect { change(classroom, :approve, actor: admin) }.to raise_error(Pundit::NotAuthorizedError)

@@ -9,7 +9,7 @@ module Classrooms
       with_access do
         student = classroom.students.find(student_id)
         record!("pin_viewed", student:)
-        { name: student.name, number: student.student_number, pin: student.student_pin }
+        { student:, pin: student.student_pin }
       end
     end
 
