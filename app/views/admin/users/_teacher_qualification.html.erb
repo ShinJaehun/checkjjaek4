@@ -2,9 +2,8 @@
   <h2 class="font-semibold"><%= t("admin.users.teacher_qualification.title") %></h2>
   <p class="mt-3 font-medium" data-field="teacher-qualification">
     <%= t("admin.users.teacher_qualification.status") %>:
-    <span class="inline-flex rounded-full px-2 py-0.5 text-xs <%= user.teacher? ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-stone-700' %>">
-      <%= t("admin.users.teacher_qualification.statuses.#{user.teacher? ? 'granted' : 'not_granted'}") %>
-    </span>
+    <%= user_role_badge(user.teacher? ? :teacher : :teacher_unregistered, compact: true,
+                        label: t("admin.users.teacher_qualification.statuses.#{user.teacher? ? 'granted' : 'not_granted'}")) %>
   </p>
   <% if can_manage %>
     <%= link_to t("admin.users.teacher_qualification.actions.#{user.teacher? ? 'revoke' : 'grant'}"),
@@ -19,9 +18,9 @@
         <li class="border-t border-stone-200 py-3 first:border-t-0 first:pt-0 last:pb-0" data-teacher-qualification-action="<%= change.action %>">
           <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span class="font-semibold"><%= t("admin.users.teacher_qualification.actions.#{change.action}") %></span>
-            <span class="inline-flex rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-800"><%= t("admin.users.moderation.platform_authority") %></span>
-            <%= link_to change.actor.name, admin_user_path(change.actor), class: "underline" %>
-            <span class="font-semibold">· <%= l(change.created_at, format: :short) %></span>
+            <%= user_role_badge(:global_admin, label: t("admin.users.moderation.platform_authority"), compact: true) %>
+            <%= link_to change.actor.name, admin_user_path(change.actor), class: "min-w-0 wrap-anywhere underline" %>
+            <span class="shrink-0 font-semibold">· <%= l(change.created_at, format: :short) %></span>
           </p>
           <% if change.reason.present? %>
             <div class="mt-3 rounded-xl border border-stone-200 bg-white/70 p-3" data-teacher-qualification-detail="memo">

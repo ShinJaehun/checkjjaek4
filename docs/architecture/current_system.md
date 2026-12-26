@@ -308,7 +308,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
   상세 계약과 검증 기준은 `docs/specs/group_profile_branding_b04.md`를 따름.
 - global admin 운영 관리에는 User·Group monitoring inventory가 있으며, 고밀도 표에서 검색·기본 상태/역할/종류 필터·허용된 정렬·30/50/100건 선택 페이지네이션(기본 30건)을 조합할 수 있음. User 콘텐츠는 통합 테이블 항목, Group 콘텐츠는 전체 댓글을 포함한 root thread 단위로 같은 건수 선택을 제공함. 상세 정책은 `docs/specs/moderation_mvp.md`를 따름. Group은 lifecycle 상태, 재활성화 대기와 platform 운영 정지를 하나의 현재 상태 필터로 제공하며 운영 정지가 다른 lifecycle 표시보다 우선함. 가입·생성 기간 필터는 아직 없음
 - 관리자 교실 목록은 데스크톱 표와 모바일 카드에서 기본 썸네일, 교실 이름·현재 상태·담당 교사·신청 시각과 상세 링크를 표시함. 이름 검색, 상태 필터, 최근·오래된 생성순·이름순 정렬과 30·50·100건 보기를 조합함. 현재 페이지의 활성 학생 수와 최근 공개 짹·댓글의 유형 및 시각을 교실별로 집계하며 학생 명단은 기존 조회 권한이 있을 때 링크를 표시함.
-- 관리자 교실 상세와 관리자 학생 명단은 교사 프로필·활성 학생 수·상태 및 현재 화면에 맞는 링크를 공통 타이틀 카드로 표시함. 명단에는 기존 권한이 허용하는 인증 정보 도구를 별도 영역에 표시하고, 상세의 종료 시각은 운영 관리에 표시함. 동아리·교실 설정과 관리자 상세는 공통 운영 이력 카드를 사용함. 관리자 동아리 상세는 최신순으로, 동아리 설정과 교실 화면은 오래된 시각과 이력 ID부터 표시함.
+- 관리자 교실 상세와 관리자 학생 명단은 교사 프로필·활성 학생 수·상태 및 현재 화면에 맞는 링크를 공통 타이틀 카드로 표시함. 명단에는 기존 권한이 허용하는 인증 정보 도구를 별도 영역에 표시하고, 상세의 종료 시각은 운영 관리에 표시함. 동아리·교실 설정과 관리자 상세는 최신순 공통 운영 이력 카드를 사용함. 같은 시각에는 회원 운영 이력과 같이 제재 기록을 먼저 표시하고 같은 종류에서는 이력 ID 내림차순으로 정렬함.
 - User 상세는 계정 lifecycle, 관리 중이거나 참여한 Group, 교사 등록 정보를 표시하고 인증 비밀정보는 노출하지 않음. 상세와 활동은 사용자 타이틀 카드를 공유하며 활동 화면의 필터 카드에서 조회 결과 건수를 표시함.
 - Group inventory는 `closed_at` 유무로 개설 신청과 재활성화 요청을 구분하고 전용 승인 Action page로 연결함
 - 일반 사용자의 신규 `pending_approval`이면서 `closed_at`이 없는 신청은 동시에 1개로 제한함. `GroupsController#create`는 User 행 잠금 아래 검사·생성·event 기록을 수행하며 기존 5회/24시간 rate limit과 global admin 직접 생성 예외를 유지함
@@ -389,8 +389,8 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
   같은 Group authority의 hide는 현재 관리자가 복구하고 global admin hide와 현재 global admin 작성 글의 신규 hide는 대상에서 제외함. 일반 사용자일 때 적법하게 발생한 group-origin hide는 작성자가 승격된 뒤에도 현재 Group admin이 복구할 수 있음
 - group admin도 hide/restore 시 선택적 내부 메모를 저장함.
   global admin은 platform/group-origin 메모를 모두 열람하고, 현재 group admin은 자기 Group의 group-origin 메모만 관리자 변경과 관계없이 열람하며 작성자·일반 회원과 권한을 잃은 이전 관리자는 열람하지 못함
-- Group Jjaek 상세의 운영 이력은 현재 group admin에게만 이전 관리자의 조치를 포함한 group-origin hide/restore 전체 cycle을 오래된 순서로 표시하며, visible 복구 뒤에도 유지되고 platform-origin 이력은 포함하지 않음
-- 대상 작성자가 아닌 global admin은 Jjaek 단건 상세에서 platform/group-origin hide/restore 전체 이력을 authority source와 함께 `created_at`, `id` 오름차순으로 확인함. 현재 Group admin의 group-origin 전용 이력 권한은 변경하지 않음
+- Group Jjaek 상세의 운영 이력은 현재 group admin에게만 이전 관리자의 조치를 포함한 group-origin hide/restore 전체 cycle을 최신순으로 표시하며, visible 복구 뒤에도 유지되고 platform-origin 이력은 포함하지 않음
+- 대상 작성자가 아닌 global admin은 Jjaek 단건 상세에서 platform/group-origin hide/restore 전체 이력을 authority source와 함께 `created_at`, `id` 내림차순으로 확인함. 현재 Group admin의 group-origin 전용 이력 권한은 변경하지 않음
 - platform/Group restore Action page의 현재 hide 조치는 상세 운영 이력과 같은 entry 표현을 재사용하며, authority별 internal note 열람 경계를 유지함
 - platform-origin hidden Jjaek의 일반 사용자 placeholder/detail에서도 새 Like·Comment·ReJjaek 등 hidden mutation, internal note/history 노출과 기존 visibility/Group boundary 확대는 허용하지 않음
 - Comment hide/restore는 global admin과 현재 Group admin의 권한 경계, author-first, 조치 시점 `platform`/`group` authority snapshot, Jjaek과 같은 predefined hide reason 및 별도 자유 텍스트 restore reason으로 구현됨. 현재 global admin인 작성자의 댓글은 다른 global admin도 숨김·복구할 수 없고, 승격 전 감사 이력과 Group authority의 기존 복구 예외는 유지함
@@ -427,7 +427,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
   등록 해제 시 active 정지와 pending 취소, 계정 정지 시 active 정지, 탈퇴 시 pending 취소를 처리함. 기존 정지 시각·사유는 보존하고 복구는 별도 global admin 조치로만 수행함.
 - `/classrooms` 목록·상세·관리 화면과 `/admin/classrooms` 운영 전용 화면은 `ClassroomPolicy`의 담당·관리자별 scope와 action policy를 적용함.
   정지 중에는 담당 교사에게 기본 정보와 정지 사유, 종료 조치만 제공함. 종료된 교실은 정상 활성 등록 교사와 global admin의 운영 조사 경계에 따라 조회함.
-- 교실 관리 메뉴는 학생 관리, `/classrooms/:id/content` 준비 화면과 `/classrooms/:id/edit` 설정을 연결한다. 승인 대기·정상 운영 중인 교실의 담당 교사는 `PATCH /classrooms/:id`로 이름과 소개를 함께 저장하고 상세로 돌아간다. 적격 현재 담당 교사는 같은 설정 URL에서 종료 교실의 소개와 오래된순 운영 이력을 읽는다. 교사용·관리자 이력은 조치자의 내부 사용자 ID를 표시하지 않는다. 기존 소개와 개설 목적 데이터는 `classrooms.description`에 보존되며 신청 시점 기록은 따로 관리한다. 콘텐츠 관리 기능은 CL-08C, 대표·배경 이미지는 CL-08D 범위다.
+- 교실 관리 메뉴는 학생 관리, `/classrooms/:id/content` 준비 화면과 `/classrooms/:id/edit` 설정을 연결한다. 승인 대기·정상 운영 중인 교실의 담당 교사는 `PATCH /classrooms/:id`로 이름과 소개를 함께 저장하고 상세로 돌아간다. 적격 현재 담당 교사는 같은 설정 URL에서 종료 교실의 소개와 최신순 운영 이력을 읽는다. 교사용·관리자 이력은 조치자의 내부 사용자 ID를 표시하지 않는다. 기존 소개와 개설 목적 데이터는 `classrooms.description`에 보존되며 신청 시점 기록은 따로 관리한다. 콘텐츠 관리 기능은 CL-08C, 대표·배경 이미지는 CL-08D 범위다.
 - CL-08B는 교실 목록·상세·관리 헤더의 기본 이미지, 카드와 배지 배치를 동아리에 맞춘다. 목록·타이틀·짹 카드는 공통 대표 색상 띠를 사용한다. 상세 타이틀은 ‘이름 선생님’, 활성 학생 인원 및 캐릭터를 표시하고 학생 이름은 프로필 열람 범위에서 hover·초점으로 보여 준다. 소개는 교실 콘텐츠 열람 권한이 있는 경우에 표시한다. 설정의 종료 조치, 운영 이력 및 공개·비공개 짹 댓글의 표현도 대응하는 동아리 스타일을 적용한다.
 - 교실 짹 댓글은 기존 Turbo Frame으로 열고 패널 제목 오른쪽에서 닫는다. 정상 운영 중 담당 교사는 상세 타이틀이나 학생 관리에서 기존 POST로 로그인 주소와 QR을 조회하며, 조회 화면은 진입 화면으로 돌아가는 링크를 표시한다.
 - 교실 타이틀 카드는 관리 버튼 표시 여부와 관계없이 제목·배지·교사·학생 정보를 헤더에, 소개를 별도 행에 배치한다.
@@ -456,9 +456,9 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - User 정지·복구는 User row lock 안에서 `suspended_at` 변경과 suspend/restore 감사 row 생성을 한 transaction으로 처리함
 - admin User 상세는 현재 허용된 계정 정지 또는 복구 action link만 표시하고, 사유 입력과 실행은 `/admin/users/:user_id/account_suspensions/new`와 `/admin/users/:user_id/account_restorations/new`의 독립 page에서 각각 기존 policy와 service로 처리함
 - 상단 운영 관리 링크는 global admin을 `/admin`의 사용자 관리 목록으로 안내한다. 공통 관리 내비게이션에서 사용자 관리·동아리 관리·교실 관리·시스템 공지 관리·회원가입 초대 화면으로 전환한다.
-- 일반 사용자용 프로필은 `global_admin`을 책짹 운영자 배지로 표시한다. admin 사용자 목록·상세의 계정 상태와 중복 가능 권한 badge는 같은 표시 규칙을 사용하며, 권한 역할은 시스템 관리자로 표현함. admin 사용자·동아리 inventory 및 콘텐츠 timeline의 활동 종류와 숨김·삭제 상태도 공용 badge 규칙을 사용함
+- 일반 사용자용 프로필은 `global_admin`을 책짹 운영자 배지로 표시한다. admin 사용자 목록·상세의 계정 상태와 중복 가능 권한 badge는 같은 표시 규칙을 사용하며, 권한 역할은 시스템 관리자로 표현함. 사용자 관리·타이틀의 현재 역할과 감사 이력의 조치 당시 역할에는 `UsersHelper#user_role_badge`를 사용함. 감사 이력의 배지는 기존 조치 유형이나 authority snapshot을 따르며 권한을 확정하기 어려운 회원 이력에는 추가하지 않음. admin 사용자·동아리 inventory 및 콘텐츠 timeline의 활동 종류와 숨김·삭제 상태도 공용 badge 규칙을 사용함
 - admin User 상세는 사용자 타이틀, 계정 관리, 동아리 관계, 교사 등록 관리 순으로 표시함. 계정 관리 카드 상단의 현재 상태와 조치 링크 아래에
-  가입 시각, 전체 suspend/restore 감사 row와 탈퇴 시각을 오래된 순으로 표시하며 복구 action page의 현재 정지 조치도 같은 감사 항목 표현을 사용함
+  가입·탈퇴 및 전체 정지·복구 이력과 교사 등록·해제 이력을 최신순으로 표시함. 복구 화면의 현재 정지 조치도 같은 감사 항목 표현을 사용함.
 - 정지 시 기존 콘텐츠·관계·서재·Group membership과 관리자 연결을 보존하고 콘텐츠 visibility나 Group lifecycle을 변경하지 않음
 - 정지 User의 새 로그인과 기존 session의 다음 일반 요청을 차단하며, 올바른 비밀번호가 확인된 로그인에는 현재 공개 사유를 안내함
 - Group membership 활동 정지·이용 제한은 group admin만 실행하며 global admin은 현재 회원·제한·감사 이력을 조사하고 service-wide 제재에는 User 계정 정지·복구를 사용함

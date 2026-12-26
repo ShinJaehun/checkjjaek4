@@ -58,7 +58,7 @@ RSpec.describe "Group Jjaek moderation", type: :request do
     end
   end
 
-  it "shows the complete group-origin moderation lifecycle in chronological order after restore" do
+  it "shows the complete group-origin moderation lifecycle newest first after restore" do
     global_admin = User.create!(name: "Platform admin", email: "group-history-platform@example.com", password: "password123!", global_admin: true)
     target = author.jjaeks.create!(group:, content: "History target")
 
@@ -77,14 +77,14 @@ RSpec.describe "Group Jjaek moderation", type: :request do
     entries = history.css("li")
     expect(entries.size).to eq(4)
     entry_texts = entries.map(&:text).map(&:squish)
-    group_actions = target.moderation_actions.where(moderation_authority: "group").order(created_at: :asc, id: :asc)
-    expect(entry_texts[0]).to include("숨김 동아리 관리자 Group admin · #{I18n.l(group_actions[0].created_at, format: :short)}", "사유 기타", "메모 FIRST GROUP NOTE")
-    expect(entry_texts[1]).to include("복구 동아리 관리자 Group admin · #{I18n.l(group_actions[1].created_at, format: :short)}", "사유 First restore")
-    expect(entry_texts[2]).to include("숨김 동아리 관리자 Group admin · #{I18n.l(group_actions[2].created_at, format: :short)}", "사유 스팸·광고", "메모 SECOND GROUP NOTE")
-    expect(entry_texts[3]).to include("복구 동아리 관리자 Group admin · #{I18n.l(group_actions[3].created_at, format: :short)}", "사유 Second restore", "메모 RESTORE GROUP NOTE")
+    group_actions = target.moderation_actions.where(moderation_authority: "group").order(created_at: :desc, id: :desc)
+    expect(entry_texts[0]).to include("복구 동아리 관리자 Group admin · #{I18n.l(group_actions[0].created_at, format: :short)}", "사유 Second restore", "메모 RESTORE GROUP NOTE")
+    expect(entry_texts[1]).to include("숨김 동아리 관리자 Group admin · #{I18n.l(group_actions[1].created_at, format: :short)}", "사유 스팸·광고", "메모 SECOND GROUP NOTE")
+    expect(entry_texts[2]).to include("복구 동아리 관리자 Group admin · #{I18n.l(group_actions[2].created_at, format: :short)}", "사유 First restore")
+    expect(entry_texts[3]).to include("숨김 동아리 관리자 Group admin · #{I18n.l(group_actions[3].created_at, format: :short)}", "사유 기타", "메모 FIRST GROUP NOTE")
+    expect(entries[3].at_css('[data-role="internal-note"]')).to be_present
+    expect(entries[2].at_css('[data-role="internal-note"]')).to be_nil
     expect(history.text).not_to include("조치 주체:", "실제 처리자:", "처리 시각:")
-    expect(entries[0].at_css('[data-role="internal-note"]')).to be_present
-    expect(entries[1].at_css('[data-role="internal-note"]')).to be_nil
     expect(history.text).not_to include("PLATFORM HIDE NOTE")
     expect(history.text).not_to include("PLATFORM RESTORE NOTE")
     expect(history.text).not_to include("Platform restore")

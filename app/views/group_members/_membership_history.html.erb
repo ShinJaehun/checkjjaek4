@@ -12,7 +12,10 @@
         <% else %>
           <article class="py-4 text-sm text-stone-600">
             <time datetime="<%= record.created_at.iso8601 %>" class="text-xs text-stone-500"><%= l(record.created_at, format: :short) %></time>
-            <p class="mt-1 font-medium text-stone-900"><%= membership_history_description(entry) %></p>
+            <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-stone-900">
+              <%= membership_history_actor_badge(record) %>
+              <span class="min-w-0 wrap-anywhere"><%= membership_history_description(entry) %></span>
+            </p>
             <% if entry.fetch(:source) == :moderation %>
               <p class="mt-2 whitespace-pre-wrap"><%= t("group_memberships.moderation.public_reason") %>: <%= record.public_reason %></p>
               <% if record.internal_note.present? %>

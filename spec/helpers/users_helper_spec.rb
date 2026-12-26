@@ -9,6 +9,21 @@ RSpec.describe UsersHelper, type: :helper do
     I18n.with_locale(:en) { expect(helper.user_role_label(:global_admin)).to eq("System admin") }
   end
 
+  it "renders compact and regular badges with the same role palette and preserves context labels" do
+    badge = Nokogiri::HTML.fragment(helper.user_role_badge(:global_admin, data: { role: "global-admin" })).at_css("span")
+    history_badge = Nokogiri::HTML.fragment(helper.user_role_badge(:global_admin, compact: true)).at_css("span")
+    expect(badge.text).to eq("시스템 관리자")
+    expect(badge["data-role"]).to eq("global-admin")
+    expect(badge["class"].split).to include("bg-amber-100", "shrink-0", "whitespace-nowrap", "py-1")
+    expect(history_badge["class"].split).to include("bg-amber-100", "py-0.5")
+
+    I18n.with_locale(:en) do
+      teacher_badge = Nokogiri::HTML.fragment(helper.user_role_badge(:lead_teacher)).at_css("span")
+      expect(teacher_badge.text).to eq(I18n.t("classrooms.fields.teacher"))
+      expect(teacher_badge["class"].split).to include("bg-emerald-100")
+    end
+  end
+
   it "renders bookshelf visibility labels and badges without database queries" do
     badge_colors = {
       "public" => %w[border-blue-200 bg-blue-50 text-blue-800],

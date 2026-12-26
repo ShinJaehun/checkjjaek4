@@ -1,5 +1,6 @@
 <% show_admin_name = local_assigns[:show_admin_name] %>
-<div class="inline-flex min-w-0 items-center gap-3">
+<div class="inline-flex min-w-0 items-center gap-3 <%= 'flex-wrap' if show_admin_name %>">
+  <%= user_role_badge(:group_admin) if show_admin_name %>
   <%= link_to user_path(group.group_admin),
               class: class_names("relative rounded-full hover:z-10 focus:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-600",
                                  show_admin_name ? "inline-flex min-w-0 items-center gap-2 hover:underline" : "shrink-0"),

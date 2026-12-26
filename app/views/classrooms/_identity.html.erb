@@ -15,7 +15,7 @@
           <%= classroom_status_badge(classroom, badge_class: "rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap") %>
         </div>
         <div class="col-span-2 flex min-w-0 flex-wrap items-center gap-3 text-sm text-stone-600 lg:mt-3">
-          <span><%= t("classrooms.fields.teacher") %></span>
+          <%= user_role_badge(:lead_teacher) %>
           <%= link_to admin_user_path(teacher), class: "inline-flex min-w-0 items-center gap-2 font-medium text-stone-800 hover:underline", data: { field: "teacher-profile" } do %>
             <%= user_avatar_image(teacher, size: 128, alt: "", class: "h-9 w-9 shrink-0 rounded-full object-cover") %>
             <span class="min-w-0 wrap-anywhere"><%= teacher.name %></span>

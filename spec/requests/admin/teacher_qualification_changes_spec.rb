@@ -88,12 +88,12 @@ RSpec.describe "Admin teacher qualification changes", type: :request do
     history = page.css("#teacher_qualification [data-teacher-qualification-action]")
     expect(history.map { |entry| entry["data-teacher-qualification-action"] }).to eq(%w[grant revoke grant])
     expect(history.first.at_css("p").element_children.map { |element| element.text.squish }).to eq(
-      [ "교사 등록", "시스템 관리자", admin.name, "· #{I18n.l(grant.created_at, format: :short)}" ]
+      [ "교사 등록", "시스템 관리자", admin.name, "· #{I18n.l(reader.teacher_qualification_changes.last.created_at, format: :short)}" ]
     )
     expect(history.first.at_css("a[href='#{admin_user_path(admin)}']")).to be_present
-    expect(history.first.at_css("span.bg-red-100.text-red-800").text).to eq("시스템 관리자")
-    expect(history.first.at_css("[data-teacher-qualification-detail='memo']").text).to include("메모", "School assignment")
-    expect(history.last.at_css("[data-teacher-qualification-detail='memo']").text).to include("New assignment")
+    expect(history.first.at_css('[data-role-badge="global_admin"]').text).to eq("시스템 관리자")
+    expect(history.first.at_css("[data-teacher-qualification-detail='memo']").text).to include("메모", "New assignment")
+    expect(history.last.at_css("[data-teacher-qualification-detail='memo']").text).to include("School assignment")
     expect(page.at_css("#account_history").text).not_to include("School assignment")
     expect(page.at_css("a[href='#{new_admin_user_account_suspension_path(reader)}']")).to be_present
     expect(ModerationAction.where(target: reader)).to be_empty
@@ -219,7 +219,7 @@ RSpec.describe "Admin teacher qualification changes", type: :request do
 
     get admin_user_path(reader)
     history = Nokogiri::HTML(response.body).css("#teacher_qualification [data-teacher-qualification-action]")
-    expect(history.map { |entry| entry["data-teacher-qualification-action"] }).to eq(%w[grant revoke])
+    expect(history.map { |entry| entry["data-teacher-qualification-action"] }).to eq(%w[revoke grant])
     expect(history.css("[data-teacher-qualification-detail='memo']")).to be_empty
     expect(history.map(&:text)).to all(include("시스템 관리자", admin.name))
   end
@@ -235,7 +235,7 @@ RSpec.describe "Admin teacher qualification changes", type: :request do
     sign_in admin
     get admin_user_path(reader)
     entry = Nokogiri::HTML(response.body).at_css("#teacher_qualification [data-teacher-qualification-action='grant']")
-    expect(entry.at_css("span.bg-red-100.text-red-800").text).to eq("시스템 관리자")
+    expect(entry.at_css('[data-role-badge="global_admin"]').text).to eq("시스템 관리자")
     expect(entry.at_css("a[href='#{admin_user_path(former_admin)}']").text).to eq(former_admin.name)
     expect(entry.at_css("[data-teacher-qualification-detail='memo']").text).to include("메모", "Original reason")
     expect(grant.reload).to have_attributes(actor: former_admin, reason: "Original reason")

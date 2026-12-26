@@ -1,14 +1,11 @@
 module GroupMembersHelper
   include ::UsersHelper
 
-  def group_membership_role_label(role)
-    return user_role_label(:group_admin) if role.to_s == "admin"
+  def group_membership_role_badge(role)
+    data = { membership_role: role }
+    return user_role_badge(:group_admin, data:) if role.to_s == "admin"
 
-    t("groups.members.roles.member")
-  end
-
-  def group_membership_role_badge_classes(role)
-    user_role_badge_classes(role.to_s == "admin" ? :group_admin : :regular)
+    user_role_badge(:regular, label: t("groups.members.roles.member"), data:)
   end
 
   def group_membership_status_label(status)
@@ -42,6 +39,20 @@ module GroupMembersHelper
 
   def group_member_ban_status_badge_classes
     "bg-red-50 text-red-700"
+  end
+
+  def membership_history_actor_badge(record)
+    return unless record.actor
+
+    # These recorded actions require the group's own administrator, even if the actor also has another role.
+    group_admin_action = case record
+    when GroupMembershipEvent
+      record.event_type.in?(%w[approved request_rejected invited invitation_revoked removed])
+    when ModerationAction
+      record.action_type.in?(%w[suspend_activity restore_activity ban_from_group unban_from_group])
+    end
+
+    user_role_badge(:group_admin, compact: true) if group_admin_action
   end
 
   def membership_history_description(entry)

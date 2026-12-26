@@ -113,8 +113,11 @@ module JjaeksHelper
     action.public_reason
   end
 
-  def moderation_authority_label(action)
-    t("admin.jjaeks.moderation.authorities.#{action.moderation_authority}")
+  def moderation_authority_badge(action)
+    role = { "platform" => :global_admin, "group" => :group_admin }[action.moderation_authority]
+    return unless role
+
+    user_role_badge(role, label: t("admin.jjaeks.moderation.authorities.#{action.moderation_authority}"), compact: true)
   end
 
   def jjaek_context_label(jjaek, hide_book_details: false)

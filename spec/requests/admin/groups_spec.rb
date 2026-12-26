@@ -569,9 +569,12 @@ RSpec.describe "Admin group approvals", type: :request do
     get admin_group_path(group)
 
     history = Nokogiri::HTML(response.body).at_css("#group_operation_history")
-    expect(history.at_css('[data-history-entry="opening_requested"]').text).to include("동아리 관리자 #{group_admin.name}")
-    expect(history.at_css('[data-history-entry="opening_approved"]').text).to include("시스템 관리자 #{admin.name}")
-    expect(history.at_css('[data-history-entry="suspend_group_operation"]').text).to include("시스템 관리자 #{admin.name}")
+    expect(history.at_css('[data-history-entry="opening_requested"] [data-role-badge="group_admin"]').text).to eq("동아리 관리자")
+    expect(history.at_css('[data-history-entry="opening_requested"] [data-history-actor]').text).to eq(group_admin.name)
+    expect(history.at_css('[data-history-entry="opening_approved"] [data-role-badge="global_admin"]').text).to eq("시스템 관리자")
+    expect(history.at_css('[data-history-entry="opening_approved"] [data-history-actor]').text).to eq(admin.name)
+    expect(history.at_css('[data-history-entry="suspend_group_operation"] [data-role-badge="global_admin"]').text).to eq("시스템 관리자")
+    expect(history.at_css('[data-history-entry="suspend_group_operation"] [data-history-actor]').text).to eq(admin.name)
   end
 
   it "orders operations newest first with the member history tie breakers" do

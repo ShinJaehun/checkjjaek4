@@ -19,7 +19,6 @@ module Admin
       @operation_moderation_actions = ModerationAction
         .where(target: @group, action_type: %i[suspend_group_operation restore_group_operation])
         .includes(:actor)
-        .order(:created_at, :id)
         .to_a
       @can_suspend_operation = policy(@group).suspend_operation?
       @can_restore_operation = policy(@group).restore_operation?

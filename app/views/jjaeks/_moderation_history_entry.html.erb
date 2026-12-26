@@ -1,11 +1,9 @@
 <div data-moderation-history-entry="<%= action.id %>">
   <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
     <span class="font-semibold"><%= t("admin.jjaeks.moderation.actions.#{action.action_type}") %></span>
-    <span class="inline-flex rounded-full px-2 py-0.5 text-xs <%= action.platform_authority? ? "bg-red-100 text-red-800" : "bg-amber-200 text-amber-900" %>">
-      <%= moderation_authority_label(action) %>
-    </span>
-    <span><%= action.actor.name %></span>
-    <span class="font-semibold">· <%= l(action.created_at, format: :short) %></span>
+    <%= moderation_authority_badge(action) %>
+    <span class="min-w-0 wrap-anywhere"><%= action.actor.name %></span>
+    <span class="shrink-0 font-semibold">· <%= l(action.created_at, format: :short) %></span>
   </p>
 
   <div class="mt-3 grid gap-2">

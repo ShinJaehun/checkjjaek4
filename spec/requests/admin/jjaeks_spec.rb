@@ -153,17 +153,18 @@ RSpec.describe "Admin Jjaek moderation", type: :request do
     Jjaeks::Restore.new(jjaek, expected_action_id: jjaek.current_hide_action&.id, actor: admin, public_reason: "Platform restore", internal_note: "PLATFORM RESTORE NOTE").call!
     sign_in admin
 
-    get jjaek_path(jjaek)
+    get jjaek_path(jjaek, return_to: content_admin_group_path(group))
 
     history = Nokogiri::HTML(response.body).at_css("#admin_moderation_history")
     expect(history).to be_present
     entries = history.css("li")
-    actions = jjaek.moderation_actions.order(created_at: :asc, id: :asc)
+    actions = jjaek.moderation_actions.order(created_at: :desc, id: :desc)
     expect(entries.map { |entry| entry["data-moderation-action-id"].to_i }).to eq(actions.ids)
-    expect(entries[0].text.squish).to include("숨김", "동아리 관리자", "Group moderator", "기타", "GROUP HIDE NOTE", I18n.l(actions[0].created_at, format: :short))
-    expect(entries[1].text.squish).to include("복구", "동아리 관리자", "Group moderator", "Group restore", "GROUP RESTORE NOTE", I18n.l(actions[1].created_at, format: :short))
-    expect(entries[2].text.squish).to include("숨김", "시스템 관리자", "Admin", "스팸·광고", "PLATFORM HIDE NOTE", I18n.l(actions[2].created_at, format: :short))
-    expect(entries[3].text.squish).to include("복구", "시스템 관리자", "Admin", "Platform restore", "PLATFORM RESTORE NOTE", I18n.l(actions[3].created_at, format: :short))
+    expect(entries[0].text.squish).to include("복구", "시스템 관리자", "Admin", "Platform restore", "PLATFORM RESTORE NOTE", I18n.l(actions[0].created_at, format: :short))
+    expect(entries[1].text.squish).to include("숨김", "시스템 관리자", "Admin", "스팸·광고", "PLATFORM HIDE NOTE", I18n.l(actions[1].created_at, format: :short))
+    expect(entries[2].text.squish).to include("복구", "동아리 관리자", "Group moderator", "Group restore", "GROUP RESTORE NOTE", I18n.l(actions[2].created_at, format: :short))
+    expect(entries[3].text.squish).to include("숨김", "동아리 관리자", "Group moderator", "기타", "GROUP HIDE NOTE", I18n.l(actions[3].created_at, format: :short))
+    expect(entries.map { |entry| entry.at_css("[data-role-badge]")["data-role-badge"] }).to eq(%w[global_admin global_admin group_admin group_admin])
     expect(history.text).not_to include("조치 주체:", "실제 처리자:", "처리 시각:")
   end
 

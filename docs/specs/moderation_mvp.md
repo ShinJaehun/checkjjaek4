@@ -53,7 +53,7 @@ Classroom의 실제 교사·학생 사용 전에 운영자가 검색·제한·�
 - global admin의 정지·복구는 User row lock 안에서 상태 변경과 append-only `ModerationAction` 생성을 한 transaction으로 처리한다.
 - 복수의 global admin은 동등한 운영 권한을 갖지만, 현재 global admin인 계정은 자기 자신을 포함해 다른 global admin이 정지·복구할 수 없다. 대상의 현재 역할을 기준으로 판단하며 과거 계정 감사 이력은 보존한다.
 - 복구 감사 row는 현재 미복구 suspend row를 `reversal_of`로 참조한다.
-- admin User 상세의 계정 운영 이력은 가입, 모든 정지·복구 감사 row와 탈퇴를 오래된 순으로 보존해 보여준다.
+- admin User 상세의 계정 운영 이력은 가입, 모든 정지·복구 감사 row와 탈퇴를 최신순으로 보여준다. 같은 시각이면 정지·복구 감사 이력을 먼저 표시한다.
 - admin User 상세는 현재 허용된 계정 정지 또는 복구 action link만 제공하고, 공개 사유와 내부 메모는
   `/admin/users/:user_id/account_suspensions/new` 또는 `/admin/users/:user_id/account_restorations/new`의
   독립 page에서 입력한다. button 노출, action page GET, 실행 POST는 각각 같은
@@ -110,6 +110,8 @@ global admin 자격 자체는 두 권한을 부여하지 않으며 실제 해당
 해제 page는 현재 ban action을 회원 운영 이력과 같은 표현으로 보여주며, 해제 후 membership은 자동 복구하지 않는다.
 이 page들은 JavaScript 없이 동작한다.
 
+운영·제재·감사 이력은 최신순으로 표시한다. 같은 시각에는 회원 운영 이력과 같이 제재 기록이 lifecycle 기록보다 먼저 오며, 같은 종류에서는 ID 내림차순으로 표시한다. 사용자 목록·타이틀 카드의 현재 역할·자격과 감사 이력의 조치 당시 역할은 공통 배지 디자인을 사용한다. 이력의 배지는 기존 조치 유형 또는 authority snapshot으로 확인한 역할에만 표시하며 실제 조치자와 시각은 별도로 표시한다. 회원 가입·탈퇴·제재 등 기록으로 조치 당시 권한을 확정할 수 없는 항목은 역할 배지 없이 기존 표시를 유지한다.
+
 #### Group 운영 정지 공개 사유와 전체 이력
 
 신규 Group operation suspension은 아래 predefined `public_reason` 중 하나를 선택한다.
@@ -131,7 +133,7 @@ legacy 자유 텍스트의 원문 표시를 함께 지원한다. GroupMembership
 Group 개설·자발적 운영 종료·재운영은 `GroupLifecycleEvent`의 lifecycle history이고, global admin의
 operation suspend/restore는 Group 대상 `ModerationAction`의 platform moderation history다.
 admin Group 상세에서는 두 의미를 합치지 않으면서 lifecycle event와 platform moderation action을
-하나의 운영 이력으로 표시한다. 관리자 상세는 회원 운영 이력과 같이 최신순으로 표시한다. 시각이 같으면 운영 정지·복구 기록을 lifecycle 이력보다 먼저 표시하고, 같은 종류에서는 이력 ID 내림차순으로 정렬한다. 일반 동아리 설정은 시간과 이력 ID 오름차순을 유지한다. 최초 승인은 ‘개설 승인’으로 표시하고 시스템 관리자 이름에는 내부 사용자 ID를 붙이지 않는다. 각 항목에는 action, 실제 actor, 공개 사유, 선택적 내부 메모, 시각을 표시한다.
+하나의 운영 이력으로 표시한다. 관리자 상세와 동아리 설정은 회원 운영 이력과 같이 최신순으로 표시한다. 시각이 같으면 운영 정지·복구 기록을 lifecycle 이력보다 먼저 표시하고, 같은 종류에서는 이력 ID 내림차순으로 정렬한다. 최초 승인은 ‘개설 승인’으로 표시하고 시스템 관리자 이름에는 내부 사용자 ID를 붙이지 않는다. 각 항목에는 action, 실제 actor, 공개 사유, 선택적 내부 메모, 시각을 표시한다.
 현재 Group admin은 동아리 관리 화면에서 lifecycle event와 과거 platform operation suspend/restore의 공개 이력·공개 사유를 확인하지만 platform 내부 메모는 볼 수 없다.
 일반 회원에게는 허용된 현재 운영 정지 상태와 공개 사유만 제공하며 과거 전체 운영 이력은 노출하지 않는다.
 
@@ -401,7 +403,7 @@ interaction 경계를 재사용하되, Group admin에게는 자기 Group 안의 
 - Group Jjaek과 Group Book Jjaek 상세에는 현재 Group admin을 위한 작은 `운영 이력` 영역을
   기존 `동아리 콘텐츠 관리` 영역 안이나 바로 인접한 위치에 제공한다. 별도 route, page, dashboard는 만들지 않는다.
 - 대상 Jjaek의 `ModerationAction` 중 `moderation_authority == "group"`이고 `action_type`이
-  hide 또는 restore인 모든 row를 오래된 조치부터 최신 조치 순서로 표시한다.
+  hide 또는 restore인 모든 row를 작성 시각과 ID 내림차순으로 표시한다.
 - 현재 hidden 여부와 관계없이 과거 이력을 누적 표시한다. 반복 hide/restore cycle에서도 기존 row를
   수정하거나 덮어쓰지 않고 모든 hide와 restore를 보존한다.
 - 각 항목은 global admin 운영 이력과 같은 정보 구조와 시각적 문법으로 authority source(`동아리 관리자`),
@@ -420,7 +422,7 @@ Acceptance criteria:
 
 1. group-origin hide 뒤 현재 Group admin에게 hide 이력이 표시된다.
 2. restore 뒤와 visible 상태에서도 이전 hide와 restore 이력이 모두 표시된다.
-3. 반복 hide/restore cycle의 모든 group-origin action을 오래된 순서로 표시한다.
+3. 반복 hide/restore cycle의 모든 group-origin action을 최신순으로 표시한다.
 4. 현재 Group admin은 이전 Group admin이 남긴 이력도 볼 수 있고, 이전 관리자는 권한 상실 뒤 볼 수 없다.
 5. 작성자, 일반 회원, 다른 Group의 Group admin과 비회원에게 운영 이력을 노출하지 않는다.
 6. platform-origin moderation history를 Group admin에게 노출하지 않는다.
@@ -440,7 +442,7 @@ Acceptance criteria:
   `moderation_authority == "group"`인 action도 함께 표시한다. 각 action에는 사용자-facing 표현으로
   `시스템 관리자` 또는 `동아리 관리자` authority source를 구분해 표시하고 내부 enum 값은 노출하지 않는다.
 - 각 항목은 조치 종류(숨김/복구), 실제 actor, `public_reason`, 조치 시각과 present인 `internal_note`를 표시한다.
-  `created_at ASC, id ASC` 순서로 모든 반복 hide/restore cycle을 누적 표시하며 `reversal_of` ID는 UI에 노출하지 않는다.
+  `created_at DESC, id DESC` 순서로 모든 반복 hide/restore cycle을 누적 표시하며 `reversal_of` ID는 UI에 노출하지 않는다.
 - 대상 작성자인 global admin에게는 author-first 경계를 적용해 자기 글의 내부 메모, moderation history와
   hide/restore control을 운영자 권한으로 우회 제공하지 않는다.
 - 현재 Group admin의 이력 영역은 기존대로 자기 Group의 group-origin 이력만 표시한다.
@@ -460,7 +462,7 @@ Acceptance criteria:
 - restore Action page의 현재 hide는 상세의 전체 moderation history와 같은 entry 표현을 재사용하되,
   기존 authority별 internal note 열람 경계를 넓히지 않는다.
 - 상태 용어는 `공개`/`숨김`, action button은 `숨김`/`숨김 해제`, 운영 이력의 action은 `숨김`/`복구`로 구분한다.
-- 과거 조치는 별도 `운영 이력` 카드에 `created_at ASC, id ASC` 순서로 표시하고 반복 hide/restore cycle을 모두 보존한다.
+- 과거 조치는 별도 `운영 이력` 카드에 `created_at DESC, id DESC` 순서로 표시하고 반복 hide/restore cycle을 모두 보존한다.
 - Group admin과 global admin의 각 history entry는 authority source(`시스템 관리자`/`동아리 관리자`),
   조치 종류, 실제 처리자, `public_reason`, present인 `internal_note`, 처리 시각을 같은 순서와 디자인 문법으로 표시한다.
 - `internal_note`는 `public_reason`과 같은 일반 본문으로 이어 붙이지 않고, 현재 Group admin UI의 별도 memo 시각 표현을 공통으로 사용한다.
@@ -488,7 +490,7 @@ Acceptance criteria:
 
 1. 대상 작성자가 아닌 global admin은 Jjaek 상세에서 platform-origin과 group-origin hide/restore 전체 이력을 본다.
 2. history의 각 action은 authority source, action type, 실제 actor, public reason, optional internal note와 시각을 표시한다.
-3. history는 `created_at ASC, id ASC`로 정렬하고 반복 hide/restore cycle 전체를 보존한다.
+3. history는 `created_at DESC, id DESC`로 정렬하고 반복 hide/restore cycle 전체를 보존한다.
 4. 기존 read boundary 안의 일반 사용자는 platform-origin hidden 카드를 보지만 목록과 상세 HTML에서 원문 body를 볼 수 없다.
 5. 시스템 관리자 placeholder와 공개 사유, 좋아요 요약, 댓글 수, 댓글 보기와 글 보기를 유지한다.
 6. hidden 상세 접근과 기존 댓글 읽기는 허용하되 새 Like·Comment·ReJjaek 등 mutation 권한은 확대하지 않는다.
@@ -609,7 +611,7 @@ global admin의 운영 조사는 기존 별도 권한을 사용하되 자기 Com
   원문을 우회 제공하지 않는다. 내부 메모·이력도 권한 없는 HTML에 포함하지 않는다.
 - 현재 Group admin은 platform-origin hidden 원문·현재 공개 사유는 조사할 수 있지만 해당 platform 이력·내부 메모는 볼 수 없다.
   global admin이 group hide를 복구한 경우에도 Group 이력에는 group hide만 남고 platform restore 상세는 포함하지 않는다.
-- 운영 이력은 hidden/visible 여부와 무관하게 `created_at ASC, id ASC`로 누적 표시한다.
+- 운영 이력은 hidden/visible 여부와 무관하게 `created_at DESC, id DESC`로 누적 표시한다.
   authority, 숨김/복구, 실제 actor, 공개 사유, 선택적 내부 메모, 시각을 기존 Jjaek 문법으로 표시하고 `reversal_of` ID는 UI에 노출하지 않는다.
 - 일반 admin inventory 발견 권한이 자기 Comment의 내부 메모·전체 감사를 열람하는 우회 경로가 되어서는 안 된다.
 

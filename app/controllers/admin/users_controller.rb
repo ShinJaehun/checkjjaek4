@@ -22,7 +22,7 @@ module Admin
       @can_restore = policy(@user).restore?
       @account_history_entries = UserAccountHistoryQuery.new(@user).call
       @can_manage_teacher_qualification = policy(@user).manage_teacher_qualification?
-      @teacher_qualification_changes = @user.teacher_qualification_changes.includes(:actor).order(:created_at, :id)
+      @teacher_qualification_changes = @user.teacher_qualification_changes.includes(:actor).order(created_at: :desc, id: :desc)
       @administered_groups = @user.administered_groups.order(created_at: :desc).load
       @joined_groups = @user.joined_groups.order(created_at: :desc).load
     end

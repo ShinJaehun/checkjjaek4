@@ -1515,7 +1515,7 @@ RSpec.describe "Groups", type: :request do
       expect(closure_reason_field.text).to be_blank
     end
 
-    it "shows lifecycle and public platform operation events in one chronology" do
+    it "shows lifecycle and public platform operation events newest first on both screens" do
       platform_admin = User.create!(
         name: "Platform history admin",
         email: "platform-history-admin@example.com",
@@ -1542,13 +1542,13 @@ RSpec.describe "Groups", type: :request do
         internal_note: "ADMIN_ONLY_SUSPEND_NOTE",
         created_at: base_time + 1.hour
       )
-      closure = group.lifecycle_events.create!(
+      group.lifecycle_events.create!(
         actor: user,
         event_type: :operations_closed,
         detail: "Season completed",
         created_at: base_time + 2.hours
       )
-      restoration = ModerationAction.create!(
+      ModerationAction.create!(
         target: group,
         actor: platform_admin,
         action_type: :restore_group_operation,
@@ -1574,14 +1574,11 @@ RSpec.describe "Groups", type: :request do
       page = Nokogiri::HTML(response.body)
       history = page.at_css("#group_operation_history")
       entries = history.css("[data-history-entry]")
-      tied_events = closure.id <= restoration.id ? %w[operations_closed restore_group_operation] : %w[restore_group_operation operations_closed]
       expect(entries.map { |entry| entry["data-history-entry"] }).to eq(
-        [ *%w[opening_requested opening_approved suspend_group_operation], *tied_events, *%w[reactivation_requested reactivation_approved] ]
+        %w[reactivation_approved reactivation_requested restore_group_operation operations_closed suspend_group_operation opening_approved opening_requested]
       )
       expect(entries.map { |entry| entry["data-history-kind"] }).to eq(
-        [ *%w[lifecycle lifecycle platform],
-          *tied_events.map { |event| event == "operations_closed" ? "lifecycle" : "platform" },
-          *%w[lifecycle lifecycle] ]
+        %w[lifecycle lifecycle platform lifecycle platform lifecycle lifecycle]
       )
 
       opening_request_entry = entries.find { |entry| entry["data-history-entry"] == "opening_requested" }
@@ -1590,14 +1587,14 @@ RSpec.describe "Groups", type: :request do
       reactivation_request_entry = entries.find { |entry| entry["data-history-entry"] == "reactivation_requested" }
       reactivation_approval_entry = entries.find { |entry| entry["data-history-entry"] == "reactivation_approved" }
 
-      expect(opening_request_entry.text).to include("개설 신청", "동아리 관리자 #{user.name}", "개설 목적", "Opening purpose")
+      expect(opening_request_entry.text.squish).to include("개설 신청", "동아리 관리자 #{user.name}", "개설 목적", "Opening purpose")
       expect(opening_approval_entry.at_css("h3").text).to eq("개설 승인")
-      expect(opening_approval_entry.text).to include("시스템 관리자 #{platform_admin.name}")
+      expect(opening_approval_entry.text.squish).to include("시스템 관리자 #{platform_admin.name}")
       expect(opening_approval_entry.text).not_to include("개설 목적", "Opening purpose")
-      expect(closure_entry.text).to include("종료", "동아리 관리자 #{user.name}", "운영 종료 사유")
-      expect(reactivation_request_entry.text).to include("재운영 신청", "동아리 관리자 #{user.name}")
-      expect(reactivation_approval_entry.text).to include("재운영 승인", "시스템 관리자 #{platform_admin.name}")
-      expect(history.text).to include(
+      expect(closure_entry.text.squish).to include("종료", "동아리 관리자 #{user.name}", "운영 종료 사유")
+      expect(reactivation_request_entry.text.squish).to include("재운영 신청", "동아리 관리자 #{user.name}")
+      expect(reactivation_approval_entry.text.squish).to include("재운영 승인", "시스템 관리자 #{platform_admin.name}")
+      expect(history.text.squish).to include(
         "개설 신청",
         "Opening purpose",
         "운영 정지",
@@ -1643,7 +1640,7 @@ RSpec.describe "Groups", type: :request do
       expect(admin_entries.map { |entry| entry["data-history-kind"] }).to eq(
         entries.map { |entry| entry["data-history-kind"] }
       )
-      expect(admin_signatures).to eq(group_admin_signatures.reverse)
+      expect(admin_signatures).to eq(group_admin_signatures)
       expect(admin_history.text).to include("ADMIN_ONLY_SUSPEND_NOTE", "ADMIN_ONLY_RESTORE_NOTE")
       expect(admin_page.at_css(%(a[href="#{new_group_closure_path(group)}"]))).to be_nil
       expect(admin_page.at_css(%(a[href="#{new_group_reactivation_request_path(group)}"]))).to be_nil

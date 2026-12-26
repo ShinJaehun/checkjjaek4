@@ -35,13 +35,13 @@ class JjaeksController < ApplicationController
       @moderation_actions = @jjaek.moderation_actions
         .where(action_type: %i[hide restore])
         .includes(:actor)
-        .order(created_at: :asc, id: :asc)
+        .order(created_at: :desc, id: :desc)
     end
     if policy(@jjaek).view_group_moderation_history?
       @group_moderation_actions = @jjaek.moderation_actions
         .where(action_type: %i[hide restore], moderation_authority: "group")
         .includes(:actor)
-        .order(created_at: :asc, id: :asc)
+        .order(created_at: :desc, id: :desc)
     end
     if policy(@jjaek).view_deleted_tombstone? && !policy(@jjaek).view_admin_inventory?
       prepare_comments

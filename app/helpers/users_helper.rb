@@ -2,14 +2,24 @@ module UsersHelper
   AVATAR_SIZES = [ 128, 512 ].freeze
 
   def user_role_label(role)
+    return t("classrooms.fields.teacher") if role.to_s == "lead_teacher"
+
     t("users.roles.#{role}")
+  end
+
+  def user_role_badge(role, label: user_role_label(role), compact: false, data: {})
+    tag.span(label,
+             class: class_names("inline-flex shrink-0 whitespace-nowrap rounded-full px-2 text-xs font-medium",
+                                compact ? "py-0.5" : "py-1", user_role_badge_classes(role)),
+             data: { role_badge: role }.merge(data))
   end
 
   def user_role_badge_classes(role)
     case role.to_s
     when "global_admin" then "bg-amber-100 text-amber-900"
     when "group_admin" then "bg-sky-100 text-sky-900"
-    when "teacher" then "bg-emerald-100 text-emerald-800"
+    when "teacher", "lead_teacher" then "bg-emerald-100 text-emerald-800"
+    when "teacher_unregistered" then "bg-stone-200 text-stone-700"
     else "bg-stone-100 text-stone-700"
     end
   end

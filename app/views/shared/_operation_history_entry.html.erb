@@ -8,7 +8,11 @@
         <span class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800"><%= entry[:badge] %></span>
       <% end %>
     </div>
-    <p class="text-sm text-stone-600"><%= entry.fetch(:actor) %> · <%= entry.fetch(:time) %></p>
+    <p class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-stone-600">
+      <%= user_role_badge(entry[:actor_role], compact: true) if entry[:actor_role] %>
+      <span class="min-w-0 wrap-anywhere" data-history-actor><%= entry.fetch(:actor) %></span>
+      <span class="shrink-0">· <%= entry.fetch(:time) %></span>
+    </p>
   </div>
 
   <% if entry.fetch(:details).any? %>

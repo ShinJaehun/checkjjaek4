@@ -21,6 +21,6 @@ module CommentModerationHistory
     actions = ModerationAction.where(target_type: "Comment", action_type: %i[hide restore])
     authorized_actions = actions.where(target_id: platform_comment_ids)
       .or(actions.where(target_id: group_comment_ids, moderation_authority: "group"))
-    @comment_moderation_histories = authorized_actions.includes(:actor).order(:created_at, :id).group_by(&:target_id)
+    @comment_moderation_histories = authorized_actions.includes(:actor).order(created_at: :desc, id: :desc).group_by(&:target_id)
   end
 end

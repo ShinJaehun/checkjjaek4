@@ -362,7 +362,7 @@ RSpec.describe "Admin user inventory", type: :request do
     expect(detail.at_css("#admin_user_identity [data-field='suspended-at']")).to be_nil
     expect(response.body).not_to include(withdrawn.email)
     expect(detail.css("#account_history [data-account-event]").map { |entry| entry["data-account-event"] }).to eq(
-      %w[joined withdrawn]
+      %w[withdrawn joined]
     )
 
     get admin_users_path, params: { q: reader.email }

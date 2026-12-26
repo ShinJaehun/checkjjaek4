@@ -331,6 +331,7 @@ RSpec.describe "Classroom operations", type: :request do
     profile = identity.at_css("a[href='#{admin_user_path(teacher)}']")
     expect(profile.text.strip).to eq(teacher.name)
     expect(profile.at_css("img")).to be_present
+    expect(identity.at_css('[data-role-badge="lead_teacher"]').text).to eq("담당 교사")
     expect(identity.at_css("[data-field='account-status'], [data-field='teacher-qualification']")).to be_nil
     expect(identity.at_css("[data-active-student-count]").text).to eq(I18n.t("classrooms.active_student_count", count: 1))
     expect(identity.css("[data-field='title-actions'] a").map { |link| [ link.text.strip, link["href"] ] }).to eq(
@@ -340,13 +341,15 @@ RSpec.describe "Classroom operations", type: :request do
 
     admin_history = page.at_css("#classroom_history")
     expect(admin_history.at_css("h2").text).to eq("운영 이력")
-    admin_request, admin_approval = admin_history.css("[data-classroom-event]")
-    expect([ admin_request["data-classroom-event"], admin_approval["data-classroom-event"] ]).to eq(%w[opening_requested opening_approved])
-    expect(admin_request.at_css("a[href='#{admin_user_path(teacher)}']").text).to eq("#{teacher.name} 선생님")
+    admin_approval, admin_request = admin_history.css("[data-classroom-event]")
+    expect([ admin_approval["data-classroom-event"], admin_request["data-classroom-event"] ]).to eq(%w[opening_approved opening_requested])
+    expect(admin_request.at_css("a[href='#{admin_user_path(teacher)}']").text).to eq(teacher.name)
+    expect(admin_request.at_css('[data-role-badge="lead_teacher"]').text).to eq("담당 교사")
     expect(admin_request.text).to include("Private application purpose")
     expect(admin_request.at_css("time")["datetime"]).to eq(classroom.lifecycle_events.opening_requested.sole.created_at.iso8601)
     expect(admin_approval.at_css("h3").text).to eq("개설 승인")
-    expect(admin_approval.at_css("a[href='#{admin_user_path(admin)}']").text).to eq("시스템 관리자 #{admin.name}")
+    expect(admin_approval.at_css("a[href='#{admin_user_path(admin)}']").text).to eq(admin.name)
+    expect(admin_approval.at_css('[data-role-badge="global_admin"]').text).to eq("시스템 관리자")
     expect(classroom.lifecycle_events.opening_approved.sole.actor_id).to eq(admin.id)
 
     admin.update!(global_admin: false)
@@ -357,15 +360,17 @@ RSpec.describe "Classroom operations", type: :request do
     get edit_classroom_path(classroom)
     history = Nokogiri::HTML(response.body).at_css("#classroom_history")
     expect(history.at_css("h2").text).to eq("운영 이력")
-    request_entry, approval_entry = history.css("[data-classroom-event]")
-    expect([ request_entry["data-classroom-event"], approval_entry["data-classroom-event"] ]).to eq(%w[opening_requested opening_approved])
-    expect(request_entry.at_css("a[href='#{user_path(teacher)}']").text).to eq("#{teacher.name} 선생님")
+    approval_entry, request_entry = history.css("[data-classroom-event]")
+    expect([ approval_entry["data-classroom-event"], request_entry["data-classroom-event"] ]).to eq(%w[opening_approved opening_requested])
+    expect(request_entry.at_css("a[href='#{user_path(teacher)}']").text).to eq(teacher.name)
+    expect(request_entry.at_css('[data-role-badge="lead_teacher"]').text).to eq("담당 교사")
     expect(request_entry.text).to include("Private application purpose")
     expect(approval_entry.at_css("h3").text).to eq("개설 승인")
-    expect(approval_entry.at_css("a[href='#{user_path(admin)}']").text).to eq("시스템 관리자 #{admin.name}")
+    expect(approval_entry.at_css("a[href='#{user_path(admin)}']").text).to eq(admin.name)
+    expect(approval_entry.at_css('[data-role-badge="global_admin"]').text).to eq("시스템 관리자")
   end
 
-  it "shows the current operation and retains suspension and restoration reasons in chronological order" do
+  it "shows the current operation and retains suspension and restoration reasons newest first" do
     classroom = apply_classroom
     change_classroom(classroom, :approve)
     suspend_path = new_admin_classroom_operation_path(classroom, operation: :suspend_operation)
@@ -389,10 +394,13 @@ RSpec.describe "Classroom operations", type: :request do
     get admin_classroom_path(classroom)
     history = Nokogiri::HTML(response.body).at_css("#classroom_history")
     expect(history.css("[data-classroom-event]").map { |event| event["data-classroom-event"] }).to eq(
-      %w[opening_requested opening_approved operation_suspended operation_restored]
+      %w[operation_restored operation_suspended opening_approved opening_requested]
     )
     expect(history.at_css("[data-classroom-event='operation_restored']").text).to include("사유", "Review complete")
     expect(history.at_css("[data-classroom-event='operation_suspended']").text).to include("Scheduled review")
+    %w[operation_restored operation_suspended].each do |event|
+      expect(history.at_css("[data-classroom-event='#{event}'] [data-role-badge='global_admin']").text).to eq("시스템 관리자")
+    end
   end
 
   it "shows all active student avatars in attendance order with profile tooltips in the title card" do

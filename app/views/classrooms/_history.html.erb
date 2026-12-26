@@ -1,5 +1,4 @@
 <% entries = classroom_operation_history_entries(classroom, admin_view: local_assigns.fetch(:admin_view, false),
-                                                   show_application_description: local_assigns[:show_application_description],
-                                                   chronological: local_assigns.fetch(:chronological, true)) %>
+                                                   show_application_description: local_assigns[:show_application_description]) %>
 <%= render "shared/operation_history", card_id: "classroom_history", entries:,
            title: t("classrooms.history.title"), empty_text: t("classrooms.history.empty") %>

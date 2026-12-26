@@ -166,7 +166,7 @@ RSpec.describe "Comment moderation display", type: :request do
     expect(comment.reload).to be_hidden
   end
 
-  it "shows chronological platform and group history to another global admin only" do
+  it "shows newest-first platform and group history to another global admin only" do
     Comments::Hide.new(comment, actor: admin, public_reason: "other", internal_note: "PLATFORM HIDE NOTE").call!
     Comments::Restore.new(comment, expected_action_id: comment.current_hide_action&.id, actor: admin, public_reason: "Platform restored", internal_note: "PLATFORM RESTORE NOTE").call!
     group = Group.create!(lifecycle_status: :active, group_admin:, name: "History group", group_type: :private_group)
@@ -185,7 +185,7 @@ RSpec.describe "Comment moderation display", type: :request do
     action = comment_article.at_css("[data-comment-moderation-action]")
     expect(action["href"]).to eq(new_admin_jjaek_comment_hide_path(jjaek, comment))
     expect(comment_article.text).not_to include("콘텐츠 관리", "현재 상태")
-    expect(history.css("li").map { |entry| entry["data-moderation-action-id"].to_i }).to eq(comment.moderation_actions.order(:created_at, :id).ids)
+    expect(history.css("li").map { |entry| entry["data-moderation-action-id"].to_i }).to eq(comment.moderation_actions.order(created_at: :desc, id: :desc).ids)
     expect(history.text).to include("Admin", "시스템 관리자", "PLATFORM HIDE NOTE", "Platform restored", "PLATFORM RESTORE NOTE")
     expect(history.text).to include(I18n.l(comment.moderation_actions.first.created_at, format: :short))
 
@@ -197,7 +197,7 @@ RSpec.describe "Comment moderation display", type: :request do
     get jjaek_comments_path(group_jjaek), headers: { "Accept" => "text/vnd.turbo-stream.html" }
     expect(response).to have_http_status(:ok)
     history = Nokogiri::HTML(response.body).at_css("#moderation_history_comment_#{group_comment.id}")
-    expect(history.css("li").map { |entry| entry["data-moderation-action-id"].to_i }).to eq(group_comment.moderation_actions.order(:created_at, :id).ids)
+    expect(history.css("li").map { |entry| entry["data-moderation-action-id"].to_i }).to eq(group_comment.moderation_actions.order(created_at: :desc, id: :desc).ids)
     expect(history.text).to include("GROUP HIDE NOTE", "PLATFORM GROUP NOTE")
 
     sign_in author

@@ -1236,6 +1236,7 @@ RSpec.describe "Group memberships", type: :request do
       sign_in leaving_user
       delete group_group_membership_path(group, leaving_membership)
 
+      group_admin.update!(global_admin: true)
       sign_in group_admin
       get group_members_path(group)
       history = Nokogiri::HTML(response.body).at_css("#membership-operations-history")
@@ -1251,6 +1252,9 @@ RSpec.describe "Group memberships", type: :request do
         "Restore note"
       )
       expect(history.text).not_to include("suspend_activity", "restore_activity", "removed", "left")
+      expect(history.css("[data-role-badge]").map(&:text)).to eq([ "동아리 관리자" ] * 3)
+      leaving_entry = history.css("article").find { |entry| entry.text.include?("#{leaving_user.name}님이 동아리에서 탈퇴했습니다.") }
+      expect(leaving_entry.at_css("[data-role-badge]")).to be_nil
       expect(ModerationAction.for_membership_group(group)).to include(suspension)
     end
 

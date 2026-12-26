@@ -159,7 +159,7 @@ RSpec.describe "Admin user account actions", type: :request do
       admin.name
     )
     expect(history.css("[data-account-event]").map { |entry| entry["data-account-event"] }).to eq(
-      %w[joined suspended restored]
+      %w[restored suspended joined]
     )
   end
 
