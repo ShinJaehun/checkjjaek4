@@ -25,7 +25,6 @@ module Admin
       @teacher_qualification_changes = @user.teacher_qualification_changes.includes(:actor).order(:created_at, :id)
       @administered_groups = @user.administered_groups.order(created_at: :desc).load
       @joined_groups = @user.joined_groups.order(created_at: :desc).load
-      @activity_counts = user_content_query(params: @return_params).activity_counts
     end
 
     def content
@@ -40,12 +39,11 @@ module Admin
 
       @timeline_page = user_content_query(params:, content_section: @content_section).call
       @timeline_items = @timeline_page.records
-      @activity_counts = @timeline_page.activity_counts
     end
 
     private
 
-    def user_content_query(params:, content_section: "all")
+    def user_content_query(params:, content_section:)
       UserContentTimelineQuery.new(
         jjaek_scope: policy_scope(Jjaek, policy_scope_class: JjaekPolicy::AdminInventoryScope).where(user: @user),
         comment_scope: policy_scope(Comment, policy_scope_class: CommentPolicy::AdminInventoryScope).where(user: @user),

@@ -16,30 +16,13 @@ module Admin
     end
 
     def call
-      activity_counts
+      apply_filters
       apply_content_section
       @total_count = connection.select_value(count_sql).to_i
       @page = normalized_page
       rows = connection.select_all(page_sql)
       @records = hydrate(rows)
       self
-    end
-
-    def activity_counts
-      return @activity_counts if @activity_counts
-
-      apply_filters
-      kind_sql = <<~SQL.squish
-        CASE
-          WHEN jjaeks.quoted_jjaek_id IS NOT NULL OR jjaeks.quoted_source_deleted_at IS NOT NULL THEN 'requote'
-          WHEN jjaeks.group_id IS NOT NULL THEN 'group'
-          ELSE 'general'
-        END
-      SQL
-      @activity_counts = { "general" => 0, "group" => 0, "requote" => 0 }
-        .merge(@jjaek_scope.reorder(nil).group(Arel.sql(kind_sql)).count)
-      @activity_counts["comments"] = @comment_scope.count
-      @activity_counts
     end
 
     def total_pages = @total_pages

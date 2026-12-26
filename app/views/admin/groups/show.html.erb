@@ -1,31 +1,11 @@
 <section class="mx-auto w-full max-w-5xl">
   <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
     <%= render "shared/back_link", path: admin_groups_path(@return_params[:inventory] || @return_params.except(:content, :content_q, :content_status, :content_sort, :all_page)), label: t("admin.groups.actions.back") %>
-    <section id="admin_group_identity" class="rounded-[2rem] border border-stone-200 bg-white p-6 shadow-sm">
-      <div class="flex flex-col gap-5 lg:flex-row lg:flex-wrap lg:items-start lg:justify-between">
-        <%= render "groups/identity_summary",
-                   group: @group,
-                   member_preview: @member_preview,
-                   active_member_count: @active_member_count %>
-        <div class="flex min-w-0 flex-wrap justify-end gap-2 lg:justify-start">
-          <%= link_to t("groups.members.management_title"),
-                      group_members_path(@group, context: "admin"),
-                      class: "ui-button ui-button-secondary" %>
-          <%= link_to t("admin.actions.activity"),
-                      content_admin_group_path(@group, @return_params),
-                      class: "ui-button ui-button-secondary" %>
-          <% if policy(@group).approve? %>
-            <%= link_to t("admin.groups.actions.approve"),
-                        new_admin_group_approval_path(@group, @return_params),
-                        class: "ui-button ui-button-primary" %>
-          <% end %>
-        </div>
-      </div>
-
-      <% if @group.description.present? %>
-        <p class="mt-4 whitespace-pre-wrap text-sm leading-6 text-stone-700"><%= @group.description %></p>
-      <% end %>
-    </section>
+    <%= render "admin/groups/title_card", group: @group, active_member_count: @active_member_count,
+               section: :detail, return_params: @return_params %>
+    <% if @group.description.present? %>
+      <p class="whitespace-pre-wrap wrap-anywhere px-6 text-sm leading-6 text-stone-700" data-field="group-description"><%= @group.description %></p>
+    <% end %>
 
     <section id="group_operation_moderation" class="rounded-3xl border border-amber-200 bg-amber-50/60 p-5 text-sm text-amber-950">
       <h2 class="font-semibold"><%= t("admin.groups.operation_moderation.title") %></h2>
@@ -42,6 +22,11 @@
         <%= link_to t("admin.groups.actions.restore_operation"),
                     new_admin_group_operation_restoration_path(@group, @return_params),
                     class: "ui-button ui-button-warning mt-4" %>
+      <% end %>
+      <% if policy(@group).approve? %>
+        <%= link_to t("admin.groups.actions.approve"),
+                    new_admin_group_approval_path(@group, @return_params),
+                    class: "ui-button ui-button-primary mt-4" %>
       <% end %>
     </section>
 

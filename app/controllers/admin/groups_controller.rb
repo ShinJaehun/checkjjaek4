@@ -5,7 +5,7 @@ module Admin
       groups = policy_scope(Group, policy_scope_class: GroupPolicy::AdminInventoryScope)
       scope = GroupInventoryQuery.new(groups, params).call.includes(group_admin: { avatar_attachment: :blob })
       @inventory_page = InventoryPage.new(scope, page: params[:page], per_page: params[:per_page])
-      @groups = @inventory_page.records
+      @groups = @inventory_page.records.with_attached_profile_image
       @latest_activities_by_group_id = LatestContentActivityQuery.new(
         owner_type: :group,
         owner_ids: @groups.map(&:id)
@@ -23,17 +23,14 @@ module Admin
         .to_a
       @can_suspend_operation = policy(@group).suspend_operation?
       @can_restore_operation = policy(@group).restore_operation?
-      @membership_counts = @group.group_memberships.group(:status).count
-      admin_membership_active = @group.active_group_memberships.exists?(user_id: @group.group_admin_id)
-      @active_member_count = @membership_counts.fetch("active", 0) - (admin_membership_active ? 1 : 0)
-      @member_preview = @group.active_group_memberships.where.not(user_id: @group.group_admin_id)
-        .includes(:user).order(:created_at, :id).limit(5).map(&:user)
+      @active_member_count = active_member_count
       @return_params = group_detail_return_params
     end
 
     def content
       @group = Group.find(params[:id])
       authorize @group, :view_admin_details?
+      @active_member_count = active_member_count
       @content_section = permitted_content_section
       @detail_return_params = group_detail_return_params
       @content_filter_params = @detail_return_params.slice(:content_q, :content_status, :content_sort, :per_page)
@@ -57,6 +54,10 @@ module Admin
     end
 
     private
+
+    def active_member_count
+      @group.active_group_memberships.where.not(user_id: @group.group_admin_id).count
+    end
 
     def group_detail_return_params
       inventory_keys = %i[q group_type status operation_status sort page per_page]

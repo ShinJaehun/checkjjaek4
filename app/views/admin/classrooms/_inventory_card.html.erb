@@ -1,10 +1,9 @@
 <% card_id = dom_id(classroom, :admin_inventory_card) %>
 <li id="<%= card_id %>" class="min-w-0 rounded-3xl border border-stone-200 bg-white px-3 py-2.5 shadow-sm">
   <article class="space-y-1.5" aria-labelledby="<%= card_id %>_name">
-    <header class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1">
-      <h2 id="<%= card_id %>_name" class="min-w-0 wrap-anywhere font-semibold text-stone-900"><%= classroom.name %></h2>
-      <%= classroom_status_badge(classroom, badge_class: "rounded-full px-2 py-1 text-xs font-medium whitespace-nowrap") %>
-      <dl class="col-span-2 justify-self-end text-right text-xs whitespace-nowrap text-stone-600">
+    <header class="min-w-0 space-y-1.5" data-field="classroom-name">
+      <%= render "admin/classrooms/inventory_identity", classroom:, heading_id: "#{card_id}_name" %>
+      <dl class="text-right text-xs whitespace-nowrap text-stone-600">
         <dt class="font-medium"><%= t("classrooms.fields.applied_at") %></dt>
         <dd><time datetime="<%= classroom.created_at.iso8601 %>"><%= l(classroom.created_at, format: :short) %></time></dd>
       </dl>
@@ -16,8 +15,19 @@
         <span class="min-w-0 wrap-anywhere text-sm text-stone-800" title="<%= classroom.teacher.name %>"><%= truncate(classroom.teacher.name, length: 15) %></span>
       </dd>
     </dl>
+    <dl class="flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs text-stone-600">
+      <div class="flex items-center gap-2">
+        <dt class="font-medium"><%= t("classrooms.admin.active_students") %></dt>
+        <dd data-field="active-student-count"><%= active_student_counts.fetch(classroom.id, 0) %></dd>
+      </div>
+      <% activity = latest_activities[classroom.id] %>
+      <div class="flex min-w-0 items-center gap-2">
+        <dt class="<%= activity ? 'sr-only' : 'font-medium' %>"><%= t("admin.groups.fields.latest_activity") %></dt>
+        <dd data-field="latest-activity"><%= render "admin/classrooms/latest_activity", activity: %></dd>
+      </div>
+    </dl>
     <footer class="flex flex-wrap justify-end gap-1.5 whitespace-nowrap max-sm:[&>a]:px-2.5 sm:gap-2" data-field="actions">
-      <%= link_to t("admin.actions.show"), admin_classroom_path(classroom), class: "ui-button ui-button-secondary" %>
+      <%= render "admin/classrooms/inventory_actions", classroom: %>
     </footer>
   </article>
 </li>

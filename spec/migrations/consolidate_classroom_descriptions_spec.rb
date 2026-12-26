@@ -15,7 +15,9 @@ RSpec.describe ConsolidateClassroomDescriptions do
             (3, 'Same text', 'Same text')
         SQL
 
-        described_class.new.exec_migration(connection, :up)
+        ActiveRecord::Migration.suppress_messages do
+          described_class.new.exec_migration(connection, :up)
+        end
 
         expect(connection.select_values("SELECT description FROM pg_temp.classrooms ORDER BY id")).to eq(
           [ "Former purpose", "Earlier introduction\n\nAnother purpose", "Same text" ]

@@ -68,19 +68,7 @@
           <% latest_activity = @latest_activities_by_group_id[group.id] %>
           <tr id="<%= dom_id(group) %>" class="border-b border-stone-100 hover:bg-stone-50/60 last:border-b-0">
             <td class="px-4 py-3.5" data-field="group-name">
-              <%= link_to truncate(group.name, length: 15),
-                          group_path(group),
-                          class: "block font-medium text-stone-900 underline-offset-2 hover:underline",
-                          data: { group_name: true },
-                          title: group.name %>
-              <div class="mt-1.5 flex items-center gap-1.5 whitespace-nowrap">
-                <span class="rounded-full px-2 py-1 text-xs font-medium <%= group_type_badge_classes(group) %>" data-group-type="<%= group.group_type %>">
-                  <%= group_type_label(group) %>
-                </span>
-                <span class="rounded-full px-2 py-1 text-xs font-medium <%= group_status_badge_classes(group) %>" data-field="current-status">
-                  <%= group_current_status_label(group) %>
-                </span>
-              </div>
+              <%= render "admin/groups/inventory_identity", group: %>
             </td>
             <td class="px-4 py-3.5" data-field="group-admin">
               <div class="flex items-center gap-2">

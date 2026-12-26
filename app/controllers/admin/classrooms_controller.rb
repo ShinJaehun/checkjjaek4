@@ -3,15 +3,19 @@ module Admin
     def index
       authorize Classroom, :admin_index?
       scope = policy_scope(Classroom, policy_scope_class: ClassroomPolicy::AdminScope)
-      scope = scope.where(lifecycle_status: params[:status]) if Classroom.lifecycle_statuses.key?(params[:status])
-      @page = InventoryPage.new(scope.order(created_at: :desc, id: :desc), page: params[:page], fixed_per_page: 30)
+      @inventory_filters = params.permit(:q, :status, :sort, :per_page, :page)
+      scope = ClassroomInventoryQuery.new(scope, @inventory_filters).call
+      @page = InventoryPage.new(scope, page: @inventory_filters[:page], per_page: @inventory_filters[:per_page])
       @classrooms = @page.records.includes(teacher: { avatar_attachment: :blob })
+      classroom_ids = @classrooms.map(&:id)
+      @active_student_counts = Student.active.where(classroom_id: classroom_ids).group(:classroom_id).count
+      @latest_activities = LatestClassroomActivityQuery.new(classroom_ids:).call
     end
 
     def show
       @classroom = policy_scope(Classroom, policy_scope_class: ClassroomPolicy::AdminScope).find(params[:id])
       authorize @classroom, :admin_show?
-      @can_view_students = policy(@classroom).view_students?
+      @active_student_count = @classroom.active_students_count
       @operations = %w[approve reject suspend_operation restore_operation].select do |operation|
         policy(@classroom).public_send("#{operation}?")
       end

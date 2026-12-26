@@ -414,7 +414,7 @@ ko:
         opening_rejected: "개설 신청 거절"
         opening_cancelled: "개설 신청 취소"
         opening_requested: "개설 신청"
-        opening_approved: "승인"
+        opening_approved: "개설 승인"
         operations_closed: "종료"
         reactivation_requested: "재운영 신청"
         reactivation_approved: "재운영 승인"
@@ -780,8 +780,6 @@ ko:
         groups: "관리 중인 동아리"
         memberships: "참여 중인 동아리"
       actions:
-        activity: "사용자 활동"
-        details: "상세 보기"
         suspend: "계정 정지"
         restore: "계정 복구"
       moderation:
@@ -918,7 +916,6 @@ ko:
         suspend_operation: "운영 정지"
         restore_operation: "운영 복구"
         approve: "운영 승인"
-        show: "세부 정보"
         activity: "사용자 활동"
         back: "동아리 관리로"
       request_types:

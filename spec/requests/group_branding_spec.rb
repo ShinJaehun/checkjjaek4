@@ -442,6 +442,27 @@ RSpec.describe "Group branding", type: :request do
     expect(response.body).not_to include(group_image_path(discoverable, discoverable.cover_image_attachment, size: :cover))
   end
 
+  it "uses the same group thumbnail and truncated name in the admin table and mobile card" do
+    group.update!(name: "A reading group with a deliberately long name")
+    upload_branding
+    profile_path = group_image_path(group, group.profile_image_attachment, size: :card)
+    investigator = User.create!(name: "Branding investigator", email: "branding-investigator@example.com",
+                                password: "password123!", global_admin: true)
+    sign_in investigator
+    get admin_groups_path
+
+    page = Nokogiri::HTML(response.body)
+    identities = page.css("#group_#{group.id} [data-field='group-name'], #admin_inventory_card_group_#{group.id} [data-field='group-name']")
+    expect(identities.size).to eq(2)
+    identities.each do |identity|
+      expect(identity.at_css("img[src='#{profile_path}']")).to be_present
+      name = identity.at_css("a[href='#{group_path(group)}']")
+      expect(name.text.strip).to eq(group.name.truncate(15))
+      expect(name["title"]).to eq(group.name)
+      expect(identity.at_css("[data-field='current-status']").text.strip).to eq("운영 중")
+    end
+  end
+
   it "uses icons for inaccessible past groups and images for accessible past groups in the dialog" do
     upload_branding
     group.group_membership_events.create!(user: reader, actor: reader, event_type: :left)

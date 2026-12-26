@@ -27,6 +27,11 @@ en:
     withdrawal_cancellation_failed: "Your account could not be withdrawn because a pending classroom application could not be cancelled."
     admin:
       nav: "Classroom management"
+      active_students: "Active students"
+      back: "Back to classroom management"
+      operations_title: "Operation management"
+      current_status: "Current operation status"
+      search: "Search by classroom name"
     statuses:
       pending_approval: "Pending approval"
       active: "Active"
@@ -77,16 +82,13 @@ en:
       stale_action: "The classroom status has changed. Check the current status and try again."
     history:
       approver: "System administrator %{name}"
-      admin_approver: "System administrator #%{id} %{name}"
-      title: "Operation history"
-      admin_title: "Classroom operation history"
-      approved: "Approved"
-      empty: "No operation history has been recorded."
+      title: "Operations history"
+      empty: "No operations history has been recorded."
       reason: "Reason"
       system: "System"
     events:
       opening_requested: "Application submitted"
-      opening_approved: "Application approved"
+      opening_approved: "Opening approved"
       opening_rejected: "Application rejected"
       opening_cancelled: "Application cancelled"
       operation_suspended: "Operation suspended"

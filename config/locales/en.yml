@@ -386,7 +386,7 @@ en:
         opening_rejected: "Opening rejected"
         opening_cancelled: "Opening cancelled"
         opening_requested: "Opening requested"
-        opening_approved: "Approved"
+        opening_approved: "Opening approved"
         operations_closed: "Closed"
         reactivation_requested: "Reactivation requested"
         reactivation_approved: "Reactivation approved"
@@ -758,8 +758,6 @@ en:
         groups: "Administered clubs"
         memberships: "Joined clubs"
       actions:
-        activity: "User activity"
-        details: "View details"
         suspend: "Suspend account"
         restore: "Restore account"
       moderation:
@@ -896,7 +894,6 @@ en:
         suspend_operation: "Suspend operation"
         restore_operation: "Restore operation"
         approve: "Approve"
-        show: "Details"
         activity: "User activity"
         back: "Back to club management"
       request_types:

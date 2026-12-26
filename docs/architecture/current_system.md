@@ -280,6 +280,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - 운영 종료·재운영 요청·관리자 이전·승인·운영 정지·복구 Action page는 동아리 이름·종류·현재 상태·`group_admin`을 공통 context로 표시함. 현재 상태는 운영 정지와 재운영 승인 대기를 반영하는 공용 badge를 사용하고, 종료 시각·종료 사유 및 운영 이력은 과거 기록으로 별도 표시함
 - Group 상세는 동아리 소식 피드와 사용자의 참여 상태를 표시한다. 읽기 권한이 있으면 타이틀 카드의 공지사항 버튼에서 별도 목록으로 연결한다. 소식 영역에서 진입하는 내가 쓴 글 모아보기 페이지의 타이틀 카드에는 현재 작성자의 프로필 썸네일과 이름을 표시한다.
 - `/groups/:id/manage`는 현재 동아리 관리자를 기존 공지 관리로 안내하며 공지 관리가 불가능한 운영 상태에서는 회원 관리로 안내한다. 기존 관리 페이지들은 동아리 이름과 공통 내비게이션을 표시한다. `/groups/:id/members`는 동아리 관리자의 회원 관리와 global admin의 회원 조사 화면으로 사용한다.
+- 관리자 동아리 상세·활동·회원 조사는 대표 썸네일, 대표 색상 띠, 상태·유형, 관리자 프로필 및 활성 회원 수가 있는 공통 타이틀 카드를 사용한다. 관리자 회원 조사는 기존 `context=admin`과 시스템 관리자 권한을 함께 확인하고 현재 화면에 맞춰 이동 링크를 표시한다.
 - `/groups/:id/edit`는 기본 설정과 운영 lifecycle·이력에 집중하며 관리자 이전은 회원 관리 화면에서 전용 Action page로 진입해 수행함
 - B04는 `Group`의 독립 `profile_image`·`cover_image`와 nullable `brand_color`를 추가함.
   기존 관리 화면에서 이미지를 업로드·교체·삭제하고 8색 키를 선택하며, 미설정 색은 ID 기반으로 결정함.
@@ -306,14 +307,15 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
   교체·삭제 파일은 `PurgeGroupImageJob`, 중단된 staging은 `CleanupGroupImagesJob`이 정리함.
   상세 계약과 검증 기준은 `docs/specs/group_profile_branding_b04.md`를 따름.
 - global admin 운영 관리에는 User·Group monitoring inventory가 있으며, 고밀도 표에서 검색·기본 상태/역할/종류 필터·허용된 정렬·30/50/100건 선택 페이지네이션(기본 30건)을 조합할 수 있음. User 콘텐츠는 통합 테이블 항목, Group 콘텐츠는 전체 댓글을 포함한 root thread 단위로 같은 건수 선택을 제공함. 상세 정책은 `docs/specs/moderation_mvp.md`를 따름. Group은 lifecycle 상태, 재활성화 대기와 platform 운영 정지를 하나의 현재 상태 필터로 제공하며 운영 정지가 다른 lifecycle 표시보다 우선함. 가입·생성 기간 필터는 아직 없음
-- 관리자 교실 목록은 동아리와 같은 데스크톱 표·모바일 카드 구성에서 교실 이름·현재 상태·담당 교사·신청 시각·상세 링크를 표시함. 기존 lifecycle 상태 필터와 30건 페이지네이션을 사용함.
-- User 상세는 계정 lifecycle, 관리 중인 Group, membership 상태별 수와 안전한 콘텐츠 개수 요약을 표시하고 인증 비밀정보는 노출하지 않음
+- 관리자 교실 목록은 데스크톱 표와 모바일 카드에서 기본 썸네일, 교실 이름·현재 상태·담당 교사·신청 시각과 상세 링크를 표시함. 이름 검색, 상태 필터, 최근·오래된 생성순·이름순 정렬과 30·50·100건 보기를 조합함. 현재 페이지의 활성 학생 수와 최근 공개 짹·댓글의 유형 및 시각을 교실별로 집계하며 학생 명단은 기존 조회 권한이 있을 때 링크를 표시함.
+- 관리자 교실 상세와 관리자 학생 명단은 교사 프로필·활성 학생 수·상태 및 현재 화면에 맞는 링크를 공통 타이틀 카드로 표시함. 명단에는 기존 권한이 허용하는 인증 정보 도구를 별도 영역에 표시하고, 상세의 종료 시각은 운영 관리에 표시함. 동아리·교실 설정과 관리자 상세는 공통 운영 이력 카드를 사용하며 오래된 시각과 이력 ID부터 표시함.
+- User 상세는 계정 lifecycle, 관리 중이거나 참여한 Group, 교사 등록 정보를 표시하고 인증 비밀정보는 노출하지 않음. 상세와 활동은 사용자 타이틀 카드를 공유하며 활동 화면의 필터 카드에서 조회 결과 건수를 표시함.
 - Group inventory는 `closed_at` 유무로 개설 신청과 재활성화 요청을 구분하고 전용 승인 Action page로 연결함
 - 일반 사용자의 신규 `pending_approval`이면서 `closed_at`이 없는 신청은 동시에 1개로 제한함. `GroupsController#create`는 User 행 잠금 아래 검사·생성·event 기록을 수행하며 기존 5회/24시간 rate limit과 global admin 직접 생성 예외를 유지함
 - lifecycle 전이는 `GroupLifecycleEvent`에 신청·승인·개설 거절·개설 취소·종료·재활성화·재승인으로 누적되며 목적·종료 사유·거절 사유 snapshot과 처리자·시각을 보존함. 승인/거절은 기존 admin 승인 화면, 일반 취소는 별도 `Groups::ApplicationCancellationsController`에서 Group 행 잠금 아래 처리함
 - 재운영 거절은 기존 `Admin::GroupApprovalsController#reject`, 철회는 `Groups::ReactivationRequestsController#withdraw`에서 처리함. `closed_at`이 있는 pending만 대상으로 하고 행 잠금 안에서 policy·상태를 재검사해 `inactive` 복귀와 `reactivation_rejected` / `reactivation_withdrawn` event를 함께 저장함. 종료 metadata·콘텐츠·membership을 보존하며 같은 Group에서 재신청할 수 있음. 철회는 관리 화면의 확인 버튼을 사용하고 재운영 요청 생성도 User → Group 잠금 아래 재검사함
 - 신규 개설 거절·취소는 `rejected` / `cancelled` 종료 상태이며 같은 Group의 운영·재승인·재활성화를 차단함. `MembershipScope`의 내 동아리 목록과 일반 활동에서 제외하고, 신청자·global admin은 기존 Group 결과 화면에서 이력을 확인함. 개설 신청 화면은 본인의 최근 종료 신청 10건을 제공함
-- 동아리 관리자는 동아리 관리에서 `GroupLifecycleEvent`와 Group 대상 `ModerationAction`을 실제 event 단위의 최신순 운영 이력으로 확인하며 platform 내부 메모는 볼 수 없음
+- 동아리 관리자는 동아리 관리에서 `GroupLifecycleEvent`와 Group 대상 `ModerationAction`을 실제 event 단위의 시간순 운영 이력으로 확인하며 platform 내부 메모는 볼 수 없음
 - global admin은 admin 전용 show에서 lifecycle과 platform moderation을 반영한 통합 현재 상태, 목적·사유·내부 메모를 포함한 전체 운영 이력과 내부 콘텐츠를 조사함. 목록 query parameter를 보존한 돌아가기 경로도 제공함
 - pending/inactive 동아리는 일반 발견과 새 가입·초대·글·댓글 작성에서 제외됨
 - inactive 동아리의 기존 active member는 과거 내부 콘텐츠를 읽을 수 있음
@@ -340,7 +342,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - `GroupMemberBan`은 active membership에 적용하는 현재 Group/User 이용 제한 상태로 membership을 종료하고 재가입·신청·승인·초대·수락을 차단하며, 해제해도 membership을 자동 복구하지 않음. pending 가입 신청은 승인·거절 심사만 제공함. 회원 관리 화면은 현재 제한 상태·원래 공개 사유와 허용된 action 링크만 표시함. Ban은 삭제 전 `GroupMembership`을 target으로 하는 `/groups/:group_id/group_memberships/:group_membership_id/member_bans/new`에서 `GroupMemberships::MemberBansController`가 처리하고, Unban은 현재 `GroupMemberBan`을 target으로 하는 `/groups/:group_id/group_member_bans/:group_member_ban_id/restorations/new`에서 `GroupMemberBans::RestorationsController`가 처리함. 두 route는 의도적으로 비대칭이며 각 button·GET·POST는 같은 action policy predicate를 사용함
 - 새 이용 제한과 기존 제한 해제는 운영 정지되지 않은 active 동아리에서 허용하고, inactive 동아리에서는 기존 이용 제한의 해제만 허용함
 - global admin의 Group 운영 정지는 `operation_suspended_at`과 Group 대상 `ModerationAction`으로 lifecycle `inactive`와 분리되며, 기존 visibility 읽기와 cleanup은 유지하고 새 콘텐츠·membership·회원 moderation·Group 운영 mutation을 복구 전까지 차단함
-- Group 개설·자발적 종료·재운영은 `GroupLifecycleEvent`에, platform operation 정지·복구는 `ModerationAction`에 별도로 기록하며 두 기록을 하나의 최신순 운영 이력에서 event 단위로 표시함. global admin은 전체 suspend/restore 이력과 내부 메모를 보고, Group admin은 동아리 관리 화면에서 platform 공개 사유를 포함한 이력을 보되 내부 메모는 볼 수 없음. 일반 회원에게는 현재 운영 정지 상태와 공개 사유만 표시함
+- Group 개설·자발적 종료·재운영은 `GroupLifecycleEvent`에, platform operation 정지·복구는 `ModerationAction`에 별도로 기록하며 두 기록을 하나의 오래된순 운영 이력에서 event 단위로 표시함. global admin은 전체 suspend/restore 이력과 내부 메모를 보고, Group admin은 동아리 관리 화면에서 platform 공개 사유를 포함한 이력을 보되 내부 메모는 볼 수 없음. 일반 회원에게는 현재 운영 정지 상태와 공개 사유만 표시함
 - admin Group 상세의 운영 관리 card는 현재 운영 상태와 허용된 운영 정지 또는 복구 action page 링크만 표시하며, 공개 사유와 내부 메모는 운영 이력에 표시함. 복구 action page의 현재 정지 조치도 같은 이력 card를 사용함. 사유 입력과 실행은 `/admin/groups/:group_id/operation_suspensions/new`와 `/admin/groups/:group_id/operation_restorations/new`에서 각각 `Admin::GroupOperationSuspensionsController`, `Admin::GroupOperationRestorationsController`가 기존 정책·서비스로 처리함
 - 승인 동아리 관리자는 pending 가입 요청을 거절할 수 있음
 - 비공개 동아리 관리자는 아직 수락되지 않은 보낸 초대를 취소할 수 있음
@@ -425,7 +427,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
   등록 해제 시 active 정지와 pending 취소, 계정 정지 시 active 정지, 탈퇴 시 pending 취소를 처리함. 기존 정지 시각·사유는 보존하고 복구는 별도 global admin 조치로만 수행함.
 - `/classrooms` 목록·상세·관리 화면과 `/admin/classrooms` 운영 전용 화면은 `ClassroomPolicy`의 담당·관리자별 scope와 action policy를 적용함.
   정지 중에는 담당 교사에게 기본 정보와 정지 사유, 종료 조치만 제공함. 종료된 교실은 정상 활성 등록 교사와 global admin의 운영 조사 경계에 따라 조회함.
-- 교실 관리 메뉴는 학생 관리, `/classrooms/:id/content` 준비 화면과 `/classrooms/:id/edit` 설정을 연결한다. 승인 대기·정상 운영 중인 교실의 담당 교사는 `PATCH /classrooms/:id`로 이름과 소개를 함께 저장하고 상세로 돌아간다. 적격 현재 담당 교사는 같은 설정 URL에서 종료 교실의 소개와 최신순 운영 이력을 읽는다. 교사용 이력에는 내부 사용자 ID를 표시하지 않으며 관리자 상세는 기존 관리 정보와 감사 이력을 제공한다. 기존 소개와 개설 목적 데이터는 `classrooms.description`에 보존되며 신청 시점 기록은 따로 관리한다. 콘텐츠 관리 기능은 CL-08C, 대표·배경 이미지는 CL-08D 범위다.
+- 교실 관리 메뉴는 학생 관리, `/classrooms/:id/content` 준비 화면과 `/classrooms/:id/edit` 설정을 연결한다. 승인 대기·정상 운영 중인 교실의 담당 교사는 `PATCH /classrooms/:id`로 이름과 소개를 함께 저장하고 상세로 돌아간다. 적격 현재 담당 교사는 같은 설정 URL에서 종료 교실의 소개와 오래된순 운영 이력을 읽는다. 교사용·관리자 이력은 조치자의 내부 사용자 ID를 표시하지 않는다. 기존 소개와 개설 목적 데이터는 `classrooms.description`에 보존되며 신청 시점 기록은 따로 관리한다. 콘텐츠 관리 기능은 CL-08C, 대표·배경 이미지는 CL-08D 범위다.
 - CL-08B는 교실 목록·상세·관리 헤더의 기본 이미지, 카드와 배지 배치를 동아리에 맞춘다. 목록·타이틀·짹 카드는 공통 대표 색상 띠를 사용한다. 상세 타이틀은 ‘이름 선생님’, 활성 학생 인원 및 캐릭터를 표시하고 학생 이름은 프로필 열람 범위에서 hover·초점으로 보여 준다. 소개는 교실 콘텐츠 열람 권한이 있는 경우에 표시한다. 설정의 종료 조치, 운영 이력 및 공개·비공개 짹 댓글의 표현도 대응하는 동아리 스타일을 적용한다.
 - 교실 짹 댓글은 기존 Turbo Frame으로 열고 패널 제목 오른쪽에서 닫는다. 정상 운영 중 담당 교사는 상세 타이틀이나 학생 관리에서 기존 POST로 로그인 주소와 QR을 조회하며, 조회 화면은 진입 화면으로 돌아가는 링크를 표시한다.
 - 교실 타이틀 카드는 관리 버튼 표시 여부와 관계없이 제목·배지·교사·학생 정보를 헤더에, 소개를 별도 행에 배치한다.

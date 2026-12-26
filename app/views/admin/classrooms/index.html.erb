@@ -2,10 +2,17 @@
   <section id="admin_classroom_inventory_controls" class="mx-auto max-w-5xl space-y-4 rounded-3xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
     <%= render "admin/shared/page_heading", title: t("classrooms.admin.nav") %>
     <%= form_with url: admin_classrooms_path, method: :get, class: "flex flex-col gap-3 lg:flex-row lg:items-center" do |form| %>
+      <%= form.search_field :q, value: @inventory_filters[:q], placeholder: t("classrooms.admin.search"),
+                            aria: { label: t("classrooms.admin.search") },
+                            class: "min-w-0 rounded-xl border border-stone-200 px-3 py-2 lg:flex-1" %>
       <%= form.select :status,
-                      options_for_select([[t("admin.filters.all"), ""]] + Classroom.lifecycle_statuses.keys.map { |key| [t("classrooms.statuses.#{key}"), key] }, params[:status]),
+                      options_for_select([[t("admin.filters.all"), ""]] + (Classroom.lifecycle_statuses.keys + ["suspended"]).map { |key| [t("classrooms.statuses.#{key}"), key] }, @inventory_filters[:status]),
                       {}, class: "rounded-xl border border-stone-200 px-3 py-2",
                       aria: { label: t("classrooms.fields.status") } %>
+      <%= form.select :sort,
+                      options_for_select(%w[recent oldest name].map { |sort| [t("admin.sorts.#{sort}"), sort] }, @inventory_filters[:sort]),
+                      {}, class: "rounded-xl border border-stone-200 px-3 py-2" %>
+      <%= render "admin/shared/page_size", form:, page: @page %>
       <%= form.submit t("admin.users.index.search"), class: "ui-button ui-button-primary whitespace-nowrap" %>
       <%= link_to t("admin.filters.reset"), admin_classrooms_path,
                   class: "whitespace-nowrap px-2 py-2 text-sm font-medium text-stone-600 hover:text-stone-900 hover:underline" %>
@@ -14,7 +21,8 @@
 
   <% if @classrooms.any? %>
     <ul id="admin_classroom_inventory_cards" class="min-w-0 space-y-3 lg:hidden" aria-labelledby="admin-page-title" role="list">
-      <%= render partial: "admin/classrooms/inventory_card", collection: @classrooms, as: :classroom %>
+      <%= render partial: "admin/classrooms/inventory_card", collection: @classrooms, as: :classroom,
+                 locals: { active_student_counts: @active_student_counts, latest_activities: @latest_activities } %>
     </ul>
   <% else %>
     <p class="rounded-3xl border border-stone-200 bg-white p-6 text-center shadow-sm lg:hidden"><%= t("classrooms.empty") %></p>
@@ -24,8 +32,10 @@
     <table id="admin_classroom_inventory_table" class="min-w-full text-sm">
       <thead class="bg-stone-50/80 text-xs font-semibold text-stone-500">
         <tr class="border-b border-stone-200 text-left whitespace-nowrap">
-          <th scope="col" class="px-4 py-3"><%= t("classrooms.fields.name") %></th>
+          <th scope="col" class="px-4 py-3"><%= t("classrooms.nav") %></th>
           <th scope="col" class="px-4 py-3"><%= t("classrooms.fields.teacher") %></th>
+          <th scope="col" class="px-4 py-3"><%= t("classrooms.admin.active_students") %></th>
+          <th scope="col" class="w-1/4 min-w-56 px-4 py-3"><%= t("admin.groups.fields.latest_activity") %></th>
           <th scope="col" class="px-4 py-3"><%= t("classrooms.fields.applied_at") %></th>
           <th scope="col" class="px-4 py-3"><%= t("admin.groups.fields.actions") %></th>
         </tr>
@@ -34,10 +44,7 @@
         <% @classrooms.each do |classroom| %>
           <tr id="<%= dom_id(classroom) %>" class="border-b border-stone-100 hover:bg-stone-50/60 last:border-b-0">
             <td class="px-4 py-3.5" data-field="classroom-name">
-              <div class="font-medium text-stone-900" title="<%= classroom.name %>"><%= truncate(classroom.name, length: 15) %></div>
-              <div class="mt-1.5 whitespace-nowrap" data-field="current-status">
-                <%= classroom_status_badge(classroom, badge_class: "rounded-full px-2 py-1 text-xs font-medium") %>
-              </div>
+              <%= render "admin/classrooms/inventory_identity", classroom: %>
             </td>
             <td class="px-4 py-3.5" data-field="teacher">
               <div class="flex items-center gap-2">
@@ -45,11 +52,17 @@
                 <span title="<%= classroom.teacher.name %>"><%= truncate(classroom.teacher.name, length: 15) %></span>
               </div>
             </td>
+            <td class="px-4 py-3.5" data-field="active-student-count"><%= @active_student_counts.fetch(classroom.id, 0) %></td>
+            <td class="px-4 py-3.5" data-field="latest-activity">
+              <%= render "admin/classrooms/latest_activity", activity: @latest_activities[classroom.id] %>
+            </td>
             <td class="px-4 py-3.5 whitespace-nowrap">
               <time datetime="<%= classroom.created_at.iso8601 %>"><%= l(classroom.created_at, format: :short) %></time>
             </td>
             <td class="px-4 py-3.5 whitespace-nowrap" data-field="actions">
-              <%= link_to t("admin.actions.show"), admin_classroom_path(classroom), class: "ui-button ui-button-secondary" %>
+              <div class="flex w-max flex-nowrap gap-2">
+                <%= render "admin/classrooms/inventory_actions", classroom: %>
+              </div>
             </td>
           </tr>
         <% end %>
@@ -61,9 +74,7 @@
     <% end %>
   </div>
 
-  <% if @page.total_pages > 1 %>
-    <div class="mx-auto max-w-5xl">
-      <%= render "admin/shared/pagination", page: @page %>
-    </div>
-  <% end %>
+  <div class="mx-auto max-w-5xl">
+    <%= render "admin/shared/pagination", page: @page %>
+  </div>
 </section>

@@ -2,7 +2,7 @@ class GroupMembersController < ApplicationController
   def index
     @group = policy_scope(Group).find(params[:group_id])
     authorize @group, :view_members?
-    @admin_navigation_context = params[:context] == "admin" && current_user.global_admin?
+    @admin_navigation_path = admin_groups_path if params[:context] == "admin" && policy(@group).view_admin_details?
 
     @active_memberships = @group.group_memberships.active.includes(user: { avatar_attachment: :blob }).order(:created_at)
     @pending_memberships = if @group.approval_group?
@@ -18,6 +18,9 @@ class GroupMembersController < ApplicationController
     @group_member_bans = @group.group_member_bans.includes(user: { avatar_attachment: :blob }).order(created_at: :desc)
     @ban_actions_by_id = ban_actions_by_id
     @current_activity_suspensions_by_membership_id = current_activity_suspensions_by_membership_id
+    if @admin_navigation_path
+      @active_member_count = @active_memberships.count { |membership| membership.user_id != @group.group_admin_id }
+    end
     @membership_history = membership_history
   end
 

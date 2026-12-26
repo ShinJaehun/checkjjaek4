@@ -147,6 +147,10 @@ RSpec.describe "Responsive navigation", type: :system do
       expect(nav).to have_css("a[href='#{admin_groups_path}'][aria-current='page']")
 
       card = find("#admin_inventory_card_group_#{group.id}")
+      expect(card.find("header h2 a").text).to eq(group.name.truncate(15))
+      expect(card.find("header h2 a")["title"]).to eq(group.name)
+      expect(card.find("[data-field='group-admin'] dd span").text).to eq(admin.name.truncate(15))
+      expect(card.find("[data-field='group-admin'] dd span")["title"]).to eq(admin.name)
       expect(card).to have_link(I18n.l(activity.created_at, format: :short), href: jjaek_path(activity))
       [ 320, 360, 390, 430 ].each do |width|
         browser.execute_cdp("Emulation.setDeviceMetricsOverride", width:, height: 900, deviceScaleFactor: 1, mobile: false)
@@ -182,7 +186,7 @@ RSpec.describe "Responsive navigation", type: :system do
             const bounds = footer.getBoundingClientRect()
 
             return [name, adminName].every(element =>
-              element.getBoundingClientRect().height > parseFloat(getComputedStyle(element).lineHeight)) &&
+              element.scrollWidth <= element.clientWidth) &&
               badges.every(badge => badge.getBoundingClientRect().bottom <= created.getBoundingClientRect().top) &&
               created.getBoundingClientRect().right === header.getBoundingClientRect().right &&
               getComputedStyle(created).textAlign === "right" &&
@@ -232,7 +236,7 @@ RSpec.describe "Responsive navigation", type: :system do
       JS
 
       visit admin_user_path(reader)
-      expect(find("#admin_user_identity")).to have_link(I18n.t("admin.users.actions.activity"))
+      expect(find("#admin_user_identity")).to have_link(I18n.t("admin.actions.activity"))
 
       visit content_admin_user_path(reader)
       identity = find("#admin_user_identity")
@@ -250,16 +254,18 @@ RSpec.describe "Responsive navigation", type: :system do
             const date = rect(this.querySelector("[data-field='joined-at']"))
             const badges = Array.from(this.querySelectorAll("[data-role], [data-field='account-status']"), rect)
             const avatar = rect(this.querySelector("img"))
-            const action = rect(this.querySelector("a"))
-            return avatar.width === 56 && [name, email].every(element =>
-              rect(element).height > parseFloat(getComputedStyle(element).lineHeight) && element.scrollWidth <= element.clientWidth) &&
+            const action = rect(this.querySelector("[data-field='title-actions'] a"))
+            const nameStyle = getComputedStyle(name)
+            return avatar.width === 64 && name.title === name.textContent && nameStyle.textOverflow === "ellipsis" &&
+              name.scrollWidth > name.clientWidth && rect(name).height <= parseFloat(nameStyle.lineHeight) + 1 &&
+              rect(email).height > parseFloat(getComputedStyle(email).lineHeight) && email.scrollWidth <= email.clientWidth &&
               badges.every(badge => badge.top >= rect(email).bottom && badge.bottom <= date.top) &&
               date.bottom <= action.top && action.height >= 44 && action.width >= 44
           })()
         JS
-        expect(group_name.evaluate_script(<<~JS)).to be(true), "Activity club name does not wrap at #{width}px"
-          this.scrollWidth <= this.clientWidth && this.getBoundingClientRect().height > parseFloat(getComputedStyle(this).lineHeight)
-        JS
+        expect(group_name.text).to eq(group.name.truncate(15))
+        expect(group_name["title"]).to eq(group.name)
+        expect(group_name.evaluate_script("this.scrollWidth <= this.clientWidth")).to be(true)
         expect(controls.evaluate_script(<<~JS)).to be(true), "Activity filters are too small at #{width}px"
           Array.from(this.querySelectorAll("nav a, form a, input[type='search'], input[type='submit'], select"), element => {
             const box = element.getBoundingClientRect()
@@ -268,22 +274,37 @@ RSpec.describe "Responsive navigation", type: :system do
         JS
       end
 
+      resize.call(1280)
+      expect(identity.evaluate_script(<<~JS)).to be(true), "Long user name pushes the desktop title action out of place"
+        (() => {
+          const name = this.querySelector("h1")
+          const nameBox = name.getBoundingClientRect()
+          const action = this.querySelector("[data-field='title-actions'] a").getBoundingClientRect()
+          return name.scrollWidth > name.clientWidth && nameBox.right <= action.left &&
+            Math.abs(nameBox.top - action.top) < 1 && action.right <= this.getBoundingClientRect().right
+        })()
+      JS
+
+      resize.call(320)
       visit content_admin_group_path(group)
-      summary = find("#admin_group_activity_identity")
+      summary = find("#admin_group_identity")
       thread = find("#admin_group_content_cards [data-mobile-thread-id='#{activity.id}']")
       expect(thread.all("ol > li").map { |card_node| card_node["id"] }).to eq(
         [ "group_timeline_card_comment_#{comment.id}", "group_timeline_card_jjaek_#{activity.id}" ]
       )
       card = thread.find("#group_timeline_card_jjaek_#{activity.id}")
+      author_link = card.find("[data-field='author'] a")
+      expect(author_link.text).to eq(reader.name.truncate(15))
+      expect(author_link["title"]).to eq(reader.name)
 
       widths.each do |width|
         resize.call(width)
         expect(summary.evaluate_script(<<~JS)).to be(true), "Club details action does not fit at #{width}px"
           (() => {
-            const details = this.querySelector("h1").parentElement.getBoundingClientRect()
-            const action = this.querySelector("a").getBoundingClientRect()
-            return details.bottom <= action.top && action.right === details.right &&
-              action.height >= 44 && action.width >= 44
+            const details = this.querySelector("[data-group-identity-summary]").getBoundingClientRect()
+            const actions = Array.from(this.querySelectorAll("[data-field='title-actions'] a"), link => link.getBoundingClientRect())
+            return actions.length === 2 && actions.every(action => details.bottom <= action.top && action.height >= 44 && action.width >= 44) &&
+              Math.abs(Math.max(...actions.map(action => action.right)) - details.right) < 1
           })()
         JS
         expect(card.evaluate_script(<<~JS)).to be(true), "Club activity card does not fit at #{width}px"
@@ -295,7 +316,6 @@ RSpec.describe "Responsive navigation", type: :system do
             const body = rect(this.querySelector("[data-field='body']"))
             const action = rect(this.querySelector("footer a"))
             return name.scrollWidth <= name.clientWidth &&
-              rect(name).height > parseFloat(getComputedStyle(name).lineHeight) &&
               rect(author).bottom <= rect(metadata).top && rect(metadata).bottom <= body.top &&
               getComputedStyle(metadata).flexWrap === "wrap" && metadata.scrollWidth <= metadata.clientWidth &&
               body.bottom <= action.top && action.right === body.right &&

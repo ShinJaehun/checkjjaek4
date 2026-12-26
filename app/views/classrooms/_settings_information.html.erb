@@ -1,10 +1,4 @@
 <%= render "classrooms/suspension_notice", classroom: classroom if classroom.operation_suspended? %>
-<% if local_assigns[:show_description] && classroom.description.present? %>
-  <dl class="text-sm">
-    <dt class="font-medium text-stone-700"><%= t("classrooms.fields.description") %></dt>
-    <dd class="mt-1 whitespace-pre-wrap break-words"><%= classroom.description %></dd>
-  </dl>
-<% end %>
 <% if show_metadata %>
   <dl class="space-y-2 text-sm">
     <div>

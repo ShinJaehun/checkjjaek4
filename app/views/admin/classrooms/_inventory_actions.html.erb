@@ -1,0 +1,4 @@
+<%= link_to t("admin.actions.show"), admin_classroom_path(classroom), class: "ui-button ui-button-secondary" %>
+<% if policy(classroom).view_students? %>
+  <%= link_to t("classrooms.fields.active_students"), classroom_students_path(classroom), class: "ui-button ui-button-secondary" %>
+<% end %>

@@ -81,6 +81,13 @@ RSpec.describe "Classroom operations", type: :request do
 
     get admin_classroom_path(classroom)
     expect(response.body).to include("Introduction", "개설 승인", "개설 거절")
+    detail = Nokogiri::HTML(response.body)
+    expect(detail.at_css("#admin_classroom_identity a[href='#{classroom_students_path(classroom)}']")).to be_nil
+    operations = detail.at_css("#classroom_operation_moderation")
+    expect(operations.at_css("h2").text).to eq("운영 관리")
+    expect(operations.css("a").map { |link| link["href"] }).to eq(
+      %i[approve reject].map { |operation| new_admin_classroom_operation_path(classroom, operation:) }
+    )
     get new_admin_classroom_operation_path(classroom, operation: :approve)
     expect(response).to have_http_status(:ok)
     expect(response.body).to include("Introduction")
@@ -90,6 +97,165 @@ RSpec.describe "Classroom operations", type: :request do
     expect(response).to redirect_to(admin_classroom_path(classroom))
     expect(classroom.reload).to be_active
     expect(classroom.approved_at).to be_present
+  end
+
+  it "summarizes active students and the latest public activity per classroom in the admin table and cards" do
+    classroom = Classroom.create!(teacher:, name: "Recent comment", lifecycle_status: :active, approved_at: 1.day.ago)
+    newer_post_classroom = Classroom.create!(teacher:, name: "Recent post", lifecycle_status: :active, approved_at: 1.day.ago)
+    private_only_classroom = Classroom.create!(teacher:, name: "Private only", lifecycle_status: :active, approved_at: 1.day.ago)
+    student, _peer, inactive = Classrooms::RegisterStudents.new(classroom, actor: teacher, names: %w[Reader Peer Former]).call!
+    Classrooms::UpdateStudent.new(inactive, actor: teacher).deactivate!
+
+    public_post = classroom.classroom_jjaeks.create!(student:, content: "Public classroom post", created_at: 5.hours.ago)
+    public_comment = public_post.comments.create!(user: teacher, content: "Public classroom reply", created_at: 3.hours.ago)
+    private_post = classroom.classroom_jjaeks.create!(user: teacher, target_student: student, content: "Private teacher message", created_at: 2.hours.ago)
+    private_comment = private_post.comments.create!(student:, content: "Private student reply", created_at: 1.hour.ago)
+    latest_post = newer_post_classroom.classroom_jjaeks.create!(user: teacher, content: "Recent public post", created_at: 2.hours.ago)
+    older_post = newer_post_classroom.classroom_jjaeks.create!(user: teacher, content: "Earlier public post", created_at: 5.hours.ago)
+    older_post.comments.create!(user: teacher, content: "Earlier public reply", created_at: 4.hours.ago)
+
+    recipient = Classrooms::RegisterStudents.new(private_only_classroom, actor: teacher, names: [ "Another reader" ]).call!.sole
+    student_message = private_only_classroom.classroom_jjaeks.create!(student: recipient, target_user: teacher, content: "Private student message")
+    teacher_reply = student_message.comments.create!(user: teacher, content: "Private teacher reply")
+
+    sign_in admin
+    get admin_classrooms_path
+    expect(response).to have_http_status(:ok)
+    inventory = Nokogiri::HTML(response.body)
+    [ [ classroom, 2, public_comment, "comments" ], [ newer_post_classroom, 0, latest_post, "classroom_general" ],
+      [ private_only_classroom, 1, nil, nil ] ].each do |room, count, latest, kind|
+      entries = inventory.css("#classroom_#{room.id}, #admin_inventory_card_classroom_#{room.id}")
+      expect(entries.size).to eq(2)
+      entries.each do |entry|
+        expect(entry.at_css("[data-field='active-student-count']").text.strip).to eq(count.to_s)
+        activity = entry.at_css("[data-field='latest-activity']")
+        expect(activity.at_css("a")).to be_nil
+        if latest
+          badge = activity.at_css("[data-activity-kind='#{kind}']")
+          expect(badge.text.strip).to eq(I18n.t("admin.user_content.kinds.#{kind}"))
+          expect(badge["class"].split).to include("bg-orange-100", "text-orange-700") if kind == "classroom_general"
+          expect(activity.at_css("time")["datetime"]).to eq(latest.created_at.iso8601)
+        else
+          expect(activity.text.strip).to eq("-")
+        end
+      end
+    end
+    expect(response.body).not_to include(public_post.content, public_comment.content, private_post.content,
+                                         private_comment.content, student_message.content, teacher_reply.content)
+    get classroom_jjaek_path(classroom, public_post)
+    expect(response).to have_http_status(:not_found)
+  end
+
+  it "combines classroom name, status, sort and page size and preserves the filters on the next page" do
+    base_time = Time.zone.local(2026, 1, 1, 12)
+    rooms = (1..51).map do |index|
+      Classroom.create!(teacher:, name: "Classroom % #{format('%02d', 52 - index)}", created_at: base_time + index.minutes)
+    end
+    Classroom.create!(teacher:, name: "Classroom X", created_at: base_time)
+    rejected = Classroom.create!(teacher:, name: "Classroom % Z", lifecycle_status: :rejected, created_at: base_time + 1.day)
+    sign_in admin
+
+    filters = { q: "classroom %", status: "pending_approval", sort: "oldest", per_page: 50 }
+    get admin_classrooms_path, params: filters
+    expect(response).to have_http_status(:ok)
+    inventory = Nokogiri::HTML(response.body)
+    expect(inventory.css("#admin_classroom_inventory_table tbody tr").map { |row| row["id"] }).to eq(
+      rooms.first(50).map { |room| "classroom_#{room.id}" }
+    )
+    controls = inventory.at_css("#admin_classroom_inventory_controls")
+    expect(controls.at_css("input[name='q']")["value"]).to eq("classroom %")
+    expect(controls.at_css("select[name='status'] option[selected]")["value"]).to eq("pending_approval")
+    expect(controls.at_css("select[name='sort'] option[selected]")["value"]).to eq("oldest")
+    expect(controls.css("select[name='per_page'] option").map { |option| option["value"] }).to eq(%w[30 50 100])
+    expect(controls.at_css("select[name='per_page'] option[selected]")["value"]).to eq("50")
+    next_path = admin_classrooms_path(filters.merge(page: 2))
+    expect(inventory.at_css(%(nav a[href="#{next_path}"]))).to be_present
+
+    get next_path
+    expect(Nokogiri::HTML(response.body).css("#admin_classroom_inventory_table tbody tr").map { |row| row["id"] }).to eq(
+      [ "classroom_#{rooms.last.id}" ]
+    )
+
+    get admin_classrooms_path, params: filters.merge(sort: "name", per_page: 100)
+    inventory = Nokogiri::HTML(response.body)
+    expect(inventory.css("#admin_classroom_inventory_table tbody tr").map { |row| row["id"] }).to eq(
+      rooms.reverse.map { |room| "classroom_#{room.id}" }
+    )
+    reset = inventory.at_css("#admin_classroom_inventory_controls a[href='#{admin_classrooms_path}']")
+    get reset["href"]
+    default_rows = Nokogiri::HTML(response.body).css("#admin_classroom_inventory_table tbody tr").map { |row| row["id"] }
+    expect(default_rows.size).to eq(30)
+    expect(default_rows.first).to eq("classroom_#{rejected.id}")
+
+    get admin_classrooms_path, params: { status: "unknown", sort: "unknown", per_page: 35 }
+    expect(Nokogiri::HTML(response.body).css("#admin_classroom_inventory_table tbody tr").map { |row| row["id"] }).to eq(default_rows)
+  end
+
+  it "uses the classroom thumbnail, truncated name and current status in both inventory layouts" do
+    classroom = Classroom.create!(teacher:, name: "A classroom with a deliberately long name",
+                                  lifecycle_status: :active, approved_at: 1.day.ago)
+    suspended = Classroom.create!(teacher:, name: "Suspended classroom", lifecycle_status: :active, approved_at: 1.day.ago,
+                                  operation_suspended_at: Time.current, operation_suspension_reason: "Review")
+    sign_in admin
+
+    get admin_classrooms_path, params: { status: "active" }
+    inventory = Nokogiri::HTML(response.body)
+    expect(inventory.at_css("#admin_classroom_inventory_table th").text.strip).to eq("교실")
+    identities = inventory.css("#classroom_#{classroom.id} [data-field='classroom-name'], #admin_inventory_card_classroom_#{classroom.id} [data-field='classroom-name']")
+    expect(identities.size).to eq(2)
+    identities.each do |identity|
+      expect(identity.at_css("[data-icon='users-round']")).to be_present
+      name = identity.at_css("[title]")
+      expect(name.text.strip).to eq(classroom.name.truncate(15))
+      expect(name["title"]).to eq(classroom.name)
+      expect(identity.at_css("[data-field='current-status']").text.strip).to eq("운영 중")
+    end
+    expect(inventory.at_css("#classroom_#{suspended.id}")).to be_nil
+
+    get admin_classrooms_path, params: { status: "suspended" }
+    inventory = Nokogiri::HTML(response.body)
+    expect(inventory.at_css("#classroom_#{classroom.id}")).to be_nil
+    expect(inventory.at_css("#classroom_#{suspended.id} [data-field='current-status']").text.strip).to eq("운영 정지")
+  end
+
+  it "shows the student roster link in both admin list layouts only for allowed classroom states" do
+    running = Classroom.create!(teacher:, name: "Running", lifecycle_status: :active, approved_at: 1.day.ago)
+    suspended = Classroom.create!(teacher:, name: "Suspended", lifecycle_status: :active, approved_at: 1.day.ago,
+                                  operation_suspended_at: Time.current, operation_suspension_reason: "Review")
+    closed = Classroom.create!(teacher:, name: "Closed", lifecycle_status: :inactive, approved_at: 1.day.ago,
+                               closed_at: Time.current, closure_reason: "Finished")
+    pending = apply_classroom
+    rejected = Classroom.create!(teacher:, name: "Rejected", lifecycle_status: :rejected)
+    cancelled = Classroom.create!(teacher:, name: "Cancelled", lifecycle_status: :cancelled)
+
+    sign_in admin
+    get admin_classrooms_path
+    expect(response).to have_http_status(:ok)
+    inventory = Nokogiri::HTML(response.body)
+    [ running, suspended, closed, pending, rejected, cancelled ].each do |room|
+      entries = inventory.css("#classroom_#{room.id}, #admin_inventory_card_classroom_#{room.id}")
+      expect(entries.size).to eq(2)
+      entries.each do |entry|
+        actions = entry.at_css("[data-field='actions']")
+        expect(actions.at_css("a[href='#{admin_classroom_path(room)}']")).to be_present
+        students_link = actions.at_css("a[href='#{classroom_students_path(room)}']")
+        if [ running, suspended, closed ].include?(room)
+          expect(students_link.text.strip).to eq(I18n.t("classrooms.fields.active_students"))
+        else
+          expect(students_link).to be_nil
+        end
+      end
+    end
+
+    get classroom_students_path(suspended)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).not_to include(I18n.t("students.actions.new"))
+    roster = Nokogiri::HTML(response.body)
+    expect(roster.at_css("#admin_classroom_identity [data-field='current-status']").text.strip).to eq("운영 정지")
+    expect(roster.at_css("#admin_classroom_identity a[href='#{admin_classroom_path(suspended)}']")).to be_present
+    expect(roster.at_css("[data-field='student-tools']")).to be_nil
+    get classroom_students_path(pending)
+    expect(response).to redirect_to(root_path)
   end
 
   it "accepts a blank application introduction and limits subsequent changes and display to authorized contexts" do
@@ -149,14 +315,39 @@ RSpec.describe "Classroom operations", type: :request do
   it "labels request and approval history by the recorded action, including after an approver loses admin status" do
     classroom = apply_classroom
     change_classroom(classroom, :approve)
+    classroom.update!(description: "Current classroom introduction", brand_color: "teal")
+    _student, inactive = Classrooms::RegisterStudents.new(classroom, actor: teacher, names: %w[Reader Former]).call!
+    Classrooms::UpdateStudent.new(inactive, actor: teacher).deactivate!
 
     sign_in admin
     get admin_classroom_path(classroom)
+    expect(response).to have_http_status(:ok)
     page = Nokogiri::HTML(response.body)
-    expect(page.text).to include("신청 시각", "운영 시작 시각")
-    admin_approval = page.at_css("[data-classroom-event='opening_approved']")
+    expect(page.at_css("a[data-back-link][href='#{admin_classrooms_path}']").text.strip).to eq("교실 관리로")
+    identity = page.at_css("#admin_classroom_identity")
+    expect(identity.at_css("h1").text).to eq(classroom.name)
+    expect(identity.at_css("[data-field='current-status']").text.strip).to eq("운영 중")
+    expect(identity.at_css("span[aria-hidden='true'][style]")["style"]).to include(classroom.brand_color_hex)
+    profile = identity.at_css("a[href='#{admin_user_path(teacher)}']")
+    expect(profile.text.strip).to eq(teacher.name)
+    expect(profile.at_css("img")).to be_present
+    expect(identity.at_css("[data-field='account-status'], [data-field='teacher-qualification']")).to be_nil
+    expect(identity.at_css("[data-active-student-count]").text).to eq(I18n.t("classrooms.active_student_count", count: 1))
+    expect(identity.css("[data-field='title-actions'] a").map { |link| [ link.text.strip, link["href"] ] }).to eq(
+      [ [ "학생 관리", classroom_students_path(classroom) ] ]
+    )
+    expect(identity.text).not_to include("신청 시각", "운영 시작 시각", classroom.description)
+
+    admin_history = page.at_css("#classroom_history")
+    expect(admin_history.at_css("h2").text).to eq("운영 이력")
+    admin_request, admin_approval = admin_history.css("[data-classroom-event]")
+    expect([ admin_request["data-classroom-event"], admin_approval["data-classroom-event"] ]).to eq(%w[opening_requested opening_approved])
+    expect(admin_request.at_css("a[href='#{admin_user_path(teacher)}']").text).to eq("#{teacher.name} 선생님")
+    expect(admin_request.text).to include("Private application purpose")
+    expect(admin_request.at_css("time")["datetime"]).to eq(classroom.lifecycle_events.opening_requested.sole.created_at.iso8601)
     expect(admin_approval.at_css("h3").text).to eq("개설 승인")
-    expect(admin_approval.at_css("a[href='#{admin_user_path(admin)}']").text).to eq("시스템 관리자 ##{admin.id} #{admin.name}")
+    expect(admin_approval.at_css("a[href='#{admin_user_path(admin)}']").text).to eq("시스템 관리자 #{admin.name}")
+    expect(classroom.lifecycle_events.opening_approved.sole.actor_id).to eq(admin.id)
 
     admin.update!(global_admin: false)
     sign_in teacher
@@ -166,12 +357,42 @@ RSpec.describe "Classroom operations", type: :request do
     get edit_classroom_path(classroom)
     history = Nokogiri::HTML(response.body).at_css("#classroom_history")
     expect(history.at_css("h2").text).to eq("운영 이력")
-    approval_entry, request_entry = history.css("[data-classroom-event]")
-    expect([ approval_entry["data-classroom-event"], request_entry["data-classroom-event"] ]).to eq(%w[opening_approved opening_requested])
+    request_entry, approval_entry = history.css("[data-classroom-event]")
+    expect([ request_entry["data-classroom-event"], approval_entry["data-classroom-event"] ]).to eq(%w[opening_requested opening_approved])
     expect(request_entry.at_css("a[href='#{user_path(teacher)}']").text).to eq("#{teacher.name} 선생님")
     expect(request_entry.text).to include("Private application purpose")
-    expect(approval_entry.at_css("h3").text).to eq("승인")
+    expect(approval_entry.at_css("h3").text).to eq("개설 승인")
     expect(approval_entry.at_css("a[href='#{user_path(admin)}']").text).to eq("시스템 관리자 #{admin.name}")
+  end
+
+  it "shows the current operation and retains suspension and restoration reasons in chronological order" do
+    classroom = apply_classroom
+    change_classroom(classroom, :approve)
+    suspend_path = new_admin_classroom_operation_path(classroom, operation: :suspend_operation)
+    restore_path = new_admin_classroom_operation_path(classroom, operation: :restore_operation)
+
+    sign_in admin
+    get admin_classroom_path(classroom)
+    operations = Nokogiri::HTML(response.body).at_css("#classroom_operation_moderation")
+    expect(operations.at_css("[data-field='operation-current-status']").text).to include("운영 중")
+    expect(operations.css("a").map { |link| link["href"] }).to eq([ suspend_path ])
+
+    change_classroom(classroom, :suspend_operation, reason: "Scheduled review")
+    get admin_classroom_path(classroom)
+    page = Nokogiri::HTML(response.body)
+    operations = page.at_css("#classroom_operation_moderation")
+    expect(operations.at_css("[data-field='operation-current-status']").text).to include("운영 정지")
+    expect(operations.css("a").map { |link| link["href"] }).to eq([ restore_path ])
+    expect(operations.text).to include("Scheduled review")
+
+    change_classroom(classroom, :restore_operation, reason: "Review complete")
+    get admin_classroom_path(classroom)
+    history = Nokogiri::HTML(response.body).at_css("#classroom_history")
+    expect(history.css("[data-classroom-event]").map { |event| event["data-classroom-event"] }).to eq(
+      %w[opening_requested opening_approved operation_suspended operation_restored]
+    )
+    expect(history.at_css("[data-classroom-event='operation_restored']").text).to include("사유", "Review complete")
+    expect(history.at_css("[data-classroom-event='operation_suspended']").text).to include("Scheduled review")
   end
 
   it "shows all active student avatars in attendance order with profile tooltips in the title card" do
@@ -377,6 +598,10 @@ RSpec.describe "Classroom operations", type: :request do
     sign_in admin
     get admin_classroom_path(classroom)
     expect(response.body).to include("Finished", "Private application purpose")
+    detail = Nokogiri::HTML(response.body)
+    expect(detail.at_css("#classroom_operation_moderation").text).to include("종료 시각", I18n.l(classroom.closed_at, format: :short))
+    expect(detail.at_css("#classroom_history [data-classroom-event='operations_closed']").text).to include("Finished")
+    expect(detail.at_css("#classroom_operation_moderation").css("a")).to be_empty
     expect {
       submit_operation(admin_classroom_operations_path(classroom), classroom, :approve)
     }.not_to change(ClassroomLifecycleEvent, :count)

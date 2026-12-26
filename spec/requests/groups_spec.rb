@@ -1152,6 +1152,16 @@ RSpec.describe "Groups", type: :request do
       page = Nokogiri::HTML(response.body)
       expect(page.at_css(%(main a[data-back-link="true"][href="#{admin_groups_path}"])).text.strip).to eq("동아리 관리로")
       expect(page.at_css(%(a[href="#{group_path(group)}"]))).to be_nil
+      expect(page.at_css("nav[aria-label='운영 관리'] a[href='#{admin_groups_path}'][aria-current='page']")).to be_present
+      identity = page.at_css("#admin_group_identity")
+      expect(identity.at_css("h1").text).to eq(group.name)
+      expect(identity.at_css("[data-group-color]")["style"]).to include(group.brand_color_hex)
+      expect(identity.at_css("[data-group-admin-avatar]").text.strip).to eq(group.group_admin.name)
+      expect(identity.at_css("[data-member-preview]")).to be_nil
+      expect(identity.css("[data-field='title-actions'] a").map { |link| [ link.text.strip, link["href"] ] }).to eq(
+        [ [ "상세", admin_group_path(group) ], [ "활동", content_admin_group_path(group) ] ]
+      )
+      expect(page.at_css("#current-members")).to be_present
 
       sign_in user
       get group_members_path(group, context: "admin")
@@ -1159,6 +1169,8 @@ RSpec.describe "Groups", type: :request do
       member_page = Nokogiri::HTML(response.body)
       expect(member_page.at_css(%(main a[data-back-link="true"][href="#{group_path(group)}"])).text.strip).to eq("돌아가기")
       expect(member_page.at_css(%(a[href="#{admin_groups_path}"]))).to be_nil
+      expect(member_page.at_css("#admin_group_identity, nav[aria-label='운영 관리']")).to be_nil
+      expect(member_page.at_css("a[href='#{admin_group_path(group)}'], a[href='#{content_admin_group_path(group)}']")).to be_nil
     end
 
     it "hides empty pending and ban sections" do
@@ -1300,7 +1312,7 @@ RSpec.describe "Groups", type: :request do
       opening_request_entry = page.at_css("#group_operation_history [data-history-entry='opening_requested']")
       opening_approval_entry = page.at_css("#group_operation_history [data-history-entry='opening_approved']")
       expect(opening_request_entry.text).to include("개설 신청", "개설 목적", "Updated purpose")
-      expect(opening_approval_entry.text).to include("승인")
+      expect(opening_approval_entry.at_css("h3").text).to eq("개설 승인")
       expect(opening_approval_entry.text).not_to include("개설 목적")
     end
 
@@ -1529,13 +1541,13 @@ RSpec.describe "Groups", type: :request do
         internal_note: "ADMIN_ONLY_SUSPEND_NOTE",
         created_at: base_time + 1.hour
       )
-      group.lifecycle_events.create!(
+      closure = group.lifecycle_events.create!(
         actor: user,
         event_type: :operations_closed,
         detail: "Season completed",
         created_at: base_time + 2.hours
       )
-      ModerationAction.create!(
+      restoration = ModerationAction.create!(
         target: group,
         actor: platform_admin,
         action_type: :restore_group_operation,
@@ -1561,11 +1573,14 @@ RSpec.describe "Groups", type: :request do
       page = Nokogiri::HTML(response.body)
       history = page.at_css("#group_operation_history")
       entries = history.css("[data-history-entry]")
+      tied_events = closure.id <= restoration.id ? %w[operations_closed restore_group_operation] : %w[restore_group_operation operations_closed]
       expect(entries.map { |entry| entry["data-history-entry"] }).to eq(
-        %w[reactivation_approved reactivation_requested restore_group_operation operations_closed suspend_group_operation opening_approved opening_requested]
+        [ *%w[opening_requested opening_approved suspend_group_operation], *tied_events, *%w[reactivation_requested reactivation_approved] ]
       )
       expect(entries.map { |entry| entry["data-history-kind"] }).to eq(
-        %w[lifecycle lifecycle platform lifecycle platform lifecycle lifecycle]
+        [ *%w[lifecycle lifecycle platform],
+          *tied_events.map { |event| event == "operations_closed" ? "lifecycle" : "platform" },
+          *%w[lifecycle lifecycle] ]
       )
 
       opening_request_entry = entries.find { |entry| entry["data-history-entry"] == "opening_requested" }
@@ -1575,7 +1590,8 @@ RSpec.describe "Groups", type: :request do
       reactivation_approval_entry = entries.find { |entry| entry["data-history-entry"] == "reactivation_approved" }
 
       expect(opening_request_entry.text).to include("개설 신청", "동아리 관리자 #{user.name}", "개설 목적", "Opening purpose")
-      expect(opening_approval_entry.text).to include("승인", "시스템 관리자 #{platform_admin.name}")
+      expect(opening_approval_entry.at_css("h3").text).to eq("개설 승인")
+      expect(opening_approval_entry.text).to include("시스템 관리자 #{platform_admin.name}")
       expect(opening_approval_entry.text).not_to include("개설 목적", "Opening purpose")
       expect(closure_entry.text).to include("종료", "동아리 관리자 #{user.name}", "운영 종료 사유")
       expect(reactivation_request_entry.text).to include("재운영 신청", "동아리 관리자 #{user.name}")
@@ -1598,11 +1614,7 @@ RSpec.describe "Groups", type: :request do
         "ADMIN_ONLY_RESTORE_NOTE",
         "내부 운영 메모"
       )
-      expect(entries[6].text).to include("개설 신청", "동아리 관리자 #{user.name}")
-      expect(entries[5].text).to include("승인", "시스템 관리자 #{platform_admin.name}")
-      expect(entries[3].text).to include("종료", "동아리 관리자 #{user.name}", "Season completed")
-      expect(entries[1].text).to include("재운영 신청", "동아리 관리자 #{user.name}")
-      expect(entries[0].text).to include("재운영 승인", "시스템 관리자 #{platform_admin.name}")
+      expect(closure_entry.text).to include("Season completed")
       expect(page.at_css("a[href='#{new_admin_group_operation_suspension_path(group)}']")).to be_nil
       expect(page.at_css("a[href='#{new_admin_group_operation_restoration_path(group)}']")).to be_nil
 

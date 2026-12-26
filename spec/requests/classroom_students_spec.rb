@@ -17,6 +17,49 @@ RSpec.describe "Classroom student registration and management", type: :request d
       updated_at: student.updated_at.iso8601(6) }.merge(changes)
   end
 
+  it "shares the admin classroom identity while keeping credential tools and roster controls separate" do
+    student = register([ "Reader" ]).sole
+    sign_in teacher
+    get classroom_students_path(classroom, context: "admin")
+    expect(response).to have_http_status(:ok)
+    teacher_page = Nokogiri::HTML(response.body)
+    expect(teacher_page.at_css("#admin_classroom_identity, nav[aria-label='운영 관리']")).to be_nil
+    expect(teacher_page.at_css("a[href='#{admin_classroom_path(classroom)}']")).to be_nil
+    expect(teacher_page.text).to include(I18n.t("students.active_count", count: 1))
+    expect(teacher_page.at_css("[data-field='student-tools'] form[action='#{login_info_classroom_student_credentials_path(classroom)}']")).to be_present
+
+    sign_in admin
+    get classroom_students_path(classroom, status: "all")
+    expect(response).to have_http_status(:ok)
+    page = Nokogiri::HTML(response.body)
+    expect(page.at_css("nav[aria-label='운영 관리'] a[href='#{admin_classrooms_path}'][aria-current='page']")).to be_present
+    expect(page.at_css("a[data-back-link][href='#{admin_classrooms_path}']").text.strip).to eq("교실 관리로")
+    identity = page.at_css("#admin_classroom_identity")
+    expect(identity.at_css("h1").text).to eq(classroom.name)
+    expect(identity.at_css("[data-icon='users-round']")).to be_present
+    expect(identity.at_css("[data-field='current-status']").text.strip).to eq("운영 중")
+    expect(identity.at_css("span[aria-hidden='true'][style]")["style"]).to include(classroom.brand_color_hex)
+    teacher_profile = identity.at_css("a[href='#{admin_user_path(teacher)}']")
+    expect(teacher_profile.at_css("img")).to be_present
+    expect(teacher_profile.text.strip).to eq(teacher.name)
+    expect(identity.at_css("[data-active-student-count]").text.strip).to eq(I18n.t("classrooms.active_student_count", count: 1))
+    expect(identity.css("[data-field='title-actions'] a").map { |link| [ link.text.strip, link["href"] ] }).to eq(
+      [ [ "상세", admin_classroom_path(classroom) ] ]
+    )
+    expect(identity.at_css("[data-field='student-tools'], [data-field='account-status'], [data-field='teacher-qualification']")).to be_nil
+    expect(page.text).not_to include(I18n.t("students.active_count", count: 1), "학생 관리 · #{classroom.name}")
+    expect(page.css("[data-field='student-tools'] form").map { |form| form["action"] }).to eq(
+      [ login_info_classroom_student_credentials_path(classroom), download_classroom_student_credentials_path(classroom),
+        print_cards_classroom_student_credentials_path(classroom), reset_pins_classroom_student_credentials_path(classroom) ]
+    )
+    expect(page.css("nav[aria-label='학생 상태'] a").map { |link| link["href"] }).to eq(
+      %w[active inactive all].map { |status| classroom_students_path(classroom, status:) }
+    )
+    expect(page.at_css("a[href='#{new_classroom_student_path(classroom, status: 'all')}']")).to be_present
+    expect(page.at_css("#student_#{student.id} a[href='#{edit_classroom_student_path(classroom, student, status: 'all')}']")).to be_present
+    expect(StudentManagementEvent.where(classroom:, actor: admin, event_type: "roster_viewed")).to exist
+  end
+
   it "lists the roster and registers a student from the inline row using the default number" do
     sign_in teacher
     get classroom_path(classroom)

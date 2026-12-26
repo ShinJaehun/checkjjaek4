@@ -484,7 +484,8 @@ CL-02의 Classroom 운영 권한은 `ClassroomPolicy`와 담당 교사·global a
 CL-03 학생 관리에 CL-04에서 global admin의 명단 및 인증 정보 관리 권한을 추가했다.
 
 - `ClassroomPolicy#view_students?`, `#manage_students?`, `StudentManagementScope`를 적용한다. 정상 운영 교실은 정상 활성 등록 담당 교사와 정상 활성 global admin이 관리한다. 정지 교실의 global admin 및 종료 교실의 적격 담당 교사·global admin은 읽기 전용 명단만 조회한다. pending·rejected·cancelled 접근 및 다른 교사 접근은 차단한다.
-- 교실은 학생 관리 scope에서, 학생은 해당 교실 association에서 조회한다. 기존 일반 Classroom scope는 유지한다. 관리자 교실 상세에서 기존 학생 관리 화면으로 진입한다.
+- 교실은 학생 관리 scope에서, 학생은 해당 교실 association에서 조회한다. 기존 일반 Classroom scope는 유지한다. 관리자 교실 목록과 상세의 학생 명단 링크는 `ClassroomPolicy#view_students?`가 허용할 때 표시한다.
+- 학생 명단의 관리자 타이틀과 관리자 내비게이션은 명단 접근이 허용된 요청에서 `ClassroomPolicy#admin_show?`가 참일 때 표시한다. 인증 정보 도구에는 별도로 `#manage_students?`를 적용한다.
 - 타이틀 카드의 활성 학생 캐릭터·이름·프로필 링크는 `ClassroomStudentProfilePolicy::Scope`를 따른다. 타이틀과 교사용 운영 이력의 소개 표시는 `ClassroomFeedPolicy#show?`를 따른다. 시스템 관리자 개설 심사와 감사 이력은 기존 관리자 경계를 적용한다.
 - 교실 설정은 `ClassroomPolicy#edit?`를 사용하는 `/classrooms/:id/edit`에 통합한다. 승인 대기·운영 중에는 기존 담당 교사 관리 권한을, 종료 뒤에는 기존 운영 이력 열람 권한을 적용한다. `PATCH /classrooms/:id`의 이름·소개 수정은 교사 자격과 승인 대기·정상 운영 상태를 별도로 확인한다. 정지 교실의 기존 종료 권한을 유지한다. 콘텐츠 관리 준비 화면은 `ClassroomPolicy#manage_content?`로 정상 운영 교실의 현재 담당 교사에게 제한한다.
 - `Classrooms::RegisterStudents`, `UpdateStudent`, `UpdateStudentRoster`, `ManageStudentCredentials`는 actor User → Classroom → 필요한 Student를 잠근 뒤 관리 권한을 다시 확인한다. 일괄 편집은 해당 교실의 최신 활성 학생과 제출 명단·수정 시각의 일치를 검증한다. PIN 조회 및 다운로드 등 인증 정보 요청도 같은 권한 경계를 사용한다. `StudentManagementEvent`는 관리자 명단 및 관리 조치와 인증 정보 관련 조치를 기록한다.

@@ -1,17 +1,9 @@
 <% card_id = dom_id(group, :admin_inventory_card) %>
 <li id="<%= card_id %>" class="min-w-0 rounded-3xl border border-stone-200 bg-white px-3 py-2.5 shadow-sm">
   <article class="space-y-1.5" aria-labelledby="<%= card_id %>_name">
-    <header class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1" data-field="group-name">
-      <h2 id="<%= card_id %>_name" class="min-w-0 wrap-anywhere font-semibold text-stone-900">
-        <%= link_to group.name, group_path(group), class: "underline-offset-2 hover:underline", data: { group_name: true } %>
-      </h2>
-      <span class="rounded-full px-2 py-1 text-xs font-medium whitespace-nowrap <%= group_status_badge_classes(group) %>" data-field="current-status">
-        <%= group_current_status_label(group) %>
-      </span>
-      <span class="col-span-2 justify-self-start rounded-full px-2 py-1 text-xs font-medium <%= group_type_badge_classes(group) %>" data-group-type="<%= group.group_type %>">
-        <%= group_type_label(group) %>
-      </span>
-      <dl class="col-span-2 justify-self-end text-right text-xs whitespace-nowrap text-stone-600" data-field="created">
+    <header class="min-w-0 space-y-1.5" data-field="group-name">
+      <%= render "admin/groups/inventory_identity", group:, heading_id: "#{card_id}_name" %>
+      <dl class="text-right text-xs whitespace-nowrap text-stone-600" data-field="created">
         <dt class="font-medium"><%= t("admin.groups.fields.created") %></dt>
         <dd><time datetime="<%= group.created_at.iso8601 %>"><%= l(group.created_at, format: :short) %></time></dd>
       </dl>

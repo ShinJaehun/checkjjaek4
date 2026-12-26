@@ -126,6 +126,7 @@ RSpec.describe "Admin user inventory", type: :request do
   end
 
   it "presents identity, Group relationships, moderation, and history" do
+    reader.update!(name: "LongUnbrokenUserName" * 5)
     managed_group = Group.create!(
       lifecycle_status: :active,
       group_admin: reader,
@@ -147,6 +148,7 @@ RSpec.describe "Admin user inventory", type: :request do
     group_relationships = document.at_css("#group_relationships")
 
     expect(identity.at_css("img")['alt']).to eq(reader.name)
+    expect(identity.at_css("h1[title]")["title"]).to eq(reader.name)
     expect(identity.text).to include(reader.name, reader.email, "정상", "동아리 관리자")
     expect(identity.at_css("[data-field='joined-at']").text).to include(I18n.l(reader.created_at, format: :short))
     expect(identity.at_css("[data-field='suspended-at']")).to be_nil
@@ -156,7 +158,7 @@ RSpec.describe "Admin user inventory", type: :request do
     expect(identity.at_css("[data-field='account-status']")["class"]).to include("bg-emerald-100")
     expect(identity.at_css("[data-role='regular']")).to be_nil
     expect(identity.at_css("a[href='#{content_admin_user_path(reader)}']")).to be_present
-    expect(identity.at_css("a[href='#{content_admin_user_path(reader)}']").text.strip).to eq("사용자 활동")
+    expect(identity.at_css("[data-field='title-actions'] a[href='#{content_admin_user_path(reader)}']").text.strip).to eq("활동")
     expect(document.at_css("#account_information, [data-field='user-id']")).to be_nil
     expect(document.text).not_to include("수정 시각")
     expect(group_relationships.at_css("#administered_groups a[href='#{admin_group_path(managed_group)}']").text.strip).to eq(managed_group.name)
@@ -171,13 +173,14 @@ RSpec.describe "Admin user inventory", type: :request do
     get content_admin_user_path(reader)
     activity_identity = Nokogiri::HTML(response.body).at_css("#admin_user_identity")
     expect(activity_identity.at_css("img")['alt']).to eq(reader.name)
+    expect(activity_identity.at_css("h1[title]")["title"]).to eq(reader.name)
     expect(activity_identity.text).to include(reader.name, reader.email, "정상", "동아리 관리자")
     expect(activity_identity.at_css("[data-field='joined-at']").text).to include(I18n.l(reader.created_at, format: :short))
     expect(activity_identity.at_css("[data-role='group-admin']")).to be_present
     expect(activity_identity.at_css("[data-role='regular']")).to be_nil
     expect(activity_identity.at_css("[data-field='suspended-at']")).to be_nil
     expect(activity_identity.at_css("[data-field='withdrawn-at']")).to be_nil
-    expect(activity_identity.at_css("a[href='#{admin_user_path(reader)}']").text.strip).to eq("상세 보기")
+    expect(activity_identity.at_css("[data-field='title-actions'] a[href='#{admin_user_path(reader)}']").text.strip).to eq("상세")
     expect(activity_identity.text).not_to match(/translation missing/i)
 
     get admin_user_path(admin)
@@ -432,14 +435,14 @@ RSpec.describe "Admin user inventory", type: :request do
 
     detail = Nokogiri::HTML(response.body)
     expect(detail.at_css("#admin_user_content_timeline")).to be_nil
-    expect(detail.at_css("#admin_user_identity a[href='#{content_admin_user_path(reader)}']").text.strip).to eq("사용자 활동")
+    expect(detail.at_css("#admin_user_identity a[href='#{content_admin_user_path(reader)}']").text.strip).to eq("활동")
 
     get content_admin_user_path(reader)
 
     document = Nokogiri::HTML(response.body)
     expect(document.at_css("#admin_user_identity")).to be_present
     expect(document.at_css("#admin_user_identity").parent["class"].split).to include("mx-auto", "max-w-5xl")
-    expect(document.at_css("#admin_user_identity a[href='#{admin_user_path(reader)}']").text.strip).to eq("상세 보기")
+    expect(document.at_css("#admin_user_identity a[href='#{admin_user_path(reader)}']").text.strip).to eq("상세")
     expect(document.text).not_to match(/translation missing/i)
     controls = document.at_css("#admin_user_activity_controls")
     expect(controls).to be_present
@@ -578,28 +581,22 @@ RSpec.describe "Admin user inventory", type: :request do
     expect(activity.at_css("a")["href"]).to eq(jjaek_path(requotes.last))
 
     comment_parent = admin.jjaeks.create!(content: "INVENTORY_COMMENT_PARENT")
-    comment_parent.comments.create!(user: reader, content: "INVENTORY_COMMENT", created_at: 1.day.ago)
-    expected_counts = { "general" => 1, "group" => 1, "requote" => 2, "comments" => 1 }
+    comment = comment_parent.comments.create!(user: reader, content: "INVENTORY_COMMENT", created_at: 1.day.ago)
     get admin_user_path(reader)
     detail = Nokogiri::HTML(response.body)
     identity = detail.at_css("#admin_user_identity")
     expect(identity.at_css("[data-field='latest-activity']")).to be_nil
     expect(detail.at_css("#admin_user_activity_summary")).to be_nil
-    expect(identity.css("[data-activity-kind]")).to be_empty
-    expect(identity.css("nav a").map { |link| link.text.squish })
-      .to eq([ "짹 1", "동아리짹 1", "다시짹 2", "댓글 1" ])
-    expected_counts.each do |type, count|
-      count_element = identity.at_css("[data-activity-count='#{type}']")
-      expect(count_element.text.to_i).to eq(count)
-      expect(count_element.parent["href"]).to eq(content_admin_user_path(reader, content: type))
-    end
+    expect(identity.css("[data-activity-kind], [data-activity-count], nav")).to be_empty
 
     get content_admin_user_path(reader), params: { q: "INVENTORY" }
     content = Nokogiri::HTML(response.body)
     expect(content.css("[data-activity-count]")).to be_empty
     expect(content.css("nav[aria-label='유형'] a").map { |link| link.text.strip })
       .to eq([ "전체", "짹", "동아리짹", "다시짹", "댓글" ])
-    expect(content.css("#admin_user_content_timeline tbody tr").size).to eq(expected_counts.values.sum)
+    expected_rows = (recommendations + requotes).map { |post| "timeline_jjaek_#{post.id}" } + [ "timeline_comment_#{comment.id}" ]
+    expect(content.css("#admin_user_content_timeline tbody tr").map { |row| row["id"] }).to match_array(expected_rows)
+    expect(content.at_css("#admin_user_activity_controls header").text).to include("전체 5건")
 
     get content_admin_user_path(reader), params: { content: "requote", q: "INVENTORY", location: "group", status: "active" }
     filtered = Nokogiri::HTML(response.body)
@@ -608,25 +605,26 @@ RSpec.describe "Admin user inventory", type: :request do
       .to eq(activity.at_css("[data-activity-kind='requote']")["class"])
     expect(filtered.css("[data-activity-count]")).to be_empty
     expect(filtered.at_css("nav[aria-label='유형'] a[aria-current='page']").text.strip).to eq("다시짹")
-    get admin_user_path(reader), params: { q: "INVENTORY", location: "group", status: "active" }
-    filtered_summary = Nokogiri::HTML(response.body)
-    filtered_counts = expected_counts.keys.to_h do |type|
-      [ type, filtered_summary.at_css("[data-activity-count='#{type}']").text.to_i ]
-    end
-    expect(filtered_counts).to eq("general" => 0, "group" => 1, "requote" => 1, "comments" => 0)
-    expect(filtered_counts.values.sum).to eq(2)
-    expected_counts.each_key do |type|
-      link = filtered_summary.at_css("[data-activity-count='#{type}']").parent
-      expect(link["href"]).to eq(content_admin_user_path(reader, q: "INVENTORY", location: "group", status: "active", content: type))
-    end
+    filters = { q: "INVENTORY", location: "group", status: "active" }
+    get admin_user_path(reader), params: filters
+    identity = Nokogiri::HTML(response.body).at_css("#admin_user_identity")
+    activity_link = identity.at_css("[data-field='title-actions'] a")
+    expect(activity_link["href"]).to eq(content_admin_user_path(reader, filters))
+    expect(identity.at_css("[data-activity-count]")).to be_nil
+    get activity_link["href"]
+    filtered = Nokogiri::HTML(response.body)
+    expect(filtered.css("#admin_user_content_timeline tbody tr").map { |row| row["id"] }).to match_array(
+      [ "timeline_jjaek_#{recommendations.last.id}", "timeline_jjaek_#{requotes.last.id}" ]
+    )
+    expect(filtered.at_css("#admin_user_activity_controls header").text).to include("전체 2건")
 
     source.destroy!
-    get admin_user_path(reader)
+    get content_admin_user_path(reader), params: { content: "requote" }
     after_deletion = Nokogiri::HTML(response.body)
-    expected_counts.each do |type, count|
-      expect(after_deletion.at_css("[data-activity-count='#{type}']").text.to_i).to eq(count)
-    end
-    expect(after_deletion.at_css("#admin_user_identity [data-activity-count='requote']").parent.text.squish).to eq("다시짹 2")
+    expect(after_deletion.css("#admin_user_content_timeline tbody tr").map { |row| row["id"] }).to match_array(
+      requotes.map { |post| "timeline_jjaek_#{post.id}" }
+    )
+    expect(after_deletion.at_css("#admin_user_activity_controls header").text).to include("전체 2건")
   end
 
   it "truncates long activity and source summaries while keeping direct links" do

@@ -1,0 +1,19 @@
+<% heading_id = local_assigns[:heading_id] %>
+<div class="flex min-w-0 items-center gap-3">
+  <%= render "groups/profile_image", group:, size: :card,
+             image_class: "size-12", show_image: policy(group).view_images? %>
+  <div class="min-w-0">
+    <%= content_tag(heading_id ? :h2 : :div, id: heading_id, class: "wrap-anywhere font-medium text-stone-900") do %>
+      <%= link_to truncate(group.name, length: 15), group_path(group), class: "underline-offset-2 hover:underline",
+                  data: { group_name: true }, title: group.name %>
+    <% end %>
+    <div class="mt-1.5 flex flex-wrap items-center gap-1.5 whitespace-nowrap">
+      <span class="rounded-full px-2 py-1 text-xs font-medium <%= group_type_badge_classes(group) %>" data-group-type="<%= group.group_type %>">
+        <%= group_type_label(group) %>
+      </span>
+      <span class="rounded-full px-2 py-1 text-xs font-medium <%= group_status_badge_classes(group) %>" data-field="current-status">
+        <%= group_current_status_label(group) %>
+      </span>
+    </div>
+  </div>
+</div>

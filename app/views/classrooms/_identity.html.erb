@@ -1,25 +1,38 @@
-<section class="rounded-3xl border border-stone-200 bg-white shadow-sm">
-  <div class="h-2 rounded-t-3xl" style="background-color: <%= classroom.brand_color_hex %>"></div>
-  <div class="space-y-3 p-5">
-    <div class="flex flex-wrap items-center gap-2">
-      <h1 class="text-2xl font-semibold text-stone-900"><%= classroom.name %></h1>
-      <%= classroom_status_badge(classroom) %>
+<% teacher = classroom.teacher %>
+<% classroom_policy = policy(classroom) %>
+<% show_detail_link = section != :detail && classroom_policy.admin_show? %>
+<% show_students_link = section != :students && classroom_policy.view_students? %>
+<section id="admin_classroom_identity" class="relative rounded-[2rem] border border-stone-200 bg-white p-6 shadow-sm">
+  <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+    <%= render "shared/brand_color_stripe", color: classroom.brand_color_hex %>
+  </div>
+  <div class="flex flex-col gap-5 lg:flex-row lg:flex-wrap lg:items-start lg:justify-between">
+    <div class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-3 lg:flex lg:flex-1 lg:gap-4">
+      <%= render "shared/profile_image_placeholder", image_class: "h-16 w-16 sm:h-24 sm:w-24" %>
+      <div class="contents lg:block lg:min-w-0 lg:flex-1">
+        <h1 class="min-w-0 wrap-anywhere text-3xl font-semibold tracking-tight text-stone-900 lg:truncate"><%= classroom.name %></h1>
+        <div class="col-span-2 flex flex-wrap gap-2 lg:mt-3" data-field="current-status">
+          <%= classroom_status_badge(classroom, badge_class: "rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap") %>
+        </div>
+        <div class="col-span-2 flex min-w-0 flex-wrap items-center gap-3 text-sm text-stone-600 lg:mt-3">
+          <span><%= t("classrooms.fields.teacher") %></span>
+          <%= link_to admin_user_path(teacher), class: "inline-flex min-w-0 items-center gap-2 font-medium text-stone-800 hover:underline", data: { field: "teacher-profile" } do %>
+            <%= user_avatar_image(teacher, size: 128, alt: "", class: "h-9 w-9 shrink-0 rounded-full object-cover") %>
+            <span class="min-w-0 wrap-anywhere"><%= teacher.name %></span>
+          <% end %>
+          <span class="whitespace-nowrap" data-active-student-count><%= t("classrooms.active_student_count", count: active_student_count) %></span>
+        </div>
+      </div>
     </div>
-    <div class="flex flex-wrap items-center gap-2 text-sm text-stone-600">
-      <span><%= t("classrooms.fields.teacher") %></span>
-      <% if local_assigns[:admin_view] %>
-        <%= link_to classroom.teacher.name, admin_user_path(classroom.teacher), class: "underline" %>
-        <span class="rounded-full px-2 py-1 text-xs <%= admin_user_status_badge_classes(classroom.teacher.moderation_status) %>">
-          <%= admin_user_status_label(classroom.teacher.moderation_status) %>
-        </span>
-        <span class="rounded-full bg-stone-100 px-2 py-1 text-xs text-stone-700">
-          <%= t("admin.users.teacher_qualification.title") %> · <%= t("admin.users.teacher_qualification.statuses.#{classroom.teacher.teacher? ? 'granted' : 'not_granted'}") %>
-        </span>
-      <% else %>
-        <%= render "classrooms/jjaeks/author", author: classroom.teacher, classroom: %>
-      <% end %>
-    </div>
-    <%= render "classrooms/settings_information", classroom:, show_metadata:,
-               show_description: local_assigns[:admin_view] && classroom.pending_approval? %>
+    <% if show_detail_link || show_students_link %>
+      <div class="flex min-w-0 flex-wrap justify-end gap-2 lg:justify-start" data-field="title-actions">
+        <% if show_detail_link %>
+          <%= link_to t("admin.actions.show"), admin_classroom_path(classroom), class: "ui-button ui-button-secondary" %>
+        <% end %>
+        <% if show_students_link %>
+          <%= link_to t("students.title"), classroom_students_path(classroom), class: "ui-button ui-button-secondary" %>
+        <% end %>
+      </div>
+    <% end %>
   </div>
 </section>

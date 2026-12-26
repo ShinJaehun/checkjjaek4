@@ -7,7 +7,7 @@
     <section class="space-y-3 rounded-3xl border border-amber-200 bg-amber-50/60 p-5 text-sm text-amber-900">
       <%= render "classrooms/settings_information", classroom: @classroom, show_metadata: true %>
     </section>
-    <%= render "classrooms/history", classroom: @classroom %>
+    <%= render "classrooms/history", classroom: @classroom, chronological: false %>
   <% end %>
 
   <% if @feed_page %>

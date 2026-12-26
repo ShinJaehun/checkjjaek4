@@ -25,6 +25,11 @@ ko:
     withdrawal_cancellation_failed: "승인 대기 중인 교실 신청을 취소할 수 없어 탈퇴를 완료하지 못했습니다."
     admin:
       nav: "교실 관리"
+      active_students: "활성 학생 수"
+      back: "교실 관리로"
+      operations_title: "운영 관리"
+      current_status: "현재 운영 상태"
+      search: "교실 이름 검색"
     statuses:
       pending_approval: "승인 대기"
       active: "운영 중"
@@ -75,10 +80,7 @@ ko:
       stale_action: "교실 상태가 변경되었습니다. 현재 상태를 확인하고 다시 시도해 주세요."
     history:
       approver: "시스템 관리자 %{name}"
-      admin_approver: "시스템 관리자 #%{id} %{name}"
       title: "운영 이력"
-      admin_title: "교실 운영 이력"
-      approved: "승인"
       empty: "기록된 운영 이력이 없습니다."
       reason: "사유"
       system: "시스템"

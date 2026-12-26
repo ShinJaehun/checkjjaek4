@@ -2,11 +2,11 @@ module ApplicationHelper
   def show_admin_navigation?
     admin_page = controller_path.start_with?("admin/")
     system_announcements = controller_path == "managed_announcements" && !request.path_parameters.key?(:group_id)
-    (admin_page || system_announcements || @admin_navigation_context) && policy(User).view_admin_inventory?
+    (admin_page || system_announcements || @admin_navigation_path) && policy(User).view_admin_inventory?
   end
 
   def admin_navigation_path
-    return admin_groups_path if @admin_navigation_context
+    return @admin_navigation_path if @admin_navigation_path
 
     current_path = request.path.delete_suffix("/").delete_suffix(".#{request.path_parameters[:format]}")
     return admin_users_path if current_path == admin_root_path
@@ -63,53 +63,6 @@ module ApplicationHelper
     return 0 unless actor
 
     @unread_notifications_count ||= NotificationPolicy::Scope.new(actor, Notification.all).resolve.unread.count
-  end
-
-  def group_history_entries(lifecycle_events:, moderation_actions:)
-    lifecycle_entries = lifecycle_events.map do |event|
-      {
-        kind: :lifecycle,
-        record: event,
-        occurred_at: event.created_at,
-        sort_id: event.id
-      }
-    end
-
-    moderation_entries = moderation_actions.map do |action|
-      {
-        kind: :platform,
-        record: action,
-        occurred_at: action.created_at,
-        sort_id: action.id
-      }
-    end
-
-    (lifecycle_entries + moderation_entries).sort_by do |entry|
-      [ entry[:occurred_at], entry[:kind] == :lifecycle ? 0 : 1, entry[:sort_id] ]
-    end.reverse
-  end
-
-  def group_history_actor_label(record)
-    return t("groups.lifecycle_history.actor.unknown") unless record.actor
-
-    role = case record
-    when GroupLifecycleEvent
-      case record.event_type
-      when "opening_approved", "opening_rejected", "reactivation_approved", "reactivation_rejected"
-        :system_admin
-      when "opening_requested", "opening_cancelled", "operations_closed", "reactivation_requested", "reactivation_withdrawn"
-        :group_admin
-      end
-    when ModerationAction
-      :system_admin if record.action_type.in?(%w[suspend_group_operation restore_group_operation])
-    end
-    return record.actor.name unless role
-
-    t(
-      "groups.lifecycle_history.actor.label",
-      role: t("groups.lifecycle_history.actor.roles.#{role}"),
-      name: record.actor.name
-    )
   end
 
   def student_portal_student

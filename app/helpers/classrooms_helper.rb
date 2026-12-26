@@ -27,22 +27,4 @@ module ClassroomsHelper
 
     tag.span(t("classrooms.statuses.#{classroom.current_status}"), class: "#{badge_class} #{classes}")
   end
-
-  def classroom_history_actor(event, admin_view:)
-    actor = event.actor
-    return t("classrooms.history.system") unless actor
-
-    label = case event.event_type
-    when "opening_requested" then t("classrooms.teacher_name", name: actor.name)
-    when "opening_approved"
-      if admin_view
-        t("classrooms.history.admin_approver", id: event.actor_id, name: actor.name)
-      else
-        t("classrooms.history.approver", name: actor.name)
-      end
-    else actor.name
-    end
-
-    link_to label, admin_view ? admin_user_path(actor) : user_path(actor), class: "hover:underline"
-  end
 end

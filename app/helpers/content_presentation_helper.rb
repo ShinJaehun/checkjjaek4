@@ -8,7 +8,8 @@ module ContentPresentationHelper
   }.freeze
 
   def timeline_content_kind_key(kind, context: nil)
-    return "comments" if kind.is_a?(Comment)
+    return "comments" if kind.is_a?(Comment) || kind.is_a?(ClassroomComment)
+    return "classroom_general" if kind.is_a?(ClassroomJjaek)
     if kind.is_a?(Jjaek)
       return "requote" if kind.requote?
 

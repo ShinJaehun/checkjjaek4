@@ -1,13 +1,9 @@
 <header class="space-y-3">
-  <% if @admin_navigation_context %>
-    <%= render "shared/back_link", path: admin_groups_path, label: t("admin.groups.actions.back") %>
-  <% else %>
-    <%= render "shared/back_link", path: group_path(group) %>
-  <% end %>
+  <%= render "shared/back_link", path: group_path(group) %>
   <%= render "groups/heading", group: %>
 
   <% group_policy = policy(group) %>
-  <% if !@admin_navigation_context && group_policy.manage? %>
+  <% if group_policy.manage? %>
     <% destinations = {} %>
     <% if policy(Announcement.new(group:)).manage? %>
       <% destinations[:announcements] = [ "announcements.management.link", group_managed_announcements_path(group) ] %>

@@ -1,0 +1,8 @@
+<% if activity %>
+  <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+    <%= render "admin/shared/content_badges", record: activity.kind %>
+    <time class="whitespace-nowrap text-stone-500" datetime="<%= activity.created_at.iso8601 %>"><%= l(activity.created_at, format: :short) %></time>
+  </div>
+<% else %>
+  <span>-</span>
+<% end %>
