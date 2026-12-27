@@ -30,6 +30,7 @@ class Classroom < ApplicationRecord
   validates :operation_suspension_reason, presence: true, if: -> { operation_suspended_at.present? }
   validates :operation_suspended_at, presence: true, if: -> { operation_suspension_reason.present? }
   validate :lifecycle_status_transition_must_be_valid, on: :update
+  validate :teacher_must_be_a_member_account, if: :will_save_change_to_teacher_id?
   validate :teacher_cannot_change, on: :update
 
   def operation_suspended?
@@ -112,6 +113,10 @@ class Classroom < ApplicationRecord
 
   def teacher_cannot_change
     errors.add(:teacher_id, :invalid) if will_save_change_to_teacher_id?
+  end
+
+  def teacher_must_be_a_member_account
+    errors.add(:teacher, :invalid) if teacher&.global_admin?
   end
 
   def lifecycle_status_transition_must_be_valid

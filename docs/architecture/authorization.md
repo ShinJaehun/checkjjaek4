@@ -394,7 +394,7 @@ Library 안에서 볼 수 있는 책장:
 - GroupMembership 대상 moderation row의 `membership_group_id`/`membership_user_id`는 현재 membership이나 FK가 아니라 target hard delete 후에도 남는 역사적 attribution이다
 - `GroupMemberBan`은 현재 Group/User 이용 제한 상태이며 membership 생성·승인·초대·수락을 차단한다. ban/unban 사유와 이력은 같은 Group/User attribution을 가진 `ModerationAction`으로 보존한다
 - 이용 제한 action의 button, canonical page GET과 실행 POST는 모두 대상 `GroupMembership`의 `GroupMembershipPolicy#ban_from_group?`를 사용한다. 이용 제한 해제 action의 button, canonical page GET과 실행 POST는 모두 대상 `GroupMemberBan`의 `GroupMemberBanPolicy#unban?`를 사용한다
-- `ban_from_group?`와 `unban?`는 실제 해당 Group의 group admin에게만 허용하며 global admin 자격 자체로는 허용하지 않는다. global admin인 사용자가 실제 해당 Group의 group admin이기도 한 경우에는 그 group-admin 자격으로 허용한다
+- `ban_from_group?`와 `unban?`는 실제 해당 Group의 group admin에게만 허용하며 global admin 자격 자체로는 허용하지 않는다. 시스템 관리자는 보존된 소유권으로 Group 관리자 권한을 행사할 수 없다
 - Ban은 `GroupMembership`을 삭제하고 Unban은 `GroupMemberBan` marker만 삭제하므로 두 canonical route의 target은 의도적으로 비대칭이다. Unban은 membership을 자동 생성하거나 복구하지 않는다
 
 동아리에서는 같은 `Jjaek` 모델과 optional `group` / `book` association으로 `짹`과 `책짹`을 제공한다.
@@ -437,16 +437,15 @@ inactive 자기 Group에서는 새 숨김 없이 기존 group-origin hide의 복
 새 숨김과 복구를 모두 거부한다.
 현재 global admin 작성 콘텐츠의 신규 Group hide와 자기 콘텐츠의 hide/restore는 direct request에서도 거부한다.
 Comment의 author-first는 부모 Jjaek 작성자가 아니라 Comment 작성자를 기준으로 한다. 작성자가 나중에 global admin으로
-승격되어도 기존의 적법한 group-origin hide는 현재 Group admin이 복구할 수 있으며 작성자 self-restore는 허용하지 않는다.
-global admin은 현재 global admin이 아닌 작성자의 personal·Group Comment를 platform 권한으로 숨김·복구하고 group-origin hide도 복구할 수 있다. 작성자의 현재 `global_admin?` 상태를 기준으로 하며, 승격 전의 적법한 감사 이력은 보존하고 승격 중에는 다른 global admin의 새 숨김·복구를 거부한다. 기존 Group authority의 승격 전 hide 복구 예외는 유지한다.
+관리자 계정에 남아 있는 적법한 group-origin hide는 현재 Group 관리자가 복구할 수 있으며 작성자 self-restore는 허용하지 않는다.
+시스템 관리자는 일반 회원의 personal·Group Comment를 platform 권한으로 숨김·복구하고 group-origin hide도 복구할 수 있다. 관리자 자신의 Comment에는 이 권한을 적용하지 않으며 과거 감사 이력과 Group authority 복구 예외를 보존한다.
 hide/restore authority는 `ModerationAction`에 조치 당시 `platform`/`group` snapshot으로 보존하며 actor의 현재 역할로 추론하지 않는다.
 `CommentPolicy#view_original_content?`, `#view_admin_inventory?`, `#view_group_moderation_history?`는 원문·이력의 author-first 및 Group read 경계를
 유지한다. global admin은 타인 Comment의 platform/group-origin 전체 이력·메모를 보고, 현재 Group admin은 자기 Group의
 group-origin 이력·메모만 본다. 작성자와 일반 사용자는 현재 상태·공개 사유만 보고 전체 이력·메모는 보지 못한다.
 상세 경계는 `docs/specs/moderation_mvp.md`를 따른다.
 
-복수의 global admin은 동등한 운영 권한을 갖는다. global admin은 현재 global admin이 아닌 active User를 명시적인 `suspend?` action으로 정지하고 suspended User를 `restore?` action으로 복구할 수 있다.
-자기 자신과 다른 global admin의 정지·복구, withdrawn User의 정지·복구는 허용하지 않으며 일반 User와 group admin에게 이 권한을 부여하지 않는다.
+단일 시스템 관리자는 일반 active User를 `suspend?`로 정지하고 suspended User를 `restore?`로 복구할 수 있다. 시스템 관리자 계정과 탈퇴한 User는 정지·복구 대상에서 제외된다. 일반 User와 Group 관리자는 플랫폼 제재 권한을 갖지 않는다.
 admin User 상세의 action button, 계정 정지 action page의 GET/POST는 모두 `UserPolicy#suspend?`를 사용하고,
 계정 복구 action button과 action page의 GET/POST는 모두 `UserPolicy#restore?`를 사용한다.
 정지·복구 권한은 타인을 대신한 일반 작성·수정·삭제·reaction 권한으로 이어지지 않는다.
@@ -462,6 +461,8 @@ admin Group 상세는 `GroupLifecycleEvent`와 Group 대상 `ModerationAction` �
 열람 권한을 넓히지 않는다.
 
 ## Teacher 자격과 교실 기반 권한
+
+시스템 관리자 계정은 Teacher 자격을 취득하거나 교실을 개설·담당할 수 없다. 교실의 운영 조사·제재 및 학생 관리는 별도 시스템 운영 권한을 따른다.
 
 CL-01의 Teacher 자격 변경은 구현되었다. canonical 정책은 [교실 명세](../specs/classrooms.md)를 따른다.
 

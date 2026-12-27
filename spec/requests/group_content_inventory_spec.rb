@@ -97,14 +97,15 @@ RSpec.describe "Group content inventory", type: :request do
     expect(response).to redirect_to(root_path)
   end
 
-  it "allows a global admin who is also the group's current admin" do
+  it "denies the member inventory to a system admin with legacy ownership" do
     global_admin = User.create!(name: "Global owner", email: "content-inventory-global-owner@example.com", password: "password123!", global_admin: true)
-    owned_group = Group.create!(lifecycle_status: :active, group_admin: global_admin, name: "Owned club", group_type: :private_group)
+    owned_group = Group.create!(lifecycle_status: :active, group_admin:, name: "Owned club", group_type: :private_group)
+    owned_group.update_column(:group_admin_id, global_admin.id)
     sign_in global_admin
 
     get content_group_path(owned_group)
 
-    expect(response).to have_http_status(:ok)
+    expect(response).to redirect_to(root_path)
   end
 
   it "moves inventory access to the new admin after transfer" do
@@ -422,8 +423,8 @@ RSpec.describe "Group content inventory", type: :request do
     expect(Nokogiri::HTML(response.body).css("[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }).to eq([ post.id ])
   end
 
-  it "withholds unreadable, hidden and deleted sources even when the club admin can investigate as a system admin" do
-    group_admin.update!(global_admin: true)
+  it "withholds unreadable, hidden and deleted sources from the club inventory" do
+    platform_admin = User.create!(name: "Operator", email: "group-source-operator@example.com", password: "password123!", global_admin: true)
     source_author = User.create!(name: "Restricted original author", email: "restricted-group-source@example.com", password: "password123!")
     private_post = source_author.jjaeks.create!(content: "PRIVATE_ORIGINAL")
     hidden_post = source_author.jjaeks.create!(content: "HIDDEN_ORIGINAL")
@@ -435,7 +436,7 @@ RSpec.describe "Group content inventory", type: :request do
     other_group = Group.create!(lifecycle_status: :active, group_admin: source_author, name: "Private other club", group_type: :private_group)
     cross_group_post = source_author.jjaeks.create!(group: other_group, content: "PRIVATE_CLUB_ORIGINAL")
     private_post.update!(visibility: :private_jjaek)
-    Jjaeks::Hide.new(hidden_post, actor: group_admin, public_reason: "other").call!
+    Jjaeks::Hide.new(hidden_post, actor: platform_admin, public_reason: "other").call!
     deleted_post.destroy_or_tombstone!
     # Keep a historical cross-club reference without granting permission to create one.
     requotes.last.update_columns(quoted_jjaek_id: cross_group_post.id)

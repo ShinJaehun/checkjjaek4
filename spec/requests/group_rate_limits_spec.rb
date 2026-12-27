@@ -40,17 +40,16 @@ RSpec.describe "Group rate limits", type: :request do
     expect([ Group.count, GroupMembership.count, GroupLifecycleEvent.count, Notification.count ]).to eq(counts)
   end
 
-  it "applies the opening limit to global admins and keeps user counters separate" do
-    user.update!(global_admin: true)
+  it "keeps opening counters separate by applicant and returns rate limits in Turbo" do
     sign_in user
     5.times do |index|
       post groups_path, params: { group: {
-        name: "Admin club #{index}", group_type: "public_group", application_purpose: "Read together"
+        name: "Reader club #{index}", group_type: "public_group", application_purpose: "Read together"
       } }
+      Group.order(:id).last.update!(lifecycle_status: :active)
     end
-    expect(Group.where(group_admin: user, lifecycle_status: :active).count).to eq(5)
 
-    post groups_path, params: { group: { name: "Blocked admin club", group_type: "public_group" } },
+    post groups_path, params: { group: { name: "Blocked club", group_type: "public_group" } },
                       headers: { "Accept" => "text/vnd.turbo-stream.html" }
     expect(response).to have_http_status(:too_many_requests)
     expect(response.body).to include(%(target="flash-messages"), I18n.t("groups.alerts.rate_limited"))
@@ -59,7 +58,7 @@ RSpec.describe "Group rate limits", type: :request do
     post groups_path, params: { group: {
       name: "Other user's club", group_type: "public_group", application_purpose: "Read together"
     } }
-    expect(response).to redirect_to(group_path(Group.order(:id).last))
+    expect(response).to redirect_to(group_path(other_user.administered_groups.sole))
   end
 
   it "shares fifteen join requests across public and approval groups without modifying memberships on 429" do

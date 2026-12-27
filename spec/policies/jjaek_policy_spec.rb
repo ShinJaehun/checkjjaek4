@@ -53,7 +53,7 @@ RSpec.describe JjaekPolicy do
     end
 
     it "preserves moderation inspection without granting a third-party admin interaction permission" do
-      unrelated_author.update!(global_admin: true)
+      unrelated_author.update_column(:global_admin, true)
       policy = described_class.new(unrelated_author, conversation)
 
       expect(policy).to be_show
@@ -223,17 +223,6 @@ RSpec.describe JjaekPolicy do
     expect(policy).to be_destroy
   end
 
-  it "does not let a global admin hide or restore a current peer's jjaek" do
-    admin = User.create!(name: "Moderating admin", email: "jjaek-peer-moderator@example.com", password: "password123!", global_admin: true)
-    peer = User.create!(name: "Peer admin", email: "jjaek-peer-author@example.com", password: "password123!")
-    visible = peer.jjaeks.create!(content: "Peer visible")
-    hidden = peer.jjaeks.create!(content: "Peer hidden", hidden_at: Time.current)
-    ModerationAction.create!(target: hidden, actor: admin, action_type: :hide, public_reason: "other", moderation_authority: "platform")
-    peer.update!(global_admin: true)
-
-    expect(described_class.new(admin, visible)).not_to be_hide
-    expect(described_class.new(admin, hidden)).not_to be_restore
-  end
 
   it "excludes hidden sources and their requotes from ordinary scopes but keeps admin investigation" do
     admin = User.create!(name: "Admin", email: "jjaek-hide-scope-admin@example.com", password: "password123!", global_admin: true)
@@ -279,10 +268,6 @@ RSpec.describe JjaekPolicy do
     expect(described_class.new(viewer, viewer.jjaeks.create!(group:, content: "Own"))).not_to be_hide_as_group_admin
     expect(described_class.new(viewer, original_author.jjaeks.create!(content: "Personal"))).not_to be_hide_as_group_admin
 
-    global_author = User.create!(name: "Global author", email: "group-moderation-global-author@example.com", password: "password123!", global_admin: true)
-    global_jjaek = global_author.jjaeks.create!(group:, content: "Global target")
-    expect(described_class.new(viewer, global_jjaek)).not_to be_hide_as_group_admin
-
     ModerationAction.create!(target: group_jjaek, actor: viewer, action_type: :hide, public_reason: "other", moderation_authority: "group")
     group_jjaek.update!(hidden_at: Time.current)
     expect(described_class.new(viewer, group_jjaek)).to be_restore_as_group_admin
@@ -292,14 +277,13 @@ RSpec.describe JjaekPolicy do
     expect(described_class.new(viewer, inactive_target)).not_to be_hide_as_group_admin
     expect(described_class.new(viewer, group_jjaek)).to be_restore_as_group_admin
 
-    original_author.update!(global_admin: true)
+    original_author.update_column(:global_admin, true)
     expect(described_class.new(viewer, group_jjaek)).to be_restore_as_group_admin
     expect(described_class.new(viewer, original_author.jjaeks.create!(group:, content: "New global target"))).not_to be_hide_as_group_admin
 
-    global_admin = User.create!(name: "Global admin", email: "group-moderation-global@example.com", password: "password123!", global_admin: true)
-    ModerationAction.create!(target: global_jjaek, actor: global_admin, action_type: :hide, public_reason: "other", moderation_authority: "platform")
-    global_jjaek.update!(hidden_at: Time.current)
-    expect(described_class.new(viewer, global_jjaek)).not_to be_restore_as_group_admin
+    ModerationAction.create!(target: inactive_target, actor: original_author, action_type: :hide, public_reason: "other", moderation_authority: "platform")
+    inactive_target.update!(hidden_at: Time.current)
+    expect(described_class.new(viewer, inactive_target)).not_to be_restore_as_group_admin
   end
 
   it "rejects platform and group moderation transitions for deleted jjaeks" do
@@ -1010,10 +994,11 @@ RSpec.describe JjaekPolicy do
       end
     end
 
-    it "excludes group jjaeks from a global admin's home feed regardless of membership" do
+    it "excludes group jjaeks from a global admin's home feed even with a legacy membership" do
       admin = User.create!(name: "Admin", email: "jjaek-group-feed-admin@example.com", password: "password123!", global_admin: true)
       joined_group = Group.create!(lifecycle_status: :active, group_admin: unrelated_author, name: "Admin joined group", group_type: :private_group)
-      joined_group.group_memberships.create!(user: admin, status: :active)
+      legacy_membership = joined_group.group_memberships.create!(user: viewer, status: :active)
+      legacy_membership.update_column(:user_id, admin.id)
       joined_group_jjaek = unrelated_author.jjaeks.create!(group: joined_group, content: "ADMIN_JOINED_GROUP_FEED")
       hidden_group = Group.create!(lifecycle_status: :active, group_admin: unrelated_author, name: "Admin hidden group", group_type: :public_group)
       hidden_group_jjaek = unrelated_author.jjaeks.create!(group: hidden_group, content: "ADMIN_HIDDEN_GROUP_FEED")

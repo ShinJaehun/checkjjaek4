@@ -132,12 +132,11 @@ RSpec.describe "Comment moderation display", type: :request do
     expect(document.at_css("#comment_#{own_comment.id} [data-comment-moderation-action]")).to be_nil
     expect(response.body).not_to include(new_admin_jjaek_comment_hide_path(jjaek, own_comment))
 
-    group_admin.update!(global_admin: true)
-    Comments::Hide.new(comment, actor: group_admin, public_reason: "other").call!
+    Comments::Hide.new(comment, actor: admin, public_reason: "other").call!
 
-    admin.update!(global_admin: false)
-    Comments::Hide.new(own_comment, actor: group_admin, public_reason: "other", internal_note: "OWN COMMENT INTERNAL NOTE").call!
-    admin.update!(global_admin: true)
+    own_comment.update!(hidden_at: Time.current)
+    ModerationAction.create!(target: own_comment, actor: group_admin, action_type: :hide, public_reason: "other",
+                             internal_note: "OWN COMMENT INTERNAL NOTE", moderation_authority: "platform")
 
     get jjaek_path(jjaek)
     document = Nokogiri::HTML(response.body)
@@ -166,7 +165,7 @@ RSpec.describe "Comment moderation display", type: :request do
     expect(comment.reload).to be_hidden
   end
 
-  it "shows newest-first platform and group history to another global admin only" do
+  it "shows newest-first platform and group history to the system administrator only" do
     Comments::Hide.new(comment, actor: admin, public_reason: "other", internal_note: "PLATFORM HIDE NOTE").call!
     Comments::Restore.new(comment, expected_action_id: comment.current_hide_action&.id, actor: admin, public_reason: "Platform restored", internal_note: "PLATFORM RESTORE NOTE").call!
     group = Group.create!(lifecycle_status: :active, group_admin:, name: "History group", group_type: :private_group)
@@ -174,8 +173,7 @@ RSpec.describe "Comment moderation display", type: :request do
     group_comment = group_jjaek.comments.create!(user: author, content: "Group history comment")
     Comments::Hide.new(group_comment, actor: group_admin, public_reason: "other", internal_note: "GROUP HIDE NOTE").call!
     Comments::Restore.new(group_comment, expected_action_id: group_comment.current_hide_action&.id, actor: admin, public_reason: "Platform group restore", internal_note: "PLATFORM GROUP NOTE").call!
-    other_admin = User.create!(name: "Other admin", email: "display-comment-other-admin@example.com", password: "password123!", global_admin: true)
-    sign_in other_admin
+    sign_in admin
 
     get jjaek_path(jjaek)
     document = Nokogiri::HTML(response.body)

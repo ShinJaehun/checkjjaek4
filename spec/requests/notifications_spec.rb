@@ -55,7 +55,7 @@ RSpec.describe "Notifications", type: :request do
   end
 
   it "keeps show permission separate from a false interaction permission for the same hidden post" do
-    actor.update!(global_admin: true)
+    actor.update_column(:global_admin, true)
     post = recipient.jjaeks.create!(content: "Hidden original")
     comment = post.comments.create!(user: actor, content: "Hidden context comment")
     Notification.create!(recipient:, actor:, action: :comment_created, notifiable: comment)
@@ -432,7 +432,7 @@ RSpec.describe "Notifications", type: :request do
 
   %w[group_membership_invitation_accepted group_membership_invitation_declined].each do |action|
     it "links #{action} to members when the recipient is a global admin" do
-      recipient.update!(global_admin: true)
+      recipient.update_column(:global_admin, true)
       group = Group.create!(group_admin: actor, name: "Reading circle", group_type: :private_group, lifecycle_status: :active)
       invitee = User.create!(name: "Invitee", email: "#{action}-invitee@example.com", password: "password123!")
       event_type = action.delete_prefix("group_membership_")
@@ -447,7 +447,7 @@ RSpec.describe "Notifications", type: :request do
   end
 
   it "renders a lifecycle request without actor identity or application detail and links eligible admins to review" do
-    recipient.update!(global_admin: true)
+    recipient.update_column(:global_admin, true)
     group = Group.create!(group_admin: actor, name: "Review club", group_type: :public_group, application_purpose: "PRIVATE_APPLICATION")
     event = GroupLifecycleEvent.create!(group:, actor:, event_type: :opening_requested, detail: "PRIVATE_DETAIL")
     Notification.create!(recipient:, actor:, action: :group_opening_requested, notifiable: event)
@@ -461,7 +461,7 @@ RSpec.describe "Notifications", type: :request do
     expect(article.at_css("img")).to be_nil
     expect(article.at_css("a")["href"]).to eq(admin_group_path(group))
 
-    recipient.update!(global_admin: false)
+    recipient.update_column(:global_admin, false)
     get notifications_path
     expect(parse_html.at_css("article a")["href"]).to eq(groups_path)
   end
@@ -756,7 +756,7 @@ RSpec.describe "Notifications", type: :request do
   end
 
   it "shows platform moderation without the actor identity or internal note" do
-    actor.update!(global_admin: true)
+    actor.update_column(:global_admin, true)
     action = ModerationAction.create!(target: recipient, actor:, action_type: :suspend,
                                       public_reason: "other", internal_note: "PRIVATE_INTERNAL_NOTE")
     Notification.create!(recipient:, actor:, action: :user_account_suspended, notifiable: action)

@@ -50,9 +50,9 @@ RSpec.describe Comments::Hide do
     expect(comment.current_hide_action).to be_group_authority
   end
 
-  it "rejects direct platform hide after comment author promotion without changing state or audit" do
+  it "rejects direct platform hide on the administrator's legacy content without changing state or audit" do
     comment = author.jjaeks.create!(content: "Source").comments.create!(user: author, content: "Promoted author")
-    author.update!(global_admin: true)
+    comment.update_column(:user_id, admin.id)
 
     expect {
       described_class.new(comment, actor: admin, public_reason: "other").call!

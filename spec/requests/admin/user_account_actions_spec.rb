@@ -239,7 +239,6 @@ RSpec.describe "Admin user account actions", type: :request do
   end
 
   it "denies both pages and mutations to a non-global-admin" do
-    suspension = create_suspension!(admin)
     sign_in ordinary_user
 
     get new_admin_user_account_suspension_path(reader)
@@ -248,11 +247,12 @@ RSpec.describe "Admin user account actions", type: :request do
     expect(response).to redirect_to(root_path)
     expect(reader.reload).not_to be_suspended
 
-    get new_admin_user_account_restoration_path(admin)
+    suspension = create_suspension!(reader)
+    get new_admin_user_account_restoration_path(reader)
     expect(response).to redirect_to(root_path)
-    post admin_user_account_restorations_path(admin), params: { expected_action_id: admin.current_suspension_action&.id, moderation_action: { public_reason: "Blocked" } }
+    post admin_user_account_restorations_path(reader), params: { expected_action_id: suspension.id, moderation_action: { public_reason: "Blocked" } }
     expect(response).to redirect_to(root_path)
-    expect(admin.reload).to be_suspended
+    expect(reader.reload).to be_suspended
     expect(ModerationAction.where(reversal_of: suspension)).to be_empty
   end
 
@@ -265,37 +265,11 @@ RSpec.describe "Admin user account actions", type: :request do
 
     get new_admin_user_account_suspension_path(admin)
     expect(response).to redirect_to(root_path)
-    post admin_user_account_suspensions_path(admin), params: { moderation_action: { public_reason: "other" } }
+    expect {
+      post admin_user_account_suspensions_path(admin), params: { moderation_action: { public_reason: "other" } }
+    }.not_to change(ModerationAction, :count)
     expect(response).to redirect_to(root_path)
     expect(admin.reload).not_to be_suspended
-  end
-
-  it "denies a current peer's account suspension and restoration without changing state or audit" do
-    peer = User.create!(name: "Peer admin", email: "account-action-peer@example.com", password: "password123!", global_admin: true)
-    sign_in admin
-
-    get admin_user_path(peer)
-    expect(Nokogiri::HTML(response.body).at_css("a[href='#{new_admin_user_account_suspension_path(peer)}']")).to be_nil
-    get new_admin_user_account_suspension_path(peer)
-    expect(response).to redirect_to(root_path)
-    expect {
-      post admin_user_account_suspensions_path(peer), params: { moderation_action: { public_reason: "other" } }
-    }.not_to change(ModerationAction, :count)
-    expect(response).to redirect_to(root_path)
-    expect(peer.reload).not_to be_suspended
-
-    suspension = create_suspension!(peer)
-    get admin_user_path(peer)
-    expect(Nokogiri::HTML(response.body).at_css("a[href='#{new_admin_user_account_restoration_path(peer)}']")).to be_nil
-    get new_admin_user_account_restoration_path(peer)
-    expect(response).to redirect_to(root_path)
-    expect {
-      post admin_user_account_restorations_path(peer), params: { expected_action_id: peer.current_suspension_action&.id, moderation_action: { public_reason: "Blocked" } }
-    }.not_to change(ModerationAction, :count)
-    expect(response).to redirect_to(root_path)
-    expect(peer.reload).to be_suspended
-    expect(suspension.reload).to be_persisted
-    expect(ModerationAction.where(reversal_of: suspension)).to be_empty
   end
 
   it "uses the policies to reject suspended, active, and withdrawn targets in the wrong actions" do

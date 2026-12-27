@@ -48,7 +48,7 @@ RSpec.describe "Users", type: :request do
     end
 
     it "shows the Bookjjaek operator badge alongside the unchanged public account name" do
-      profile_user.update!(global_admin: true)
+      profile_user.update_column(:global_admin, true)
       sign_in viewer
 
       get user_path(profile_user)
@@ -136,7 +136,7 @@ RSpec.describe "Users", type: :request do
 
     [ false, true ].each do |global_admin|
       it "hides current private books and activities from a #{global_admin ? 'global admin' : 'regular'} book friend" do
-        viewer.update!(global_admin: global_admin)
+        viewer.update_column(:global_admin, global_admin)
         BookFriendship.create!(requester: viewer, addressee: profile_user, status: :accepted)
         entries = [ :public, :book_friends ].map do |visibility|
           _, entry = create_profile_bookshelf_entry(
@@ -175,7 +175,7 @@ RSpec.describe "Users", type: :request do
     end
 
     it "shows a global admin their own private books and activities" do
-      viewer.update!(global_admin: true)
+      viewer.update_column(:global_admin, true)
       _, entry = create_profile_bookshelf_entry(
         user: viewer, bookshelf_name: "ADMIN_OWN_PRIVATE_SHELF", visibility: :private,
         book_title: "ADMIN_OWN_PRIVATE_BOOK"

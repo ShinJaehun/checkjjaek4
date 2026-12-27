@@ -2,7 +2,6 @@ require "rails_helper"
 
 RSpec.describe "Admin Comment moderation", type: :request do
   let!(:admin) { User.create!(name: "Admin", email: "admin-comment-http@example.com", password: "password123!", global_admin: true) }
-  let!(:other_admin) { User.create!(name: "Other admin", email: "other-admin-comment-http@example.com", password: "password123!", global_admin: true) }
   let!(:author) { User.create!(name: "Author", email: "author-comment-http@example.com", password: "password123!") }
   let!(:jjaek) { author.jjaeks.create!(content: "Comment parent") }
 
@@ -61,9 +60,9 @@ RSpec.describe "Admin Comment moderation", type: :request do
     }.not_to change(ModerationAction, :count)
     expect(comment.reload).not_to be_hidden
 
-    admin.update!(global_admin: false)
-    Comments::Hide.new(comment, actor: other_admin, public_reason: "other").call!
-    admin.update!(global_admin: true)
+    comment.update!(hidden_at: Time.current)
+    ModerationAction.create!(target: comment, actor: author, action_type: :hide,
+                             public_reason: "other", moderation_authority: "platform")
     expect {
       post admin_jjaek_comment_restorations_path(jjaek, comment), params: { expected_action_id: comment.current_hide_action&.id, moderation_action: { public_reason: "Self restore" } }
     }.not_to change(ModerationAction, :count)

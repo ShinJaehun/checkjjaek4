@@ -80,9 +80,9 @@ RSpec.describe Jjaeks::Hide do
     expect(own_jjaek.moderation_actions).to be_empty
   end
 
-  it "rejects direct platform hide after author promotion without changing state or audit" do
+  it "rejects direct platform hide on the administrator's legacy content without changing state or audit" do
     jjaek = author.jjaeks.create!(content: "Promoted author")
-    author.update!(global_admin: true)
+    jjaek.update_column(:user_id, admin.id)
 
     expect {
       described_class.new(jjaek, actor: admin, public_reason: "other").call!

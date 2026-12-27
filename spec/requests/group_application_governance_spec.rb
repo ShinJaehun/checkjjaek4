@@ -59,18 +59,6 @@ RSpec.describe "Group opening application governance", type: :request do
       end
     end
 
-    it "exempts direct global admin creation even when that user has an earlier pending application" do
-      application
-      owner.update!(global_admin: true)
-      sign_in owner
-      2.times do |index|
-        submit_application("Direct club #{index}")
-        expect(response).to have_http_status(:redirect)
-      end
-      expect(owner.administered_groups.active.count).to eq(2)
-      expect(owner.administered_groups.pending_opening_applications.count).to eq(1)
-    end
-
     it "does not prevent joining another group while an opening application is pending" do
       application
       group = Group.create!(group_admin: other, name: "Public club", lifecycle_status: :active)

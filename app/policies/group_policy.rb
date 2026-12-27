@@ -7,7 +7,7 @@ class GroupPolicy < ApplicationPolicy
 
   class MembershipScope < Scope
     def resolve
-      return scope.none unless user.present?
+      return scope.none unless user.present? && !user.global_admin?
 
       membership_group_ids = GroupMembership.active.where(user: user).select(:group_id)
       scope.where(id: membership_group_ids, lifecycle_status: %i[pending_approval active inactive])
@@ -16,7 +16,7 @@ class GroupPolicy < ApplicationPolicy
 
   class CreateJjaekScope < ApplicationPolicy::Scope
     def resolve
-      return scope.none unless user.present?
+      return scope.none unless user.present? && !user.global_admin?
 
       writable_group_ids = GroupMembership.active.moderation_status_normal.where(user: user).select(:group_id)
       scope.active.where(operation_suspended_at: nil, id: writable_group_ids)
@@ -25,7 +25,7 @@ class GroupPolicy < ApplicationPolicy
 
   class PastMembershipScope < ApplicationPolicy::Scope
     def resolve
-      return scope.none unless user.present?
+      return scope.none unless user.present? && !user.global_admin?
 
       event_group_ids = GroupMembershipEvent.participations.where(user:).select(:group_id)
       banned_group_ids = GroupMembershipEvent.ban_history_for(user).select(:membership_group_id)
@@ -39,7 +39,7 @@ class GroupPolicy < ApplicationPolicy
   end
 
   def hide_from_list?
-    return false unless user.present?
+    return false unless manage_membership_order?
     membership = record.group_memberships.active.find_by(user:)
     return PastMembershipScope.new(user, Group).resolve.exists?(record.id) unless membership
 
@@ -49,6 +49,7 @@ class GroupPolicy < ApplicationPolicy
   class PublicOrMemberContentScope < ApplicationPolicy::Scope
     def resolve
       return scope.none unless user.present?
+      return scope.active.public_group if user.global_admin?
 
       membership_group_ids = GroupMembership.active.where(user:).select(:group_id)
       scope.where(lifecycle_status: %i[active inactive], id: membership_group_ids)
@@ -84,6 +85,10 @@ class GroupPolicy < ApplicationPolicy
     user.present?
   end
 
+  def manage_membership_order?
+    user.present? && !user.global_admin?
+  end
+
   def show?
     return false unless user.present?
     return true if operational_investigator?
@@ -96,7 +101,7 @@ class GroupPolicy < ApplicationPolicy
   end
 
   def create?
-    user.present? && user.active_account? && record.group_admin_id == user.id && record.group_type.in?(Group::USER_CREATABLE_TYPES)
+    user.present? && user.active_account? && record.group_admin?(user) && record.group_type.in?(Group::USER_CREATABLE_TYPES)
   end
 
   alias_method :view_images?, :show?

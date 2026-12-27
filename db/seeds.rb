@@ -42,6 +42,9 @@ if Rails.env.development?
 
   demo_emails = demo_users_attributes.map { |attrs| attrs[:email] }
   existing_demo_users = User.where(email: demo_emails)
+  if existing_demo_users.exists?(global_admin: true)
+    raise "A demo seed email belongs to the Global Admin. Use a separate development account for demo data."
+  end
 
   demo_book_ids =
     UserBook.where(user_id: existing_demo_users.select(:id)).pluck(:book_id) +

@@ -57,6 +57,7 @@ class Group < ApplicationRecord
   validate :closure_reason_must_be_present_when_closing
   validate :lifecycle_status_transition_must_be_valid
   validate :branding_images_must_be_valid
+  validate :group_admin_must_be_a_member_account, if: :will_save_change_to_group_admin_id?
 
   before_destroy :remember_branding_image_blobs, prepend: true
   after_destroy_commit :purge_branding_image_blobs
@@ -95,11 +96,12 @@ class Group < ApplicationRecord
   end
 
   def active_member?(user)
-    user.present? && group_memberships.active.exists?(user: user)
+    user.present? && !user.global_admin? && group_memberships.active.exists?(user: user)
   end
 
   def activity_allowed_for?(user)
-    operation_active? && user.present? && group_memberships.active.where(user:).moderation_status_normal.exists?
+    operation_active? && user.present? && !user.global_admin? &&
+      group_memberships.active.where(user:).moderation_status_normal.exists?
   end
 
   def operation_suspended?
@@ -115,7 +117,11 @@ class Group < ApplicationRecord
   end
 
   def group_admin?(user)
-    user.present? && group_admin_id == user.id
+    user.present? && !user.global_admin? && group_admin_id == user.id
+  end
+
+  def eligible_admin_transfer_target?(user)
+    user&.active_account? && !user.global_admin? && user.id != group_admin_id
   end
 
   def member_banned?(user)
@@ -134,7 +140,7 @@ class Group < ApplicationRecord
         target = users[new_admin&.id]
         target_membership = target && group_memberships.active.lock.find_by(user: target)
         valid_transfer = previous_admin.present? && operation_active? && (active? || inactive?) &&
-          admin_transfer_actor?(actor) && target&.active_account? && target.id != group_admin_id &&
+          admin_transfer_actor?(actor) && eligible_admin_transfer_target?(target) &&
           target_membership&.moderation_status_normal?
 
         unless valid_transfer
@@ -179,6 +185,10 @@ class Group < ApplicationRecord
   end
 
   private
+
+  def group_admin_must_be_a_member_account
+    errors.add(:group_admin, :invalid) if group_admin&.global_admin?
+  end
 
   def branding_images_must_be_valid
     IMAGE_NAMES.each do |name|

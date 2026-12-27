@@ -225,12 +225,9 @@ RSpec.describe "Admin teacher qualification changes", type: :request do
   end
 
   it "displays a previously saved reason as a memo with the authority badge after the actor loses admin access" do
-    former_admin = User.create!(name: "Former admin", email: "teacher-former-admin@example.com", password: "password123!", global_admin: true)
-    Users::ChangeTeacherQualification.new(
-      reader, actor: former_admin, action: :grant, reason: "Original reason", expected_change_id: nil
-    ).call!
-    grant = reader.teacher_qualification_changes.sole
-    former_admin.update!(global_admin: false)
+    former_admin = User.create!(name: "Former admin", email: "teacher-former-admin@example.com", password: "password123!")
+    reader.update!(teacher: true)
+    grant = reader.teacher_qualification_changes.create!(actor: former_admin, action: :grant, reason: "Original reason")
 
     sign_in admin
     get admin_user_path(reader)

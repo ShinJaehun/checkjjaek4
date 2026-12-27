@@ -19,12 +19,15 @@ RSpec.describe GroupMemberBanPolicy do
     expect(described_class.new(group_admin, ban).unban?).to be(false)
   end
 
-  it "allows a global admin only when that user is the group admin" do
-    group_admin = User.create!(name: "Both roles", email: "ban-policy-both@example.com", password: "password123!", global_admin: true)
+  it "denies lifting bans to a system admin with legacy group ownership" do
+    admin = User.create!(name: "Both roles", email: "ban-policy-both@example.com", password: "password123!", global_admin: true)
+    group_admin = User.create!(name: "Group owner", email: "ban-policy-owner@example.com", password: "password123!")
     member = User.create!(name: "Member", email: "ban-policy-both-member@example.com", password: "password123!")
     group = Group.create!(lifecycle_status: :active, group_admin:, name: "Managed bans", group_type: :public_group)
     ban = GroupMemberBan.create!(group:, user: member)
 
-    expect(described_class.new(group_admin, ban).unban?).to be(true)
+    group.update_column(:group_admin_id, admin.id)
+
+    expect(described_class.new(admin, ban).unban?).to be(false)
   end
 end

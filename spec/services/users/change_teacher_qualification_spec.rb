@@ -89,7 +89,7 @@ RSpec.describe Users::ChangeTeacherQualification do
 
   it "rechecks the actor's current authority under lock" do
     actor
-    User.find(actor.id).update!(global_admin: false)
+    User.find(actor.id).update_column(:global_admin, false)
 
     expect { change_qualification(:grant) }.to raise_error(Pundit::NotAuthorizedError)
     expect(user.reload).not_to be_teacher
@@ -109,12 +109,13 @@ RSpec.describe Users::ChangeTeacherQualification do
     end
   end
 
-  it "allows a global admin to change their own qualification while retaining their role" do
-    described_class.new(User.find(actor.id), actor:, action: :grant,
-                        reason: "Teaching assignment", expected_change_id: nil).call!
+  it "denies a global admin's own Teacher grant without changing their role or audit history" do
+    service = described_class.new(User.find(actor.id), actor:, action: :grant,
+                                  reason: "Teaching assignment", expected_change_id: nil)
+    expect { service.call! }.to raise_error(Pundit::NotAuthorizedError)
 
-    expect(actor.reload).to be_teacher
+    expect(actor.reload).not_to be_teacher
     expect(actor).to be_global_admin
-    expect(actor.teacher_qualification_changes.last.actor).to eq(actor)
+    expect(actor.teacher_qualification_changes).to be_empty
   end
 end

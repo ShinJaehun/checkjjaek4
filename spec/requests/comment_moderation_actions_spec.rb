@@ -7,7 +7,6 @@ RSpec.describe "Comment moderation actions", type: :request do
   let!(:group_admin) { User.create!(name: "Group admin", email: "comment-action-group-admin@example.com", password: "password123!") }
   let!(:other_group_admin) { User.create!(name: "Other group admin", email: "comment-action-other-admin@example.com", password: "password123!") }
   let!(:admin) { User.create!(name: "Platform admin", email: "comment-action-admin@example.com", password: "password123!", global_admin: true) }
-  let!(:other_admin) { User.create!(name: "Other platform admin", email: "comment-action-other-platform@example.com", password: "password123!", global_admin: true) }
   let!(:book) { Book.create!(title: "Comment action book", authors_text: "Book author") }
   let!(:group) { Group.create!(lifecycle_status: :active, group_admin:, name: "Comment action group", group_type: :private_group) }
   let!(:jjaek) { create_jjaek_with_books(legacy_source_kind: "book", books: [ book ], user: parent_author, group:, content: "COMMENT ACTION PARENT") }
@@ -411,7 +410,7 @@ RSpec.describe "Comment moderation actions", type: :request do
 
   it "lets platform authority restore a group-origin hide without changing the hide snapshot" do
     hide = create_hide!(comment, actor: group_admin, authority: "group", internal_note: "Group-only comment note")
-    create_hide!(jjaek, actor: other_admin, authority: "platform")
+    create_hide!(jjaek, actor: admin, authority: "platform")
     sign_in admin
 
     get new_admin_jjaek_comment_restoration_path(jjaek, comment)
@@ -447,7 +446,7 @@ RSpec.describe "Comment moderation actions", type: :request do
 
     own_visible = jjaek.comments.create!(user: admin, content: "PLATFORM SELF VISIBLE COMMENT")
     own_hidden = jjaek.comments.create!(user: admin, content: "PLATFORM SELF HIDDEN COMMENT")
-    create_hide!(own_hidden, actor: other_admin, authority: "platform")
+    create_hide!(own_hidden, actor: admin, authority: "platform")
     sign_in admin
     get new_admin_jjaek_comment_hide_path(jjaek, own_visible)
     expect(response).to redirect_to(root_path)
@@ -464,15 +463,14 @@ RSpec.describe "Comment moderation actions", type: :request do
     expect(own_hidden.reload).to be_hidden
   end
 
-  it "denies platform actions on a current peer's comments and preserves pre-promotion hide history" do
-    peer_visible = jjaek.comments.create!(user: other_admin, content: "PEER VISIBLE COMMENT")
-    promoted_hidden = jjaek.comments.create!(user: comment_author, content: "PROMOTED HIDDEN COMMENT")
-    hide = create_hide!(promoted_hidden, actor: admin, authority: "platform")
+  it "denies platform actions on the administrator's own comments and preserves historical hide data" do
+    own_visible = jjaek.comments.create!(user: admin, content: "OWN VISIBLE COMMENT")
+    own_hidden = jjaek.comments.create!(user: admin, content: "OWN HIDDEN COMMENT")
+    hide = create_hide!(own_hidden, actor: admin, authority: "platform")
     hide_attributes = hide.attributes
-    comment_author.update!(global_admin: true)
     sign_in admin
 
-    [ peer_visible, comment ].each do |target|
+    [ own_visible ].each do |target|
       get jjaek_path(jjaek)
       card = Nokogiri::HTML(response.body).at_css("#comment_#{target.id}")
       expect(card.at_css("a[href='#{new_admin_jjaek_comment_hide_path(jjaek, target)}']")).to be_nil
@@ -486,15 +484,15 @@ RSpec.describe "Comment moderation actions", type: :request do
     end
 
     get jjaek_path(jjaek)
-    card = Nokogiri::HTML(response.body).at_css("#comment_#{promoted_hidden.id}")
-    expect(card.at_css("a[href='#{new_admin_jjaek_comment_restoration_path(jjaek, promoted_hidden)}']")).to be_nil
-    get new_admin_jjaek_comment_restoration_path(jjaek, promoted_hidden)
+    card = Nokogiri::HTML(response.body).at_css("#comment_#{own_hidden.id}")
+    expect(card.at_css("a[href='#{new_admin_jjaek_comment_restoration_path(jjaek, own_hidden)}']")).to be_nil
+    get new_admin_jjaek_comment_restoration_path(jjaek, own_hidden)
     expect(response).to redirect_to(root_path)
     expect {
-      post admin_jjaek_comment_restorations_path(jjaek, promoted_hidden), params: { expected_action_id: promoted_hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
+      post admin_jjaek_comment_restorations_path(jjaek, own_hidden), params: { expected_action_id: own_hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     }.not_to change(ModerationAction, :count)
     expect(response).to redirect_to(root_path)
-    expect(promoted_hidden.reload).to be_hidden
+    expect(own_hidden.reload).to be_hidden
     expect(hide.reload.attributes).to eq(hide_attributes)
     expect(ModerationAction.where(reversal_of: hide)).to be_empty
   end
@@ -539,7 +537,8 @@ RSpec.describe "Comment moderation actions", type: :request do
     post jjaek_comment_group_restorations_path(jjaek, platform_hidden), params: { expected_action_id: platform_hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     expect(response).to redirect_to(root_path)
 
-    group_admin.update!(global_admin: true)
+    group.update_column(:group_admin_id, admin.id)
+    sign_in admin
     get new_jjaek_comment_group_hide_path(jjaek, comment)
     expect(response).to redirect_to(root_path)
     post jjaek_comment_group_hides_path(jjaek, comment), params: { moderation_action: { public_reason: "other" } }

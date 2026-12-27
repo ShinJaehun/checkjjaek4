@@ -19,7 +19,7 @@ class GroupsController < ApplicationController
     return render_feed_page(context: :group, next_url: @feed_next_url) if feed_page_request?
 
     prepare_group_list
-    @invitations = current_user.group_memberships.invited
+    @invitations = (current_user.global_admin? ? GroupMembership.none : current_user.group_memberships.invited)
       .joins(:group)
       .merge(Group.active)
       .includes(group: :group_admin)
@@ -58,7 +58,6 @@ class GroupsController < ApplicationController
 
   def create
     created = current_user.with_lock do
-      @group.lifecycle_status = current_user.global_admin? ? :active : :pending_approval
       authorize @group
       prepare_application_context
       if @pending_opening_application
@@ -70,15 +69,10 @@ class GroupsController < ApplicationController
       event = GroupLifecycleEvent.create!(
         group: @group,
         actor: current_user,
-        event_type: current_user.global_admin? ? :opening_approved : :opening_requested,
+        event_type: :opening_requested,
         detail: @group.application_purpose
       )
-      recipient_ids = if event.opening_requested?
-        eligible_global_admin_ids
-      else
-        [ @group.group_admin_id ]
-      end
-      Notifications::GroupLifecycleNotifier.schedule(event:, recipient_ids:)
+      Notifications::GroupLifecycleNotifier.schedule(event:, recipient_ids: eligible_global_admin_ids)
       true
     end
 
@@ -161,12 +155,11 @@ class GroupsController < ApplicationController
 
   def prepare_group_creation
     @group = current_user.administered_groups.build(create_group_params)
-    @group.lifecycle_status = :active if current_user.global_admin?
     authorize @group
   end
 
   def prepare_application_context
-    @pending_opening_application = current_user.administered_groups.pending_opening_applications.first unless current_user.global_admin?
+    @pending_opening_application = current_user.administered_groups.pending_opening_applications.first
     @past_applications = current_user.administered_groups.ended_applications.order(created_at: :desc, id: :desc).limit(10)
   end
 

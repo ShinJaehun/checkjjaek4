@@ -65,20 +65,8 @@ RSpec.describe Users::RestoreAccount do
     expect(ModerationAction.where(reversal_of: suspension)).to be_empty
   end
 
-  it "rejects direct restoration of a current global admin and preserves the suspension" do
-    user.update!(global_admin: true)
-
-    expect {
-      described_class.new(user, expected_action_id: suspension.id, actor:, public_reason: "Blocked").call!
-    }.to raise_error(described_class::InvalidState)
-
-    expect(user.reload).to be_suspended
-    expect(suspension.reload).to be_persisted
-    expect(ModerationAction.where(reversal_of: suspension)).to be_empty
-  end
-
   it "rejects direct self-restoration by a suspended global admin" do
-    actor.update!(suspended_at: Time.current)
+    actor.update_columns(suspended_at: Time.current)
 
     expect {
       described_class.new(actor, expected_action_id: actor.current_suspension_action&.id, actor:, public_reason: "Blocked").call!

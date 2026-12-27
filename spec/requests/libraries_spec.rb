@@ -72,7 +72,7 @@ RSpec.describe "Libraries", type: :request do
     end
 
     it "hides private shelves and books from a global admin book friend in the library and profile" do
-      viewer.update!(global_admin: true)
+      viewer.update_column(:global_admin, true)
       BookFriendship.create!(requester: viewer, addressee: owner, status: :accepted)
       public_shelf = owner.bookshelves.create!(name: "ADMIN_FRIEND_PUBLIC_SHELF", visibility: :public)
       friend_shelf = owner.bookshelves.create!(name: "ADMIN_FRIEND_SHARED_SHELF", visibility: :book_friends)

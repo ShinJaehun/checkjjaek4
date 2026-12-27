@@ -90,10 +90,9 @@ RSpec.describe "Admin Jjaek moderation", type: :request do
       post admin_jjaek_hides_path(own_jjaek), params: { moderation_action: { public_reason: "other" } }
     }.not_to change(ModerationAction, :count)
 
-    other_admin = User.create!(name: "Other admin", email: "other-admin-hide@example.com", password: "password123!", global_admin: true)
-    admin.update!(global_admin: false)
-    Jjaeks::Hide.new(own_jjaek, actor: other_admin, public_reason: "other", internal_note: "ADMIN ONLY").call!
-    admin.update!(global_admin: true)
+    own_jjaek.update!(hidden_at: Time.current)
+    ModerationAction.create!(target: own_jjaek, actor: viewer, action_type: :hide,
+                             public_reason: "other", internal_note: "ADMIN ONLY", moderation_authority: "platform")
 
     get jjaek_path(own_jjaek)
     expect(response.body).to include("ADMIN OWN MODERATION TARGET", "시스템 관리자에 의해 숨겨진 짹입니다.", "기타", "좋아요 0개", "댓글 0개")
@@ -148,7 +147,6 @@ RSpec.describe "Admin Jjaek moderation", type: :request do
 
     Jjaeks::Hide.new(jjaek, actor: group_admin, public_reason: "other", internal_note: "GROUP HIDE NOTE").call!
     Jjaeks::Restore.new(jjaek, expected_action_id: jjaek.current_hide_action&.id, actor: group_admin, public_reason: "Group restore", internal_note: "GROUP RESTORE NOTE").call!
-    group_admin.update!(global_admin: true)
     Jjaeks::Hide.new(jjaek, actor: admin, public_reason: "spam_advertising", internal_note: "PLATFORM HIDE NOTE").call!
     Jjaeks::Restore.new(jjaek, expected_action_id: jjaek.current_hide_action&.id, actor: admin, public_reason: "Platform restore", internal_note: "PLATFORM RESTORE NOTE").call!
     sign_in admin
@@ -199,7 +197,7 @@ RSpec.describe "Admin Jjaek moderation", type: :request do
     [ general, book_jjaek, group_jjaek ].each do |jjaek|
       Jjaeks::Hide.new(jjaek, actor: admin, public_reason: "inappropriate_content", internal_note: "PRIVATE PLATFORM NOTE").call!
     end
-    admin.update!(global_admin: false)
+    admin.update_column(:global_admin, false)
     sign_in viewer
 
     get root_path

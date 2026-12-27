@@ -25,6 +25,7 @@ module Groups
         .where.not(user_id: @group.group_admin_id)
         .includes(user: { avatar_attachment: :blob })
         .map(&:user)
+        .select { |user| @group.eligible_admin_transfer_target?(user) }
         .sort_by(&:name)
     end
 

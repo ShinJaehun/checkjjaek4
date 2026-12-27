@@ -17,6 +17,7 @@ RSpec.describe "Group reactivation during account withdrawal", type: :request do
     reviewer.received_notifications.delete_all
     group.reload.destroy!
     owner.reload.destroy!
+    reviewer.update_column(:global_admin, false)
     reviewer.destroy!
   end
 

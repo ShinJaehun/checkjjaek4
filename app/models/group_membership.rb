@@ -14,6 +14,7 @@ class GroupMembership < ApplicationRecord
   validates :user_id, uniqueness: { scope: :group_id }
   validates :position, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validate :user_must_have_active_account, on: :create
+  validate :user_must_be_a_member_account, if: :membership_assignment_changing?
   validate :user_must_not_be_banned
   validate :group_admin_must_be_active
   validate :status_transition_must_be_valid
@@ -100,6 +101,14 @@ class GroupMembership < ApplicationRecord
 
   def user_must_have_active_account
     errors.add(:user, :invalid) unless user&.active_account?
+  end
+
+  def user_must_be_a_member_account
+    errors.add(:user, :invalid) if user&.global_admin?
+  end
+
+  def membership_assignment_changing?
+    new_record? || will_save_change_to_user_id? || will_save_change_to_group_id? || will_save_change_to_status?
   end
 
   def user_must_not_be_banned

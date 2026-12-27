@@ -36,6 +36,23 @@ RSpec.describe ClassroomPolicy do
     expect(policy.manage_students?).to be(false)
   end
 
+  it "rejects administrator assignment and disables a legacy teaching role" do
+    expect(Classroom.new(teacher: admin, name: "New classroom")).not_to be_valid
+    expect(classroom.update(teacher: admin)).to be(false)
+    expect(classroom.reload.teacher).to eq(teacher)
+
+    admin.update_column(:teacher, true)
+    classroom.update_column(:teacher_id, admin.id)
+    policy = described_class.new(admin, classroom)
+    expect(policy).not_to be_create
+    expect(policy).not_to be_show
+    expect(policy).not_to be_close
+    expect(policy).to be_manage_students
+    expect(described_class::Scope.new(admin, Classroom.all).resolve).to be_empty
+    expect(ClassroomFeedPolicy.new(admin, classroom)).not_to be_show
+    expect(ClassroomFeedPolicy::Scope.new(admin, Classroom.all).resolve).to be_empty
+  end
+
   it "blocks access to the roster of an operation-suspended or pending classroom" do
     classroom.update!(operation_suspended_at: Time.current, operation_suspension_reason: "Review")
     policy = described_class.new(teacher, classroom)

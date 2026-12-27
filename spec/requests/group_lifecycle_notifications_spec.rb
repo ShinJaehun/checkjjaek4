@@ -3,8 +3,8 @@ require "rails_helper"
 RSpec.describe "Group lifecycle notification scheduling", type: :request do
   let!(:group_admin) { User.create!(name: "Group admin", email: "lifecycle-request-owner@example.com", password: "password123!") }
   let!(:platform_admin) { User.create!(name: "Platform admin", email: "lifecycle-request-platform@example.com", password: "password123!", global_admin: true) }
-  let!(:suspended_admin) { User.create!(name: "Suspended admin", email: "lifecycle-request-suspended@example.com", password: "password123!", global_admin: true, suspended_at: Time.current) }
-  let!(:withdrawn_admin) { User.create!(name: "Withdrawn admin", email: "lifecycle-request-withdrawn@example.com", password: "password123!", global_admin: true, withdrawn_at: Time.current) }
+  let!(:suspended_reader) { User.create!(name: "Suspended reader", email: "lifecycle-request-suspended@example.com", password: "password123!", suspended_at: Time.current) }
+  let!(:withdrawn_reader) { User.create!(name: "Withdrawn reader", email: "lifecycle-request-withdrawn@example.com", password: "password123!", withdrawn_at: Time.current) }
 
   it "schedules an opening request for only eligible global admins using its actual event" do
     sign_in group_admin

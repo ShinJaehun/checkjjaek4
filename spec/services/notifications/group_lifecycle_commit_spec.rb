@@ -15,6 +15,7 @@ RSpec.describe "Group lifecycle notification commit delivery" do
     Notification.where(notifiable_type: "GroupLifecycleEvent", notifiable_id: event_ids).delete_all
     @group.destroy!
     @recipient.reload.destroy!
+    @actor.update_column(:global_admin, false)
     @actor.destroy!
   end
 

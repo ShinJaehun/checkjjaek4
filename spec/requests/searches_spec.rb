@@ -375,7 +375,7 @@ RSpec.describe "Unified search", type: :request do
   end
 
   it "does not add an operational admin bypass for personal private content" do
-    viewer.update!(global_admin: true)
+    viewer.update_column(:global_admin, true)
     secret = writer.jjaeks.create!(content: "관리검색 PRIVATE", visibility: :private_jjaek)
     sign_in viewer
     get search_path, params: { q: "관리검색" }

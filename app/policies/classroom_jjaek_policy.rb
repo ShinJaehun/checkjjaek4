@@ -6,7 +6,7 @@ class ClassroomJjaekPolicy < ApplicationPolicy
       case user
       when Student
         # Match the current teacher in SQL, including when serving a later page or an inbox.
-        teachers = User.active_accounts.where(teacher: true, suspended_at: nil)
+        teachers = User.active_accounts.where(teacher: true, global_admin: false, suspended_at: nil)
         teacher_id = classrooms.where(teacher_id: teachers.select(:id))
                                .where("classrooms.id = classroom_jjaeks.classroom_id").select(:teacher_id)
         sent = posts.where(student_id: user.id, target_user_id: teacher_id)
@@ -52,7 +52,7 @@ class ClassroomJjaekPolicy < ApplicationPolicy
     when User then user.id == record.conversation_teacher_id
     when Student
       teacher = record.classroom.teacher
-      user == record.conversation_student && teacher.teacher? && teacher.moderation_status == :active
+      user == record.conversation_student && teacher.eligible_teacher?
     else false
     end
   end

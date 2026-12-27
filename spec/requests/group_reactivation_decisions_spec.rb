@@ -123,8 +123,8 @@ RSpec.describe "Group reactivation decisions", type: :request do
 
   it "confirms withdrawal without a reason and notifies only eligible system admins after commit" do
     group
-    User.create!(name: "Suspended", email: "reactivation-suspended@example.com", password: "password123!", global_admin: true, suspended_at: Time.current)
-    User.create!(name: "Withdrawn", email: "reactivation-withdrawn@example.com", password: "password123!", global_admin: true, withdrawn_at: Time.current)
+    User.create!(name: "Suspended", email: "reactivation-suspended@example.com", password: "password123!", suspended_at: Time.current)
+    User.create!(name: "Withdrawn", email: "reactivation-withdrawn@example.com", password: "password123!", withdrawn_at: Time.current)
     callbacks = []
     allow(ActiveRecord).to receive(:after_all_transactions_commit) { |&callback| callbacks << callback }
     sign_in owner
@@ -149,7 +149,7 @@ RSpec.describe "Group reactivation decisions", type: :request do
     get notifications_path
     expect(response.body).to include(I18n.t("notifications.messages.group_reactivation_withdrawn", group_name: group.name))
     expect(Nokogiri::HTML(response.body).at_css("a[href='#{admin_group_path(group)}']")).to be_present
-    admin.update!(global_admin: false)
+    admin.update_column(:global_admin, false)
     get notifications_path
     expect(Nokogiri::HTML(response.body).at_css("a[href='#{admin_group_path(group)}']")).to be_nil
     expect(Nokogiri::HTML(response.body).at_css("a[href='#{groups_path}']")).to be_present

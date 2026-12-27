@@ -73,11 +73,11 @@ RSpec.describe "Group Comment moderation", type: :request do
     expect(own.reload).to be_hidden
   end
 
-  it "restores an existing group hide after author promotion while author self-restore stays forbidden" do
+  it "restores a historic group hide while administrator self-restore stays forbidden" do
     hide = Comments::Hide.new(comment, actor: group_admin, public_reason: "other").call!.current_hide_action
-    author.update!(global_admin: true)
+    comment.update_column(:user_id, global_admin.id)
 
-    sign_in author
+    sign_in global_admin
     expect {
       post admin_jjaek_comment_restorations_path(jjaek, comment), params: { expected_action_id: comment.current_hide_action&.id, moderation_action: { public_reason: "Self restore" } }
     }.not_to change(ModerationAction, :count)

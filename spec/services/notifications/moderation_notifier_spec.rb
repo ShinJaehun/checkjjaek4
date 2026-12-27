@@ -2,6 +2,7 @@ require "rails_helper"
 
 RSpec.describe Notifications::ModerationNotifier do
   let(:actor) { User.create!(name: "Platform admin", email: "moderation-notifier-admin@example.com", password: "password123!", global_admin: true) }
+  let(:group_admin) { User.create!(name: "Group admin", email: "moderation-notifier-owner@example.com", password: "password123!") }
   let(:recipient) { User.create!(name: "Recipient", email: "moderation-notifier-recipient@example.com", password: "password123!") }
 
   before do
@@ -47,41 +48,41 @@ RSpec.describe Notifications::ModerationNotifier do
   end
 
   it "maps membership activity suspension and restoration to their exact audit rows" do
-    group = Group.create!(lifecycle_status: :active, group_admin: actor, name: "Membership group", group_type: :private_group)
+    group = Group.create!(lifecycle_status: :active, group_admin:, name: "Membership group", group_type: :private_group)
     membership = group.group_memberships.create!(user: recipient, status: :active)
-    suspension = ModerationAction.create!(target: membership, actor:, action_type: :suspend_activity, public_reason: "Group rule")
-    restoration = ModerationAction.create!(target: membership, actor:, action_type: :restore_activity,
+    suspension = ModerationAction.create!(target: membership, actor: group_admin, action_type: :suspend_activity, public_reason: "Group rule")
+    restoration = ModerationAction.create!(target: membership, actor: group_admin, action_type: :restore_activity,
                                            public_reason: "Resolved", reversal_of: suspension)
 
     { suspension => "group_member_activity_suspended", restoration => "group_member_activity_restored" }.each do |action, notification_action|
       deliver_after_commit(action)
       notification = Notification.find_by!(notifiable: action, recipient:)
-      expect(notification).to have_attributes(action: notification_action, actor:)
+      expect(notification).to have_attributes(action: notification_action, actor: group_admin)
     end
   end
 
   it "maps ban and unban to their audit rows after the ban marker is deleted" do
-    group = Group.create!(lifecycle_status: :active, group_admin: actor, name: "Ban group", group_type: :public_group)
+    group = Group.create!(lifecycle_status: :active, group_admin:, name: "Ban group", group_type: :public_group)
     ban = group.group_member_bans.create!(user: recipient)
-    ban_action = ModerationAction.create!(target: ban, actor:, action_type: :ban_from_group, public_reason: "Rule")
-    unban_action = ModerationAction.create!(target: ban, actor:, action_type: :unban_from_group,
+    ban_action = ModerationAction.create!(target: ban, actor: group_admin, action_type: :ban_from_group, public_reason: "Rule")
+    unban_action = ModerationAction.create!(target: ban, actor: group_admin, action_type: :unban_from_group,
                                             public_reason: "Resolved", reversal_of: ban_action)
     ban.destroy!
 
     { ban_action => "group_member_banned", unban_action => "group_member_unbanned" }.each do |action, notification_action|
       deliver_after_commit(action)
       expect(Notification.find_by!(notifiable: action, recipient:)).to have_attributes(
-        action: notification_action, actor:
+        action: notification_action, actor: group_admin
       )
     end
   end
 
   it "does not schedule a membership activity notification for its actor" do
-    group = Group.create!(lifecycle_status: :active, group_admin: actor, name: "Own group", group_type: :private_group)
-    membership = group.group_memberships.find_by!(user: actor)
-    action = ModerationAction.create!(target: membership, actor:, action_type: :suspend_activity, public_reason: "Group rule")
+    group = Group.create!(lifecycle_status: :active, group_admin:, name: "Own group", group_type: :private_group)
+    membership = group.group_memberships.create!(user: recipient, status: :active)
+    action = ModerationAction.create!(target: membership, actor: group_admin, action_type: :suspend_activity, public_reason: "Group rule")
 
-    described_class.schedule(moderation_action: action, recipient_ids: [ actor.id ])
+    described_class.schedule(moderation_action: action, recipient_ids: [ group_admin.id ])
 
     expect(@commit_callbacks).to be_empty
     expect(Notification.where(notifiable: action)).to be_empty

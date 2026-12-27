@@ -26,6 +26,7 @@ RSpec.describe "Concurrent content creation and account or friendship changes", 
     @group&.jjaeks&.destroy_all
     @group&.destroy!
     ModerationAction.where(actor: @moderator).delete_all if @moderator
+    @moderator&.update_column(:global_admin, false)
     writer.reload.destroy!
     @owner&.reload&.destroy!
     @moderator&.destroy!

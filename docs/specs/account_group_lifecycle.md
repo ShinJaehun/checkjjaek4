@@ -72,6 +72,8 @@ Group이 승인 대기·운영 종료·개설 거절·개설 취소 상태라면
 
 ## Group 생성과 승인 `(현재 구현)`
 
+시스템 관리자는 동아리 개설·가입·가입 신청·초대 수락 및 회원 자격 취득이 제한되며 동아리 초대 대상에서도 제외한다. 기존 겸임 기록에 의한 회원·동아리 관리자 권한은 행사할 수 없다.
+
 일반 사용자는 Group을 신청할 수 있으며 흐름은 다음과 같다.
 
 > Group 생성 → 승인 대기 → global admin 승인 → 운영 중
@@ -90,7 +92,7 @@ Group 생성 요청의 기본 rate limit은 `docs/specs/basic_rate_limiting.md`�
 
 ### 신규 신청 제한·거절·취소
 
-- 일반 사용자의 동시 신규 개설 승인 대기는 최대 1개다. `pending_approval`이면서 `closed_at`이 없는 최초 신청만 집계한다. 운영 중·운영 종료·거절·취소·재활성화 승인 대기와 다른 동아리 membership은 집계하지 않는다. global admin의 직접 생성은 예외다.
+- 일반 사용자의 동시 신규 개설 승인 대기는 최대 1개다. `pending_approval`이면서 `closed_at`이 없는 최초 신청만 집계한다. 운영 중·운영 종료·거절·취소·재활성화 승인 대기와 다른 동아리 membership은 집계하지 않는다. 시스템 관리자는 개설할 수 없다.
 - 새 신청 화면과 생성 POST에서 검사하며, POST는 신청자 User 행 잠금 아래 제한 확인·생성·event 기록을 하나의 transaction으로 처리해 동시 요청의 우회를 막는다. 기존 사용자당 5회/24시간 rate limit은 별도로 유지한다. 제한 시 이유와 기존 신청 링크를 제공한다.
 - global admin만 최초 개설 승인 대기 신청을 거절할 수 있다. 거절 사유는 필수이며 최대 500자다. `rejected`로 전환하고 `opening_rejected` event의 detail에 사유를 보존한다. 신청자에게 결과와 사유를 알린다.
 - 현재 group admin 본인만 최초 개설 승인 대기 신청을 확인 절차 후 취소할 수 있다. 취소 사유는 요구하지 않는다. `cancelled`로 전환하고 `opening_cancelled` event로 처리자·시각을 보존하며 유효한 global admin에게 취소를 알린다.
@@ -112,7 +114,7 @@ active Group 관리자는 Group을 그대로 둔 채 계정을 탈퇴할 수 없
 
 - Group에는 정확히 한 명의 동아리 관리자(`group_admin`)가 있으며 내부적으로 `Group.group_admin_id`가 이를 가리킨다.
 - active/inactive Group의 현재 관리자 또는 global admin은 다른 active member에게 권한을 이전할 수 있다.
-- pending, invited member나 Group 밖 사용자는 대상이 될 수 없고 pending Group에서는 이전할 수 없다.
+- pending, invited member, Group 밖 사용자 및 시스템 관리자 계정은 이전 대상이 될 수 없고 pending Group에서는 이전할 수 없다. 시스템 관리자의 운영상 이전 실행 권한은 유지한다.
 - 이전은 요청자·현재 관리자·대상자의 User 행을 ID 오름차순으로 잠근 뒤 Group과 대상 membership을 잠근다.
   같은 transaction에서 현재 권한, 계정 상태, Group 상태와 대상 membership을 재검증한다.
 - 대상자 탈퇴가 먼저 완료되면 이전을 거부한다. active Group의 관리자 이전이 먼저 완료되면 새 관리자의 탈퇴를 거부한다.

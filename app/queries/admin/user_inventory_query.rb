@@ -27,7 +27,7 @@ module Admin
       when "global_admin"
         result.where(global_admin: true)
       when "group_admin"
-        result.where("EXISTS (SELECT 1 FROM groups WHERE groups.group_admin_id = users.id)")
+        result.where(global_admin: false).where("EXISTS (SELECT 1 FROM groups WHERE groups.group_admin_id = users.id)")
       when "regular"
         result.where(global_admin: false).where("NOT EXISTS (SELECT 1 FROM groups WHERE groups.group_admin_id = users.id)")
       end

@@ -179,28 +179,36 @@ RSpec.describe "Group member ban actions", type: :request do
     expect(ban.reload).to be_persisted
   end
 
-  it "allows a global admin only when that user is this group's admin" do
-    global_group_admin = User.create!(name: "Both roles", email: "ban-action-both@example.com", password: "password123!", global_admin: true)
-    managed_group = Group.create!(lifecycle_status: :active, group_admin: global_group_admin, name: "Managed readers", group_type: :public_group)
-    managed_membership = managed_group.group_memberships.create!(user: member, status: :active)
-    sign_in global_group_admin
+  it "denies ban and unban to a global admin with legacy group ownership" do
+    admin = User.create!(name: "System admin", email: "ban-action-both@example.com", password: "password123!", global_admin: true)
+    banned_user = User.create!(name: "Banned member", email: "ban-action-legacy-banned@example.com", password: "password123!")
+    banned_membership = group.group_memberships.create!(user: banned_user, status: :active)
+    ban = GroupMemberBans::Ban.new(banned_membership, actor: group_admin, public_reason: "Original rule").call!
+    original_action = ban.current_ban_action
+    group.update_column(:group_admin_id, admin.id)
+    sign_in admin
 
-    get new_group_group_membership_member_ban_path(managed_group, managed_membership)
-    expect(response).to have_http_status(:ok)
-    post group_group_membership_member_bans_path(managed_group, managed_membership), params: {
-      moderation_action: { public_reason: "Group rule" }
-    }
-    expect(response).to redirect_to(group_members_path(managed_group))
+    get new_group_group_membership_member_ban_path(group, membership)
+    expect(response).to redirect_to(root_path)
+    expect {
+      post group_group_membership_member_bans_path(group, membership), params: {
+        moderation_action: { public_reason: "Group rule" }
+      }
+    }.not_to change(ModerationAction, :count)
+    expect(response).to redirect_to(root_path)
+    expect(membership.reload).to be_active
+    expect(group.group_member_bans.exists?(user: member)).to be(false)
 
-    ban = managed_group.group_member_bans.find_by!(user: member)
-    get new_group_group_member_ban_restoration_path(managed_group, ban)
-    expect(response).to have_http_status(:ok)
-    post group_group_member_ban_restorations_path(managed_group, ban), params: {
-      moderation_action: { public_reason: "Restriction lifted" }
-    }
-    expect(response).to redirect_to(group_members_path(managed_group))
-    expect(GroupMemberBan.exists?(ban.id)).to be(false)
-    expect(managed_group.group_memberships.exists?(user: member)).to be(false)
+    get new_group_group_member_ban_restoration_path(group, ban)
+    expect(response).to redirect_to(root_path)
+    expect {
+      post group_group_member_ban_restorations_path(group, ban), params: {
+        moderation_action: { public_reason: "Restriction lifted" }
+      }
+    }.not_to change(ModerationAction, :count)
+    expect(response).to redirect_to(root_path)
+    expect(ban.reload.current_ban_action).to eq(original_action)
+    expect(group.group_memberships.exists?(user: banned_user)).to be(false)
   end
 
   it "uses the action policies to reject new and create in invalid states" do

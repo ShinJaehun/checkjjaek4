@@ -45,6 +45,7 @@ RSpec.describe "Concurrent invitation sign-up", type: :request do
     invitee = User.find_by(email: invitation.email) if invitation
     invitation&.destroy!
     invitee&.destroy!
+    admin&.update_column(:global_admin, false)
     admin&.destroy!
   end
 end

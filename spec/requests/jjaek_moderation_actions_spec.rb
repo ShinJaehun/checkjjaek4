@@ -6,7 +6,6 @@ RSpec.describe "Jjaek moderation actions", type: :request do
   let!(:group_admin) { User.create!(name: "Group admin", email: "jjaek-action-group-admin@example.com", password: "password123!") }
   let!(:other_group_admin) { User.create!(name: "Other group admin", email: "jjaek-action-other-admin@example.com", password: "password123!") }
   let!(:admin) { User.create!(name: "Platform admin", email: "jjaek-action-admin@example.com", password: "password123!", global_admin: true) }
-  let!(:other_admin) { User.create!(name: "Other platform admin", email: "jjaek-action-other-platform@example.com", password: "password123!", global_admin: true) }
   let!(:book) { Book.create!(title: "Action book", authors_text: "Book author") }
   let!(:group) { Group.create!(lifecycle_status: :active, group_admin:, name: "Action group", group_type: :private_group) }
 
@@ -402,7 +401,7 @@ RSpec.describe "Jjaek moderation actions", type: :request do
 
     own_visible = admin.jjaeks.create!(content: "PLATFORM SELF VISIBLE")
     own_hidden = admin.jjaeks.create!(content: "PLATFORM SELF HIDDEN")
-    create_hide!(own_hidden, actor: other_admin, authority: "platform")
+    create_hide!(own_hidden, actor: admin, authority: "platform")
     sign_in admin
     get new_admin_jjaek_hide_path(own_visible)
     expect(response).to redirect_to(root_path)
@@ -419,16 +418,14 @@ RSpec.describe "Jjaek moderation actions", type: :request do
     expect(own_hidden.reload).to be_hidden
   end
 
-  it "denies platform actions on a current peer's jjaeks and preserves pre-promotion hide history" do
-    peer_visible = other_admin.jjaeks.create!(content: "PEER VISIBLE")
-    promoted_visible = author.jjaeks.create!(content: "PROMOTED VISIBLE")
-    promoted_hidden = author.jjaeks.create!(content: "PROMOTED HIDDEN")
-    hide = create_hide!(promoted_hidden, actor: admin, authority: "platform")
+  it "denies platform actions on the administrator's own jjaeks and preserves historical hide data" do
+    own_visible = admin.jjaeks.create!(content: "OWN VISIBLE")
+    own_hidden = admin.jjaeks.create!(content: "OWN HIDDEN")
+    hide = create_hide!(own_hidden, actor: admin, authority: "platform")
     hide_attributes = hide.attributes
-    author.update!(global_admin: true)
     sign_in admin
 
-    [ peer_visible, promoted_visible ].each do |target|
+    [ own_visible ].each do |target|
       get jjaek_path(target)
       expect(Nokogiri::HTML(response.body).at_css("a[href='#{new_admin_jjaek_hide_path(target)}']")).to be_nil
       get new_admin_jjaek_hide_path(target)
@@ -440,15 +437,15 @@ RSpec.describe "Jjaek moderation actions", type: :request do
       expect(target.reload).not_to be_hidden
     end
 
-    get jjaek_path(promoted_hidden)
-    expect(Nokogiri::HTML(response.body).at_css("a[href='#{new_admin_jjaek_restoration_path(promoted_hidden)}']")).to be_nil
-    get new_admin_jjaek_restoration_path(promoted_hidden)
+    get jjaek_path(own_hidden)
+    expect(Nokogiri::HTML(response.body).at_css("a[href='#{new_admin_jjaek_restoration_path(own_hidden)}']")).to be_nil
+    get new_admin_jjaek_restoration_path(own_hidden)
     expect(response).to redirect_to(root_path)
     expect {
-      post admin_jjaek_restorations_path(promoted_hidden), params: { expected_action_id: promoted_hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
+      post admin_jjaek_restorations_path(own_hidden), params: { expected_action_id: own_hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     }.not_to change(ModerationAction, :count)
     expect(response).to redirect_to(root_path)
-    expect(promoted_hidden.reload).to be_hidden
+    expect(own_hidden.reload).to be_hidden
     expect(hide.reload.attributes).to eq(hide_attributes)
     expect(ModerationAction.where(reversal_of: hide)).to be_empty
   end
@@ -513,7 +510,8 @@ RSpec.describe "Jjaek moderation actions", type: :request do
     post jjaek_group_restorations_path(own_hidden), params: { expected_action_id: own_hidden.current_hide_action&.id, moderation_action: { public_reason: "Blocked" } }
     expect(response).to redirect_to(root_path)
 
-    group_admin.update!(global_admin: true)
+    group.update_column(:group_admin_id, admin.id)
+    sign_in admin
     get new_jjaek_group_hide_path(visible)
     expect(response).to redirect_to(root_path)
     post jjaek_group_hides_path(visible), params: { moderation_action: { public_reason: "other" } }

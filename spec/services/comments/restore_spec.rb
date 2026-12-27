@@ -39,9 +39,9 @@ RSpec.describe Comments::Restore do
     )
   end
 
-  it "preserves a hide from before promotion and rejects direct platform restore" do
+  it "preserves a legacy hide on the administrator's own content and rejects direct platform restore" do
     hide = hide!
-    author.update!(global_admin: true)
+    comment_target.update_column(:user_id, admin.id)
 
     expect {
       described_class.new(comment_target, expected_action_id: comment_target.current_hide_action&.id, actor: admin, public_reason: "Blocked").call!
@@ -65,12 +65,12 @@ RSpec.describe Comments::Restore do
     expect { described_class.new(comment_target, expected_action_id: hide_b.id, actor: admin, public_reason: "Duplicate").call! }.to raise_error(described_class::InvalidState)
   end
 
-  it "allows the current group admin to restore a group hide after author promotion" do
+  it "allows the current group admin to restore the administrator's historic group hide" do
     group_admin = User.create!(name: "Group restore admin", email: "comment-restore-group-admin@example.com", password: "password123!")
     group = Group.create!(lifecycle_status: :active, group_admin:, name: "Restore group", group_type: :public_group)
     comment = author.jjaeks.create!(group:, content: "Source").comments.create!(user: author, content: "Comment")
     hide = Comments::Hide.new(comment, actor: group_admin, public_reason: "other").tap(&:call!).then { comment.current_hide_action }
-    author.update!(global_admin: true)
+    author.update_column(:global_admin, true)
 
     described_class.new(comment, expected_action_id: comment.current_hide_action&.id, actor: group_admin, public_reason: "Resolved").call!
 

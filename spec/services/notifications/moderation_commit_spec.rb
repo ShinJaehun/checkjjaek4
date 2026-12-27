@@ -13,6 +13,7 @@ RSpec.describe "Moderation notification commit delivery" do
     Notification.where(recipient_id: @recipient.id).delete_all
     ModerationAction.where(target_type: "User", target_id: @recipient.id).delete_all
     @recipient.destroy!
+    @actor.update_column(:global_admin, false)
     @actor.destroy!
   end
 

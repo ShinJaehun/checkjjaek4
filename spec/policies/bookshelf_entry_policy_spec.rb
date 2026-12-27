@@ -47,7 +47,7 @@ RSpec.describe BookshelfEntryPolicy do
       expect(resolve.call).to contain_exactly(own, friend)
       friend.bookshelf.update!(visibility: :private)
       expect(resolve.call).to contain_exactly(own)
-      viewer.update!(global_admin: true)
+      viewer.update_column(:global_admin, true)
       expect(resolve.call).to contain_exactly(own)
       expect(described_class.new(nil, BookshelfEntry.all).resolve).to be_empty
     end

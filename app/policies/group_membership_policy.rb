@@ -10,7 +10,7 @@ class GroupMembershipPolicy < ApplicationPolicy
 
   def approve?
     record.group.active? && record.group.operation_active? && user.present? && record.group.group_admin?(user) && record.pending? &&
-      !record.group.member_banned?(record.user)
+      !record.user.global_admin? && !record.group.member_banned?(record.user)
   end
 
   def reject?
@@ -19,8 +19,8 @@ class GroupMembershipPolicy < ApplicationPolicy
 
   def invite?
     record.group.active? && record.group.operation_active? && user.present? && record.group.private_group? && record.group.group_admin?(user) &&
-      record.invited? && record.user&.active_account? && record.user.accepts_group_invitations? && record.user_id != user.id &&
-      !record.group.member_banned?(record.user)
+      record.invited? && record.user&.active_account? && !record.user.global_admin? &&
+      record.user.accepts_group_invitations? && record.user_id != user.id && !record.group.member_banned?(record.user)
   end
 
   def accept?
@@ -63,7 +63,7 @@ class GroupMembershipPolicy < ApplicationPolicy
   private
 
   def own_membership?
-    user.present? && record.user_id == user.id
+    user.present? && !user.global_admin? && record.user_id == user.id
   end
 
   def moderation_actor?

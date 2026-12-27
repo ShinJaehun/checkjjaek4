@@ -27,6 +27,7 @@ RSpec.describe "Concurrent Group admin transfer and account withdrawal", type: :
     group.reload.destroy!
     target.reload.destroy!
     admin.reload.destroy!
+    @platform_admin&.update_column(:global_admin, false)
     @platform_admin&.destroy!
   end
 

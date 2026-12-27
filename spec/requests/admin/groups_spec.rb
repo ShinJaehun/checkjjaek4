@@ -504,7 +504,6 @@ RSpec.describe "Admin group approvals", type: :request do
   it "shows lifecycle stages and every platform action in one history across repeated cycles" do
     active_group = Group.create!(lifecycle_status: :active, group_admin:, name: "History club", group_type: :public_group)
     active_group.lifecycle_events.create!(actor: group_admin, event_type: :opening_requested, detail: "Reading together")
-    second_admin = User.create!(name: "Second admin", email: "group-second-admin@example.com", password: "password123!", global_admin: true)
 
     sign_in admin
     post admin_group_operation_suspensions_path(active_group), params: {
@@ -512,7 +511,6 @@ RSpec.describe "Admin group approvals", type: :request do
     }
     first_suspension = active_group.current_operation_suspension_action
 
-    sign_in second_admin
     post admin_group_operation_restorations_path(active_group), params: {
       expected_action_id: active_group.current_operation_suspension_action&.id,
       moderation_action: { public_reason: "Appeal accepted", internal_note: "Second review" }
@@ -545,7 +543,7 @@ RSpec.describe "Admin group approvals", type: :request do
     )
     expect(first_suspension_entry.at_css("[data-history-detail='reason'] p.whitespace-pre-wrap").text.strip).to eq("반복적인 운영 정책 위반")
     expect(restoration_entry.text).to include(
-      "운영 복구", "운영 관리", "시스템 관리자", second_admin.name,
+      "운영 복구", "운영 관리", "시스템 관리자", admin.name,
       I18n.l(restoration.created_at, format: :short), "Appeal accepted", "Second review"
     )
     expect(restoration_entry.at_css("[data-history-detail='reason'] p.whitespace-pre-wrap").text.strip).to eq("Appeal accepted")
@@ -562,9 +560,9 @@ RSpec.describe "Admin group approvals", type: :request do
     post admin_group_approvals_path(group)
     post admin_group_operation_suspensions_path(group), params: { moderation_action: { public_reason: "other" } }
 
-    group_admin.update!(global_admin: true)
-    # 과거 운영 이력을 재검증하지 않고 현재 역할만 변경한다.
+    # Represent a historical role assignment without using an application role change.
     admin.update_column(:global_admin, false)
+    group_admin.update_column(:global_admin, true)
     sign_in group_admin
     get admin_group_path(group)
 

@@ -55,16 +55,16 @@ RSpec.describe "Groups", type: :request do
     expect(response).to redirect_to(group_path(group))
   end
 
-  it "creates a global admin's group as active without an approval request" do
+  it "denies opening a group to the system administrator" do
     global_admin = User.create!(name: "Global admin", email: "group-creator-global-admin@example.com", password: "password123!", global_admin: true)
     sign_in global_admin
 
+    get new_group_path
+    expect(response).to redirect_to(root_path)
+    counts = [ Group.count, GroupMembership.count, GroupLifecycleEvent.count ]
     post groups_path, params: { group: { name: "Admin readers", group_type: "public_group", application_purpose: "Operate directly" } }
-
-    group = Group.find_by!(name: "Admin readers")
-    expect(group).to be_active
-    expect(group.group_memberships.find_by!(user: global_admin)).to be_active
-    expect(group.lifecycle_events.sole).to have_attributes(event_type: "opening_approved", actor: global_admin)
+    expect([ Group.count, GroupMembership.count, GroupLifecycleEvent.count ]).to eq(counts)
+    expect(response).to redirect_to(root_path)
   end
 
   it "renders 422 when an application purpose is missing" do
@@ -909,7 +909,7 @@ RSpec.describe "Groups", type: :request do
     end
 
     it "does not offer joining during approval or closure even to an operational investigator" do
-      user.update!(global_admin: true)
+      user.update_column(:global_admin, true)
       pending_group = Group.create!(group_admin: owner, name: "Awaiting approval", application_purpose: "Read together")
       closed_group = Group.create!(lifecycle_status: :active, group_admin: owner, name: "Closed group")
       closed_group.update!(lifecycle_status: :inactive, closure_reason: "Closed", closed_at: Time.current)

@@ -10,11 +10,13 @@ RSpec.describe Admin::UsersHelper, type: :helper do
     expect(helper.admin_user_status_badge_classes(:withdrawn)).to include("bg-stone-200")
   end
 
-  it "preserves overlapping roles and internal filter values" do
-    admin = User.new(global_admin: true)
+  it "shows only the operations role for the global admin and preserves ordinary overlapping roles" do
+    admin = User.new(global_admin: true, teacher: true)
+    group_teacher = User.new(teacher: true)
     regular = User.new(global_admin: false)
 
-    expect(helper.admin_user_role_keys(admin, has_administered_groups: true)).to eq(%w[global_admin group_admin])
+    expect(helper.admin_user_role_keys(admin, has_administered_groups: true)).to eq([ "global_admin" ])
+    expect(helper.admin_user_role_keys(group_teacher, has_administered_groups: true)).to eq(%w[group_admin teacher])
     expect(helper.admin_user_role_keys(regular, has_administered_groups: false)).to eq([ "regular" ])
     expect(helper.admin_user_role_filter_options).to eq([
       [ "시스템 관리자", "global_admin" ], [ "동아리 관리자", "group_admin" ], [ "일반 사용자", "regular" ]

@@ -180,14 +180,14 @@ RSpec.describe "My content history", type: :request do
     expect(history_ids).to eq([ history_id(comment) ])
   end
 
-  it "drops revoked private club records, including when the writer has a platform role" do
-    membership = group.group_memberships.create!(user: admin, status: :active)
-    post = admin.jjaeks.create!(group:, content: "Club-only post")
-    comment = post.comments.create!(user: admin, content: "Club-only comment")
-    deleted_post = admin.jjaeks.create!(group:, content: "Deleted club post")
+  it "drops private club records when the writer loses membership" do
+    membership = group.group_memberships.create!(user: reader, status: :active)
+    post = reader.jjaeks.create!(group:, content: "Club-only post")
+    comment = post.comments.create!(user: reader, content: "Club-only comment")
+    deleted_post = reader.jjaeks.create!(group:, content: "Deleted club post")
     deleted_post.comments.create!(user: other, content: "Preserved club discussion")
     deleted_post.destroy_or_tombstone!
-    sign_in admin
+    sign_in reader
 
     get group_my_content_history_path(group)
     expect(history_ids).to match_array([ history_id(post), history_id(comment) ])
@@ -204,6 +204,32 @@ RSpec.describe "My content history", type: :request do
     expect(response).to have_http_status(:not_found)
     get group_my_content_history_path(group), params: { status: "deleted" }
     expect(response).to have_http_status(:not_found)
+  end
+
+  it "keeps legacy private club records out of the administrator's personal history while allowing investigation" do
+    membership = group.group_memberships.create!(user: reader, status: :active)
+    post = reader.jjaeks.create!(group:, content: "Legacy club post")
+    comment = post.comments.create!(user: reader, content: "Legacy club comment")
+    deleted_post = reader.jjaeks.create!(group:, content: "Legacy deleted club post")
+    deleted_post.comments.create!(user: other, content: "Preserved club discussion")
+    deleted_post.destroy_or_tombstone!
+    membership.update_column(:user_id, admin.id)
+    [ post, comment, deleted_post ].each { |record| record.update_column(:user_id, admin.id) }
+    sign_in admin
+
+    get account_content_history_path
+    expect(history_ids).to be_empty
+    expect(response.body).not_to include(post.content, comment.content)
+    get account_content_history_path, params: { status: "deleted" }
+    expect(history_ids).to be_empty
+    get group_my_content_history_path(group)
+    expect(response).to have_http_status(:not_found)
+    get group_my_content_history_path(group), params: { status: "deleted" }
+    expect(response).to have_http_status(:not_found)
+
+    get content_admin_user_path(admin), params: { location: "group" }
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(post.content, comment.content)
   end
 
   it "only shows readable hidden history and preserves comments on readable deleted posts" do

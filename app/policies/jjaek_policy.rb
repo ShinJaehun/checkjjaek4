@@ -64,7 +64,7 @@ class JjaekPolicy < ApplicationPolicy
 
   def view_group_moderation_history?
     return false unless user.present? && !user.global_admin?
-    return false unless record.group.present? && record.group.group_admin_id == user.id
+    return false unless record.group.present? && record.group.group_admin?(user)
     return false if record.user_id == user.id
 
     GroupPolicy.new(user, record.group).read_jjaeks?
@@ -176,7 +176,8 @@ class JjaekPolicy < ApplicationPolicy
   end
 
   def destroy?
-    user.present? && record.user_id == user.id && !record.deleted?
+    user.present? && record.user_id == user.id && !record.deleted? &&
+      (record.group_id.blank? || !user.global_admin?)
   end
 
   def hide?
@@ -222,6 +223,8 @@ class JjaekPolicy < ApplicationPolicy
     end
 
     def readable_member_group_ids
+      return Group.none.select(:id) if user.global_admin?
+
       GroupMembership.active
         .joins(:group)
         .where(user: user, groups: { lifecycle_status: %i[active inactive] })
@@ -229,6 +232,8 @@ class JjaekPolicy < ApplicationPolicy
     end
 
     def readable_administered_group_ids
+      return Group.none.select(:id) if user.global_admin?
+
       Group.where(group_admin: user, lifecycle_status: %i[active inactive]).select(:id)
     end
   end

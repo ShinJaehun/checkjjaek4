@@ -55,9 +55,6 @@ RSpec.describe "Admin user inventory", type: :request do
     sign_in admin
     get admin_root_path
     expect(response).to have_http_status(:ok)
-    admin.update!(global_admin: false)
-    get admin_root_path
-    expect(response).to redirect_to(root_path)
   end
 
   it "opens the user inventory by default and highlights the active management area on existing URLs" do
@@ -135,7 +132,7 @@ RSpec.describe "Admin user inventory", type: :request do
     )
     membership_group = Group.create!(
       lifecycle_status: :active,
-      group_admin: admin,
+      group_admin: User.create!(name: "Club owner", email: "member-club-owner@example.com", password: "password123!"),
       name: "Reader membership club",
       group_type: :public_group
     )
@@ -188,12 +185,12 @@ RSpec.describe "Admin user inventory", type: :request do
     expect(admin_identity.at_css("[data-role='global-admin']")).to be_present
     expect(admin_identity.at_css("[data-role='global-admin']").text.strip).to eq("시스템 관리자")
     expect(admin_identity.at_css("[data-role='global-admin']")["class"]).to include("bg-amber-100")
-    expect(admin_identity.at_css("[data-role='group-admin']")).to be_present
+    expect(admin_identity.css("[data-role]").map { |badge| badge["data-role"] }).to eq([ "global-admin" ])
 
     get content_admin_user_path(admin)
     admin_activity_identity = Nokogiri::HTML(response.body).at_css("#admin_user_identity")
     expect(admin_activity_identity.at_css("[data-role='global-admin']")).to be_present
-    expect(admin_activity_identity.at_css("[data-role='group-admin']")).to be_present
+    expect(admin_activity_identity.css("[data-role]").map { |badge| badge["data-role"] }).to eq([ "global-admin" ])
 
     get admin_user_path(withdrawn)
     withdrawn_document = Nokogiri::HTML(response.body)
@@ -325,22 +322,37 @@ RSpec.describe "Admin user inventory", type: :request do
     expect(listed_ids).to contain_exactly(admin.id)
   end
 
-  it "filters non-exclusive global admin and group admin roles and regular users" do
-    Group.create!(group_admin: admin, name: "Admin club", group_type: :public_group, application_purpose: "Read")
+  it "filters current roles while preserving legacy group ownership and audit history for investigation" do
+    legacy_group = Group.create!(group_admin: reader, name: "Admin club", group_type: :public_group, application_purpose: "Read")
+    legacy_group.update_column(:group_admin_id, admin.id)
+    legacy_group.lifecycle_events.create!(actor: admin, event_type: :opening_requested, detail: "Read")
+    admin.update_column(:teacher, true)
     Group.create!(group_admin: reader, name: "Reader club", group_type: :public_group, application_purpose: "Read")
     sign_in admin
 
     get admin_users_path, params: { role: "global_admin" }
     expect(listed_ids).to contain_exactly(admin.id)
-    expect(Nokogiri::HTML(response.body).at_css("#user_#{admin.id}").text).to include("시스템 관리자")
+    admin_row = Nokogiri::HTML(response.body).at_css("#user_#{admin.id}")
+    expect(admin_row.css("[data-role]").map(&:text)).to eq([ "시스템 관리자" ])
 
     get admin_users_path, params: { role: "group_admin" }
-    expect(listed_ids).to contain_exactly(admin.id, reader.id)
-    expect(Nokogiri::HTML(response.body).at_css("#user_#{admin.id}").text).to include("시스템 관리자", "동아리 관리자")
+    expect(listed_ids).to contain_exactly(reader.id)
+    reader_row = Nokogiri::HTML(response.body).at_css("#user_#{reader.id}")
+    expect(reader_row.css("[data-role]").map(&:text)).to eq([ "동아리 관리자" ])
 
     get admin_users_path, params: { role: "regular" }
     expect(listed_ids).to contain_exactly(withdrawn.id)
     expect(Nokogiri::HTML(response.body).at_css("#user_#{withdrawn.id}").text).to include("일반 사용자")
+
+    get admin_user_path(admin)
+    detail = Nokogiri::HTML(response.body)
+    expect(detail.css("#admin_user_identity [data-role]").map(&:text)).to eq([ "시스템 관리자" ])
+    expect(detail.at_css("#administered_groups a[href='#{admin_group_path(legacy_group)}']").text.strip).to eq(legacy_group.name)
+
+    get admin_group_path(legacy_group)
+    event = Nokogiri::HTML(response.body).at_css("#group_operation_history [data-history-entry='opening_requested']")
+    expect(event.at_css("[data-role-badge='group_admin']").text).to eq("동아리 관리자")
+    expect(event.at_css("[data-history-actor]").text).to eq(admin.name)
   end
 
   it "hides the withdrawn replacement email while retaining lifecycle details" do

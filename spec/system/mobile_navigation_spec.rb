@@ -131,8 +131,9 @@ RSpec.describe "Responsive navigation", type: :system do
     driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ]
     admin = User.create!(name: "ClubAdministratorWithAnUnbrokenName" * 3,
                          email: "mobile-admin-inventory@example.com", password: "password123!", global_admin: true)
-    group = Group.create!(name: "ClubWithAnUnbrokenName" * 4, group_admin: admin, lifecycle_status: :active)
-    activity = admin.jjaeks.create!(group:, content: "Recent club activity")
+    owner = User.create!(name: "ClubAdministratorWithAnUnbrokenName" * 3, email: "mobile-club-owner@example.com", password: "password123!")
+    group = Group.create!(name: "ClubWithAnUnbrokenName" * 4, group_admin: owner, lifecycle_status: :active)
+    activity = owner.jjaeks.create!(group:, content: "Recent club activity")
     login_as admin, scope: :user
 
     browser = page.driver.browser
@@ -149,8 +150,8 @@ RSpec.describe "Responsive navigation", type: :system do
       card = find("#admin_inventory_card_group_#{group.id}")
       expect(card.find("header h2 a").text).to eq(group.name.truncate(15))
       expect(card.find("header h2 a")["title"]).to eq(group.name)
-      expect(card.find("[data-field='group-admin'] dd span").text).to eq(admin.name.truncate(15))
-      expect(card.find("[data-field='group-admin'] dd span")["title"]).to eq(admin.name)
+      expect(card.find("[data-field='group-admin'] dd span").text).to eq(owner.name.truncate(15))
+      expect(card.find("[data-field='group-admin'] dd span")["title"]).to eq(owner.name)
       expect(card).to have_link(I18n.l(activity.created_at, format: :short), href: jjaek_path(activity))
       [ 320, 360, 390, 430 ].each do |width|
         browser.execute_cdp("Emulation.setDeviceMetricsOverride", width:, height: 900, deviceScaleFactor: 1, mobile: false)

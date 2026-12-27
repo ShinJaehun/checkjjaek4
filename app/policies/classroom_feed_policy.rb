@@ -8,9 +8,9 @@ class ClassroomFeedPolicy < ApplicationPolicy
 
         active.where(id: Student.active.where(id: user.id, classroom_id: user.classroom_id).select(:classroom_id))
       when User
-        return scope.none unless user.teacher? && user.moderation_status == :active
+        return scope.none unless user.eligible_teacher?
 
-        teacher = User.active_accounts.where(id: user.id, teacher: true, suspended_at: nil)
+        teacher = User.active_accounts.where(id: user.id, teacher: true, global_admin: false, suspended_at: nil)
         active.or(scope.where(lifecycle_status: :inactive)).where(teacher_id: teacher.select(:id))
       else
         scope.none
@@ -23,7 +23,7 @@ class ClassroomFeedPolicy < ApplicationPolicy
     when Student
       running? && user.active? && user.classroom_id == record.id
     when User
-      user.id == record.teacher_id && user.teacher? && user.moderation_status == :active &&
+      user.id == record.teacher_id && user.eligible_teacher? &&
         (running? || record.inactive?)
     else
       false

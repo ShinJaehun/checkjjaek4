@@ -3,7 +3,7 @@ module Groups
     include GroupListContext
 
     def show
-      authorize Group, :index?
+      authorize Group, :manage_membership_order?
       return redirect_to groups_path unless turbo_frame_request?
 
       expires_now
@@ -11,7 +11,7 @@ module Groups
     end
 
     def update
-      authorize Group, :index?
+      authorize Group, :manage_membership_order?
       membership_order.save!(version: params[:version], draft: params[:draft])
       respond_to do |format|
         format.turbo_stream { render_management(:saved) }

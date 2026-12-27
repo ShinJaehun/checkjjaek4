@@ -352,7 +352,7 @@ RSpec.describe "Classroom operations", type: :request do
     expect(admin_approval.at_css('[data-role-badge="global_admin"]').text).to eq("시스템 관리자")
     expect(classroom.lifecycle_events.opening_approved.sole.actor_id).to eq(admin.id)
 
-    admin.update!(global_admin: false)
+    admin.update_column(:global_admin, false)
     sign_in teacher
     patch classroom_path(classroom), params: { classroom: { name: "Renamed classroom", description: "" } }
     expect(response).to redirect_to(classroom_path(classroom))

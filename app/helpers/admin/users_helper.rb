@@ -22,8 +22,9 @@ module Admin
     end
 
     def admin_user_role_keys(user, has_administered_groups:)
+      return [ "global_admin" ] if user.global_admin?
+
       roles = []
-      roles << "global_admin" if user.global_admin?
       roles << "group_admin" if has_administered_groups
       roles << "regular" if roles.empty?
       roles << "teacher" if user.teacher?

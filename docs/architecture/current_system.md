@@ -61,7 +61,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - `Classroom`: 단일 `teacher_id`, 승인 대기·운영 중·운영 종료·거절·취소 lifecycle과 별도 운영 정지 metadata
 - `Student`: 단일 `classroom_id`, 이름, 필수 출석번호, 시스템 캐릭터 key와 독립 `active` 상태를 보존하는 모델
 - User·Group 공개 URL의 handle 및 ID-이름 주소 정책은 `docs/specs/public_urls.md`를 따른다.
-- `Group`: 일반 사용자 생성은 global admin 승인 기반, global admin 직접 생성은 즉시 active인 pending_approval/active/inactive 운영 상태
+- `Group`: 일반 회원이 신청하고 시스템 관리자가 승인하는 pending_approval/active/inactive 운영 상태
 - `GroupMembership`: 사용자와 동아리 사이의 pending/invited/active 상태와 별도 활동 moderation 상태
 - `/account/settings`에서 자기 이름, 프로필 이미지 업로드·교체·삭제와 새 책친구 신청·비공개 동아리 초대·소식받기 허용을 관리하고, 기존 계정 탈퇴 확인 화면으로 이동함. 상호작용 설정은 기존 관계에 소급 적용하지 않음 (`docs/specs/interaction_preferences.md`)
 - 같은 설정 화면의 비밀번호 변경은 `PATCH /account/settings/password`에서 Devise의 현재 비밀번호·유효성 검증으로 처리함. 실패하면 입력값을 비우고 오류를 표시하며, 성공하면 로그아웃 후 새 비밀번호로 로그인하도록 안내함 (`docs/specs/account_password_settings.md`)
@@ -273,7 +273,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - “내 동아리 관리” 모달은 `GET /groups/membership_order`로 최신 목록을 불러옴. `group_membership_sort_controller.js`가 순서·제외·복원을 초안으로 관리하고 동일 경로의 PATCH 한 번으로 제출함. `Groups::MembershipOrder`는 User → Group → membership 순서로 잠근 뒤 기준 상태와 권한을 검증하고 제외·복원과 기존 `GroupMembership.reorder_for!`의 순서 저장을 하나의 transaction으로 처리함. 실패 시 현재 목록과 오류를 HTTP 422로 표시하고, 성공하면 `GroupListContext`와 기존 내 동아리 partial로 화면 목록을 갱신함
 - 서버 초기 초안과 Stimulus의 `rankedCurrent`는 제외된 현재 membership을 포함한 전체 순서를 `membership_ids`로 전달함. `excluded_group_ids`는 표시 여부를 관리함. position 재부여와 수동·자동 복귀의 세부 기준은 [동아리 명세](../specs/groups_mvp.md#전체-순서-저장과-자동-복귀)를 따름
 - 일반 `/groups/:id`와 `/admin/groups/:id`의 타이틀은 이름·종류 badge·현재 상태 badge 아래에 관리자 avatar와 최대 5명의 active 일반 회원 avatar, 관리자 제외 일반 회원 수를 표시함. 관리자와 회원 preview avatar는 두 화면 모두 일반 사용자 프로필로 연결함. admin 상세의 회원 현황도 active 참여 인원에서 관리자를 제외하며, 생성 시각은 타이틀에서 표시하지 않음
-- 일반 사용자의 새 동아리는 승인 대기로 생성되며 global admin 승인 후 active로 운영됨. global admin이 직접 생성하면 즉시 active로 시작함
+- 일반 회원의 새 동아리는 승인 대기로 생성되며 시스템 관리자 승인 후 active로 운영됨. 시스템 관리자는 동아리 개설·회원 가입·초대·관리자 이전 대상이 될 수 없으며 보존된 겸임 정보로 회원·동아리 관리자 권한을 행사할 수 없음
 - 신규 신청은 일반 소개와 별도의 개설 목적을 제출하고 global admin 승인 목록에서 확인함
 - active 동아리 관리자는 동아리를 inactive로 운영 종료하거나 재활성화 승인을 요청할 수 있음
 - 운영 종료와 재활성화 요청은 동아리 관리 화면에서 전용 Action page로 진입해 확인·입력 후 수행함
@@ -380,20 +380,20 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - User/Group content inventory는 검색·기본 상태 필터·정렬·페이지네이션을 제공함. User inventory는 item을 직접 필터하고, Group inventory는 root 또는 Comment가 조건에 맞는 thread를 선택한 뒤 전체 thread 문맥을 표시함. hidden Comment는 `hidden_at` 기준으로 숨김 상태로 다루며 Comment에는 별도 삭제 상태를 만들지 않음
 - Group top-level inventory는 lifecycle 상태, 재활성화 대기와 operation suspended를 하나의 현재 상태 badge·필터로 제공함. `operation_suspended_at`이 있으면 lifecycle 상태보다 운영 정지를 우선 표시함
 - 일반 Jjaek·홈 feed scope와 Group membership 권한은 변경하지 않고, global admin도 타인의 Jjaek·Comment를 작성자 대신 수정·삭제할 수 없음
-- global admin은 현재 global admin이 아닌 작성자의 모든 현재 Jjaek 유형을 정의된 숨김 사유와 선택적 내부 메모로 숨기고, 별도 공개 복구 사유와 선택적 내부 메모로 복구할 수 있으며 상태와 append-only hide/restore 감사를 원자적으로 남김. 승격 전 감사 이력은 보존하고 승격 중 다른 global admin의 새 숨김·복구는 거부함
+- global admin은 현재 global admin이 아닌 작성자의 모든 현재 Jjaek 유형을 정의된 숨김 사유와 선택적 내부 메모로 숨기고, 별도 공개 복구 사유와 선택적 내부 메모로 복구할 수 있으며 상태와 append-only hide/restore 감사를 원자적으로 남김. 기존 감사 이력을 보존하며 관리자 자신의 짹에는 운영자 숨김·복구를 적용하지 않음
 - Jjaek 상세의 콘텐츠 관리 card는 authority별 policy가 허용한 숨김 또는 복구 Action link만 표시함. platform 입력·실행은 `/admin/jjaeks/:jjaek_id/hides/new`와 `/admin/jjaeks/:jjaek_id/restorations/new`, Group authority 입력·실행은 `/jjaeks/:jjaek_id/group_hides/new`와 `/jjaeks/:jjaek_id/group_restorations/new`의 독립 page에서 기존 policy와 service로 처리함
 - platform-origin 숨겨진 Jjaek은 기존 feed/profile/Book/Group read boundary 안의 목록·단건 상세에서 원문 body 대신 시스템 관리자 placeholder와 공개 사유를 표시하고 좋아요 요약·댓글 수·댓글 보기·글 보기 및 기존 댓글 읽기를 유지하되 새 interaction은 차단함. 이를 원문으로 참조하는 ReJjaek row와 관계는 보존하되 일반 조회에서 제외하며, source restore 뒤에는 현재 접근 권한을 다시 적용함
 - group-origin 숨겨진 Jjaek은 기존 Group read 경계 안의 Group 목록·단건 상세에서 원문 body 대신 placeholder와 공개 사유를 표시하고 좋아요 요약·댓글 수·댓글 보기·글 보기 및 기존 댓글 읽기 맥락을 유지하되 새 interaction은 차단함. 작성자는 자기 원문·숨김 주체·공개 사유를 확인하고 자기 삭제만 수행하며, group admin은 자기 Group의 숨겨진 원문·공개 사유를 조사함
 - 대상 Jjaek의 작성자인 global admin에게는 작성자 권한이 우선하여 내부 메모·전체 감사·hide/restore 권한을 제공하지 않고, 작성자가 아닌 global admin은 원문과 전체 hide/restore 감사를 조사함
 - group admin은 운영 정지되지 않은 active 자기 동아리에서 타인의 짹을 새로 숨기거나 기존 group-origin hide를 복구할 수 있음. inactive 자기 동아리에서는 새 숨김 없이 기존 group-origin hide의 복구만 허용함.
-  같은 Group authority의 hide는 현재 관리자가 복구하고 global admin hide와 현재 global admin 작성 글의 신규 hide는 대상에서 제외함. 일반 사용자일 때 적법하게 발생한 group-origin hide는 작성자가 승격된 뒤에도 현재 Group admin이 복구할 수 있음
+  같은 Group authority의 hide는 현재 관리자가 복구하고 global admin hide와 현재 global admin 작성 글의 신규 hide는 대상에서 제외함. 관리자 계정의 과거 적법한 group-origin hide는 현재 Group admin이 복구할 수 있음
 - group admin도 hide/restore 시 선택적 내부 메모를 저장함.
   global admin은 platform/group-origin 메모를 모두 열람하고, 현재 group admin은 자기 Group의 group-origin 메모만 관리자 변경과 관계없이 열람하며 작성자·일반 회원과 권한을 잃은 이전 관리자는 열람하지 못함
 - Group Jjaek 상세의 운영 이력은 현재 group admin에게만 이전 관리자의 조치를 포함한 group-origin hide/restore 전체 cycle을 최신순으로 표시하며, visible 복구 뒤에도 유지되고 platform-origin 이력은 포함하지 않음
 - 대상 작성자가 아닌 global admin은 Jjaek 단건 상세에서 platform/group-origin hide/restore 전체 이력을 authority source와 함께 `created_at`, `id` 내림차순으로 확인함. 현재 Group admin의 group-origin 전용 이력 권한은 변경하지 않음
 - platform/Group restore Action page의 현재 hide 조치는 상세 운영 이력과 같은 entry 표현을 재사용하며, authority별 internal note 열람 경계를 유지함
 - platform-origin hidden Jjaek의 일반 사용자 placeholder/detail에서도 새 Like·Comment·ReJjaek 등 hidden mutation, internal note/history 노출과 기존 visibility/Group boundary 확대는 허용하지 않음
-- Comment hide/restore는 global admin과 현재 Group admin의 권한 경계, author-first, 조치 시점 `platform`/`group` authority snapshot, Jjaek과 같은 predefined hide reason 및 별도 자유 텍스트 restore reason으로 구현됨. 현재 global admin인 작성자의 댓글은 다른 global admin도 숨김·복구할 수 없고, 승격 전 감사 이력과 Group authority의 기존 복구 예외는 유지함
+- Comment hide/restore는 global admin과 현재 Group admin의 권한 경계, author-first, 조치 시점 `platform`/`group` authority snapshot, Jjaek과 같은 predefined hide reason 및 별도 자유 텍스트 restore reason으로 구현됨. 관리자 자신의 댓글에는 운영자 숨김·복구를 적용하지 않으며 과거 감사 이력과 Group authority의 기존 복구 예외를 유지함
 - group admin의 새 Comment hide는 운영 정지되지 않은 active 자기 동아리에서만 허용하고, inactive에서는 기존 group-origin Comment hide의 복구만 허용함. pending 또는 operation suspended 상태에서는 두 조치 모두 차단함
 - Comment 카드의 콘텐츠 관리 영역은 authority별 policy가 허용한 숨김 또는 복구 Action link만 표시함. platform 입력·실행은 `/admin/jjaeks/:jjaek_id/comments/:comment_id/hides/new`와 `/admin/jjaeks/:jjaek_id/comments/:comment_id/restorations/new`, Group authority 입력·실행은 `/jjaeks/:jjaek_id/comments/:comment_id/group_hides/new`와 `/jjaeks/:jjaek_id/comments/:comment_id/group_restorations/new`의 독립 page에서 기존 policy와 service로 처리하고 댓글 위치 anchor로 복귀함
 - hidden Comment는 부모 Jjaek의 기존 read boundary 안에서 authority placeholder와 현재 공개 사유를 표시하고, 작성자·허용된 운영자에게만 원문을 보여줌. 작성자 hard delete는 유지하며 부모와 Comment의 hidden 상태는 독립됨. deleted parent에서도 원래 Jjaek context의 read boundary 안에서 tombstone과 기존 댓글을 읽되 새 댓글 작성·기존 댓글 수정은 금지하고, Comment 작성자 삭제와 살아 있는 Comment의 hide/restore는 유지함
@@ -406,8 +406,8 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - GroupMembership·GroupMemberBan 대상 `ModerationAction`은 membership 또는 ban row 삭제 뒤에도 Group/User attribution을 잃지 않도록 FK 없는 `membership_group_id`/`membership_user_id` snapshot을 보존함
 - 회원 관리 화면은 `GroupMembershipEvent`와 GroupMembership 대상 `ModerationAction`을 Group 단위 최신순 회원 운영 이력으로 통합 표시함
 - 이용 제한·해제는 `GroupMemberBan` 대상 append-only 감사 row로 같은 운영 이력에 표시하며 일반 `removed` lifecycle event로 기록하지 않음
-- 복수의 global admin은 동등한 운영 권한을 가지며 현재 global admin이 아닌 active User만 정지하고 suspended User만 복구할 수 있음. 자기 자신과 다른 global admin 계정의 정지·복구는 허용하지 않음
-- 서버 전용 `global_admin:grant`/`global_admin:revoke` Rails task로 기존 정상 활성 User의 시스템 관리자 권한을 변경함. 대상 ID·이메일 대조, 사유 입력, 실행 전 확인을 거치고, `GlobalAdminRoleChange`에 전후 역할·사유·확인 가능한 서버 실행 정보를 별도 감사로 남김. 일반 관리자 웹 UI와 moderation 권한에는 시스템 관리자 역할 변경 경로가 없음
+- 시스템 관리자는 초기 구축 시 새 User로 생성하는 단일 운영 계정이다. PostgreSQL partial unique index가 최대 한 명을 보장하며 일반 앱 경로에서 승격·자격 해제·인계·계정 삭제·탈퇴·정지를 지원하지 않는다. 일반 계정 정지·복구와 관리자 비밀번호 복구는 기존 흐름을 사용한다.
+- 관리자 역할 변경 task와 service는 제거됐다. 기존 `GlobalAdminRoleChange`의 전후 역할·사유·서버 실행 정보와 User 참조를 읽기 전용으로 보존한다. GA-01A에서 동아리 및 Teacher 역할을 제한한다. 일반 SNS·서재·검색 제한과 관리자 홈·내비게이션·표시 정비는 [GA-01B·C 목표](../specs/global_admin_role_management.md)다.
 - 권한 변경 service는 PostgreSQL transaction advisory lock 뒤 대상 User 잠금과 현재 상태 재조회, 역할 변경과 감사 생성을 한 transaction에서 수행함. 정상 활성 관리자가 최소 한 명 남아야 하며 정지·탈퇴한 관리자는 이 수에 포함하지 않음. 기존 관리자의 과거 부여 이력은 소급 생성하지 않음
 - 역할 회수 뒤 기존 세션과 remember-me 복원도 다음 요청부터 현재 User 역할에 따라 관리자 권한이 사라지고 일반 User 접근은 유지됨
 - CL-01에서 global admin은 기존 회원 관리 목록·상세의 교사 배지 및 상세 등록 상태를 확인하고
@@ -456,7 +456,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - User 정지·복구는 User row lock 안에서 `suspended_at` 변경과 suspend/restore 감사 row 생성을 한 transaction으로 처리함
 - admin User 상세는 현재 허용된 계정 정지 또는 복구 action link만 표시하고, 사유 입력과 실행은 `/admin/users/:user_id/account_suspensions/new`와 `/admin/users/:user_id/account_restorations/new`의 독립 page에서 각각 기존 policy와 service로 처리함
 - 상단 운영 관리 링크는 global admin을 `/admin`의 사용자 관리 목록으로 안내한다. 공통 관리 내비게이션에서 사용자 관리·동아리 관리·교실 관리·시스템 공지 관리·회원가입 초대 화면으로 전환한다.
-- 일반 사용자용 프로필은 `global_admin`을 책짹 운영자 배지로 표시한다. admin 사용자 목록·상세의 계정 상태와 중복 가능 권한 badge는 같은 표시 규칙을 사용하며, 권한 역할은 시스템 관리자로 표현함. 사용자 관리·타이틀의 현재 역할과 감사 이력의 조치 당시 역할에는 `UsersHelper#user_role_badge`를 사용함. 감사 이력의 배지는 기존 조치 유형이나 authority snapshot을 따르며 권한을 확정하기 어려운 회원 이력에는 추가하지 않음. admin 사용자·동아리 inventory 및 콘텐츠 timeline의 활동 종류와 숨김·삭제 상태도 공용 badge 규칙을 사용함
+- 일반 사용자용 프로필은 `global_admin`을 책짹 운영자 배지로 표시한다. admin 사용자 목록과 상세는 보존된 동아리 소유권이나 Teacher 이력이 있어도 운영 계정의 현재 역할을 시스템 관리자로만 표시하며 역할 필터에도 같은 기준을 적용함. 사용자 관리·타이틀의 현재 역할과 감사 이력의 조치 당시 역할에는 `UsersHelper#user_role_badge`를 사용함. 감사 이력의 배지는 기존 조치 유형이나 authority snapshot을 따르며 권한을 확정하기 어려운 회원 이력에는 추가하지 않음. admin 사용자·동아리 inventory 및 콘텐츠 timeline의 활동 종류와 숨김·삭제 상태도 공용 badge 규칙을 사용함
 - admin User 상세는 사용자 타이틀, 계정 관리, 동아리 관계, 교사 등록 관리 순으로 표시함. 계정 관리 카드 상단의 현재 상태와 조치 링크 아래에
   가입·탈퇴 및 전체 정지·복구 이력과 교사 등록·해제 이력을 최신순으로 표시함. 복구 화면의 현재 정지 조치도 같은 감사 항목 표현을 사용함.
 - 정지 시 기존 콘텐츠·관계·서재·Group membership과 관리자 연결을 보존하고 콘텐츠 visibility나 Group lifecycle을 변경하지 않음

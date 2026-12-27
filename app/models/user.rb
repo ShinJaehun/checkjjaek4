@@ -123,7 +123,11 @@ class User < ApplicationRecord
             inclusion: { in: DEFAULT_AVATAR_INDEX_RANGE },
             allow_nil: true
   validate :avatar_format_and_size
+  validates :global_admin, uniqueness: true, if: -> { global_admin? && new_record? }
+  validate :global_admin_role_cannot_change, on: :update
+  validate :global_admin_account_restrictions, if: :global_admin?
 
+  before_destroy :prevent_global_admin_destruction, prepend: true
   before_validation :assign_default_avatar_index, on: :create
   after_create :create_default_bookshelf!
   after_update_commit :purge_avatar_after_withdrawal, if: -> { saved_change_to_withdrawn_at? && withdrawn? }
@@ -157,6 +161,10 @@ class User < ApplicationRecord
 
   def active_account?
     !withdrawn?
+  end
+
+  def eligible_teacher?
+    teacher? && !global_admin? && moderation_status == :active
   end
 
   def reset_password(new_password, new_password_confirmation)
@@ -224,6 +232,23 @@ class User < ApplicationRecord
   end
 
   private
+
+  def global_admin_role_cannot_change
+    errors.add(:global_admin, :invalid) if will_save_change_to_global_admin?
+  end
+
+  def global_admin_account_restrictions
+    errors.add(:teacher, :invalid) if teacher? && will_save_change_to_teacher?
+    errors.add(:suspended_at, :invalid) if suspended? && will_save_change_to_suspended_at?
+    errors.add(:withdrawn_at, :invalid) if withdrawn? && will_save_change_to_withdrawn_at?
+  end
+
+  def prevent_global_admin_destruction
+    return unless global_admin_in_database
+
+    errors.add(:global_admin, :invalid)
+    throw :abort
+  end
 
   def terms_acceptance_for_registration
     errors.add(:base, I18n.t("legal.registration.consent_required")) unless terms_accepted == "1"

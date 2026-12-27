@@ -25,7 +25,7 @@
 | 개인 짹·책짹·동아리 게시물 작성 | `JjaeksController#create` | Pundit, 유효성 검사, 일부 인용 중복 방지 | 사용자당 합계 30회/5분 | 여러 게시 공간에 연속 작성하면 공유 상한에 도달함 |
 | 댓글 작성 | `CommentsController#create` | 부모 글 접근 권한, 유효성 검사 | 사용자당 30회/5분 | 매우 활발한 연속 댓글 작성에 영향 가능 |
 | 좋아요·취소 | `LikesController#create/destroy` | Pundit, 사용자·글 고유성 | 사용자당 두 action 합계 60회/5분 | 빠른 반복 토글에 영향 가능 |
-| 동아리 생성 | `GroupsController#create` | 승인 lifecycle, 유효성 검사 | 사용자당 5회/24시간 | 모든 동아리 유형과 global admin 개설을 합산함 |
+| 동아리 생성 | `GroupsController#create` | 승인 lifecycle, 유효성 검사 | 사용자당 5회/24시간 | 일반 회원의 모든 동아리 유형 신청을 합산함 |
 | 공개 동아리 가입·승인 동아리 가입 신청 | `GroupMembershipsController#create` | Pundit, 사용자·동아리 고유성, row lock | 사용자당 합계 15회/1시간 | 여러 동아리에 연속 가입하면 제한될 수 있음 |
 | 비공개 동아리 회원 초대 | `GroupMembershipsController#invite` | Pundit, 중복 방지, row lock | 초대자당 30회/1시간 | 큰 동아리의 연속 초대 작업에 영향 가능 |
 

@@ -1,7 +1,7 @@
 class ClassroomPolicy < ApplicationPolicy
   class Scope < ApplicationPolicy::Scope
     def resolve
-      return scope.none unless user&.moderation_status == :active
+      return scope.none unless user&.moderation_status == :active && !user.global_admin?
 
       classrooms = scope.where(teacher: user)
       user.teacher? ? classrooms : classrooms.where.not(lifecycle_status: :inactive)
@@ -23,11 +23,11 @@ class ClassroomPolicy < ApplicationPolicy
   end
 
   def index?
-    active_user? && (user.teacher? || user.taught_classrooms.exists?)
+    classroom_user? && (user.teacher? || user.taught_classrooms.exists?)
   end
 
   def show?
-    active_user? && owner? && (!record.inactive? || user.teacher?)
+    classroom_user? && owner? && (!record.inactive? || user.teacher?)
   end
 
   def manage?
@@ -66,7 +66,7 @@ class ClassroomPolicy < ApplicationPolicy
   end
 
   def create?
-    active_user? && user.teacher? && user.taught_classrooms.counted_towards_limit.count < Classroom::MAX_CLASSROOMS
+    user&.eligible_teacher? && user.taught_classrooms.counted_towards_limit.count < Classroom::MAX_CLASSROOMS
   end
 
   def admin_index?
@@ -108,11 +108,15 @@ class ClassroomPolicy < ApplicationPolicy
     user&.moderation_status == :active
   end
 
+  def classroom_user?
+    active_user? && !user.global_admin?
+  end
+
   def owner?
     user.id == record.teacher_id
   end
 
   def eligible_teacher?
-    record.teacher.teacher? && record.teacher.moderation_status == :active
+    record.teacher.eligible_teacher?
   end
 end

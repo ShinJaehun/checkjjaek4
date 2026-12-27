@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe "Group Jjaek moderation", type: :request do
   let!(:group_admin) { User.create!(name: "Group admin", email: "group-jjaek-moderator@example.com", password: "password123!") }
   let!(:author) { User.create!(name: "Author", email: "group-jjaek-moderation-author@example.com", password: "password123!") }
-  let!(:global_author) { User.create!(name: "Global author", email: "group-jjaek-moderation-global@example.com", password: "password123!", global_admin: true) }
+  let(:global_author) { User.create!(name: "Global author", email: "group-jjaek-moderation-global@example.com", password: "password123!", global_admin: true) }
   let!(:book) { Book.create!(title: "Moderated book", authors_text: "Author") }
   let!(:group) { Group.create!(lifecycle_status: :active, group_admin:, name: "Moderated group", group_type: :private_group) }
 
@@ -222,9 +222,6 @@ RSpec.describe "Group Jjaek moderation", type: :request do
     platform_hidden = author.jjaeks.create!(group:, content: "PLATFORM HIDDEN BODY")
     Jjaeks::Hide.new(group_hidden, actor: group_admin, public_reason: "other").call!
     Jjaeks::Hide.new(platform_hidden, actor: global_admin, public_reason: "other").call!
-    sign_out group_admin
-    group_admin.update!(global_admin: true)
-    global_admin.update!(global_admin: false)
 
     sign_in outsider
     get group_path(group)
@@ -380,7 +377,7 @@ RSpec.describe "Group Jjaek moderation", type: :request do
     global_admin = User.create!(name: "Platform admin", email: "platform-group-jjaek-moderator@example.com", password: "password123!", global_admin: true)
     global_hide = author.jjaeks.create!(group:, content: "Global hide")
     Jjaeks::Hide.new(global_hide, actor: global_admin, public_reason: "other").call!
-    global_admin.update!(global_admin: false)
+    global_admin.update_column(:global_admin, false)
 
     get jjaek_path(global_hide)
     expect(response.body).to include("시스템 관리자에 의해 숨겨진 짹입니다.")

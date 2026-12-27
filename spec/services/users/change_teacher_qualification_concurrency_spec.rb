@@ -5,17 +5,15 @@ RSpec.describe "Concurrent teacher qualification changes" do
 
   before do
     suffix = SecureRandom.hex(6)
-    @admins = [
-      User.create!(name: "First admin", email: "first-teacher-admin-#{suffix}@example.com", password: "password123!", global_admin: true),
-      User.create!(name: "Second admin", email: "second-teacher-admin-#{suffix}@example.com", password: "password123!", global_admin: true)
-    ]
+    @admin = User.create!(name: "Admin", email: "teacher-admin-#{suffix}@example.com", password: "password123!", global_admin: true)
     @user = User.create!(name: "Reader", email: "teacher-concurrent-reader-#{suffix}@example.com", password: "password123!")
   end
 
   after do
     TeacherQualificationChange.where(user_id: @user.id).delete_all
     @user.destroy!
-    @admins.each(&:destroy!)
+    @admin.update_column(:global_admin, false)
+    @admin.destroy!
   end
 
   def concurrent_changes(action, expected_change_id: nil)
@@ -23,8 +21,8 @@ RSpec.describe "Concurrent teacher qualification changes" do
     ready = Queue.new
     start = Queue.new
 
-    attempts = @admins.map do |admin|
-      Thread.new(admin.id) do |admin_id|
+    attempts = Array.new(2) do
+      Thread.new(@admin.id) do |admin_id|
         ActiveRecord::Base.connection_pool.with_connection do
           actor = User.find(admin_id)
           user = User.find(user_id)
@@ -43,8 +41,8 @@ RSpec.describe "Concurrent teacher qualification changes" do
       end
     end
 
-    @admins.size.times { ready.pop }
-    @admins.size.times { start << true }
+    attempts.size.times { ready.pop }
+    attempts.size.times { start << true }
 
     attempts.map(&:value)
   end

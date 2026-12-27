@@ -16,6 +16,7 @@ RSpec.describe "Concurrent classroom lifecycle changes" do
     ClassroomLifecycleEvent.where(id: event_ids).delete_all
     Classroom.where(id: classroom_ids).delete_all
     @teacher.destroy!
+    @admin.update_column(:global_admin, false)
     @admin.destroy!
   end
 

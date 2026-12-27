@@ -63,7 +63,8 @@ class CommentPolicy < ApplicationPolicy
   end
 
   def destroy?
-    user.present? && record.user_id == user.id
+    user.present? && record.user_id == user.id &&
+      (record.jjaek.group_id.blank? || !user.global_admin?)
   end
 
   def hide?

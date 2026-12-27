@@ -155,19 +155,40 @@ RSpec.describe "Group membership activity actions", type: :request do
     expect(membership.reload).to be_activity_suspended
   end
 
-  it "allows a global admin only when that user is this group's admin" do
-    global_group_admin = User.create!(name: "Both roles", email: "activity-action-both@example.com", password: "password123!", global_admin: true)
-    managed_group = Group.create!(lifecycle_status: :active, group_admin: global_group_admin, name: "Managed readers", group_type: :public_group)
-    managed_membership = managed_group.group_memberships.create!(user: member, status: :active)
-    sign_in global_group_admin
+  it "denies activity suspension, restoration and removal to a global admin with legacy group ownership" do
+    admin = User.create!(name: "System admin", email: "activity-action-both@example.com", password: "password123!", global_admin: true)
+    suspended_user = User.create!(name: "Suspended member", email: "activity-action-legacy-member@example.com", password: "password123!")
+    suspended_membership = group.group_memberships.create!(user: suspended_user, status: :active)
+    suspension = GroupMemberships::SuspendActivity.new(suspended_membership, actor: group_admin, public_reason: "Original rule")
+      .call!.current_activity_suspension_action
+    group.update_column(:group_admin_id, admin.id)
+    sign_in admin
 
-    get new_group_group_membership_activity_suspension_path(managed_group, managed_membership)
-    expect(response).to have_http_status(:ok)
-    post group_group_membership_activity_suspensions_path(managed_group, managed_membership), params: {
-      moderation_action: { public_reason: "Group rule" }
-    }
-    expect(response).to redirect_to(group_members_path(managed_group))
-    expect(managed_membership.reload).to be_activity_suspended
+    get new_group_group_membership_activity_suspension_path(group, membership)
+    expect(response).to redirect_to(root_path)
+    expect {
+      post group_group_membership_activity_suspensions_path(group, membership), params: {
+        moderation_action: { public_reason: "Group rule" }
+      }
+    }.not_to change(ModerationAction, :count)
+    expect(response).to redirect_to(root_path)
+    expect(membership.reload).to be_moderation_status_normal
+
+    get new_group_group_membership_activity_restoration_path(group, suspended_membership)
+    expect(response).to redirect_to(root_path)
+    expect {
+      post group_group_membership_activity_restorations_path(group, suspended_membership), params: {
+        expected_action_id: suspension.id, moderation_action: { public_reason: "Resolved" }
+      }
+    }.not_to change(ModerationAction, :count)
+    expect(response).to redirect_to(root_path)
+    expect(suspended_membership.reload.current_activity_suspension_action).to eq(suspension)
+
+    expect {
+      delete remove_group_group_membership_path(group, membership)
+    }.not_to change(GroupMembershipEvent, :count)
+    expect(response).to redirect_to(root_path)
+    expect(membership.reload).to be_active
   end
 
   it "uses the same membership policy for invalid new and create states" do

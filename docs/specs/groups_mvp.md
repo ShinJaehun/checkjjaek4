@@ -183,7 +183,7 @@ GroupMembership 대상 `ModerationAction`은 membership hard delete 후에도 �
 - 최초 신청은 global admin이 필수 500자 이하 사유로 거절하거나 현재 group admin 본인이 확인 후 취소할 수 있다. `rejected` / `cancelled`와 `opening_rejected` / `opening_cancelled` event로 결과·처리자·시각을 보존한다. 승인·거절·취소 시 Group 행 잠금 안에서 현재 권한과 상태를 다시 검사한다.
 - 거절·취소된 Group은 내 동아리 운영 목록·발견·활동 피드에서 제외한다. 신청자와 global admin만 관리 문맥에서 결과·사유·이력을 확인하며 같은 Group의 재승인·재활성화는 허용하지 않는다. 다시 신청하려면 새 Group을 생성한다.
 - `closed_at`이 있는 재운영 승인 대기는 global admin이 필수 500자 이하 사유로 거절하거나 현재 group admin 본인이 확인 후 사유 없이 철회할 수 있다. 두 경로는 `inactive`로 복귀하고 `reactivation_rejected` / `reactivation_withdrawn` event로 구분한다. 종료 metadata·콘텐츠·membership·기존 이력을 보존하며 같은 Group에서 재신청할 수 있다. 상태와 이력은 Group 잠금 아래 원자적으로 처리하고 중복 결정을 차단한다. 상세 정책과 기존 공개 범위는 `docs/specs/account_group_lifecycle.md`를 따른다.
-- global admin이 직접 생성한 동아리는 승인 대기를 거치지 않고 즉시 `active`로 시작한다. 이는 다른 사용자가 만든 pending 동아리의 자동 승인을 뜻하지 않는다.
+- 시스템 관리자는 동아리를 개설할 수 없다. 기존 승인·거절은 운영 권한으로 수행한다.
 - 신규 신청에는 일반 소개와 별도의 동아리 개설 목적을 제출하며 group admin과 global admin만 확인한다.
 - 승인·운영 lifecycle의 상세 기준은 `docs/specs/account_group_lifecycle.md`를 따른다.
 - 동아리 생성 요청의 기본 rate limit은 `docs/specs/basic_rate_limiting.md`에 따라 구현되어 있다. 운영 중 동아리 총량 제한, 계정 연령과 고급 남용 방지 조건은 아직 결정하지 않는다.
@@ -398,7 +398,7 @@ group admin은 일반 active 회원의 동아리 활동을 정지·복구할 수
 
 ## Acceptance Criteria
 
-- global admin이 직접 생성한 Group은 즉시 `active`가 된다.
+- 시스템 관리자의 Group 개설 요청은 거부된다.
 - 일반 사용자가 생성한 승인 대상 Group은 기존처럼 `pending_approval`로 시작한다.
 - 승인 동아리의 pending 가입 신청에는 승인·거절만 제공하며 동아리 이용 제한 UI와 직접 요청을 허용하지 않는다.
 - active membership은 기존 동아리 이용 제한 정책을 유지한다.

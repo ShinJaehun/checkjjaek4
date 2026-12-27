@@ -1236,7 +1236,7 @@ RSpec.describe "Group memberships", type: :request do
       sign_in leaving_user
       delete group_group_membership_path(group, leaving_membership)
 
-      group_admin.update!(global_admin: true)
+      group_admin.update_column(:global_admin, true)
       sign_in group_admin
       get group_members_path(group)
       history = Nokogiri::HTML(response.body).at_css("#membership-operations-history")

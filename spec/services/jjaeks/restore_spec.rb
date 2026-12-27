@@ -43,9 +43,9 @@ RSpec.describe Jjaeks::Restore do
     )
   end
 
-  it "preserves a hide from before promotion and rejects direct platform restore" do
+  it "preserves a legacy hide on the administrator's own content and rejects direct platform restore" do
     hide = hide!
-    author.update!(global_admin: true)
+    jjaek.update_column(:user_id, admin.id)
 
     expect {
       described_class.new(jjaek, expected_action_id: jjaek.current_hide_action&.id, actor: admin, public_reason: "Blocked").call!

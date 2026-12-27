@@ -17,7 +17,7 @@ class UserPolicy < ApplicationPolicy
 
   def manage_teacher_qualification?
     user&.global_admin? && user.active_account? && !user.suspended? &&
-      (record.teacher? || record.moderation_status == :active)
+      (record.teacher? || (!record.global_admin? && record.moderation_status == :active))
   end
 
   def show?

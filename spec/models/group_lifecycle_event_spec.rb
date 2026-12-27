@@ -32,8 +32,9 @@ RSpec.describe GroupLifecycleEvent, type: :model do
 
   it "requires a rejection reason of at most 500 characters and freezes completed application details" do
     actor = User.create!(name: "Reviewer", email: "event-reviewer@example.com", password: "password123!", global_admin: true)
-    group = Group.create!(group_admin: actor, name: "Application", application_purpose: "Read")
-    opening = group.lifecycle_events.create!(actor:, event_type: :opening_requested, detail: "Read")
+    group_admin = User.create!(name: "Applicant", email: "event-applicant@example.com", password: "password123!")
+    group = Group.create!(group_admin:, name: "Application", application_purpose: "Read")
+    opening = group.lifecycle_events.create!(actor: group_admin, event_type: :opening_requested, detail: "Read")
     rejection = described_class.new(group:, actor:, event_type: :opening_rejected)
 
     [ nil, "", "  ", "a" * 501 ].each do |reason|
@@ -54,7 +55,8 @@ RSpec.describe GroupLifecycleEvent, type: :model do
 
   it "validates and preserves the reason on reactivation rejection without requiring a withdrawal reason" do
     actor = User.create!(name: "Reviewer", email: "reactivation-event@example.com", password: "password123!", global_admin: true)
-    group = Group.create!(group_admin: actor, name: "Closed", lifecycle_status: :active)
+    group_admin = User.create!(name: "Applicant", email: "reactivation-applicant@example.com", password: "password123!")
+    group = Group.create!(group_admin:, name: "Closed", lifecycle_status: :active)
     group.update!(lifecycle_status: :inactive, closed_at: Time.current, closure_reason: "Finished")
     rejection = described_class.new(group:, actor:, event_type: :reactivation_rejected)
 
@@ -68,7 +70,7 @@ RSpec.describe GroupLifecycleEvent, type: :model do
     expect(rejection.update(detail: "Replacement")).to be(false)
     expect(rejection.reload.detail).to eq("a" * 500)
 
-    withdrawal = described_class.create!(group:, actor:, event_type: :reactivation_withdrawn)
+    withdrawal = described_class.create!(group:, actor: group_admin, event_type: :reactivation_withdrawn)
     expect(withdrawal.detail).to be_nil
     expect(withdrawal.update(event_type: :reactivation_approved)).to be(false)
     expect(withdrawal.reload).to be_reactivation_withdrawn

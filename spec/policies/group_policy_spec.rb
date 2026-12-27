@@ -245,11 +245,13 @@ RSpec.describe GroupPolicy do
       end
     end
 
-    it "allows a global admin only when they are the group's current admin" do
+    it "denies the member inventory even with legacy system admin ownership" do
       global_admin = User.create!(name: "Global admin", email: "content-policy-global-owner@example.com", password: "password123!", global_admin: true)
-      owned_group = Group.create!(lifecycle_status: :active, group_admin: global_admin, name: "Globally owned", group_type: :private_group)
+      owned_group = Group.create!(lifecycle_status: :active, group_admin: group_admin, name: "Globally owned", group_type: :private_group)
 
-      expect(described_class.new(global_admin, owned_group).view_content_inventory?).to be(true)
+      owned_group.update_column(:group_admin_id, global_admin.id)
+
+      expect(described_class.new(global_admin, owned_group).view_content_inventory?).to be(false)
     end
   end
 
