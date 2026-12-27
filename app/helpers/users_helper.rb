@@ -128,6 +128,8 @@ module UsersHelper
 
   def profile_follow_button_options(user)
     if current_user.follows?(user)
+      return unless policy(user).unfollow?
+
       {
         label: t("users.actions.unfollow"),
         path: user_follow_path(user),
@@ -147,6 +149,8 @@ module UsersHelper
 
   def profile_book_friend_button_options(user, book_friendship)
     if book_friendship&.accepted?
+      return unless policy(book_friendship).destroy?
+
       {
         label: t("users.actions.remove_book_friend"),
         path: user_book_friendship_path(user),
@@ -154,6 +158,8 @@ module UsersHelper
         class_name: secondary_profile_action_class
       }
     elsif book_friendship&.pending? && book_friendship.requester_id == current_user.id
+      return unless policy(book_friendship).destroy?
+
       {
         label: t("users.actions.cancel_book_friend_request"),
         path: user_book_friendship_path(user),
@@ -161,6 +167,8 @@ module UsersHelper
         class_name: secondary_profile_action_class
       }
     elsif book_friendship&.pending? && book_friendship.addressee_id == current_user.id
+      return unless policy(book_friendship).accept?
+
       {
         label: t("users.actions.accept_book_friend"),
         path: user_book_friendship_path(user),

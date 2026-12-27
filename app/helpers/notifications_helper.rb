@@ -142,7 +142,7 @@ module NotificationsHelper
 
   def readable_requote_notification?(notification)
     requote = notification.notifiable
-    requote.is_a?(Jjaek) && notification_policy_allows?(requote, :visible_for_interaction?)
+    requote.is_a?(Jjaek) && notification_policy_allows?(requote, :visible_content?)
   end
 
   def readable_profile_jjaek_notification?(notification)
@@ -152,7 +152,7 @@ module NotificationsHelper
 
   def readable_comment_notification?(notification)
     jjaek = notification.notifiable&.jjaek
-    jjaek.present? && notification_policy_allows?(jjaek, :visible_for_interaction?)
+    jjaek.present? && notification_policy_allows?(jjaek, :visible_content?)
   end
 
   def group_membership_notification_message(notification)

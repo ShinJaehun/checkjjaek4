@@ -17,7 +17,7 @@ RSpec.describe "Admin user inventory", type: :request do
   end
 
   def application_nav_links
-    Nokogiri::HTML(response.body).css("header nav a").to_h { |link| [ link.text.strip, link["href"] ] }
+    Nokogiri::HTML(response.body).css("body > header nav a").to_h { |link| [ link.text.strip, link["href"] ] }
   end
 
   def operations_destinations
@@ -31,10 +31,13 @@ RSpec.describe "Admin user inventory", type: :request do
   it "shows one operating administration link only to global admins" do
     sign_in admin
     get root_path
+    expect(response).to redirect_to(admin_root_path)
+    follow_redirect!
     expect(application_nav_links).to include("소식" => root_path, "운영 관리" => admin_root_path)
     expect(application_nav_links).not_to have_key("홈")
     expect(application_nav_links.values & operations_destinations).to be_empty
     expect(Nokogiri::HTML(response.body).css("#mobile-navigation-links > span[aria-hidden='true']").size).to eq(1)
+    expect(operations_navigation.css("a").map { |link| link["href"] }).to eq(operations_destinations)
 
     sign_in reader
     get root_path

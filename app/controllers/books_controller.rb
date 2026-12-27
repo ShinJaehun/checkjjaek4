@@ -6,6 +6,7 @@ class BooksController < ApplicationController
   before_action :set_book, only: :show
 
   def lookup
+    authorize :book_search, :show?
     @group = find_group_context
     authorize @group, :create_jjaek? if @group.present?
     attributes = BookSearches::ResultToken.verify(params[:search_result_token], user: current_user)
@@ -26,9 +27,12 @@ class BooksController < ApplicationController
 
   def show
     @group = find_group_context
-    authorize @group, :create_jjaek? if @group.present?
-    @bookshelf_entry = current_user.bookshelf_entries.find_by(book: @book)
-    prepare_book_write_context unless feed_page_request?
+    can_manage_reading = policy(BookshelfEntry).index?
+    authorize @group, (can_manage_reading ? :create_jjaek? : :read_jjaeks?) if @group.present?
+    if can_manage_reading && !feed_page_request?
+      @bookshelf_entry = current_user.bookshelf_entries.find_by(book: @book)
+      prepare_book_write_context
+    end
     prepare_book_show_read_context(feed_only: feed_page_request?)
     if feed_page_request?
       render_feed_page(context: :book, next_url: @feed_next_url)

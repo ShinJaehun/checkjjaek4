@@ -218,10 +218,10 @@ RSpec.describe "My content history", type: :request do
     sign_in admin
 
     get account_content_history_path
-    expect(history_ids).to be_empty
+    expect(response).to have_http_status(:not_found)
     expect(response.body).not_to include(post.content, comment.content)
     get account_content_history_path, params: { status: "deleted" }
-    expect(history_ids).to be_empty
+    expect(response).to have_http_status(:not_found)
     get group_my_content_history_path(group)
     expect(response).to have_http_status(:not_found)
     get group_my_content_history_path(group), params: { status: "deleted" }

@@ -127,17 +127,24 @@ RSpec.describe "User libraries", type: :request do
     expect(card.at_css(%(form[action="#{bookshelf_entry_path(friend_entry)}"]))).to be_nil
   end
 
-  it "does not list private shelves for an admin book friend" do
+  it "denies full library access to an admin with a legacy book friendship" do
     admin_friend = User.create!(name: "Admin Friend", email: "summary-admin-friend@example.com", password: "password123!", global_admin: true)
     BookFriendship.create!(requester: user, addressee: admin_friend, status: :accepted)
+    friend_shelf = user.bookshelves.create!(name: "Legacy Friend Shelf", visibility: :book_friends)
+    user.bookshelf_entries.create!(book: Book.create!(title: "Legacy Friend Book"), bookshelf: friend_shelf)
     sign_in admin_friend
 
-    get user_library_path(user)
+    [ user_library_path(user), user_library_path(user, bookshelf_id: friend_shelf.id),
+      user_library_path(user, bookshelf_id: target_bookshelf.id), transfer_user_library_path(user) ].each do |path|
+      get path
+      expect(response).to redirect_to(user_path(user))
+      expect(response.body).not_to include(friend_shelf.name, selected_bookshelf.name, target_bookshelf.name, book.title)
+    end
 
+    get user_path(user)
     expect(response).to have_http_status(:ok)
-    links = Nokogiri::HTML(response.body).css("[data-library-mobile-bookshelf-picker] a")
-    expect(links.map { |link| link["href"] }).to eq([ user_library_path(user, bookshelf_id: user.default_bookshelf.id, sort: "recent") ])
-    expect(response.body).not_to include(selected_bookshelf.name, target_bookshelf.name)
+    expect(response.body).not_to include("Legacy Friend Book", book.title)
+    expect(Nokogiri::HTML(response.body).at_css("main a[href='#{user_library_path(user)}']")).to be_nil
   end
 
   it "redirects a global admin without book friendship away from another user's library" do

@@ -407,9 +407,8 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - 회원 관리 화면은 `GroupMembershipEvent`와 GroupMembership 대상 `ModerationAction`을 Group 단위 최신순 회원 운영 이력으로 통합 표시함
 - 이용 제한·해제는 `GroupMemberBan` 대상 append-only 감사 row로 같은 운영 이력에 표시하며 일반 `removed` lifecycle event로 기록하지 않음
 - 시스템 관리자는 초기 구축 시 새 User로 생성하는 단일 운영 계정이다. PostgreSQL partial unique index가 최대 한 명을 보장하며 일반 앱 경로에서 승격·자격 해제·인계·계정 삭제·탈퇴·정지를 지원하지 않는다. 일반 계정 정지·복구와 관리자 비밀번호 복구는 기존 흐름을 사용한다.
-- 관리자 역할 변경 task와 service는 제거됐다. 기존 `GlobalAdminRoleChange`의 전후 역할·사유·서버 실행 정보와 User 참조를 읽기 전용으로 보존한다. GA-01A에서 동아리 및 Teacher 역할을 제한한다. 일반 SNS·서재·검색 제한과 관리자 홈·내비게이션·표시 정비는 [GA-01B·C 목표](../specs/global_admin_role_management.md)다.
-- 권한 변경 service는 PostgreSQL transaction advisory lock 뒤 대상 User 잠금과 현재 상태 재조회, 역할 변경과 감사 생성을 한 transaction에서 수행함. 정상 활성 관리자가 최소 한 명 남아야 하며 정지·탈퇴한 관리자는 이 수에 포함하지 않음. 기존 관리자의 과거 부여 이력은 소급 생성하지 않음
-- 역할 회수 뒤 기존 세션과 remember-me 복원도 다음 요청부터 현재 User 역할에 따라 관리자 권한이 사라지고 일반 User 접근은 유지됨
+- 관리자 역할 변경 task와 service는 제거됐다. 기존 `GlobalAdminRoleChange`의 전후 역할·사유·서버 실행 정보와 User 참조를 읽기 전용으로 보존한다. GA-01A에서 동아리 및 Teacher 역할을 제한한다. GA-01B는 일반 활동·서재·검색을 서버에서 막고 기존 상세 조사 권한을 유지한다. 로그인 흐름의 루트 요청에서 관리자는 기존 관리자 첫 화면으로 연결되며 상단 내비게이션·표시 정비는 [GA-01C 목표](../specs/global_admin_role_management.md)다.
+- 기존 로그인 세션과 Devise remember-me로 복원된 세션에도 현재 User에 대한 Pundit 정책을 적용함.
 - CL-01에서 global admin은 기존 회원 관리 목록·상세의 교사 배지 및 상세 등록 상태를 확인하고
   `/admin/users/:user_id/teacher_qualification_changes/new`의 조치 페이지에서 선택적 메모와 함께 교사 등록·등록 해제를 수행함.
   신규 등록·재등록은 정상 활성 회원에게만 허용하고 정지·탈퇴 회원에게는 기존 등록 해제만 허용함
@@ -456,7 +455,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - User 정지·복구는 User row lock 안에서 `suspended_at` 변경과 suspend/restore 감사 row 생성을 한 transaction으로 처리함
 - admin User 상세는 현재 허용된 계정 정지 또는 복구 action link만 표시하고, 사유 입력과 실행은 `/admin/users/:user_id/account_suspensions/new`와 `/admin/users/:user_id/account_restorations/new`의 독립 page에서 각각 기존 policy와 service로 처리함
 - 상단 운영 관리 링크는 global admin을 `/admin`의 사용자 관리 목록으로 안내한다. 공통 관리 내비게이션에서 사용자 관리·동아리 관리·교실 관리·시스템 공지 관리·회원가입 초대 화면으로 전환한다.
-- 일반 사용자용 프로필은 `global_admin`을 책짹 운영자 배지로 표시한다. admin 사용자 목록과 상세는 보존된 동아리 소유권이나 Teacher 이력이 있어도 운영 계정의 현재 역할을 시스템 관리자로만 표시하며 역할 필터에도 같은 기준을 적용함. 사용자 관리·타이틀의 현재 역할과 감사 이력의 조치 당시 역할에는 `UsersHelper#user_role_badge`를 사용함. 감사 이력의 배지는 기존 조치 유형이나 authority snapshot을 따르며 권한을 확정하기 어려운 회원 이력에는 추가하지 않음. admin 사용자·동아리 inventory 및 콘텐츠 timeline의 활동 종류와 숨김·삭제 상태도 공용 badge 규칙을 사용함
+- 시스템 관리자 프로필은 운영 계정에서 열 수 있고 기존 책짹 운영자 배지로 표시한다. 일반 회원의 시스템 관리자 프로필 접근은 차단한다. admin 사용자 목록과 상세는 보존된 동아리 소유권이나 Teacher 이력이 있어도 운영 계정의 현재 역할을 시스템 관리자로만 표시하며 역할 필터에도 같은 기준을 적용함. 사용자 관리·타이틀의 현재 역할과 감사 이력의 조치 당시 역할에는 `UsersHelper#user_role_badge`를 사용함. 감사 이력의 배지는 기존 조치 유형이나 authority snapshot을 따르며 권한을 확정하기 어려운 회원 이력에는 추가하지 않음. admin 사용자·동아리 inventory 및 콘텐츠 timeline의 활동 종류와 숨김·삭제 상태도 공용 badge 규칙을 사용함
 - admin User 상세는 사용자 타이틀, 계정 관리, 동아리 관계, 교사 등록 관리 순으로 표시함. 계정 관리 카드 상단의 현재 상태와 조치 링크 아래에
   가입·탈퇴 및 전체 정지·복구 이력과 교사 등록·해제 이력을 최신순으로 표시함. 복구 화면의 현재 정지 조치도 같은 감사 항목 표현을 사용함.
 - 정지 시 기존 콘텐츠·관계·서재·Group membership과 관리자 연결을 보존하고 콘텐츠 visibility나 Group lifecycle을 변경하지 않음

@@ -52,10 +52,14 @@ checkjjaek4의 서버측 권한 판단은 Pundit policy 중심으로 유지한�
 
 ---
 
+## 시스템 관리자 일반 활동 제한
+
+`HomePolicy`, `DiscoveryPolicy`, `SearchPolicy`, `BookSearchPolicy`는 시스템 관리자에게 일반 탐색을 허용하지 않는다. `JjaekPolicy#visible_content?`는 인용 원문 및 기존 알림의 조회 판정을 제공하고 `visible_for_interaction?`는 시스템 관리자의 일반 반응을 차단한다. 사용자·동아리·짹·댓글·이미지 조사와 관리자 제재는 기존 읽기 및 운영자 권한을 적용한다. 상세 화면의 복귀 문맥은 권한 판정에 사용하지 않는다.
+
 ## 통합 검색
 
 통합 검색의 페이지 접근은 `SearchPolicy`, 결과 범위는 사용자 `SearchScope`, Jjaek `SearchScope`, Group `NameSearchScope`로 제한한다.
-Jjaek 검색은 기존 일반 조회 scope에서 숨김·삭제 항목을 제외하며 운영 조사 우회를 추가하지 않는다.
+사용자 검색은 시스템 관리자를 제외한다. Jjaek 검색은 기존 일반 조회 scope에서 숨김·삭제 항목과 시스템 관리자 작성 항목을 제외한 뒤 페이지를 계산한다.
 태그 검색도 같은 Jjaek `SearchScope`에서 시작하고, 동아리·사용자 범위 요청은 대상 접근 권한을 확인한 뒤 추가 필터로만 적용한다.
 Group 이름 검색은 비회원에게 운영 중인 비공개 동아리 이름·공개 상태·링크만 허용하는 예외이고 상세·내부 콘텐츠의 권한은 확대하지 않는다.
 검색 결과의 관리자·회원 정보는 기존 Group 목록 scope로 제한하고 독서 상태는 기존 `BookshelfEntryPolicy::ReadingStateScope`를 따른다.
@@ -65,7 +69,7 @@ Group 이름 검색은 비회원에게 운영 중인 비공개 동아리 이름�
 
 ## 발견과 회원가입 초대
 
-`DiscoveryPolicy#show?`는 로그인 사용자에게 발견 화면 접근을 허용한다. 추천 후보는 기존 Jjaek·BookshelfEntry·Group policy scope와 화면 전용 공개 조건을 함께 적용하며, 상세 접근 권한은 그대로 유지한다. 날짜별 선정 기준은 `docs/specs/discovery_page_mvp.md`를 따른다.
+`DiscoveryPolicy#show?`는 로그인한 일반 회원에게 발견 화면 접근을 허용한다. 추천 후보는 기존 Jjaek·BookshelfEntry·Group policy scope와 화면 전용 공개 조건을 함께 적용하며, 상세 접근 권한은 그대로 유지한다. 날짜별 선정 기준은 `docs/specs/discovery_page_mvp.md`를 따른다.
 
 `RegistrationInvitationPolicy`의 목록 scope와 발송·재발송·취소 권한은 현재 시스템 관리자에게만 열린다. 재발송·취소는 아직 사용·취소·이메일 정리되지 않은 초대에만 허용한다. 초대 링크를 통한 가입은 별도의 서버 검증과 초대 행 잠금으로 처리하며, 세부 기준은 `docs/specs/registration_invitations_c08.md`를 따른다.
 

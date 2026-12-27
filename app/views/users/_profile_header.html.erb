@@ -1,13 +1,17 @@
 <% avatar = user_avatar_image(user, size: 512, alt: user.name, class: "h-24 w-24 shrink-0 rounded-full object-cover") %>
-<% subtitle = t("users.profile.stats", followers: user.followers.count, following: user.followees.count) %>
+<% subtitle = t("users.profile.stats", followers: user.followers.count, following: user.followees.count) unless user.global_admin? %>
 <% badge = user_role_badge(:global_admin, label: t("users.profile.operator_badge")) if user.global_admin? %>
 <%= render layout: "users/profile_title_card", locals: { name: user.name, avatar:, subtitle:, badge: } do %>
   <% if user == current_user %>
     <div class="flex flex-wrap items-center gap-2">
-      <%= link_to t("my_content_history.title"), account_content_history_path,
-                  class: "ui-button ui-button-secondary" %>
-      <%= link_to t("relationships.nav"), account_relationships_path,
-                  class: "ui-button ui-button-secondary" %>
+      <% if policy(user).view_personal_content_history? %>
+        <%= link_to t("my_content_history.title"), account_content_history_path,
+                    class: "ui-button ui-button-secondary" %>
+      <% end %>
+      <% if policy(user).manage_relationships? %>
+        <%= link_to t("relationships.nav"), account_relationships_path,
+                    class: "ui-button ui-button-secondary" %>
+      <% end %>
       <%= link_to t("settings.nav"), account_settings_path,
                   class: "ui-button ui-button-secondary" %>
     </div>

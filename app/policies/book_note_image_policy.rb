@@ -12,6 +12,6 @@ class BookNoteImagePolicy < ApplicationPolicy
   private
 
   def owned?
-    user&.active_account? && !user.suspended? && record.user_id == user.id && record.user_book&.user_id == user.id
+    user&.active_account? && !user.global_admin? && !user.suspended? && record.user_id == user.id && record.user_book&.user_id == user.id
   end
 end

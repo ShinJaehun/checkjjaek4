@@ -62,6 +62,6 @@ module ProfileContext
     @book_activities = @profile_activity_items.grep(BookActivity)
     prepare_jjaek_feed_cards_for(@jjaeks)
     prepare_group_share_destinations_for(@jjaeks)
-    @show_profile_activity = @show_jjaeks || current_user == @user || @profile_activity_items.any?
+    @show_profile_activity = @show_jjaeks || @profile_activity_items.any?
   end
 end

@@ -31,6 +31,7 @@ class GroupMembership < ApplicationRecord
   def self.card_previews_for(group_ids:)
     ranked_memberships = active.joins(:group)
       .where(group_id: group_ids)
+      .where.not(user_id: User.where(global_admin: true).select(:id))
       .where("group_memberships.user_id <> groups.group_admin_id")
       .select(<<~SQL.squish)
         group_memberships.*,

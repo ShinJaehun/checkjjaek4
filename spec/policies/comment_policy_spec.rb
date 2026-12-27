@@ -101,7 +101,7 @@ RSpec.describe CommentPolicy do
       expect(described_class.new(admin, comment)).not_to be_restore
       expect(described_class.new(admin, own_comment)).not_to be_hide
       expect(described_class.new(admin, own_comment)).not_to be_restore
-      expect(described_class.new(admin, own_comment)).to be_destroy
+      expect(described_class.new(admin, own_comment)).not_to be_destroy
     end
 
     it "limits group moderation to eligible parent groups and preserves promotion restore" do

@@ -374,13 +374,38 @@ RSpec.describe "Unified search", type: :request do
     end
   end
 
-  it "does not add an operational admin bypass for personal private content" do
+  it "denies search to the administrator while preserving private detail investigation" do
     viewer.update_column(:global_admin, true)
     secret = writer.jjaeks.create!(content: "관리검색 PRIVATE", visibility: :private_jjaek)
     sign_in viewer
     get search_path, params: { q: "관리검색" }
 
+    expect(response).to redirect_to(root_path)
     expect(response.body).not_to include(secret.content, writer.name, jjaek_path(secret))
+
+    get jjaek_path(secret)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(secret.content)
+  end
+
+  it "excludes the administrator and legacy authored posts before counting paginated results" do
+    admin = User.create!(name: "색인 운영자", email: "search-isolated-admin@example.com", password: "password123!", global_admin: true)
+    writer.update!(name: "색인 회원")
+    admin.jjaeks.create!(content: "색인 운영 기록", visibility: :public_jjaek)
+    ordinary_post = writer.jjaeks.create!(content: "색인 회원 기록", visibility: :public_jjaek)
+    sign_in viewer
+
+    get search_path, params: { q: "색인", type: "users", page: 2 }
+    expect(response).to have_http_status(:ok)
+    expect(search_section("users").text).to include(writer.name)
+    expect(search_section("users").text).not_to include(admin.name)
+    expect(response.body).to include(I18n.t("pagination.range", first: 1, last: 1, total: 1))
+
+    get search_path, params: { q: "색인", type: "jjaeks", page: 2 }
+    expect(response).to have_http_status(:ok)
+    expect(search_section("jjaeks").text).to include(ordinary_post.content)
+    expect(search_section("jjaeks").text).not_to include("색인 운영 기록")
+    expect(response.body).to include(I18n.t("pagination.range", first: 1, last: 1, total: 1))
   end
 
   it "preserves the existing recipient access to a profile-context book-friends post" do

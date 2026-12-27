@@ -451,6 +451,30 @@ RSpec.describe "Jjaek photos", type: :request do
     expect_photo_access(jjaek, photo, :not_found)
   end
 
+  it "preserves administrator investigation of private photos without exposing them to an ordinary reader" do
+    jjaek = create_photo_post(visibility: :private_jjaek)
+    photo = jjaek.ordered_photos.first
+    admin = User.create!(name: "Photo investigator", email: "photos-investigator@example.com", password: "password123!", global_admin: true)
+
+    expect(jjaek.reload).to be_private_jjaek
+    expect(JjaekPolicy.new(reader, jjaek).view_photos?).to be(false)
+    expect(JjaekPolicy.new(admin, jjaek).view_photos?).to be(true)
+
+    delete destroy_user_session_path
+    post user_session_path, params: {
+      user: { email: reader.email, password: "password123!" }
+    }
+    expect(response).to redirect_to(root_path)
+    expect_photo_access(jjaek, photo, :not_found)
+
+    delete destroy_user_session_path
+    post user_session_path, params: {
+      user: { email: admin.email, password: "password123!" }
+    }
+    expect(response).to redirect_to(root_path)
+    expect_photo_access(jjaek, photo, :ok)
+  end
+
   it "removes files on hard deletion and tombstoning, preserving comments and daily history" do
     [ false, true ].each do |with_comment|
       jjaek = create_photo_post

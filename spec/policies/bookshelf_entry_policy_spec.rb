@@ -48,7 +48,7 @@ RSpec.describe BookshelfEntryPolicy do
       friend.bookshelf.update!(visibility: :private)
       expect(resolve.call).to contain_exactly(own)
       viewer.update_column(:global_admin, true)
-      expect(resolve.call).to contain_exactly(own)
+      expect(resolve.call).to be_empty
       expect(described_class.new(nil, BookshelfEntry.all).resolve).to be_empty
     end
   end
@@ -93,7 +93,7 @@ RSpec.describe BookshelfEntryPolicy do
       expect(resolved).not_to include(private_entry)
     end
 
-    it "applies normal profile visibility to a global admin without granting mutations" do
+    it "only shows public profile books to a global admin even with a legacy friendship" do
       global_admin = User.create!(name: "Global admin", email: "bookshelf-profile-global-admin@example.com", password: "password123!", global_admin: true)
       public_entry = profile_user.bookshelf_entries.create!(book: public_book)
       book_friends_entry = create_profile_entry(profile_user, book_friends_book, "book_friends")
@@ -107,8 +107,7 @@ RSpec.describe BookshelfEntryPolicy do
 
       BookFriendship.create!(requester: global_admin, addressee: profile_user, status: :accepted)
       resolved = described_class.new(global_admin, profile_user.bookshelf_entries).resolve
-      expect(resolved).to include(public_entry, book_friends_entry)
-      expect(resolved).not_to include(private_entry)
+      expect(resolved).to contain_exactly(public_entry)
       expect(mutation_policy.create?).to be(false)
       expect(mutation_policy.move?).to be(false)
       expect(mutation_policy.destroy?).to be(false)

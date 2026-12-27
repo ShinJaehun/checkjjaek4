@@ -3,7 +3,8 @@
 <% end %>
 <section class="mx-auto flex w-full max-w-6xl flex-col gap-4 sm:gap-6"
          data-controller="book-detail" data-action="hashchange@window->book-detail#revealAnchor">
-  <%= render "shared/back_link", path: jjaek_back_path(default_path: @group.present? ? group_path(@group) : user_library_path(current_user)) %>
+  <% back_path = @group ? group_path(@group) : (@can_manage_book_reading ? user_library_path(current_user) : admin_root_path) %>
+  <%= render "shared/back_link", path: jjaek_back_path(default_path: back_path) %>
   <%= render "books/book_header", book: @book %>
 
   <div class="mx-auto w-full max-w-3xl space-y-4">
@@ -36,7 +37,7 @@
                     role: ("tabpanel" if @bookshelf_entry),
                     aria: { labelledby: ("book-jjaeks-tab" if @bookshelf_entry) },
                     hidden: @book_detail_tab == "reading" do %>
-      <% unless @bookshelf_entry %>
+      <% if @can_manage_book_reading && !@bookshelf_entry %>
         <div class="flex flex-wrap items-start gap-2">
           <%= render "books/bookshelf_panel", book: @book, bookshelf_entry: nil, bookshelves: @bookshelves,
                      search_result_token: @search_result_token, group_id: @group&.id %>
@@ -54,7 +55,7 @@
 
       <%= render "books/timeline", book: @book %>
 
-      <% if @book.persisted? %>
+      <% if @book.persisted? && @can_manage_book_reading %>
         <section id="book-friend-activities" class="scroll-mt-20 space-y-4">
           <h2 class="text-2xl font-semibold text-stone-900"><%= t("books.show.friend_activity_title") %></h2>
           <% if @book_friend_activities.present? %>

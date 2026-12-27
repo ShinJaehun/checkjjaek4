@@ -10,6 +10,7 @@ class BookshelfEntriesController < ApplicationController
   end
 
   def create
+    authorize BookshelfEntry, :index?
     attempts ||= 0
     @book = book_for_create
     return redirect_to_invalid_search_result if @book.blank?

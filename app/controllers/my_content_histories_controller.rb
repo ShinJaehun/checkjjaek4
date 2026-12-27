@@ -3,6 +3,7 @@ class MyContentHistoriesController < ApplicationController
   rescue_from Pundit::NotAuthorizedError, with: -> { head :not_found }
 
   def show
+    authorize current_user, :view_personal_content_history?
     if (group_id = request.path_parameters[:group_id])
       @group = Group.find(group_id)
       authorize @group, :read_public_or_member_jjaeks?

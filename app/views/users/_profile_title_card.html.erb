@@ -7,7 +7,9 @@
           <h1 class="min-w-0 wrap-anywhere text-2xl font-semibold tracking-tight text-stone-900 sm:text-3xl"><%= name %></h1>
           <%= local_assigns[:badge] %>
         </div>
-        <p class="mt-3 text-sm text-stone-500"><%= subtitle %></p>
+        <% if subtitle.present? %>
+          <p class="mt-3 text-sm text-stone-500"><%= subtitle %></p>
+        <% end %>
       </div>
     </div>
     <%= yield if block_given? %>

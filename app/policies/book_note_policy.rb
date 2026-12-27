@@ -1,6 +1,6 @@
 class BookNotePolicy < ApplicationPolicy
   def show?
-    user&.active_account? && record.user_book.user_id == user.id
+    user&.active_account? && !user.global_admin? && record.user_book.user_id == user.id
   end
 
   def create?
@@ -11,7 +11,7 @@ class BookNotePolicy < ApplicationPolicy
 
   class Scope < ApplicationPolicy::Scope
     def resolve
-      return scope.none unless user&.active_account?
+      return scope.none unless user&.active_account? && !user.global_admin?
 
       scope.where(user_book: user.user_books)
     end

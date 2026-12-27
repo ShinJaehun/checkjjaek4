@@ -209,7 +209,7 @@ RSpec.describe JjaekPolicy do
     expect(viewer_policy).not_to be_hide
   end
 
-  it "uses author permissions when a global admin views their own hidden jjaek" do
+  it "keeps an administrator's legacy hidden jjaek readable without author actions" do
     admin_author = User.create!(name: "Admin author", email: "jjaek-admin-author@example.com", password: "password123!", global_admin: true)
     hidden_jjaek = admin_author.jjaeks.create!(content: "ADMIN AUTHORED", hidden_at: Time.current)
     policy = described_class.new(admin_author, hidden_jjaek)
@@ -220,9 +220,8 @@ RSpec.describe JjaekPolicy do
     expect(policy).not_to be_hide
     expect(policy).not_to be_restore
     expect(policy).not_to be_update
-    expect(policy).to be_destroy
+    expect(policy).not_to be_destroy
   end
-
 
   it "excludes hidden sources and their requotes from ordinary scopes but keeps admin investigation" do
     admin = User.create!(name: "Admin", email: "jjaek-hide-scope-admin@example.com", password: "password123!", global_admin: true)

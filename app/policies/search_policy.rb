@@ -1,5 +1,5 @@
 class SearchPolicy < ApplicationPolicy
   def show?
-    user.present?
+    user.present? && !user.global_admin?
   end
 end

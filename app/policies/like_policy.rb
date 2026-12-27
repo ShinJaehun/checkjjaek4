@@ -7,8 +7,7 @@ class LikePolicy < ApplicationPolicy
   end
 
   def destroy?
-    return false unless user.present? && record.user_id == user.id
-    return false if user.global_admin? && record.jjaek.group_id.present?
+    return false unless user.present? && !user.global_admin? && record.user_id == user.id
     return true if jjaek_policy.cleanup_profile_reactions?
 
     jjaek_policy.show? && (record.jjaek.hidden? || jjaek_policy.visible_for_interaction?)

@@ -1,6 +1,6 @@
 class BookshelfEntryPolicy < ApplicationPolicy
   def index?
-    user.present?
+    user.present? && !user.global_admin?
   end
 
   def show?
@@ -8,7 +8,7 @@ class BookshelfEntryPolicy < ApplicationPolicy
   end
 
   def create?
-    user.present? && record.user_id == user.id
+    index? && record.user_id == user.id
   end
 
   def update?
@@ -20,11 +20,11 @@ class BookshelfEntryPolicy < ApplicationPolicy
   end
 
   def bulk_move?
-    user.present?
+    index?
   end
 
   def reorder?
-    user.present?
+    index?
   end
 
   def destroy?
@@ -32,12 +32,12 @@ class BookshelfEntryPolicy < ApplicationPolicy
   end
 
   def bulk_destroy?
-    user.present?
+    index?
   end
 
   class Scope < ApplicationPolicy::Scope
     def resolve
-      return scope.none unless user.present?
+      return scope.none unless user.present? && !user.global_admin?
 
       scope.where(user_id: user.id)
     end
@@ -46,9 +46,9 @@ class BookshelfEntryPolicy < ApplicationPolicy
   # Reading metadata is limited to owners and accepted book friends, even on public shelves.
   class ReadingStateScope < ApplicationPolicy::Scope
     def resolve
-      return scope.none unless user
+      return scope.none unless user.present? && !user.global_admin?
 
-      entries = scope.joins(:bookshelf)
+      entries = scope.joins(:bookshelf).where.not(user_id: User.where(global_admin: true).select(:id))
       entries.where(user_id: user.id).or(
         entries.where(user_id: BookFriendship.connected_ids_for(user),
                       bookshelves: { visibility: %w[public book_friends] })
@@ -60,20 +60,19 @@ class BookshelfEntryPolicy < ApplicationPolicy
     def resolve
       return scope.none unless user.present?
 
-      book_friend_ids = BookFriendship.connected_ids_for(user)
+      book_friend_ids = user.global_admin? ? [] : BookFriendship.connected_ids_for(user)
+      entries = scope.joins(:bookshelf).where.not(user_id: User.where(global_admin: true).select(:id))
       scoped_entries =
-        scope
-          .joins(:bookshelf)
+        entries
           .where(bookshelf_entries: { user_id: user.id })
           .or(
-            scope
-              .joins(:bookshelf)
+            entries
               .where(
                 bookshelf_entries: { user_id: book_friend_ids },
                 bookshelves: { visibility: visible_to_book_friends }
               )
           )
-          .or(scope.joins(:bookshelf).where(bookshelves: { visibility: "public" }))
+          .or(entries.where(bookshelves: { visibility: "public" }))
 
       scoped_entries
     end

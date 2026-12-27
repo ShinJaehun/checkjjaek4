@@ -74,22 +74,26 @@ class JjaekPolicy < ApplicationPolicy
     return view_hidden_content? || view_deleted_tombstone? || view_hidden_placeholder? if record.hidden?
     return true if user&.global_admin?
 
-    visible_for_interaction?
+    visible_content?
   end
 
   def visible_for_interaction?
+    user.present? && !user.global_admin? && visible_content?
+  end
+
+  def visible_content?
     user.present? && !record.hidden? && context_visible_to_user? && quoted_jjaek_visible_to_user?
   end
 
   def cleanup_profile_reactions?
-    return false unless user.present? && record.profile_conversation? && !show?
+    return false unless user.present? && !user.global_admin? && record.profile_conversation? && !show?
 
     record.comments.exists?(user_id: user.id) || record.likes.exists?(user_id: user.id)
   end
 
   def view_quoted_source?
     source = record.quoted_jjaek
-    source.present? && !source.deleted? && self.class.new(user, source).visible_for_interaction?
+    source.present? && !source.deleted? && self.class.new(user, source).visible_content?
   end
 
   def view_photos?
@@ -97,7 +101,7 @@ class JjaekPolicy < ApplicationPolicy
   end
 
   def create?
-    user.present? &&
+    user.present? && !user.global_admin? &&
       record.user_id == user.id &&
       group_context_allowed? &&
       book_context_allowed? &&
@@ -110,7 +114,7 @@ class JjaekPolicy < ApplicationPolicy
   end
 
   def view_requotes?
-    visible_for_interaction? && !record.deleted? && !record.requote?
+    visible_content? && !record.deleted? && !record.requote?
   end
 
   def view_restricted_requote_details?(requote)
@@ -169,15 +173,14 @@ class JjaekPolicy < ApplicationPolicy
   end
 
   def update?
-    return false unless user.present? && record.user_id == user.id && !record.deleted? && !record.hidden?
+    return false unless user.present? && !user.global_admin? && record.user_id == user.id && !record.deleted? && !record.hidden?
     return true if record.group_id.blank?
 
     record.group.active? && record.group.activity_allowed_for?(user)
   end
 
   def destroy?
-    user.present? && record.user_id == user.id && !record.deleted? &&
-      (record.group_id.blank? || !user.global_admin?)
+    user.present? && !user.global_admin? && record.user_id == user.id && !record.deleted?
   end
 
   def hide?
@@ -286,13 +289,15 @@ class JjaekPolicy < ApplicationPolicy
 
   class SearchScope < Scope
     def resolve
-      super.where(hidden_at: nil, deleted_at: nil)
+      return scope.none unless user.present? && !user.global_admin?
+
+      super.where(hidden_at: nil, deleted_at: nil).where.not(user_id: User.where(global_admin: true).select(:id))
     end
   end
 
   class MyContentHistoryScope < Scope
     def resolve
-      return scope.none unless user.present?
+      return scope.none unless user.present? && !user.global_admin?
 
       readable = visible_records(scope)
       hidden = readable.where.not(hidden_at: nil)

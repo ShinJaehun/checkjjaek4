@@ -5,11 +5,13 @@
   <%= render "relationships/user_identity", user: user %>
   <div class="ml-auto flex shrink-0 flex-nowrap items-center gap-1">
     <% if direction == :received %>
-      <%= button_to t("users.actions.accept_book_friend"),
-                    user_book_friendship_path(friendship.requester),
-                    method: :patch,
-                    params: action_params,
-                    class: "ui-button ui-button-primary whitespace-nowrap px-2 text-xs" %>
+      <% if policy(friendship).accept? %>
+        <%= button_to t("users.actions.accept_book_friend"),
+                      user_book_friendship_path(friendship.requester),
+                      method: :patch,
+                      params: action_params,
+                      class: "ui-button ui-button-primary whitespace-nowrap px-2 text-xs" %>
+      <% end %>
       <%= button_to t("users.actions.reject_book_friend_request"),
                     user_book_friendship_path(friendship.requester),
                     method: :delete,

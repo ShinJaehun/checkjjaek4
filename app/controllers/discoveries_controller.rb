@@ -27,6 +27,7 @@ class DiscoveriesController < ApplicationController
   def public_original_jjaeks
     @public_original_jjaeks ||= policy_scope(Jjaek)
       .without_profile_conversations
+      .where.not(user_id: User.where(global_admin: true).select(:id))
       .where(group_id: nil, visibility: :public_jjaek, hidden_at: nil, deleted_at: nil,
              quoted_jjaek_id: nil, quoted_source_deleted_at: nil)
       .where("jjaeks.created_at < ?", @publication_cutoff)
@@ -57,7 +58,7 @@ class DiscoveriesController < ApplicationController
     public_entries = policy_scope(BookshelfEntry, policy_scope_class: BookshelfEntryPolicy::ProfileScope)
       .joins(:bookshelf)
       .where(bookshelves: { visibility: "public" })
-    @library_user = daily_order(User.active_accounts.where(suspended_at: nil)
+    @library_user = daily_order(policy_scope(User, policy_scope_class: UserPolicy::SearchScope).where(suspended_at: nil)
       .where.not(id: current_user.id)
       .where(id: public_entries.select(:user_id))).first
     return unless @library_user
@@ -76,9 +77,11 @@ class DiscoveriesController < ApplicationController
       daily_order(recommendable_groups).first
     return unless @group
 
-    @group_member_count = @group.active_group_memberships.where.not(user_id: @group.group_admin_id).count
-    @group_member_preview = @group.active_group_memberships
+    members = @group.active_group_memberships
       .where.not(user_id: @group.group_admin_id)
+      .where.not(user_id: User.where(global_admin: true).select(:id))
+    @group_member_count = members.count
+    @group_member_preview = members
       .includes(user: { avatar_attachment: :blob })
       .order(:created_at, :id)
       .limit(5)
@@ -89,6 +92,7 @@ class DiscoveriesController < ApplicationController
 
     group_posts = policy_scope(@group.jjaeks, policy_scope_class: JjaekPolicy::GroupContentScope)
       .where(hidden_at: nil, deleted_at: nil)
+      .where.not(user_id: User.where(global_admin: true).select(:id))
     readable_source_ids = policy_scope(Jjaek).where(hidden_at: nil, deleted_at: nil).select(:id)
     readable_posts = group_posts.where(quoted_jjaek_id: nil, quoted_source_deleted_at: nil)
       .or(group_posts.where(quoted_jjaek_id: readable_source_ids))

@@ -47,12 +47,14 @@ RSpec.describe "Users", type: :request do
       end
     end
 
-    it "shows the Bookjjaek operator badge alongside the unchanged public account name" do
+    it "keeps the operator badge on the administrator's profile while denying ordinary access" do
       profile_user.update_column(:global_admin, true)
       sign_in viewer
-
       get user_path(profile_user)
+      expect(response).to redirect_to(root_path)
 
+      sign_in profile_user
+      get user_path(profile_user)
       header = Nokogiri::HTML(response.body).at_css("#profile-header")
       expect(header.at_css("h1").text).to eq(profile_user.name)
       expect(header.text).to include("책짹 운영자")
@@ -134,47 +136,44 @@ RSpec.describe "Users", type: :request do
       expect(response.body).not_to include(I18n.t("bookshelf_entries.actions.move"))
     end
 
-    [ false, true ].each do |global_admin|
-      it "hides current private books and activities from a #{global_admin ? 'global admin' : 'regular'} book friend" do
-        viewer.update_column(:global_admin, global_admin)
-        BookFriendship.create!(requester: viewer, addressee: profile_user, status: :accepted)
-        entries = [ :public, :book_friends ].map do |visibility|
-          _, entry = create_profile_bookshelf_entry(
-            user: profile_user, bookshelf_name: "PROFILE_#{visibility}_SHELF", visibility: visibility,
-            book_title: "PROFILE_#{visibility}_BOOK"
-          )
-          entry
-        end
-        private_shelf, private_entry = create_profile_bookshelf_entry(
-          user: profile_user, bookshelf_name: "PROFILE_PRIVATE_SHELF", visibility: :public,
-          book_title: "PROFILE_PRIVATE_BOOK"
+    it "hides private books and activities from an ordinary book friend when shelf visibility changes" do
+      BookFriendship.create!(requester: viewer, addressee: profile_user, status: :accepted)
+      entries = [ :public, :book_friends ].map do |visibility|
+        _, entry = create_profile_bookshelf_entry(
+          user: profile_user, bookshelf_name: "PROFILE_#{visibility}_SHELF", visibility: visibility,
+          book_title: "PROFILE_#{visibility}_BOOK"
         )
-        entries << private_entry
-        activities = entries.map do |entry|
-          BookActivity.create!(user: profile_user, book: entry.book, bookshelf_entry: entry, action: :added_to_shelf)
-        end
-        sign_in viewer
-
-        get user_path(profile_user)
-        expect(response.body).to include(private_entry.book.title, %(id="book_activity_#{activities.last.id}"))
-
-        private_shelf.update!(visibility: :private)
-        get user_path(profile_user)
-
-        expect(response).to have_http_status(:ok)
-        expect(response.body).to include(*entries.first(2).map { |entry| entry.book.title })
-        activities.first(2).each { |activity| expect(response.body).to include(%(id="book_activity_#{activity.id}")) }
-        expect(response.body).not_to include(private_entry.book.title, %(id="book_activity_#{activities.last.id}"))
-
-        entries.first.move_to_bookshelf!(private_shelf)
-        get user_path(profile_user)
-
-        expect(response.body).not_to include(entries.first.book.title, %(id="book_activity_#{activities.first.id}"))
-        expect(response.body).to include(entries.second.book.title, %(id="book_activity_#{activities.second.id}"))
+        entry
       end
+      private_shelf, private_entry = create_profile_bookshelf_entry(
+        user: profile_user, bookshelf_name: "PROFILE_PRIVATE_SHELF", visibility: :public,
+        book_title: "PROFILE_PRIVATE_BOOK"
+      )
+      entries << private_entry
+      activities = entries.map do |entry|
+        BookActivity.create!(user: profile_user, book: entry.book, bookshelf_entry: entry, action: :added_to_shelf)
+      end
+      sign_in viewer
+
+      get user_path(profile_user)
+      expect(response.body).to include(private_entry.book.title, %(id="book_activity_#{activities.last.id}"))
+
+      private_shelf.update!(visibility: :private)
+      get user_path(profile_user)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(*entries.first(2).map { |entry| entry.book.title })
+      activities.first(2).each { |activity| expect(response.body).to include(%(id="book_activity_#{activity.id}")) }
+      expect(response.body).not_to include(private_entry.book.title, %(id="book_activity_#{activities.last.id}"))
+
+      entries.first.move_to_bookshelf!(private_shelf)
+      get user_path(profile_user)
+
+      expect(response.body).not_to include(entries.first.book.title, %(id="book_activity_#{activities.first.id}"))
+      expect(response.body).to include(entries.second.book.title, %(id="book_activity_#{activities.second.id}"))
     end
 
-    it "shows a global admin their own private books and activities" do
+    it "omits a global admin's legacy books and activities from their profile" do
       viewer.update_column(:global_admin, true)
       _, entry = create_profile_bookshelf_entry(
         user: viewer, bookshelf_name: "ADMIN_OWN_PRIVATE_SHELF", visibility: :private,
@@ -186,7 +185,8 @@ RSpec.describe "Users", type: :request do
       get user_path(viewer)
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include(entry.book.title, %(id="book_activity_#{activity.id}"))
+      expect(response.body).not_to include(entry.book.title, %(id="book_activity_#{activity.id}"))
+      expect(Nokogiri::HTML(response.body).at_css("main a[href='#{account_settings_path}']")).to be_present
     end
 
     it "applies group access to group jjaeks on an author's profile" do

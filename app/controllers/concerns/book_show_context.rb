@@ -7,7 +7,7 @@ module BookShowContext
     prepare_book_show_form_context unless feed_only
     return @jjaeks = Jjaek.none unless @book.persisted?
 
-    prepare_book_notes unless feed_only
+    prepare_book_notes if !feed_only && @can_manage_book_reading
     book_jjaeks = @book.attached_jjaeks
       .includes(:attached_books, :group, user: { avatar_attachment: :blob }, target_user: { avatar_attachment: :blob })
     @jjaeks = if @group.present?
@@ -22,14 +22,17 @@ module BookShowContext
     end
     @jjaeks = @feed_page.items
     prepare_jjaek_feed_cards_for(@jjaeks)
-    prepare_book_friend_activities unless feed_only
+    prepare_book_friend_activities if !feed_only && @can_manage_book_reading
     prepare_group_share_destinations_for(@jjaeks)
   end
 
   def prepare_book_show_form_context
+    @book_return_path = view_context.validated_jjaek_return_path(params[:return_to])
+    @can_manage_book_reading = policy(BookshelfEntry).index?
+    return unless @can_manage_book_reading
+
     @bookshelves = current_user.bookshelves.default_first
     @can_write_book_jjaek = @jjaek.present? && policy(@jjaek).create?
-    @book_return_path = view_context.validated_jjaek_return_path(params[:return_to])
     @book_detail_tab = book_detail_tab if @bookshelf_entry
   end
 

@@ -1,7 +1,7 @@
 class UserPolicy < ApplicationPolicy
   class SearchScope < ApplicationPolicy::Scope
     def resolve
-      user.present? ? scope.active_accounts : scope.none
+      user.present? && !user.global_admin? ? scope.active_accounts.where(global_admin: false) : scope.none
     end
   end
 
@@ -21,7 +21,7 @@ class UserPolicy < ApplicationPolicy
   end
 
   def show?
-    user.present?
+    user.present? && (!record.global_admin? || user.global_admin?)
   end
 
   def suspend?
@@ -37,11 +37,19 @@ class UserPolicy < ApplicationPolicy
   end
 
   def follow?
-    unfollow? && record.allows_new_followers?
+    unfollow? && !record.global_admin? && record.allows_new_followers?
   end
 
   def unfollow?
-    user.present? && user.active_account? && record.active_account? && record != user
+    user.present? && !user.global_admin? && user.active_account? && record.active_account? && record != user
+  end
+
+  def manage_relationships?
+    user.present? && !user.global_admin? && record == user
+  end
+
+  def view_personal_content_history?
+    user.present? && !user.global_admin? && record == user
   end
 
   def show_bookshelf?
@@ -54,6 +62,7 @@ class UserPolicy < ApplicationPolicy
 
   def profile_access_level
     return :none unless user.present?
+    return :none if user.global_admin? || record.global_admin?
     return :self if record == user
     return :book_friend if user.book_friend?(record)
     return :following if user.follows?(record)
@@ -62,7 +71,7 @@ class UserPolicy < ApplicationPolicy
   end
 
   def show_profile_bookshelf?
-    user.present?
+    user.present? && !record.global_admin?
   end
 
   def show_profile_bookshelf_status?
@@ -71,7 +80,7 @@ class UserPolicy < ApplicationPolicy
 
   def show_profile_jjaeks?
     # 로그인 사용자면 항상 섹션은 보이게 하고, 실제 범위는 scope에서 제어한다.
-    user.present?
+    user.present? && !record.global_admin?
   end
 
   def write_profile_jjaek?

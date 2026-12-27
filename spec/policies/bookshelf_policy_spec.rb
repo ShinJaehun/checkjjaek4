@@ -25,12 +25,12 @@ RSpec.describe BookshelfPolicy do
       expect(described_class.new(viewer, bookshelf).show?).to be(false)
     end
 
-    it "allows a global admin to read a private bookshelf without granting mutations" do
+    it "denies a global admin private bookshelf access and mutations" do
       global_admin = User.create!(name: "Global admin", email: "bookshelf-global-admin@example.com", password: "password123!", global_admin: true)
       bookshelf = profile_user.bookshelves.create!(name: "Private", visibility: :private)
       policy = described_class.new(global_admin, bookshelf)
 
-      expect(policy.show?).to be(true)
+      expect(policy.show?).to be(false)
       expect(policy.create?).to be(false)
       expect(policy.update?).to be(false)
       expect(policy.destroy?).to be(false)
@@ -71,15 +71,13 @@ RSpec.describe BookshelfPolicy do
       expect(resolved).not_to include(private_bookshelf)
     end
 
-    it "includes every bookshelf visibility for a global admin" do
+    it "returns no libraries to a global admin even with an old book friendship" do
       global_admin = User.create!(name: "Global admin", email: "bookshelf-scope-global-admin@example.com", password: "password123!", global_admin: true)
-      public_bookshelf = profile_user.default_bookshelf
-      book_friends_bookshelf = profile_user.bookshelves.create!(name: "Friends", visibility: :book_friends)
-      private_bookshelf = profile_user.bookshelves.create!(name: "Private", visibility: :private)
+      profile_user.bookshelves.create!(name: "Friends", visibility: :book_friends)
+      profile_user.bookshelves.create!(name: "Private", visibility: :private)
+      BookFriendship.create!(requester: global_admin, addressee: profile_user, status: :accepted)
 
-      resolved = described_class.new(global_admin, profile_user.bookshelves).resolve
-
-      expect(resolved).to include(public_bookshelf, book_friends_bookshelf, private_bookshelf)
+      expect(described_class.new(global_admin, Bookshelf.all).resolve).to be_empty
     end
   end
 end

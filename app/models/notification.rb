@@ -123,8 +123,8 @@ class Notification < ApplicationRecord
     return unless requote.quoted_jjaek.present?
 
     recipient = requote.quoted_jjaek.user
-    return unless JjaekPolicy.new(recipient, requote.quoted_jjaek).visible_for_interaction?
-    return unless JjaekPolicy.new(recipient, requote).visible_for_interaction?
+    return unless JjaekPolicy.new(recipient, requote.quoted_jjaek).visible_content?
+    return unless JjaekPolicy.new(recipient, requote).visible_content?
 
     notify_content_once(
       recipient:,

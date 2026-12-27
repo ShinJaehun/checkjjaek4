@@ -71,7 +71,7 @@ RSpec.describe "Libraries", type: :request do
       expect(response.body).not_to include(private_shelf.name)
     end
 
-    it "hides private shelves and books from a global admin book friend in the library and profile" do
+    it "denies full library access to a global admin with a legacy friendship and preserves public profile books" do
       viewer.update_column(:global_admin, true)
       BookFriendship.create!(requester: viewer, addressee: owner, status: :accepted)
       public_shelf = owner.bookshelves.create!(name: "ADMIN_FRIEND_PUBLIC_SHELF", visibility: :public)
@@ -85,20 +85,14 @@ RSpec.describe "Libraries", type: :request do
       [ public_shelf, friend_shelf, private_shelf ].each do |shelf|
         get user_library_path(owner, bookshelf_id: shelf.id)
 
-        expect(response).to have_http_status(:ok)
-        expect(response.body).to include(public_shelf.name, friend_shelf.name)
-        expect(response.body).not_to include(private_shelf.name, "ADMIN_FRIEND_PRIVATE_BOOK")
+        expect(response).to redirect_to(user_path(owner))
+        expect(response.body).not_to include(friend_shelf.name, private_shelf.name, "ADMIN_FRIEND_PRIVATE_BOOK")
       end
-
-      get user_library_path(owner, bookshelf_id: public_shelf.id)
-      expect(response.body).to include("ADMIN_FRIEND_PUBLIC_BOOK")
-      get user_library_path(owner, bookshelf_id: friend_shelf.id)
-      expect(response.body).to include("ADMIN_FRIEND_SHARED_BOOK")
 
       get user_path(owner)
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("ADMIN_FRIEND_PUBLIC_BOOK", "ADMIN_FRIEND_SHARED_BOOK")
-      expect(response.body).not_to include("ADMIN_FRIEND_PRIVATE_BOOK")
+      expect(response.body).to include("ADMIN_FRIEND_PUBLIC_BOOK")
+      expect(response.body).not_to include("ADMIN_FRIEND_SHARED_BOOK", "ADMIN_FRIEND_PRIVATE_BOOK")
     end
 
     it "denies a global admin full library and transfer access without book friendship" do

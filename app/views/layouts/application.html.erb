@@ -42,7 +42,7 @@
         <%= render "admin/shared/navigation" if show_admin_navigation? %>
         <%= yield %>
       </main>
-      <%= render "jjaeks/book_selection_window" if user_signed_in? %>
+      <%= render "jjaeks/book_selection_window" if user_signed_in? && policy(:book_search).show? %>
     </div>
     <%= render "shared/footer" unless auth_page %>
   </body>

@@ -12,6 +12,28 @@ RSpec.describe "Discoveries", type: :request do
     travel_to(tomorrow_in_seoul) { get discovery_path }
   end
 
+  it "recommends readers and their activity while excluding the administrator's legacy data" do
+    admin = User.create!(name: "Discovery operator", email: "discovery-isolated-admin@example.com", password: "password123!", global_admin: true)
+    admin_book = Book.create!(title: "Legacy operator book")
+    reader_book = Book.create!(title: "Reader discovery book")
+    admin.bookshelf_entries.create!(book: admin_book)
+    writer.bookshelf_entries.create!(book: reader_book)
+    create_jjaek_with_books(user: admin, books: [ admin_book ], content: "Legacy operator book post", visibility: :public_jjaek)
+    create_jjaek_with_books(user: writer, books: [ reader_book ], content: "Reader discovery post", visibility: :public_jjaek)
+    group = Group.create!(name: "Discovery club", group_admin: writer, lifecycle_status: :active)
+    legacy_membership = group.group_memberships.create!(user: viewer, status: :active)
+    legacy_membership.update_column(:user_id, admin.id)
+    admin.jjaeks.create!(group:, content: "Legacy operator group post")
+    writer.jjaeks.create!(group:, content: "Reader discovery group post")
+    sign_in viewer
+
+    get_published_discovery
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(reader_book.title, "Reader discovery post", "Reader discovery group post")
+    expect(response.body).not_to include(admin.name, admin_book.title, "Legacy operator book post", "Legacy operator group post")
+  end
+
   it "classifies unified and legacy attachments once and summarizes personal and group previews" do
     books = 5.times.map { |index| Book.create!(title: "Discovery attachment #{index}") }
     group = Group.create!(name: "Unified discovery group", group_admin: writer, group_type: :public_group, lifecycle_status: :active)
