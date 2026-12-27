@@ -408,12 +408,11 @@ Library 안에서 볼 수 있는 책장:
 동아리 Jjaek은 active 작성자가 수정·삭제할 수 있고, 탈퇴하거나 내보내진 작성자도 자기 기존 글은 삭제할 수 있다.
 과거 실제 회원은 `GroupPolicy::PastMembershipScope`에서 참여 사건 또는 이용 제한 감사 attribution으로 확인한다.
 현재 active membership은 이 scope에서 제외하며 신청·초대만 한 사용자는 포함하지 않는다.
-과거 동아리 목록 카드에는 현재 이름·유형·운영 상태와 본인 회원 상태만 표시한다. 관리자·회원 정보는 표시하지 않으며 이 카드 표현 예외로 일반 상세·콘텐츠 권한이나 제한 상세의 metadata 노출 범위를 넓히지 않는다.
+과거 동아리 목록 카드에는 현재 이름·유형·운영 상태와 본인 회원 상태, 대표 색상과 썸네일을 표시한다. 관리자·회원 정보는 제외한다. `GroupPolicy#view_images?`는 기존 `show?` 또는 `cleanup_content?`를 적용하며 요청한 동아리의 대표·커버 이미지 제공에만 사용한다.
 `/groups/:id`는 일반 상세 준비 전에 `cleanup_content?`를 검사한다. `CleanupContentScope`는 읽기 불가인 과거 참여 동아리와 이용 제한 동아리를 찾는다. 현재 읽을 수 있는 공개 동아리 등의 일반 상세는 유지한다.
 `PublicOrMemberContentScope`는 일반 단건과 목록의 열람 경계를 제공하고 `ReadableContentScope`는 운영 조사 예외를 적용한다. Jjaek·Comment의 `GroupCleanupScope`는 해당 정리 범위에서 작성자 본인 소유를 강제하며 controller가 해당 Group ID로 제한한다.
-타인·다른 동아리·부모 본문·인용 원문·현재 Group 이름과 metadata는 노출하지 않으며, 숨김 본문도 표시하지 않는다.
-Jjaek tombstone은 제외하고 그 아래 자기 댓글은 포함한다. 삭제는 기존 `destroy?`와 처리를 유지하며
-`group_restricted_content` return context 및 현재 `cleanup_content?`를 검사한 뒤 실제 콘텐츠 Group의 숫자 ID 경로로만 복귀한다.
+제한 타이틀은 과거 동아리 카드와 같은 식별 정보, 등록된 커버와 본인의 접근 제한 공개 사유를 표시한다. 대표 이미지가 없으면 기본 아이콘을 표시한다. `MyContentHistoryQuery`의 제한 조회는 타인·다른 동아리·부모 본문·인용 원문을 제외한다. 자기 숨김 콘텐츠와 숨김 부모 아래 댓글의 본문은 SQL 조회와 검색에서 제외하며 숨김 첨부 요약도 제공하지 않는다.
+Jjaek tombstone은 제외하고 그 아래 자기 댓글은 포함한다. 삭제에는 기존 `destroy?`를 적용한다. `group_restricted_content` 복귀 문맥과 현재 `cleanup_content?`를 검사하고 정규화한 목록 조건으로 실제 콘텐츠 Group의 숫자 ID 경로에 복귀한다.
 일반 `show?`·읽기·수정·작성·피드 scope와 인용 원문 권한은 확대하지 않는다.
 
 일반 콘텐츠 열람과 작성자 삭제는 독립적으로 판단한다. [GR-01A 확정 정책](../specs/account_group_lifecycle.md#gr-01a-동아리-접근-및-자기-콘텐츠-정리)과 [구현 상태](current_system.md#gr-01a-확정-정책과-현재-구현의-차이)를 참고한다.

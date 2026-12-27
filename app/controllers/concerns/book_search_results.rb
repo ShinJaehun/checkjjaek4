@@ -20,7 +20,7 @@ module BookSearchResults
   end
 
   def prepare_local_results
-    query = "%#{Book.sanitize_sql_like(@query)}%"
+    query = SearchPattern.contains(@query)
     books = Book.where("title ILIKE :query OR authors_text ILIKE :query OR publisher ILIKE :query", query: query)
       .order(:title, :id).offset((@page - 1) * BookSearches::SearchService::DEFAULT_SIZE)
       .limit(BookSearches::SearchService::DEFAULT_SIZE + 1).to_a

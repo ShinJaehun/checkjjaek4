@@ -1,13 +1,8 @@
-<% platform = entry[:badge].present? %>
-<%= tag.article class: class_names("rounded-xl border p-3", platform ? "border-amber-200 bg-amber-50/70" : "border-stone-200 bg-white"),
-                data: entry.fetch(:data) do %>
+<% platform = entry[:platform] %>
+<% card_colors = platform ? "border-amber-200 bg-amber-50" : "border-stone-200 bg-white" %>
+<%= tag.article class: "rounded-xl border p-3 #{card_colors}", data: entry.fetch(:data) do %>
   <div class="space-y-1">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <h3 class="font-semibold text-stone-900"><%= entry.fetch(:title) %></h3>
-      <% if platform %>
-        <span class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800"><%= entry[:badge] %></span>
-      <% end %>
-    </div>
+    <h3 class="font-semibold text-stone-900"><%= entry.fetch(:title) %></h3>
     <p class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-stone-600">
       <%= user_role_badge(entry[:actor_role], compact: true) if entry[:actor_role] %>
       <span class="min-w-0 wrap-anywhere" data-history-actor><%= entry.fetch(:actor) %></span>
@@ -16,11 +11,13 @@
   </div>
 
   <% if entry.fetch(:details).any? %>
-    <div class="mt-2 space-y-2 rounded-lg border-l-2 px-3 py-2 <%= platform ? 'border-amber-300 bg-white/70' : 'border-stone-300 bg-stone-50' %>">
+    <% detail_colors = platform ? "border-amber-300 bg-white/70" : "border-stone-300 bg-stone-50" %>
+    <% memo_border = platform ? "border-amber-200" : "border-stone-200" %>
+    <div class="mt-2 space-y-2 rounded-lg border-l-2 px-3 py-2 <%= detail_colors %>">
       <% entry.fetch(:details).each do |detail| %>
-        <%= tag.div class: class_names("space-y-1", "border-t border-amber-200 pt-2" => detail[:key] == "memo"),
+        <%= tag.div class: class_names("space-y-1", "border-t #{memo_border} pt-2" => detail[:key] == "memo"),
                     data: { history_detail: detail[:key] } do %>
-          <p class="text-xs font-semibold <%= platform ? 'text-amber-900' : 'text-stone-600' %>"><%= detail.fetch(:label) %></p>
+          <p class="text-xs font-semibold text-stone-600"><%= detail.fetch(:label) %></p>
           <p class="whitespace-pre-wrap wrap-anywhere text-sm leading-5 text-stone-800"><%= detail.fetch(:text) %></p>
         <% end %>
       <% end %>

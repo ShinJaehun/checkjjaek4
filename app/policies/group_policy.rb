@@ -131,7 +131,9 @@ class GroupPolicy < ApplicationPolicy
     user.present? && user.active_account? && record.group_admin?(user) && record.group_type.in?(Group::USER_CREATABLE_TYPES)
   end
 
-  alias_method :view_images?, :show?
+  def view_images?
+    show? || cleanup_content?
+  end
 
   def update?
     user.present? && record.operation_active? && record.group_admin?(user)

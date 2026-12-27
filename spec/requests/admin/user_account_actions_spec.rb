@@ -149,6 +149,7 @@ RSpec.describe "Admin user account actions", type: :request do
 
     get admin_user_path(reader)
     history = Nokogiri::HTML(response.body).at_css("#account_history")
+    expect(history["class"].split).to include("border-amber-200", "bg-amber-50/60")
     expect(history.text).to include(
       "계정 정지",
       User.suspension_reason_label(suspension.public_reason),
@@ -161,6 +162,12 @@ RSpec.describe "Admin user account actions", type: :request do
     expect(history.css("[data-account-event]").map { |entry| entry["data-account-event"] }).to eq(
       %w[restored suspended joined]
     )
+    { restored: "계정 복구", suspended: "계정 정지" }.each do |event, title|
+      entry = history.at_css("[data-account-event='#{event}'] [data-account-moderation-action]")
+      expect(entry.at_css(".font-semibold").text).to eq(title)
+      expect(entry.at_css("[data-role-badge='global_admin']").text).to eq("시스템 관리자")
+      expect(entry.at_css("[data-account-moderation-detail='reason']")["class"].split).to include("border-amber-200")
+    end
   end
 
   it "renders each action page with entered values when its service fails" do

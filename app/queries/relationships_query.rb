@@ -11,7 +11,7 @@ class RelationshipsQuery
     @counts = scopes.transform_values(&:count)
     scope = scopes.fetch(@tab)
     if @query.present?
-      pattern = "%#{User.sanitize_sql_like(@query)}%"
+      pattern = SearchPattern.contains(@query)
       scope = scope.where("users.name ILIKE :pattern", pattern: pattern)
     end
     @total_count = @query.blank? ? counts.fetch(@tab) : scope.count

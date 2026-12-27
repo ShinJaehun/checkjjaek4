@@ -1,6 +1,7 @@
 class GroupsController < ApplicationController
   include GroupShowContext
   include GroupListContext
+  include ContentHistoryContext
 
   GROUP_IMAGE_FIELDS = %i[
     profile_image_file cover_image_file remove_profile_image remove_cover_image
@@ -140,16 +141,12 @@ class GroupsController < ApplicationController
   end
 
   def prepare_restricted_content
+    no_store
     prepare_group_membership_actions if @group.approval_group? && @group.active?
-    @content_section = params[:content] == "comments" ? "comments" : "jjaeks"
-    scope = if @content_section == "comments"
-      policy_scope(Comment, policy_scope_class: CommentPolicy::GroupCleanupScope)
-        .where(jjaeks: { group_id: @group.id })
-        .select("comments.*, jjaeks.hidden_at AS parent_hidden_at")
-    else
-      policy_scope(Jjaek, policy_scope_class: JjaekPolicy::GroupCleanupScope).where(group_id: @group.id)
-    end
-    @content_page = Admin::InventoryPage.new(scope.order(created_at: :desc, id: :desc), page: params[:page], per_page: 50)
+    @cleanup_membership_status = GroupMembershipEvent.past_states_for(user: current_user, groups: [ @group ]).fetch(@group.id).fetch(:status)
+    @cleanup_public_reason = @group.group_member_bans.find_by(user: current_user)&.current_ban_action&.public_reason
+    @filters = history_filters(restricted: true)
+    @history = group_cleanup_history(@group, @filters).call
     render "groups/restricted_content/show", formats: :html
   end
 

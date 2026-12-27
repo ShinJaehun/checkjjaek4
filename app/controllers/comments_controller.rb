@@ -1,5 +1,6 @@
 class CommentsController < ApplicationController
   include CommentModerationHistory
+  include ContentHistoryContext
 
   COMMENTS_CONTEXTS = %w[detail home profile book book_friend group].freeze
 
@@ -86,7 +87,7 @@ class CommentsController < ApplicationController
     @comment.destroy!
 
     if params[:return_to] == "group_restricted_content" && @jjaek.group.present? && policy(@jjaek.group).cleanup_content?
-      redirect_to group_path(@jjaek.group_id, content: "comments"), notice: t("comments.notices.destroyed"), status: :see_other
+      redirect_to group_cleanup_return_path(@jjaek.group, default_content: "comments"), notice: t("comments.notices.destroyed"), status: :see_other
       return
     end
 

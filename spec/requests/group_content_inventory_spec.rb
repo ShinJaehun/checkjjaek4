@@ -29,6 +29,36 @@ RSpec.describe "Group content inventory", type: :request do
     expect(response).to redirect_to(new_user_session_path)
   end
 
+  it "binds and masks the content search for both management views" do
+    platform_admin = User.create!(name: "Platform admin", email: "content-search-platform@example.com",
+                                  password: "password123!", global_admin: true)
+    term = "GROUP_CONTENT_LOG_SECRET %_'"
+    root_match = group_admin.jjaeks.create!(group:, content: "Prefix #{term} suffix")
+    comment_match = group_admin.jjaeks.create!(group:, content: "A root matched by its comment")
+    comment_match.comments.create!(user: group_admin, content: "Prefix #{term} suffix")
+    group_admin.jjaeks.create!(group:, content: "GROUP_CONTENT_LOG_SECRET AZ'")
+    other_group = Group.create!(group_admin:, name: "Other club", lifecycle_status: :active)
+    group_admin.jjaeks.create!(group: other_group, content: term)
+
+    { group_admin => content_group_path(group), platform_admin => content_admin_group_path(group) }.each do |actor, path|
+      sign_in actor
+      output = StringIO.new
+      allow(ActiveRecord::Base).to receive(:logger).and_return(ActiveSupport::Logger.new(output))
+
+      get path, params: { content_q: term.downcase }
+
+      expect(response).to have_http_status(:ok)
+      thread_ids = Nokogiri::HTML(response.body).css("tbody[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }
+      expect(thread_ids).to contain_exactly(root_match.id, comment_match.id)
+      expect(request.filtered_parameters.fetch("content_q")).to eq("[FILTERED]")
+      expect(Rack::Utils.parse_query(request.filtered_path.split("?", 2).last).fetch("content_q")).to eq("[FILTERED]")
+      search_lines = output.string.lines.grep(/ILIKE/)
+      expect(search_lines.any? { |line| line.include?("MATERIALIZED") }).to be(true)
+      expect(search_lines).to all(include('["content_q", "[FILTERED]"]'))
+      expect(output.string.downcase).not_to include("group_content_log_secret")
+    end
+  end
+
   it "renders the inventory entry page for the current admin of an active group" do
     sign_in group_admin
 

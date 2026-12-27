@@ -44,6 +44,23 @@ RSpec.describe "Unified search", type: :request do
     expect(search_section("jjaeks").at_css("a[href='#{jjaek_path(post, return_to: search_path(filters))}']")).to be_present
   end
 
+  it "masks SQL search binds for the unified result types" do
+    term = "PRIVATE_UNIFIED_SEARCH"
+    post_record = writer.jjaeks.create!(content: "Before #{term} after", visibility: :public_jjaek)
+    sign_in viewer
+    output = StringIO.new
+    allow(ActiveRecord::Base).to receive(:logger).and_return(ActiveSupport::Logger.new(output))
+
+    get search_path, params: { q: term }
+
+    expect(response).to have_http_status(:ok)
+    expect(search_section("jjaeks").at_css("a[href^='#{jjaek_path(post_record)}']")).to be_present
+    search_lines = output.string.lines.grep(/ILIKE/)
+    expect(search_lines.join).to include("users.name", "groups.name", "jjaeks.content")
+    expect(search_lines).to all(include('["q", "[FILTERED]"]'))
+    expect(output.string).not_to include(term)
+  end
+
   describe "popular tags" do
     before { sign_in viewer }
 

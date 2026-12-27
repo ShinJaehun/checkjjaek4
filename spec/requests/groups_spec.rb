@@ -706,12 +706,13 @@ RSpec.describe "Groups", type: :request do
     get group_path(private_group)
 
     expect(response).to have_http_status(:ok)
-    expect(response.body).to include(I18n.t("groups.past_membership.group", id: private_group.id), I18n.t("groups.restricted_content.empty"))
-    expect(response.body).not_to include(private_group.name, group_admin.name)
+    expect(response.body).to include(private_group.name, I18n.t("groups.restricted_content.empty"))
+    expect(response.body).not_to include(group_admin.name)
 
     get group_path(private_group)
     expect(response).to have_http_status(:ok)
-    expect(response.body).not_to include(private_group.name, group_admin.name)
+    expect(response.body).to include(private_group.name)
+    expect(response.body).not_to include(group_admin.name)
   end
 
   it "shows a restricted detail after a private group ban while preserving the ban audit" do
@@ -731,7 +732,8 @@ RSpec.describe "Groups", type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(response.body).to include(I18n.t("groups.restricted_content.empty"))
-    expect(response.body).not_to include(private_group.name, "PRIVATE OPERATIONS NOTE")
+    expect(response.body).to include(private_group.name, "MEMBER BAN REASON")
+    expect(response.body).not_to include(group_admin.name, "PRIVATE OPERATIONS NOTE")
     expect(private_group.group_member_bans.find_by!(user:).current_ban_action.public_reason).to eq("MEMBER BAN REASON")
     expect(GroupMembershipRemoval.exists?(group: private_group, user:)).to be(false)
   end
@@ -757,7 +759,9 @@ RSpec.describe "Groups", type: :request do
       page = Nokogiri::HTML(response.body)
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(I18n.t("groups.restricted_content.empty"))
-      expect(response.body).not_to include(group.name, group_admin.name, "HIDDEN BAN NOTE")
+      expect(page.at_css("#group-cleanup-heading h1").text).to eq(group.name)
+      expect(page.at_css("[data-field='access-reason']").text).to eq("VISIBLE BAN REASON")
+      expect(response.body).not_to include(group_admin.name, "HIDDEN BAN NOTE")
       expect(page.at_css(%(form[action="#{group_group_memberships_path(group)}"]))).to be_nil
       expect(page.at_css(%(form[action="#{group_group_memberships_path(group.id)}"]))).to be_nil
     end
@@ -951,10 +955,10 @@ RSpec.describe "Groups", type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(response.body).to include(
-      I18n.t("groups.past_membership.group", id: private_group.id),
+      private_group.name,
       I18n.t("groups.restricted_content.empty")
     )
-    expect(response.body).not_to include(private_group.name, group_admin.name)
+    expect(response.body).not_to include(group_admin.name)
   end
 
   it "keeps a nonexistent group indistinguishable from an unauthorized group" do
@@ -1575,6 +1579,9 @@ RSpec.describe "Groups", type: :request do
       expect(entries.map { |entry| entry["data-history-kind"] }).to eq(
         %w[lifecycle lifecycle platform lifecycle platform lifecycle lifecycle]
       )
+      expect(entries.select { |entry| entry["class"].split.include?("bg-amber-50") }.map { |entry| entry["data-history-entry"] }).to eq(
+        %w[restore_group_operation suspend_group_operation]
+      )
 
       opening_request_entry = entries.find { |entry| entry["data-history-entry"] == "opening_requested" }
       opening_approval_entry = entries.find { |entry| entry["data-history-entry"] == "opening_approved" }
@@ -1584,9 +1591,11 @@ RSpec.describe "Groups", type: :request do
 
       expect(opening_request_entry.text.squish).to include("개설 신청", "동아리 관리자 #{user.name}", "개설 목적", "Opening purpose")
       expect(opening_approval_entry.at_css("h3").text).to eq("개설 승인")
+      expect(opening_approval_entry["class"].split).to include("border-stone-200", "bg-white")
       expect(opening_approval_entry.text.squish).to include("시스템 관리자 #{platform_admin.name}")
       expect(opening_approval_entry.text).not_to include("개설 목적", "Opening purpose")
-      expect(closure_entry.text.squish).to include("종료", "동아리 관리자 #{user.name}", "운영 종료 사유")
+      expect(closure_entry.at_css("h3").text).to eq("운영 종료")
+      expect(closure_entry.text.squish).to include("동아리 관리자 #{user.name}", "운영 종료 사유")
       expect(reactivation_request_entry.text.squish).to include("재운영 신청", "동아리 관리자 #{user.name}")
       expect(reactivation_approval_entry.text.squish).to include("재운영 승인", "시스템 관리자 #{platform_admin.name}")
       expect(history.text.squish).to include(
@@ -1594,7 +1603,7 @@ RSpec.describe "Groups", type: :request do
         "Opening purpose",
         "운영 정지",
         "기타 운영 정책 위반",
-        "종료",
+        "운영 종료",
         "Season completed",
         "운영 복구",
         "Restriction lifted",
@@ -1611,12 +1620,13 @@ RSpec.describe "Groups", type: :request do
       expect(page.at_css("a[href='#{new_admin_group_operation_suspension_path(group)}']")).to be_nil
       expect(page.at_css("a[href='#{new_admin_group_operation_restoration_path(group)}']")).to be_nil
 
-      group_admin_signatures = entries.map do |entry|
-        [
-          entry["data-history-entry"],
-          entry.at_css("article > div > p")&.text&.strip,
-          entry.at_css("article > div > span")&.text&.strip
-        ]
+      history_signatures = lambda do |cards|
+        cards.map do |entry|
+          expect(entry.text).not_to include("운영 관리")
+          [ entry["data-history-entry"], entry["class"], entry.at_css("h3").text, entry.at_css("[data-role-badge]")["data-role-badge"],
+            entry.at_css("[data-history-actor]").text, entry.at_css("time")["datetime"],
+            entry.css("[data-history-detail]:not([data-history-detail='memo'])").map(&:text) ]
+        end
       end
 
       sign_in platform_admin
@@ -1624,18 +1634,10 @@ RSpec.describe "Groups", type: :request do
       admin_page = Nokogiri::HTML(response.body)
       admin_history = admin_page.at_css("#group_operation_history")
       admin_entries = admin_history.css("[data-history-entry]")
-      admin_signatures = admin_entries.map do |entry|
-        [
-          entry["data-history-entry"],
-          entry.at_css("article > div > p")&.text&.strip,
-          entry.at_css("article > div > span")&.text&.strip
-        ]
-      end
-
       expect(admin_entries.map { |entry| entry["data-history-kind"] }).to eq(
         entries.map { |entry| entry["data-history-kind"] }
       )
-      expect(admin_signatures).to eq(group_admin_signatures)
+      expect(history_signatures.call(admin_entries)).to eq(history_signatures.call(entries))
       expect(admin_history.text).to include("ADMIN_ONLY_SUSPEND_NOTE", "ADMIN_ONLY_RESTORE_NOTE")
       expect(admin_page.at_css(%(a[href="#{new_group_closure_path(group)}"]))).to be_nil
       expect(admin_page.at_css(%(a[href="#{new_group_reactivation_request_path(group)}"]))).to be_nil

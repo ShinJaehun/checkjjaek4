@@ -1,14 +1,25 @@
 class MyContentHistoryQuery
-  attr_reader :page, :records, :photo_summaries
+  attr_reader :records, :photo_summaries
 
-  def initialize(jjaeks:, comments:, sources:, filters:)
+  def initialize(jjaeks:, comments:, sources:, filters:, restricted: false)
     @jjaeks = jjaeks
     @comments = comments
     @source_scope = sources
     @filters = filters
+    @restricted = restricted
   end
 
   def call
+    entries = page.records.pluck(Arel.sql("record_type"), Arel.sql("record_id"))
+    @records = hydrate(entries.map { |kind, id| [ kind, id.to_i ] })
+    @sources = load_sources
+    @photo_summaries = load_photo_summaries
+    self
+  end
+
+  def page
+    return @page if @page
+
     apply_status
     apply_search unless @filters[:status] == "deleted"
     apply_kind
@@ -17,11 +28,6 @@ class MyContentHistoryQuery
     direction = @filters[:sort] == "oldest" ? "ASC" : "DESC"
     rows = rows.order(Arel.sql("created_at #{direction}, record_type #{direction}, record_id #{direction}"))
     @page = Admin::InventoryPage.new(rows, page: @filters[:page], per_page: @filters[:per_page])
-    entries = @page.records.pluck(Arel.sql("record_type"), Arel.sql("record_id"))
-    @records = hydrate(entries.map { |kind, id| [ kind, id.to_i ] })
-    @sources = load_sources
-    @photo_summaries = load_photo_summaries
-    self
   end
 
   def source_for(record)
@@ -39,18 +45,28 @@ class MyContentHistoryQuery
     end
 
     @jjaeks = @jjaeks.where(deleted_at: nil)
-    return unless @filters[:status] == "hidden"
-
-    @jjaeks = @jjaeks.where.not(hidden_at: nil)
-    @comments = @comments.where.not(hidden_at: nil)
+    case @filters[:status]
+    when "hidden"
+      @jjaeks = @jjaeks.where.not(hidden_at: nil)
+      hidden_comments = @comments.where.not(hidden_at: nil)
+      @comments = @restricted ? hidden_comments.or(@comments.where.not(jjaeks: { hidden_at: nil })) : hidden_comments
+    when "active"
+      exclude_hidden_bodies if @restricted
+    end
   end
 
   def apply_search
     return if @filters[:q].blank?
 
-    pattern = "%#{ActiveRecord::Base.sanitize_sql_like(@filters[:q])}%"
+    exclude_hidden_bodies if @restricted
+    pattern = SearchPattern.contains(@filters[:q])
     @jjaeks = @jjaeks.where("jjaeks.content ILIKE ?", pattern)
     @comments = @comments.where("comments.content ILIKE ?", pattern)
+  end
+
+  def exclude_hidden_bodies
+    @jjaeks = @jjaeks.where(hidden_at: nil)
+    @comments = @comments.where(hidden_at: nil, jjaeks: { hidden_at: nil })
   end
 
   def apply_kind
@@ -77,9 +93,23 @@ class MyContentHistoryQuery
     jjaek_ids = rows.filter_map { |kind, id| id if kind == "Jjaek" }
     comment_ids = rows.filter_map { |kind, id| id if kind == "Comment" }
     jjaeks = @jjaeks.where(id: jjaek_ids)
-    jjaeks = jjaeks.preload(:attached_books) unless @filters[:status] == "deleted"
+    comments = @comments.where(id: comment_ids)
+    if @restricted
+      jjaeks = jjaeks.select(:id, :user_id, :group_id, :created_at, :hidden_at, :deleted_at,
+                             :quoted_jjaek_id, :quoted_source_deleted_at,
+                             "CASE WHEN jjaeks.hidden_at IS NULL THEN jjaeks.content END AS content")
+      comments = comments.select(:id, :user_id, :jjaek_id, :created_at, :hidden_at,
+                                 "jjaeks.hidden_at AS parent_hidden_at",
+                                 "CASE WHEN comments.hidden_at IS NULL AND jjaeks.hidden_at IS NULL THEN comments.content END AS content")
+    elsif @filters[:status] != "deleted"
+      jjaeks = jjaeks.preload(:attached_books)
+    end
+
     jjaeks_by_id = jjaeks.index_by(&:id)
-    comments_by_id = @comments.where(id: comment_ids).index_by(&:id)
+    comments_by_id = comments.index_by(&:id)
+    if @restricted
+      ActiveRecord::Associations::Preloader.new(records: jjaeks_by_id.values.reject(&:hidden?), associations: :attached_books).call
+    end
 
     rows.filter_map { |kind, id| (kind == "Jjaek" ? jjaeks_by_id : comments_by_id)[id] }
   end
@@ -91,6 +121,8 @@ class MyContentHistoryQuery
   end
 
   def load_sources
+    return {} if @restricted
+
     ids = @records.filter_map { |record| source_id(record) }.uniq
     return {} if ids.empty?
 
@@ -99,7 +131,9 @@ class MyContentHistoryQuery
   end
 
   def load_photo_summaries
-    ids = @records.grep(Jjaek).reject(&:deleted?).map(&:id)
+    records = @records.grep(Jjaek).reject(&:deleted?)
+    records = records.reject(&:hidden?) if @restricted
+    ids = records.map(&:id)
     return {} if ids.empty?
 
     ActiveStorage::Attachment.joins(:blob)

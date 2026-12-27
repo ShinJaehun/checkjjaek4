@@ -11,12 +11,25 @@ RSpec.describe GroupLifecycleEvent, type: :model do
       "opening_rejected" => 5,
       "opening_cancelled" => 6,
       "reactivation_rejected" => 7,
-      "reactivation_withdrawn" => 8
+      "reactivation_withdrawn" => 8,
+      "operations_reactivated" => 9,
+      "operations_closed_by_admin" => 10
     )
 
     event = described_class.new(detail: "a" * 501)
     expect(event).not_to be_valid
     expect(event.errors[:detail]).to be_present
+  end
+
+  it "rejects new direct closure and reactivation audit events" do
+    group_admin = User.create!(name: "Owner", email: "retired-event-owner@example.com", password: "password123!")
+    group = Group.create!(group_admin:, name: "Club", lifecycle_status: :active)
+
+    %i[operations_reactivated operations_closed_by_admin].each do |event_type|
+      event = group.lifecycle_events.build(actor: group_admin, event_type:)
+      expect(event).not_to be_valid
+      expect(event.errors.of_kind?(:event_type, :exclusion)).to be(true)
+    end
   end
 
   it "allows only the pending opening snapshot exception to append-only updates" do

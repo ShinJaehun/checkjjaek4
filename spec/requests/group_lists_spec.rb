@@ -65,7 +65,7 @@ RSpec.describe "Current and past personal group lists", type: :request do
     applicants.each do |club|
       get group_path(club.id)
       expect(response).to redirect_to(groups_path)
-      expect(response.body).not_to include("data-cleanup-")
+      expect(response.body).not_to include("group-cleanup-heading")
       save_list(membership_ids: [], excluded_group_ids: [ club.id ])
       expect(response).to have_http_status(:unprocessable_content)
     end

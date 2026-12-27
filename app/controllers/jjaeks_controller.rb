@@ -5,6 +5,7 @@ class JjaeksController < ApplicationController
   include ProfileContext
   include CommentModerationHistory
   include BookSelection
+  include ContentHistoryContext
 
   before_action :prepare_feed_response_format, only: %i[new edit show]
   before_action :no_store, only: %i[edit update]
@@ -151,7 +152,7 @@ class JjaeksController < ApplicationController
     group = @jjaek.group
     @jjaek.destroy_or_tombstone!
     if group.present? && policy(group).cleanup_content?
-      destination = params[:return_to] == "group_restricted_content" ? group_path(group.id) : groups_path
+      destination = params[:return_to] == "group_restricted_content" ? group_cleanup_return_path(group) : groups_path
       redirect_to destination, notice: t("jjaeks.notices.destroyed"), status: :see_other
       return
     end

@@ -388,7 +388,9 @@ en:
         opening_cancelled: "Opening cancelled"
         opening_requested: "Opening requested"
         opening_approved: "Opening approved"
-        operations_closed: "Closed"
+        operations_closed: "Operations closed"
+        operations_closed_by_admin: "Operations closed"
+        operations_reactivated: "Reactivated"
         reactivation_requested: "Reactivation requested"
         reactivation_approved: "Reactivation approved"
         reactivation_rejected: "Reactivation rejected"
@@ -420,7 +422,6 @@ en:
         reactivation_requested_at: "Requested"
         reactivation_approved_at: "Approved"
       platform:
-        badge: "Operation management"
         reason: "Reason"
         memo: "Memo"
         events:
@@ -444,19 +445,12 @@ en:
         position: "%{current} / %{total}"
     restricted_content:
       title: "My content"
-      description: "Review and delete your posts and comments left in clubs you can no longer read."
+      description: "Review and delete your posts and comments in this club."
+      access_reason: "You cannot read this club’s content with your current access."
       empty: "There is no content to clean up."
-      group: "Club #%{id}"
       hidden: "This content is hidden. Its body is not displayed."
       delete: "Delete"
       delete_confirmation: "Delete this content?"
-      sections:
-        jjaeks: "Posts and book posts"
-        comments: "Comments"
-      kinds:
-        general: "Post"
-        book: "Book post"
-        comment: "Comment"
     past_membership:
       title: "Clubs you no longer participate in"
       description: "Clubs where your active membership has ended."

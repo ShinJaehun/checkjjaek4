@@ -500,7 +500,8 @@ RSpec.describe "Group memberships", type: :request do
 
     get group_path(approval_group.id)
     expect(response.body).to include("My old reading notes")
-    expect(response.body).not_to include(approval_group.name, "Other reader notes")
+    expect(Nokogiri::HTML(response.body).at_css("#group-cleanup-heading h1").text).to eq(approval_group.name)
+    expect(response.body).not_to include("Other reader notes")
     request_path = group_group_memberships_path(approval_group.id)
     request_form = Nokogiri::HTML(response.body).at_css("form[action='#{request_path}']")
     expect(request_form.text).to include(I18n.t("group_memberships.actions.request"))
@@ -548,7 +549,8 @@ RSpec.describe "Group memberships", type: :request do
     get group_path(private_group)
     expect(response).to have_http_status(:ok)
     expect(response.body).to include(I18n.t("groups.restricted_content.empty"))
-    expect(response.body).not_to include(private_group.name)
+    expect(Nokogiri::HTML(response.body).at_css("#group-cleanup-heading h1").text).to eq(private_group.name)
+    expect(response.body).not_to include(group_admin.name)
   end
 
   it "does not let the group_admin leave" do

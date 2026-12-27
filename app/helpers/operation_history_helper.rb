@@ -4,6 +4,7 @@ module OperationHistoryHelper
     "opening_rejected" => "rejection_reason",
     "reactivation_rejected" => "rejection_reason",
     "operations_closed" => "closure_reason",
+    "operations_closed_by_admin" => "closure_reason",
     "reactivation_requested" => "reactivation_reason"
   }.freeze
 
@@ -34,9 +35,9 @@ module OperationHistoryHelper
 
     {
       title: t("groups.lifecycle_history.platform.events.#{record.action_type}"),
-      badge: t("groups.lifecycle_history.platform.badge"),
       actor: record.actor&.name || t("groups.lifecycle_history.actor.unknown"),
       actor_role: (:global_admin if record.actor && record.action_type.in?(%w[suspend_group_operation restore_group_operation])),
+      platform: true,
       time: operation_history_time(record.created_at),
       data: { history_kind: "platform", history_entry: record.action_type },
       details:
@@ -48,7 +49,13 @@ module OperationHistoryHelper
       details = []
       detail = event.detail_label
       if detail.present? && (!event.opening_requested? || show_application_description)
-        label = t(event.opening_requested? ? "classrooms.fields.description" : "classrooms.history.reason")
+        label = if event.opening_requested?
+          t("classrooms.fields.description")
+        elsif event.cause.present?
+          t("classrooms.history.cause")
+        else
+          t("classrooms.history.reason")
+        end
         details << { label:, text: detail }
       end
 
@@ -56,6 +63,7 @@ module OperationHistoryHelper
         title: t("classrooms.events.#{event.event_type}"),
         actor: classroom_history_actor(event, admin_view:),
         actor_role: classroom_history_actor_role(event),
+        platform: event.operation_suspended? || event.operation_restored?,
         time: operation_history_time(event.created_at),
         data: { classroom_event: event.event_type },
         details:
@@ -90,7 +98,8 @@ module OperationHistoryHelper
     return unless event.actor
 
     case event.event_type
-    when "opening_approved", "opening_rejected", "reactivation_approved", "reactivation_rejected"
+    when "opening_approved", "opening_rejected", "reactivation_approved", "reactivation_rejected",
+         "operations_reactivated", "operations_closed_by_admin"
       :global_admin
     when "opening_requested", "opening_cancelled", "operations_closed", "reactivation_requested", "reactivation_withdrawn"
       :group_admin

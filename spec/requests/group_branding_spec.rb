@@ -365,6 +365,45 @@ RSpec.describe "Group branding", type: :request do
     expect(response).to have_http_status(:not_found)
   end
 
+  it "serves branding on the past card and restricted detail only to an eligible reader" do
+    upload_branding
+    membership = group.group_memberships.create!(user: reader, status: :active)
+    post_record = admin.jjaeks.create!(group:, content: "PRIVATE GROUP POST")
+    card_path = group_image_path(group, group.profile_image_attachment, size: :card)
+    detail_path = group_image_path(group, group.profile_image_attachment, size: :detail)
+    cover_path = group_image_path(group, group.cover_image_attachment, size: :cover)
+    sign_in reader
+    delete group_group_membership_path(group, membership)
+    expect(response).to redirect_to(groups_path)
+
+    get groups_path
+    card = Nokogiri::HTML(response.body).at_css("[data-past-group-id='#{group.id}']")
+    expect(card.at_css("img[src='#{card_path}']")["class"].split).to include("h-12", "w-12")
+    expect(card.at_css("[data-group-members], [data-field='active-member-count']")).to be_nil
+    expect(card.at_css("img[src='#{cover_path}']")).to be_nil
+
+    get group_path(group.id)
+    heading = Nokogiri::HTML(response.body).at_css("#group-cleanup-heading")
+    expect(heading.css("img").map { |image| image["src"] }).to eq([ cover_path, detail_path ])
+    [ card_path, detail_path, cover_path ].each do |path|
+      get path
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("image/webp")
+      expect(response.headers["Cache-Control"]).to include("private", "no-store")
+    end
+    get jjaek_path(post_record)
+    expect(response).to have_http_status(:not_found)
+
+    stranger = User.create!(name: "Unrelated reader", email: "branding-unrelated-reader@example.com", password: "password123!")
+    sign_in stranger
+    get group_path(group.id)
+    expect(response).to redirect_to(groups_path)
+    [ card_path, detail_path, cover_path ].each do |path|
+      get path
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
   it "does not save an image replacement or removal if the administrator is suspended during preparation" do
     upload_branding
     profile_id = group.profile_image_attachment.id

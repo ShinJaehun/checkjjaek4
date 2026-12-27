@@ -22,7 +22,9 @@ module GroupListContext
     @past_group_states = {}
     if past_group_scope.exists?
       past_groups = past_group_scope
-        .select(:id, :name, :group_type, :lifecycle_status, :operation_suspended_at, :closed_at, :brand_color).index_by(&:id)
+        .select(:id, :name, :group_type, :lifecycle_status, :operation_suspended_at, :closed_at, :brand_color)
+        .preload(:profile_image_attachment)
+        .index_by(&:id)
       @past_group_states = GroupMembershipEvent.past_states_for(user: current_user, groups: past_groups.values)
       @groups.concat(@past_group_states.keys.map { |id| past_groups.fetch(id) })
     end

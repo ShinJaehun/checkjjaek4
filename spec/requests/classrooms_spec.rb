@@ -314,6 +314,12 @@ RSpec.describe "Classroom operations", type: :request do
 
   it "labels request and approval history by the recorded action, including after an approver loses admin status" do
     classroom = apply_classroom
+    sign_in teacher
+    get edit_classroom_path(classroom)
+    pending_history = Nokogiri::HTML(response.body).at_css("#classroom_history")
+    expect(pending_history.text).to include("개설 신청", "담당 교사")
+    expect(pending_history.text).not_to include("Private application purpose")
+
     change_classroom(classroom, :approve)
     classroom.update!(description: "Current classroom introduction", brand_color: "teal")
     _student, inactive = Classrooms::RegisterStudents.new(classroom, actor: teacher, names: %w[Reader Former]).call!
@@ -390,6 +396,12 @@ RSpec.describe "Classroom operations", type: :request do
     expect(operations.css("a").map { |link| link["href"] }).to eq([ restore_path ])
     expect(operations.text).to include("Scheduled review")
 
+    sign_in teacher
+    get edit_classroom_path(classroom)
+    expect(response).to have_http_status(:ok)
+    expect(Nokogiri::HTML(response.body).at_css("#classroom_history")).to be_nil
+
+    sign_in admin
     change_classroom(classroom, :restore_operation, reason: "Review complete")
     get admin_classroom_path(classroom)
     history = Nokogiri::HTML(response.body).at_css("#classroom_history")
@@ -398,8 +410,29 @@ RSpec.describe "Classroom operations", type: :request do
     )
     expect(history.at_css("[data-classroom-event='operation_restored']").text).to include("사유", "Review complete")
     expect(history.at_css("[data-classroom-event='operation_suspended']").text).to include("Scheduled review")
-    %w[operation_restored operation_suspended].each do |event|
-      expect(history.at_css("[data-classroom-event='#{event}'] [data-role-badge='global_admin']").text).to eq("시스템 관리자")
+    { operation_restored: "운영 복구", operation_suspended: "운영 정지" }.each do |event, title|
+      entry = history.at_css("[data-classroom-event='#{event}']")
+      expect(entry["class"].split).to include("border-amber-200", "bg-amber-50")
+      expect(entry.at_css("div.border-l-2")["class"].split).to include("border-amber-300", "bg-white/70")
+      expect(entry.at_css("h3").text).to eq(title)
+      expect(entry.at_css("[data-role-badge='global_admin']").text).to eq("시스템 관리자")
+      expect(entry.at_css("[data-history-actor] a")["href"]).to eq(admin_user_path(admin))
+      expect(entry.at_css("time")["datetime"]).to eq(classroom.lifecycle_events.find_by!(event_type: event).created_at.iso8601)
+    end
+    %w[opening_approved opening_requested].each do |event|
+      expect(history.at_css("[data-classroom-event='#{event}']")["class"].split).to include("border-stone-200", "bg-white")
+    end
+
+    sign_in teacher
+    get edit_classroom_path(classroom)
+    teacher_history = Nokogiri::HTML(response.body).at_css("#classroom_history")
+    expect(teacher_history.css("[data-classroom-event]").map { |entry| entry["data-classroom-event"] }).to eq(
+      %w[operation_restored operation_suspended opening_approved opening_requested]
+    )
+    history.css("[data-classroom-event]").zip(teacher_history.css("[data-classroom-event]")).each do |admin_entry, teacher_entry|
+      expect(admin_entry["class"]).to eq(teacher_entry["class"])
+      expect(teacher_entry.text).not_to include("운영 관리")
+      expect(admin_entry.text.squish).to eq(teacher_entry.text.squish)
     end
   end
 
@@ -577,12 +610,13 @@ RSpec.describe "Classroom operations", type: :request do
   it "limits a suspended classroom to basic information and permits a deregistered teacher to close it" do
     classroom = apply_classroom
     change_classroom(classroom, :approve)
-    Users::ChangeTeacherQualification.new(teacher, actor: admin, action: :revoke, expected_change_id: nil).call!
+    Users::ChangeTeacherQualification.new(teacher, actor: admin, action: :revoke,
+                                           reason: "Private registration memo", expected_change_id: nil).call!
     sign_in teacher
     get classroom_path(classroom)
     expect(response).to have_http_status(:ok)
     expect(response.body).to include("담당 교사 등록 해제", classroom.name)
-    expect(response.body).not_to include("Private application purpose")
+    expect(response.body).not_to include("Private application purpose", "Private registration memo")
     expect(Nokogiri::HTML(response.body).at_css("#classroom_history")).to be_nil
     expect(Nokogiri::HTML(response.body).at_css("[data-classroom-student-avatars], [data-active-student-count]")).to be_nil
 
@@ -608,7 +642,18 @@ RSpec.describe "Classroom operations", type: :request do
     expect(response.body).to include("Finished", "Private application purpose")
     detail = Nokogiri::HTML(response.body)
     expect(detail.at_css("#classroom_operation_moderation").text).to include("종료 시각", I18n.l(classroom.closed_at, format: :short))
-    expect(detail.at_css("#classroom_history [data-classroom-event='operations_closed']").text).to include("Finished")
+    history = detail.at_css("#classroom_history")
+    closure = history.at_css("[data-classroom-event='operations_closed']")
+    expect(closure.at_css("h3").text).to eq("운영 종료")
+    expect(closure["class"].split).to include("bg-white", "border-stone-200")
+    expect(closure.text).to include("Finished")
+    suspension = history.at_css("[data-classroom-event='operation_suspended']")
+    expect(suspension.at_css("h3").text).to eq("운영 정지")
+    expect(suspension["class"].split).to include("bg-amber-50", "border-amber-200")
+    expect(suspension.at_css("[data-history-actor] a")["href"]).to eq(admin_user_path(admin))
+    expect(suspension.at_css("[data-role-badge]")).to be_nil
+    expect(suspension.text.squish).to include("발생 원인 담당 교사 등록 해제")
+    expect(history.text).not_to include("Private registration memo")
     expect(detail.at_css("#classroom_operation_moderation").css("a")).to be_empty
     expect {
       submit_operation(admin_classroom_operations_path(classroom), classroom, :approve)
@@ -679,6 +724,18 @@ RSpec.describe "Classroom operations", type: :request do
     classroom.close_operation!(actor: nil, reason: "annual_closure", cause: "annual_closure")
     event = classroom.lifecycle_events.automatically_closed.sole
     Notification.find_or_create_by!(recipient: teacher, actor: nil, action: :classroom_automatically_closed, notifiable: event)
+
+    { admin => admin_classroom_path(classroom), teacher => edit_classroom_path(classroom) }.each do |viewer, path|
+      sign_in viewer
+      get path
+      entry = Nokogiri::HTML(response.body).at_css("#classroom_history [data-classroom-event='automatically_closed']")
+      expect(entry.at_css("h3").text).to eq("운영 종료")
+      expect(entry["class"].split).to include("bg-white", "border-stone-200")
+      expect(entry.at_css("[data-history-actor]").text).to eq("시스템")
+      expect(entry.at_css("[data-role-badge]")).to be_nil
+      expect(entry.at_css("time")["datetime"]).to eq(event.created_at.iso8601)
+      expect(entry.text.squish).to include("발생 원인 정기 교실 운영 종료")
+    end
 
     sign_in teacher
     get notifications_path

@@ -34,7 +34,7 @@ class ClassroomContentHistoryQuery
     comments = comments.none if @filters[:content] == "jjaeks" || deleted_posts? || @filters[:status] == "hidden"
 
     if @filters[:q]
-      pattern = "%#{ClassroomJjaek.sanitize_sql_like(@filters[:q])}%"
+      pattern = SearchPattern.contains(@filters[:q])
       posts = posts.where("classroom_jjaeks.content ILIKE ?", pattern)
       comments = comments.where("classroom_comments.content ILIKE ?", pattern)
     end

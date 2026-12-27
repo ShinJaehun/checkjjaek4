@@ -1,6 +1,8 @@
 <% title = local_assigns[:title] %>
+<% show_image = local_assigns.fetch(:show_image) { policy(group).view_images? } %>
 <div class="flex min-w-0 items-start gap-2 sm:gap-3">
-  <%= render "groups/profile_image", group:, show_image: policy(group).view_images?, image_class: "h-12 w-12 sm:h-16 sm:w-16" %>
+  <%= render "groups/profile_image", group:, show_image:, size: local_assigns.fetch(:image_size, :card),
+             image_class: local_assigns.fetch(:image_class, "h-12 w-12 sm:h-16 sm:w-16") %>
   <div class="min-w-0 flex-1 space-y-1">
     <%= content_tag(title ? :p : :h1, group.name, class: "wrap-anywhere text-xl font-semibold text-stone-900 sm:text-2xl") %>
     <div class="flex items-start gap-1.5 sm:gap-2">

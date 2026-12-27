@@ -134,6 +134,7 @@ Group 개설·자발적 운영 종료·재운영은 `GroupLifecycleEvent`의 lif
 operation suspend/restore는 Group 대상 `ModerationAction`의 platform moderation history다.
 admin Group 상세에서는 두 의미를 합치지 않으면서 lifecycle event와 platform moderation action을
 하나의 운영 이력으로 표시한다. 관리자 상세와 동아리 설정은 회원 운영 이력과 같이 최신순으로 표시한다. 시각이 같으면 운영 정지·복구 기록을 lifecycle 이력보다 먼저 표시하고, 같은 종류에서는 이력 ID 내림차순으로 정렬한다. 최초 승인은 ‘개설 승인’으로 표시하고 시스템 관리자 이름에는 내부 사용자 ID를 붙이지 않는다. 각 항목에는 action, 실제 actor, 공개 사유, 선택적 내부 메모, 시각을 표시한다.
+이력은 공용 카드로 표시한다. 플랫폼 운영 정지·복구 기록에는 노란색 배경과 테두리를, lifecycle 이력에는 흰 배경과 회색 테두리를 사용한다. 제목은 ‘운영 종료’, ‘재운영’, ‘운영 복구’처럼 행위를 표시하며 조치자의 역할은 별도 배지에 표시한다.
 현재 Group admin은 동아리 관리 화면에서 lifecycle event와 과거 platform operation suspend/restore의 공개 이력·공개 사유를 확인하지만 platform 내부 메모는 볼 수 없다.
 일반 회원에게는 허용된 현재 운영 정지 상태와 공개 사유만 제공하며 과거 전체 운영 이력은 노출하지 않는다.
 

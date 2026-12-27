@@ -291,8 +291,8 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
   동아리 꾸미기 영역의 `group-image-preview`가 파일 선택 즉시 미리보기·선택 취소와 저장된 이미지의
   삭제 예정/취소를 처리함. X는 작은 원형 표시와 44px 터치·키보드 영역을 사용하며 실제 삭제는 제출 성공 시 수행함.
   선택 변경·해제·Turbo cache에서 Object URL을 회수하고 교체 선택은 삭제 표시를 해제함.
-  일반 상세의 상단 배너 이미지와 별도 정보 영역·좌측 대표 썸네일, 현재 목록·접근 가능한 검색·발견의 작은 대표 썸네일을 제공함.
-  비공개 이름 전용 검색에는 기본 아이콘만 표시하며 과거 참여·초대의 기존 정보 범위는 유지함.
+  일반·제한 상세에 상단 배너와 좌측 대표 이미지, 현재·과거 목록과 접근 가능한 검색·발견에 작은 대표 썸네일을 제공함.
+  비공개 이름 전용 검색과 초대의 기존 정보 범위를 유지함.
   순서 편집은 현재·제외·과거 항목에 48px 대표 이미지를 표시하되 과거 동아리는 기존 Group scope와의
   교집합에만 첨부를 preload하고 접근 불가 시 URL 없이 기본 아이콘을 표시함.
   다시짹 목적지 선택은 기존 허용 목록·라디오·강조·공개 안내를 유지하면서 48px 대표 이미지·유형 배지·색상 띠를 사용하며,
@@ -301,14 +301,14 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
   과거 카드 조회에 `brand_color`를 포함하고 다시짹도 자신의 목적지 동아리를 사용함.
   인용 원문·홈·검색·개인 프로필·단건 짹 상세에는 띠를 추가하지 않음.
   `GroupImageChanges`가 5MiB JPEG/PNG/WebP를 검증·축소 WebP로 저장하고 Group 잠금 안의 첨부 변경을 처리함.
-  `GroupImagesController`는 기존 Group 상세 권한·부모·종류를 매 요청 검사해 고정 Variant만 private/no-store로 중계함.
+  `GroupImagesController`는 기존 Group 상세 권한 또는 정리 권한과 이미지의 부모·종류를 매 요청 검사해 고정 Variant만 private/no-store로 중계함.
   운영의 신규 동아리 원본과 Variant는 비공개 `checkjjaek-group-images` 버킷(`oci_group_images`)에 저장하고, 기존 Blob은 기록된 서비스에서 조회·정리함.
   libvips 잠금을 재사용하며 원본·공개 URL은 제공하지 않음.
   교체·삭제 파일은 `PurgeGroupImageJob`, 중단된 staging은 `CleanupGroupImagesJob`이 정리함.
   상세 계약과 검증 기준은 `docs/specs/group_profile_branding_b04.md`를 따름.
 - global admin 운영 관리에는 User·Group monitoring inventory가 있으며, 고밀도 표에서 검색·기본 상태/역할/종류 필터·허용된 정렬·30/50/100건 선택 페이지네이션(기본 30건)을 조합할 수 있음. User 콘텐츠는 통합 테이블 항목, Group 콘텐츠는 전체 댓글을 포함한 root thread 단위로 같은 건수 선택을 제공함. 상세 정책은 `docs/specs/moderation_mvp.md`를 따름. Group은 lifecycle 상태, 재활성화 대기와 platform 운영 정지를 하나의 현재 상태 필터로 제공하며 운영 정지가 다른 lifecycle 표시보다 우선함. 가입·생성 기간 필터는 아직 없음
 - 관리자 교실 목록은 데스크톱 표와 모바일 카드에서 기본 썸네일, 교실 이름·현재 상태·담당 교사·신청 시각과 상세 링크를 표시함. 이름 검색, 상태 필터, 최근·오래된 생성순·이름순 정렬과 30·50·100건 보기를 조합함. 현재 페이지의 활성 학생 수와 최근 공개 짹·댓글의 유형 및 시각을 교실별로 집계하며 학생 명단은 기존 조회 권한이 있을 때 링크를 표시함.
-- 관리자 교실 상세와 관리자 학생 명단은 교사 프로필·활성 학생 수·상태 및 현재 화면에 맞는 링크를 공통 타이틀 카드로 표시함. 명단에는 기존 권한이 허용하는 인증 정보 도구를 별도 영역에 표시하고, 상세의 종료 시각은 운영 관리에 표시함. 동아리·교실 설정과 관리자 상세는 최신순 공통 운영 이력 카드를 사용함. 같은 시각에는 회원 운영 이력과 같이 제재 기록을 먼저 표시하고 같은 종류에서는 이력 ID 내림차순으로 정렬함.
+- 관리자 교실 상세와 관리자 학생 명단은 교사 프로필·활성 학생 수·상태 및 현재 화면에 맞는 링크를 공통 타이틀 카드로 표시함. 명단에는 기존 권한이 허용하는 인증 정보 도구를 별도 영역에 표시하고, 상세의 종료 시각은 운영 관리에 표시함. 동아리·교실 설정과 관리자 상세는 최신순 공통 운영 이력 카드를 사용함. 같은 시각의 동아리 이력은 제재 기록을 우선하고 같은 종류에서는 ID 내림차순으로, 교실 이력은 ID 내림차순으로 정렬함. 교실의 운영 정지·복구 카드는 발생 원인과 관계없이 노란색으로 표시하며 자동 조치의 원인은 행위 제목 아래에 표시함.
 - User 상세는 계정 lifecycle, 관리 중이거나 참여한 Group, 교사 등록 정보를 표시하고 인증 비밀정보는 노출하지 않음. 상세와 활동은 사용자 타이틀 카드를 공유하며 활동 화면의 필터 카드에서 조회 결과 건수를 표시함.
 - Group inventory는 `closed_at` 유무로 개설 신청과 재활성화 요청을 구분하고 전용 승인 Action page로 연결함
 - 일반 사용자의 신규 `pending_approval`이면서 `closed_at`이 없는 신청은 동시에 1개로 제한함. `GroupsController#create`는 User 행 잠금 아래 검사·생성·event 기록을 수행하며 기존 5회/24시간 rate limit과 global admin 직접 생성 예외를 유지함
@@ -359,11 +359,12 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - 댓글 읽기는 부모 동아리 Jjaek 권한을 상속하고 active member만 작성·자기 수정할 수 있음
 - 탈퇴하거나 내보내진 사용자의 기존 댓글은 유지되며 새 작성·수정은 불가하지만 자기 댓글 삭제는 가능함
 - 동아리 Jjaek은 active 작성자가 수정·삭제할 수 있고 탈퇴하거나 내보내진 작성자는 수정할 수 없지만 자기 기존 글은 삭제할 수 있음
-- `/groups`는 현재 membership 동아리 뒤에 `GroupPolicy::PastMembershipScope`의 과거 실제 참여 동아리를 최근 회원 자격 종료 순으로 표시함. 가입·승인·초대 수락·탈퇴·내보내기·관리자 역할 사건 및 이용 제한 감사 attribution을 활용하며, 단순 신청·초대는 제외함. 운영 종료·정지는 현재 membership과 구분함. 과거 카드는 현재 이름·유형·운영 상태와 탈퇴함/탈퇴 처리/이용 제한/이전 회원 배지를 표시하고 숫자 ID 링크를 유지함. 순서 편집·제외 영역도 `past_group_card`를 재사용하며 편집 화면 이름은 링크 없이 표시함. 옅은 회색 배경·차분한 테두리로 구분하고 blur·전체 opacity·카드별 참여 설명과 관리자·회원 정보·아바타·회원 수는 표시하지 않음. 과거 카드 조회는 이 식별 정보에 필요한 컬럼만 선택하고 회원 정보 집계는 현재 카드에만 실행함. 소식 feed scope와 1/2/3 반응형 캐러셀은 유지함
+- `/groups`는 현재 membership 동아리 뒤에 `GroupPolicy::PastMembershipScope`의 과거 실제 참여 동아리를 최근 회원 자격 종료 순으로 표시함. 가입·승인·초대 수락·탈퇴·내보내기·관리자 역할 사건 및 이용 제한 감사 attribution을 활용하며, 단순 신청·초대는 제외함. 운영 종료·정지는 현재 membership과 구분함. 과거 카드는 현재 이름·유형·운영 상태, 탈퇴함/탈퇴 처리/이용 제한/이전 회원 배지와 48px 대표 썸네일을 표시하고 숫자 ID 링크를 유지함. 순서 편집·제외 영역도 `past_group_card`를 재사용하며 편집 화면 이름은 링크 없이 표시함. 옅은 회색 배경·차분한 테두리로 구분하고 blur·전체 opacity·카드별 참여 설명과 관리자·회원 정보·아바타·회원 수는 표시하지 않음. 과거 카드의 식별 정보에 필요한 컬럼과 대표 이미지 첨부를 일괄 조회하고 회원 정보 집계는 현재 카드에만 실행함. 소식 feed scope와 1/2/3 반응형 캐러셀은 유지함
 - 순서 편집 화면에 목록에서 제거/제외 영역/복원을 통합함. “활동하지 않는 동아리” 영역은 회원 자격이 종료된 과거 동아리만 포함하고 영역 설명을 제공함. active membership이 유지된 운영 종료·운영 정지·회원 활동 정지 동아리는 현재 회원 정렬 대상임. `GroupListHiding`의 User/Group unique row로 저장하며 membership·콘텐츠·감사 이력은 보존함. `hide_from_list?`와 현재/과거 scope로 대상과 본인 설정을 검증하고 정상 활동 동아리는 제거를 거부함. 제외된 현재 membership은 전체 순서의 자리를 유지하고, 과거 동아리는 기존 회원 자격 종료 순서에 따라 표시하거나 복원함
 - Group의 lifecycle/운영 정지 변경과 membership의 active/활동 상태 변경 callback이 같은 transaction에서 `GroupListHiding.restore_eligible_for!`를 호출함. active Group·운영 정지 없음·active 정상 membership·ban 없음이 모두 만족될 때 설정을 삭제함. unban은 membership을 복구하지 않으므로 자동 복귀하지 않고, 재가입/수락 시 복귀하며 이후 다시 정지되어도 과거 설정이 재적용되지 않음
-- `/groups/:id`는 `cleanup_content?`를 일반 상세 준비 전에 검사함. `GroupPolicy::CleanupContentScope`는 현재 읽기 불가인 과거 실제 회원의 동아리와 이용 제한 동아리를 찾음. 짹·댓글의 `GroupCleanupScope`는 이 범위에서 해당 Group의 본인 작성 콘텐츠를 종류별 50개씩 조회함. 페이지 링크는 숫자 ID·종류·page만 전달하며 댓글 조회는 부모 `hidden_at`만 함께 선택함
-- 제한 화면은 본인 본문·종류·시각·Group ID만 표시하고 현재 이름·책·인용 원문·타인·부모 본문·내부 링크를 표시하지 않음. 숨김 글·댓글 및 숨김 부모 아래 댓글은 안내만 표시하고 Jjaek tombstone은 제외함. 기존 삭제 controller는 고정 `group_restricted_content` marker와 현재 제한 화면 권한을 검증한 뒤 삭제 콘텐츠의 Group 숫자 ID 경로로만 303 복귀함. tombstone·댓글·moderation 및 일반 열람·수정·작성 권한은 유지함
+- `/groups/:id`는 일반 상세 준비 전에 `cleanup_content?`를 검사함. 제한 타이틀은 공용 `groups/heading`과 `groups/cover_image`를 사용해 이름·유형·운영/회원 상태, 대표 색상 띠와 등록된 이미지를 표시함. 대표 이미지가 없으면 기본 아이콘을 표시함. 본인의 현재 이용 제한 공개 사유와 오른쪽의 승인 동아리 재신청·대기 UI도 제공함
+- 짹·댓글의 `GroupCleanupScope`는 해당 Group의 본인 작성 기록만 조회함. `MyContentHistoryQuery`로 유형·상태·본문·정렬·페이지를 통합하고 기존 내 글 모아보기의 모바일 카드와 PC 표를 재사용함. `sources: Jjaek.none`을 사용하며 숨김 글·댓글과 숨김 부모 아래 댓글 본문을 검색과 조회 결과에서 제거함. 공개 가능한 자기 짹의 책·사진 요약과 기존 작성자 삭제를 제공함
+- 삭제 후 고정 `group_restricted_content` 복귀 문맥과 현재 정리 권한을 확인함. 삭제한 콘텐츠의 실제 Group 숫자 ID 경로로 필터·정렬·페이지 크기를 유지해 303 복귀하며, 마지막 유효 페이지로 보정함. 목록이 비어도 정리 화면을 제공함
 - 동아리 좋아요 추가와 자기 좋아요 취소는 같은 `LikePolicy` 조건을 사용함. 동아리가 정상 운영 중이고 현재 회원의 활동이 가능하며 숨김·삭제되지 않은 부모 글과 기존 인용 원문을 읽을 수 있어야 함. 제한 상태에서는 기존 좋아요와 읽기 범위 안의 집계는 보존함
 - 정상 운영 중인 공개 동아리의 읽을 수 있는 원문은 기존 개인 다시짹 경로로 공유할 수 있음. 해당 동아리의 운영 정지, 회원 활동 정지 또는 이용 제한이 적용되면 이 경로를 차단함
 - 승인·비공개·inactive·pending 동아리 원문의 개인 피드 외부 ReJjaek은 허용하지 않음. 전체 공개 개인 원문은 작성 가능한 동아리마다 의견을 붙여 공유할 수 있고, 동아리 원문은 같은 동아리의 읽기·쓰기 권한을 갖춘 회원이 인용할 수 있음. 다른 동아리 원문과 이미 다시짹한 글의 인용은 금지함
@@ -374,6 +375,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - 현재 동아리 관리자는 `/groups/:id/content`에서 자기 동아리의 Jjaek·Comment thread를 검색·필터·정렬·페이지네이션하는 콘텐츠 관리 화면을 사용함. `Groups::ContentsController#index`는 `GroupPolicy#view_content_inventory?`로 active/inactive 동아리의 현재 관리자만 허용하고, 운영 정지 중에도 기존 read boundary 안의 조회는 유지하며 pending 동아리는 거부함
 - 동아리 콘텐츠 관리와 시스템 조사 화면은 동아리짹·다시짹·댓글을 구분한다. 동아리 콘텐츠 관리의 다시짹 원문 요약은 현재 페이지의 참조를 일괄 조회하여 일반 Jjaek 열람 범위 안의 표시 가능한 원문만 사용한다.
 - Group 화면은 `Groups::ContentThreadQuery`로 자기 동아리만 조회하고 author email, platform-origin hidden 원문과 삭제 본문을 검색 대상으로 노출하지 않음. global admin용 `Admin::GroupContentThreadQuery`와 권한 경계를 분리하며, 실제 hide/restore 링크와 실행은 기존 Jjaek·Comment Group authority policy를 재사용함
+- 두 동아리 콘텐츠 관리 화면은 `content_q`를 이름 있는 SQL 바인딩으로 전달한다. 건수 조회와 CTE 페이지 조회 모두 요청 및 SQL 로그에서 검색어를 필터링한다.
 - global admin은 User 운영 상세의 필터 가능한 chronological content inventory에서 해당 사용자의 개인·동아리 Jjaek·다시짹·Comment를 직접 조사할 수 있음
 - Group 운영 상세는 root Jjaek과 그 Comment를 하나의 thread로 묶고, 최신 Comment부터 root 순으로 표시하며 thread의 최근 활동 시각 기준으로 정렬·페이지네이션함
 - 각 표는 실제 Jjaek 또는 Jjaek 안의 Comment 위치로 연결하며, global admin은 운영 조사를 위해 private visibility와 membership 없는 private/inactive Group Jjaek의 단건 상세를 열람할 수 있음
@@ -472,7 +474,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 GR-01B에서 [GR-01A 접근 정책](../specs/account_group_lifecycle.md#gr-01a-동아리-접근-및-자기-콘텐츠-정리)과 [콘텐츠 조치 정책](../specs/moderation_mvp.md#group-lifecycle과-운영-정지)을 적용했다.
 
 - `GroupPolicy#read_public_or_member_jjaeks?`와 일반 콘텐츠 목록이 `PublicOrMemberContentScope`를 공유한다. 운영 정지·종료·재운영 승인 대기에는 현재 회원이 읽을 수 있고, 이용 제한 사용자의 일반 열람은 차단한다. 댓글·첨부 이미지와 동아리 문맥의 책 상세에도 이 읽기 경계를 적용한다.
-- 짹·댓글의 작성자 삭제는 일반 열람과 별개다. 기존 제한 화면을 통해 자기 콘텐츠를 정리할 수 있다. 화면과 정리 동선의 개선은 GR-01C에서 다룬다.
+- 짹·댓글의 작성자 삭제는 일반 열람과 별개다. GR-01C는 기존 제한 상세에서 통합 목록과 필터를 제공하고 삭제 후 목록 조건을 복원한다.
 - 동아리 관리자 숨김·복구는 정상 운영 중에만 허용한다. 시스템 관리자는 기존 별도 권한으로 조사·숨김·복구를 수행하고, 조치 당시 감사 기록을 보존한다.
 
 ### 5-2. 계정 탈퇴

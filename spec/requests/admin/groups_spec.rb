@@ -538,20 +538,27 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(request_entry.text).to include("개설 신청", "Reading together")
     expect(request_entry.text).not_to include("동아리 운영", "운영 관리", "First review", "Appeal accepted", "Third review")
     expect(first_suspension_entry.text).to include(
-      "운영 정지", "운영 관리", "시스템 관리자", admin.name,
+      "운영 정지", "시스템 관리자", admin.name,
       I18n.l(first_suspension.created_at, format: :short), "반복적인 운영 정책 위반", "First review"
     )
     expect(first_suspension_entry.at_css("[data-history-detail='reason'] p.whitespace-pre-wrap").text.strip).to eq("반복적인 운영 정책 위반")
     expect(restoration_entry.text).to include(
-      "운영 복구", "운영 관리", "시스템 관리자", admin.name,
+      "운영 복구", "시스템 관리자", admin.name,
       I18n.l(restoration.created_at, format: :short), "Appeal accepted", "Second review"
     )
     expect(restoration_entry.at_css("[data-history-detail='reason'] p.whitespace-pre-wrap").text.strip).to eq("Appeal accepted")
     expect(second_suspension_entry.text).to include(
-      "운영 정지", "운영 관리", "시스템 관리자", admin.name,
+      "운영 정지", "시스템 관리자", admin.name,
       I18n.l(second_suspension.created_at, format: :short), "기타 운영 정책 위반", "Third review"
     )
-    entries.first(3).each { |entry| expect(entry.text).to include("운영 관리") }
+    entries.first(3).each do |entry|
+      expect(entry["class"].split).to include("border-amber-200", "bg-amber-50")
+      expect(entry.at_css("[data-history-detail='reason']").parent["class"].split).to include("border-amber-300", "bg-white/70")
+      expect(entry.at_css("[data-history-detail='memo']")["class"].split).to include("border-t", "border-amber-200")
+      expect(entry.text).not_to include("운영 관리")
+    end
+    expect(request_entry["class"].split).to include("border-stone-200", "bg-white")
+    expect(request_entry.at_css("[data-history-detail='application_purpose']").parent["class"].split).to include("border-stone-300", "bg-stone-50")
     expect(entries.first(3).map(&:text).join).not_to include("Reading together", "repeated_policy_violations")
   end
 
@@ -606,7 +613,8 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(entries.first.at_css("h3").text).to eq("재운영 승인")
     expect(entries.last.at_css("h3").text).to eq("개설 승인")
     closure_entry = entries.find { |entry| entry["data-history-entry"] == "operations_closed" }
-    expect(closure_entry.text).to include("종료", "Season ended")
+    expect(closure_entry.at_css("h3").text).to eq("운영 종료")
+    expect(closure_entry.text).to include("Season ended")
     expect(closure_entry.text).not_to include("Review complete")
     expect(entries.find { |entry| entry["data-history-entry"] == "restore_group_operation" }.text).not_to include("Season ended")
   end
@@ -634,6 +642,33 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(history.text).to include("Legacy free-text reason", "Legacy internal note")
     expect(history.at_css("[data-history-detail='reason'] p.whitespace-pre-wrap").text.strip)
       .to eq("Legacy free-text reason")
+  end
+
+  it "shows action titles and historical actor roles for direct closure and reactivation" do
+    former_operator = User.create!(name: "Former operator", email: "historical-group-operator@example.com", password: "password123!")
+    closed_at = opening_event.created_at.change(usec: 0) + 1.hour
+    reactivated_at = closed_at + 1.hour
+    GroupLifecycleEvent.insert_all!([
+      { group_id: group.id, actor_id: former_operator.id, event_type: 10, detail: "Original closure reason", created_at: closed_at },
+      { group_id: group.id, actor_id: former_operator.id, event_type: 9, detail: nil, created_at: reactivated_at }
+    ])
+    sign_in admin
+
+    get admin_group_path(group)
+
+    history = Nokogiri::HTML(response.body).at_css("#group_operation_history")
+    reactivation, closure, opening = history.css("[data-history-entry]")
+    expect(reactivation.at_css("h3").text).to eq("재운영")
+    expect(closure.at_css("h3").text).to eq("운영 종료")
+    expect(opening.at_css("h3").text).to eq("개설 신청")
+    expect(reactivation.at_css("time")["datetime"]).to eq(reactivated_at.iso8601)
+    expect(closure.at_css("time")["datetime"]).to eq(closed_at.iso8601)
+    expect(closure.at_css("[data-history-detail='closure_reason']").text).to include("Original closure reason")
+    [ reactivation, closure ].each do |entry|
+      expect(entry.at_css("[data-history-actor]").text).to eq(former_operator.name)
+      expect(entry.at_css("[data-role-badge='global_admin']").text).to eq("시스템 관리자")
+    end
+    expect(opening.at_css("[data-role-badge='group_admin']").text).to eq("동아리 관리자")
   end
 
   it "rolls back an invalid operation suspension audit" do

@@ -95,14 +95,14 @@ class SearchesController < ApplicationController
   def results_for(type)
     case type
     when "users"
-      pattern = "%#{ActiveRecord::Base.sanitize_sql_like(@query)}%"
+      pattern = SearchPattern.contains(@query)
       policy_scope(User, policy_scope_class: UserPolicy::SearchScope)
         .where("users.name ILIKE :pattern OR users.handle ILIKE :pattern", pattern:)
         .select(:id, :name, :handle, :withdrawn_at, :default_avatar_index, :global_admin)
         .includes(avatar_attachment: :blob)
         .order(:name, :id)
     when "groups"
-      pattern = "%#{ActiveRecord::Base.sanitize_sql_like(@query)}%"
+      pattern = SearchPattern.contains(@query)
       policy_scope(Group, policy_scope_class: GroupPolicy::NameSearchScope)
         .where("groups.name ILIKE ?", pattern)
         .select(:id, :name, :group_type)
@@ -120,7 +120,7 @@ class SearchesController < ApplicationController
         posts = posts.where(group_id: @tag_group.id) if @tag_scope == "group"
         posts = posts.where(user_id: @tag_user.id) if @tag_scope == "user"
       else
-        pattern = "%#{ActiveRecord::Base.sanitize_sql_like(@query)}%"
+        pattern = SearchPattern.contains(@query)
         posts = posts.where("jjaeks.content ILIKE ?", pattern)
       end
       posts

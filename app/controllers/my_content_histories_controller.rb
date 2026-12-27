@@ -1,4 +1,6 @@
 class MyContentHistoriesController < ApplicationController
+  include ContentHistoryContext
+
   before_action :no_store
   rescue_from Pundit::NotAuthorizedError, with: -> { head :not_found }
 
@@ -18,17 +20,5 @@ class MyContentHistoriesController < ApplicationController
     sources = readable_jjaeks.where(hidden_at: nil, deleted_at: nil)
 
     @history = MyContentHistoryQuery.new(jjaeks:, comments:, sources:, filters: @filters).call
-  end
-
-  private
-
-  def history_filters
-    filters = params.permit(:q, :content, :status, :sort, :per_page, :page).to_h.symbolize_keys
-    filters[:q] = filters[:q].to_s.strip.presence
-    filters[:content] = "all" unless filters[:content].in?(%w[jjaeks requote comments])
-    filters[:sort] = "recent" unless filters[:sort] == "oldest"
-    filters.delete(:status) unless filters[:status].in?(%w[hidden deleted])
-    filters[:per_page] = Admin::InventoryPage.normalize_per_page(filters[:per_page]) if filters.key?(:per_page)
-    filters.compact
   end
 end

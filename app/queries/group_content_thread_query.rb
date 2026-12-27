@@ -21,7 +21,7 @@ class GroupContentThreadQuery
     apply_status
     @total_count = @thread_scope.distinct.count(:id)
     @page = normalized_page
-    @records = hydrate(connection.select_all(page_sql))
+    @records = hydrate(connection.select_all(page_query))
     self
   end
 
@@ -63,7 +63,7 @@ class GroupContentThreadQuery
     term = @params[:content_q].to_s.strip
     return if term.blank?
 
-    pattern = "%#{ActiveRecord::Base.sanitize_sql_like(term)}%"
+    pattern = SearchPattern.contains(term, name: "content_q")
     @thread_scope = threads_matching(search_root_ids(pattern), search_comment_root_ids(pattern))
   end
 
@@ -106,12 +106,12 @@ class GroupContentThreadQuery
     @thread_scope.where(Jjaek.arel_table[:id].in(matching_ids))
   end
 
-  def page_sql
+  def page_query
     offset = (page - 1) * per_page
     direction = SORT_DIRECTIONS.fetch(@params[:content_sort].to_s, SORT_DIRECTIONS["recent"])
 
     matching_roots = @thread_scope.reselect("jjaeks.id", "jjaeks.created_at").distinct
-    page = Jjaek.from("matching_roots AS jjaeks")
+    page_scope = Jjaek.from("matching_roots AS jjaeks")
       .joins("LEFT JOIN latest_comments ON latest_comments.jjaek_id = jjaeks.id")
       .select(
         "jjaeks.id AS jjaek_id",
@@ -120,24 +120,22 @@ class GroupContentThreadQuery
       .order(Arel.sql("latest_activity_at #{direction}, jjaeks.id #{direction}"))
       .limit(per_page)
       .offset(offset)
-      .to_sql
 
     # Materialize once even when sparse/stale test statistics favor nested loops.
     # Aggregate ALL authorized Group comments once, not just the comment that
     # matched search/status, so latest activity and full-thread order agree.
-    <<~SQL.squish
-      WITH matching_roots AS MATERIALIZED (#{matching_roots.to_sql}),
-           latest_comments AS MATERIALIZED (#{latest_comments_sql})
-      #{page}
-    SQL
+    # Keep the relations' binds until execution instead of interpolating SQL.
+    page_scope.arel.with(
+      Arel::Nodes::Cte.new("matching_roots", matching_roots.arel, materialized: true),
+      Arel::Nodes::Cte.new("latest_comments", latest_comments.arel, materialized: true)
+    )
   end
 
-  def latest_comments_sql
+  def latest_comments
     @scoped_comments
       .group(:jjaek_id)
       .reselect("comments.jjaek_id", "MAX(comments.created_at) AS latest_comment_at")
       .distinct(false)
-      .to_sql
   end
 
   def normalized_page
