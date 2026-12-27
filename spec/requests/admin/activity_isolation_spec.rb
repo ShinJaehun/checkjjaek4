@@ -45,6 +45,7 @@ RSpec.describe "System administrator activity isolation", type: :request do
     expect(response).to have_http_status(:ok)
     expect(response.body).to include(post_record.content, comment.content, book.title)
     page = Nokogiri::HTML(response.body)
+    expect(page.at_css("body > header nav[aria-label='운영 관리'] a[href='#{admin_groups_path}']")).to be_present
     expect(page.at_css("a[href^='#{new_admin_jjaek_hide_path(post_record)}']")).to be_present
     expect(page.at_css("form[action='#{jjaek_comments_path(post_record)}']")).to be_nil
     expect(page.at_css("form[action='#{jjaek_like_path(post_record)}']")).to be_nil
@@ -58,6 +59,8 @@ RSpec.describe "System administrator activity isolation", type: :request do
     expect(response).to have_http_status(:ok)
     expect(response.body).to include(book.title)
     page = Nokogiri::HTML(response.body)
+    expect(page.at_css("body > header nav[aria-label='운영 관리'] a[href='#{admin_users_path}']")).to be_present
+    expect(page.at_css("body > header [aria-controls='global-book-search-dialog']")).to be_nil
     expect(page.at_css("main form[action='#{bookshelf_entries_path}']")).to be_nil
     expect(page.at_css("main form[action='#{group_jjaeks_path(group)}']")).to be_nil
   end

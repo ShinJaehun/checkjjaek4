@@ -82,7 +82,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
   비공개 동아리는 비회원에게 이름·공개 상태·링크만 표시하고 기존 Group 목록 scope에서 허용된 동아리만 관리자·회원 미리보기를 표시한다.
   Group 목록과 검색은 `GroupMembership.card_previews_for`의 일괄 window query로 일반 회원 수·최대 3명 아바타를 조회한다. 상세 기준은 `docs/specs/unified_search.md`를 따른다.
 
-- 상단 내비게이션은 데스크톱에서 기존 링크를 한 줄로 표시한다. 로그인한 모바일 사용자는 상단에서 로고·책 찾기·알림 및 배지·프로필 아바타·메뉴 버튼을 차례로 사용한다. 주요 탐색 링크와 로그아웃은 펼침 메뉴에 표시한다. 비로그인 사용자에게는 로그인 링크만 표시하며, 가입은 유효한 이메일 초대 링크로 진입한다.
+- 상단 내비게이션은 데스크톱에서 링크를 한 줄로 표시한다. 로그인한 일반 회원은 모바일 상단에서 로고·책 찾기·알림 및 배지·프로필 아바타·메뉴 버튼을 사용한다. 주요 탐색 링크와 로그아웃은 펼침 메뉴에 표시한다. 시스템 관리자는 같은 레이아웃에서 운영 메뉴를 사용한다. 비로그인 사용자에게는 로그인 링크만 표시하며, 가입은 유효한 이메일 초대 링크로 진입한다.
 
 ### 발견 (/discover)
 
@@ -407,7 +407,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - 회원 관리 화면은 `GroupMembershipEvent`와 GroupMembership 대상 `ModerationAction`을 Group 단위 최신순 회원 운영 이력으로 통합 표시함
 - 이용 제한·해제는 `GroupMemberBan` 대상 append-only 감사 row로 같은 운영 이력에 표시하며 일반 `removed` lifecycle event로 기록하지 않음
 - 시스템 관리자는 초기 구축 시 새 User로 생성하는 단일 운영 계정이다. PostgreSQL partial unique index가 최대 한 명을 보장하며 일반 앱 경로에서 승격·자격 해제·인계·계정 삭제·탈퇴·정지를 지원하지 않는다. 일반 계정 정지·복구와 관리자 비밀번호 복구는 기존 흐름을 사용한다.
-- 관리자 역할 변경 task와 service는 제거됐다. 기존 `GlobalAdminRoleChange`의 전후 역할·사유·서버 실행 정보와 User 참조를 읽기 전용으로 보존한다. GA-01A에서 동아리 및 Teacher 역할을 제한한다. GA-01B는 일반 활동·서재·검색을 서버에서 막고 기존 상세 조사 권한을 유지한다. 로그인 흐름의 루트 요청에서 관리자는 기존 관리자 첫 화면으로 연결되며 상단 내비게이션·표시 정비는 [GA-01C 목표](../specs/global_admin_role_management.md)다.
+- 관리자 역할 변경 task와 service는 제거됐다. 기존 `GlobalAdminRoleChange`의 전후 역할·사유·서버 실행 정보와 User 참조를 읽기 전용으로 보존한다. GA-01A에서 동아리 및 Teacher 역할을 제한한다. GA-01B는 일반 활동·서재·검색을 서버에서 막고 기존 상세 조사 권한을 유지한다. [GA-01C](../specs/global_admin_role_management.md)는 Devise 로그인과 루트 요청을 기존 관리자 첫 화면으로 연결하고 공통 헤더에서 운영 메뉴를 제공한다.
 - 기존 로그인 세션과 Devise remember-me로 복원된 세션에도 현재 User에 대한 Pundit 정책을 적용함.
 - CL-01에서 global admin은 기존 회원 관리 목록·상세의 교사 배지 및 상세 등록 상태를 확인하고
   `/admin/users/:user_id/teacher_qualification_changes/new`의 조치 페이지에서 선택적 메모와 함께 교사 등록·등록 해제를 수행함.
@@ -454,8 +454,8 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - Group 운영 정지·복구는 User 계정 정지 및 GroupMemberBan과 서로 자동 전파되지 않음
 - User 정지·복구는 User row lock 안에서 `suspended_at` 변경과 suspend/restore 감사 row 생성을 한 transaction으로 처리함
 - admin User 상세는 현재 허용된 계정 정지 또는 복구 action link만 표시하고, 사유 입력과 실행은 `/admin/users/:user_id/account_suspensions/new`와 `/admin/users/:user_id/account_restorations/new`의 독립 page에서 각각 기존 policy와 service로 처리함
-- 상단 운영 관리 링크는 global admin을 `/admin`의 사용자 관리 목록으로 안내한다. 공통 관리 내비게이션에서 사용자 관리·동아리 관리·교실 관리·시스템 공지 관리·회원가입 초대 화면으로 전환한다.
-- 시스템 관리자 프로필은 운영 계정에서 열 수 있고 기존 책짹 운영자 배지로 표시한다. 일반 회원의 시스템 관리자 프로필 접근은 차단한다. admin 사용자 목록과 상세는 보존된 동아리 소유권이나 Teacher 이력이 있어도 운영 계정의 현재 역할을 시스템 관리자로만 표시하며 역할 필터에도 같은 기준을 적용함. 사용자 관리·타이틀의 현재 역할과 감사 이력의 조치 당시 역할에는 `UsersHelper#user_role_badge`를 사용함. 감사 이력의 배지는 기존 조치 유형이나 authority snapshot을 따르며 권한을 확정하기 어려운 회원 이력에는 추가하지 않음. admin 사용자·동아리 inventory 및 콘텐츠 timeline의 활동 종류와 숨김·삭제 상태도 공용 badge 규칙을 사용함
+- 운영 계정의 헤더에서 로고는 `/admin`의 사용자 관리 목록으로 이동한다. 사용자 관리·동아리 관리·교실 관리·시스템 공지 관리·회원가입 초대는 모바일 펼침 메뉴에도 들어간다. 알림과 배지, 계정 설정은 모바일 헤더의 바로가기로 표시한다. 로그아웃은 모바일 펼침 메뉴에서 제공한다. 조사 상세에도 같은 헤더를 적용하고 본문에 각 페이지 제목과 기존 복귀 링크를 표시한다.
+- 관리자 프로필과 사용자 관리의 운영 계정에 시스템 관리자 명칭과 책짹 로고를 표시한다. 일반 회원의 시스템 관리자 프로필 접근은 차단한다. 관리자 계정 설정은 비밀번호 변경을 제공한다. 사용자 관리의 현재 역할과 감사 이력의 조치 당시 역할에는 `UsersHelper#user_role_badge`를 사용한다. 현재 역할과 필터는 운영 계정에 시스템 관리자만 적용한다. 감사 이력은 기존 조치 유형이나 authority snapshot을 따르며 권한을 확정하기 어려운 회원 이력에는 배지를 추가하지 않는다. 사용자·동아리 inventory와 콘텐츠 timeline의 활동 종류 및 숨김·삭제 상태도 공용 배지 규칙을 사용한다.
 - admin User 상세는 사용자 타이틀, 계정 관리, 동아리 관계, 교사 등록 관리 순으로 표시함. 계정 관리 카드 상단의 현재 상태와 조치 링크 아래에
   가입·탈퇴 및 전체 정지·복구 이력과 교사 등록·해제 이력을 최신순으로 표시함. 복구 화면의 현재 정지 조치도 같은 감사 항목 표현을 사용함.
 - 정지 시 기존 콘텐츠·관계·서재·Group membership과 관리자 연결을 보존하고 콘텐츠 visibility나 Group lifecycle을 변경하지 않음
@@ -505,7 +505,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - 비공개 동아리 초대·수락·거절·취소 Notification은 사건 시점의 invitee 또는 Group admin을 수신자로 확정하고 실제 actor를 표시함. 취소의 내부 event type은 `invitation_revoked`이며, 초대·취소는 `/groups`, 수락·거절은 현재 회원 관리 권한에 따라 회원 관리 또는 안전한 Group 목록으로 연결
 - navbar를 서버에서 렌더링할 때만 현재 사용자의 unread count를 조회해 배지에 표시
 - `/notifications` 진입 시 현재 수신 주체의 열람 가능한 unread 알림을 read 처리한다. 교사에게 기존 User 알림과 교실 비공개 짹·댓글 알림을 통합하고 학생에게 자신의 교실 알림만 제공한다. 교실 알림의 목록·배지·읽음 처리는 같은 SQL 권한 범위를 사용한다.
-- User용 알림 상단에서 `/announcements`로 이동한다. 통합 목록과 동아리별 공지 목록·상세는 `AnnouncementPolicy`의 현재 권한 범위를 적용한다. 시스템 공지의 목록·상세·열람 가능한 알림은 책짹 운영자라는 발신자명과 기존 책짹 로고를 표시한다.
+- User용 알림 상단에서 `/announcements`로 이동한다. 통합 목록과 동아리별 공지 목록·상세는 `AnnouncementPolicy`의 현재 권한 범위를 적용한다. 시스템 공지의 목록·상세·열람 가능한 알림은 시스템 관리자라는 발신자명과 기존 책짹 로고를 표시한다.
 - 시스템·동아리 관리 내비게이션의 공지 관리 목록에서 작성·게시·철회한다. 작성 폼은 별도 작성·수정 화면과 공유하고 검증 오류는 목록에서 표시한다. 사용자용 동아리 공지 목록은 현재 동아리 브랜딩을 사용한다.
 - 공지 수정 화면은 `content-edit`로 공지 ID별 Web Lock을 획득한다. `ManagedAnnouncementsController`는 기존 사용자·동아리 관리 잠금과 재인가를 거쳐 공지 행 잠금 안에서 `edit_version`을 비교한다. 검증 실패는 수정 폼을 다시 렌더링하고 충돌은 관리 상세로 303 이동한다.
 - 최초 게시 트랜잭션에서 `AnnouncementDelivery`에 대상 ID를 저장한다. `AnnouncementNotificationJob`은 게시 commit 후와 운영 정기 실행에서 이를 배치 처리하고 `announcement_published` 알림과 배지를 갱신한다. 세부 정책은 [공지사항 명세](../specs/announcements.md)를 따름.

@@ -471,7 +471,7 @@ RSpec.describe "Jjaek photos", type: :request do
     post user_session_path, params: {
       user: { email: admin.email, password: "password123!" }
     }
-    expect(response).to redirect_to(root_path)
+    expect(response).to redirect_to(admin_root_path)
     expect_photo_access(jjaek, photo, :ok)
   end
 

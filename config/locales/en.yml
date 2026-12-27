@@ -55,6 +55,7 @@ en:
     nav: "Settings"
     title: "Settings"
     description: "Manage your profile, relationships, and account."
+    admin_description: "Manage your system admin password."
     profile:
       title: "Profile"
       description: "Manage your display name and public address."
@@ -1626,7 +1627,6 @@ en:
         target_label: "Target bookshelf"
         title: "Arrange books"
     profile:
-      operator_badge: "Bookjjaek operator"
       activity_title: "Recent updates"
       invite_to_group: "Invite to %{group_name}"
       invite_to_group_menu: "Invite to a club"

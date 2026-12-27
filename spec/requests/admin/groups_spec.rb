@@ -108,7 +108,7 @@ RSpec.describe "Admin group approvals", type: :request do
     document = Nokogiri::HTML(response.body)
     controls = document.at_css("#admin_group_inventory_controls")
     table = document.at_css("#admin_group_inventory_table")
-    expect(document.at_css("main h1").text.strip).to eq("운영 관리")
+    expect(document.at_css("main h1").text.strip).to eq("동아리 관리")
     expect(document.at_css("nav[aria-label='운영 관리'] a[aria-current='page']").text.strip).to eq("동아리 관리")
     expect(controls.at_css("form")).to be_present
     expect(controls.at_css("input[type='submit']")["value"]).to eq("검색")

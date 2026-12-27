@@ -226,6 +226,7 @@ RSpec.describe "Authentication", type: :request do
     post user_session_path, params: {
       user: { email: admin.email, password: "password123!", remember_me: "1" }
     }
+    expect(response).to redirect_to(admin_root_path)
     remember_cookie = Array(response.headers.fetch("Set-Cookie")).flat_map { |value| value.to_s.split("\n") }
       .find { |cookie| cookie.start_with?("remember_user_token=") }
       &.split(";", 2)&.first

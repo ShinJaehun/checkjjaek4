@@ -1,10 +1,4 @@
 module ApplicationHelper
-  def show_admin_navigation?
-    admin_page = controller_path.start_with?("admin/")
-    system_announcements = controller_path == "managed_announcements" && !request.path_parameters.key?(:group_id)
-    (admin_page || system_announcements || @admin_navigation_path) && policy(User).view_admin_inventory?
-  end
-
   def admin_navigation_path
     return @admin_navigation_path if @admin_navigation_path
 

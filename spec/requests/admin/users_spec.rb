@@ -21,29 +21,31 @@ RSpec.describe "Admin user inventory", type: :request do
   end
 
   def operations_destinations
-    [ admin_users_path, admin_groups_path, admin_classrooms_path, admin_managed_announcements_path, admin_registration_invitations_path ]
+    [ admin_users_path, admin_groups_path, admin_classrooms_path, admin_managed_announcements_path,
+      admin_registration_invitations_path, notifications_path ]
   end
 
   def operations_navigation
-    Nokogiri::HTML(response.body).at_css("main nav[aria-label='운영 관리']")
+    Nokogiri::HTML(response.body).at_css("body > header nav[aria-label='운영 관리']")
   end
 
-  it "shows one operating administration link only to global admins" do
+  it "uses the operations menu for the administrator and the ordinary menu for readers" do
     sign_in admin
     get root_path
     expect(response).to redirect_to(admin_root_path)
     follow_redirect!
-    expect(application_nav_links).to include("소식" => root_path, "운영 관리" => admin_root_path)
-    expect(application_nav_links).not_to have_key("홈")
-    expect(application_nav_links.values & operations_destinations).to be_empty
-    expect(Nokogiri::HTML(response.body).css("#mobile-navigation-links > span[aria-hidden='true']").size).to eq(1)
-    expect(operations_navigation.css("a").map { |link| link["href"] }).to eq(operations_destinations)
+    expect(operations_navigation.css("a").map { |link| link["href"] }).to eq([ *operations_destinations, account_settings_path ])
+    document = Nokogiri::HTML(response.body)
+    expect(document.at_css("body > header a[href='#{admin_root_path}'] img")).to be_present
+    expect(document.at_css("#mobile-navigation-account form[action='#{destroy_user_session_path}']")).to be_present
+    expect(document.at_css("body > header [aria-controls='global-book-search-dialog'], #global-book-search-dialog")).to be_nil
+    expect(document.at_css("main nav[aria-label='운영 관리']")).to be_nil
 
     sign_in reader
     get root_path
-    expect(application_nav_links).to include("소식" => root_path)
-    expect(application_nav_links.values & [ admin_root_path, *operations_destinations ]).to be_empty
-    expect(Nokogiri::HTML(response.body).css("#mobile-navigation-links > span[aria-hidden='true']")).to be_empty
+    expect(application_nav_links).to include("소식" => root_path, "알림" => notifications_path)
+    expect(application_nav_links.values & [ admin_root_path, *operations_destinations.excluding(notifications_path) ]).to be_empty
+    expect(operations_navigation).to be_nil
   end
 
   it "requires the current global admin role for the default administration screen" do
@@ -66,7 +68,7 @@ RSpec.describe "Admin user inventory", type: :request do
 
     get admin_root_path
     expect(listed_ids).to include(reader.id)
-    expect(Nokogiri::HTML(response.body).at_css("main h1").text.strip).to eq("운영 관리")
+    expect(Nokogiri::HTML(response.body).at_css("main h1").text.strip).to eq("사용자 관리")
 
     page_sections = operations_destinations.index_with { |path| path }.merge(
       admin_root_path => admin_users_path,
@@ -75,25 +77,23 @@ RSpec.describe "Admin user inventory", type: :request do
       new_admin_managed_announcement_path => admin_managed_announcements_path
     )
     page_headings = {
-      admin_root_path => [ "#admin_user_inventory_controls h2", "사용자 관리" ],
-      admin_users_path => [ "#admin_user_inventory_controls h2", "사용자 관리" ],
-      admin_groups_path => [ "#admin_group_inventory_controls h2", "동아리 관리" ],
-      admin_classrooms_path => [ "#admin-page-title", "교실 관리" ],
-      admin_managed_announcements_path => [ "section[aria-labelledby='announcement-form-title'] h2", "시스템 공지 관리" ],
-      admin_registration_invitations_path => [ "main header h2", "회원가입 초대" ]
+      admin_root_path => "사용자 관리",
+      admin_users_path => "사용자 관리",
+      admin_groups_path => "동아리 관리",
+      admin_classrooms_path => "교실 관리",
+      admin_managed_announcements_path => "시스템 공지 관리",
+      admin_registration_invitations_path => "회원가입 초대"
     }
     page_sections.each do |path, active|
       get path
       expect(response).to have_http_status(:ok)
       nav = operations_navigation
-      expect(nav.css("a").map { |link| link["href"] }).to eq(operations_destinations)
+      expect(nav.css("a").map { |link| link["href"] }).to eq([ *operations_destinations, account_settings_path ])
       expect(nav.css("a[aria-current='page']").map { |link| link["href"] }).to eq([ active ])
 
-      if (heading = page_headings[path])
-        selector, title = heading
+      if (title = page_headings[path])
         document = Nokogiri::HTML(response.body)
-        expect(document.at_css(selector).text.strip).to eq(title)
-        expect(document.css("main h2").map { |item| item.text.strip }.count(title)).to eq(1)
+        expect(document.css("main h1").map { |item| item.text.strip }).to eq([ title ])
         if path == admin_managed_announcements_path
           expect(document.css("main h2").map { |item| item.text.strip }).not_to include("공지 작성")
         end
@@ -257,12 +257,12 @@ RSpec.describe "Admin user inventory", type: :request do
     get admin_users_path
     document = Nokogiri::HTML(response.body)
 
-    expect(document.at_css("main h1").text.strip).to eq("운영 관리")
+    expect(document.at_css("main h1").text.strip).to eq("사용자 관리")
     expect(operations_navigation.at_css("a[aria-current='page']").text.strip).to eq("사용자 관리")
     controls = document.at_css("#admin_user_inventory_controls")
     expect(controls).to be_present
     expect(controls.at_css("form")).to be_present
-    expect(controls.at_css("h1")).to be_nil
+    expect(controls.at_css("h1#admin-page-title").text.strip).to eq("사용자 관리")
     expect(controls.at_css("input[type='submit']")["value"]).to eq("검색")
     expect(controls.css("a").map { |link| link.text.strip }).to include("조건 초기화")
     expect(controls.at_css("select[name='role'] option[value='global_admin']").text).to eq("시스템 관리자")
@@ -273,6 +273,9 @@ RSpec.describe "Admin user inventory", type: :request do
     identity = document.at_css("#user_#{reader.id} [data-field='user']")
     expect(identity.text).to include(reader.name, reader.email)
     expect(identity.at_css("img")['alt']).to eq(reader.name)
+    admin_row = document.at_css("#user_#{admin.id}")
+    expect(admin_row.at_css("[data-field='user']").text).to include("시스템 관리자", admin.email)
+    expect(admin_row.at_css("[data-role-badge='global_admin']").text).to eq("시스템 관리자")
     expect(document.at_css("#user_#{withdrawn.id} [data-field='user'] [data-field='email']").text.strip).to eq("-")
     expect(document.at_css("#user_#{withdrawn.id} [data-field='latest-activity']").text.strip).to eq("-")
     expect(document.at_css("#user_#{reader.id} [data-field='account-status']")["class"]).to include("bg-emerald-100")

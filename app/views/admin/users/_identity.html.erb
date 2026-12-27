@@ -1,13 +1,14 @@
+<% name = user_display_name(user) %>
 <section id="admin_user_identity" class="rounded-[2rem] border border-stone-200 bg-white p-6 shadow-sm">
   <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
     <div class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-3 lg:flex lg:flex-1 lg:gap-4">
       <%= user_avatar_image(user,
                             size: 128,
-                            alt: user.name,
+                            alt: name,
                             class: "h-16 w-16 shrink-0 rounded-full object-cover sm:h-24 sm:w-24") %>
       <div class="contents lg:block lg:min-w-0 lg:flex-1">
         <div class="min-w-0">
-          <h1 class="truncate text-3xl font-semibold tracking-tight text-stone-900" title="<%= user.name %>"><%= user.name %></h1>
+          <h1 class="truncate text-3xl font-semibold tracking-tight text-stone-900" title="<%= name %>"><%= name %></h1>
           <p class="mt-1 text-sm text-stone-500 max-lg:wrap-anywhere lg:truncate" data-field="email"><%= user.withdrawn? ? "-" : user.email %></p>
         </div>
         <div class="col-span-2 flex flex-wrap gap-2 lg:mt-3">

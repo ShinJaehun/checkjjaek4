@@ -264,7 +264,7 @@ RSpec.describe "Announcements", type: :request do
         expect(response).to have_http_status(:ok)
         page = Nokogiri::HTML(response.body)
         detail = page.at_css("article[aria-labelledby='managed-announcement-title']")
-        expect(detail.at_css("h2").text).to eq(announcement.title)
+        expect(detail.at_css("#managed-announcement-title").text).to eq(announcement.title)
         expect(detail.at_css("p").text).to eq(announcement.body)
         expect(detail.at_css("header").text).to include(status)
         expect(detail.at_css("time")&.text).to eq(announcement.published_at && I18n.l(announcement.published_at, format: :short))
@@ -434,7 +434,7 @@ RSpec.describe "Announcements", type: :request do
     }.each do |path, selector|
       get path
       display = Nokogiri::HTML(response.body).at_css(selector)
-      expect(display.text).to include("책짹 운영자")
+      expect(display.text).to include("시스템 관리자")
       expect(display.text).not_to include(operator.name)
       expect(display.css("img").map { |image| image["src"] }).to contain_exactly(a_string_including("logo_black_mini"))
     end

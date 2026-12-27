@@ -52,7 +52,7 @@ RSpec.describe "Registration invitations", type: :request do
     get admin_registration_invitations_path
     expect(response).to have_http_status(:ok)
     page = Nokogiri::HTML(response.body)
-    heading = page.at_css("main header h2")
+    heading = page.at_css("main header h1")
     expect(heading.parent.at_css("p").text.strip).to eq("이메일로 가입 초대를 보내고 상태를 확인합니다. 초대 링크는 7일 동안 유효합니다.")
   end
 
@@ -363,7 +363,7 @@ RSpec.describe "Registration invitations", type: :request do
     sign_in admin
 
     get new_user_registration_path(invitation_token: token)
-    expect(response).to redirect_to(root_path)
+    expect(response).to redirect_to(admin_root_path)
     expect(flash[:alert]).to eq("이미 로그인되어 있습니다.")
 
     expect {

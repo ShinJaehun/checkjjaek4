@@ -116,6 +116,40 @@ RSpec.describe "Settings", type: :request do
     )
   end
 
+  it "keeps password changes available to the administrator and denies profile and avatar changes" do
+    admin = User.create!(name: "Initial operator", email: "settings-operator@example.com", password: "password123!", global_admin: true)
+    admin.avatar.attach(png_upload)
+    sign_in admin
+
+    get account_settings_path
+    expect(response).to have_http_status(:ok)
+    page = Nokogiri::HTML(response.body)
+    expect(page.at_css("#password-settings form[action='#{password_account_settings_path}']")).to be_present
+    expect(page.css("#profile-settings, #avatar-settings, #interaction-preferences, #account-management")).to be_empty
+    expect(page.at_css("main a[href='#{user_path(admin)}']")).to be_present
+
+    expect {
+      patch account_settings_path, params: { user: { name: "Changed operator", allows_new_followers: "0" } }
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq(I18n.t("auth.alerts.not_authorized"))
+    }.not_to change { admin.reload.attributes.slice("name", "allows_new_followers") }
+
+    expect {
+      patch avatar_account_settings_path, params: { user: { avatar: png_upload(2) } }
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq(I18n.t("auth.alerts.not_authorized"))
+      delete avatar_account_settings_path
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq(I18n.t("auth.alerts.not_authorized"))
+    }.not_to change { admin.reload.avatar.blob_id }
+
+    patch password_account_settings_path, params: {
+      user: { current_password: "password123!", password: "changed-password123!", password_confirmation: "changed-password123!" }
+    }
+    expect(response).to redirect_to(new_user_session_path)
+    expect(admin.reload.valid_password?("changed-password123!")).to be(true)
+  end
+
   it "lets a legacy account set a handle once and keeps invalid input visible" do
     sign_in user
 

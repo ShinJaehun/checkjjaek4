@@ -140,12 +140,20 @@ RSpec.describe "Responsive navigation", type: :system do
     begin
       browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: 320, height: 900, deviceScaleFactor: 1, mobile: false)
       visit admin_groups_path
-      nav = find("main nav[aria-label='#{I18n.t('admin.home.title')}']")
+      expect(page).to have_no_css("#mobile-navigation-links", visible: true)
+      expect(page).to have_css("body > header a[href='#{notifications_path}']", visible: true)
+      expect(page).to have_css("body > header a[href='#{account_settings_path}']", visible: true)
+      expect(page).to have_no_css("body > header [aria-controls='global-book-search-dialog']", visible: :all)
+      expect(page).to have_no_button(I18n.t("auth.actions.sign_out"))
+      find_button(I18n.t("navigation.menu"), enable_aria_label: true).click
+
+      nav = find("#mobile-navigation-links")
       expect(nav.all("a").map(&:text)).to eq(
         %w[admin.users.nav admin.groups.nav classrooms.admin.nav announcements.management.system_title registration_invitations.nav].map { |key| I18n.t(key) }
       )
-      expect(nav).to have_css("a[aria-current='page'].ui-button-primary", count: 1)
+      expect(nav).to have_css("a[aria-current='page']", count: 1)
       expect(nav).to have_css("a[href='#{admin_groups_path}'][aria-current='page']")
+      within("#mobile-navigation-account") { expect(page).to have_button(I18n.t("auth.actions.sign_out"), visible: true) }
 
       card = find("#admin_inventory_card_group_#{group.id}")
       expect(card.find("header h2 a").text).to eq(group.name.truncate(15))
@@ -158,19 +166,11 @@ RSpec.describe "Responsive navigation", type: :system do
         expect(page.evaluate_script("window.innerWidth")).to eq(width)
         expect(nav.evaluate_script(<<~JS)).to be(true), "Administration menu does not fit at #{width}px"
           (() => {
+            const menu = this.getBoundingClientRect()
             const links = Array.from(this.children, link => link.getBoundingClientRect())
-            const [users, groups, classrooms, announcements, invitations] = links
             return links.length === 5 &&
-              links.every(link => link.width === users.width && link.height >= 44) &&
-              users.top === groups.top &&
-              classrooms.top === announcements.top &&
-              users.left === classrooms.left &&
-              classrooms.left === invitations.left &&
-              groups.left === announcements.left &&
-              users.right < groups.left &&
-              classrooms.right < announcements.left &&
-              users.bottom < classrooms.top &&
-              classrooms.bottom < invitations.top
+              links.every((link, index) => link.left === menu.left && link.right === menu.right && link.height >= 44 &&
+                (index === 0 || links[index - 1].bottom < link.top))
           })()
         JS
 
@@ -329,7 +329,7 @@ RSpec.describe "Responsive navigation", type: :system do
     end
   end
 
-  it "keeps the desktop links and administration home visible with a long account name" do
+  it "keeps the desktop operations links and fixed administrator identity on one row" do
     driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ]
     page.driver.browser.manage.window.resize_to(1280, 900)
     admin = User.create!(name: ("Global administrator with a deliberately long account name " * 3).strip,
@@ -338,15 +338,18 @@ RSpec.describe "Responsive navigation", type: :system do
 
     visit root_path
 
+    expect(page).to have_current_path(admin_root_path)
     expect(page).to have_no_css("header button[data-mobile-navigation-target='button']", visible: true)
-    expect(page).to have_css("#mobile-navigation-links a[href='#{admin_root_path}']", visible: true)
-    expect(page).to have_no_css("#mobile-navigation-links a[href='#{admin_users_path}'], #mobile-navigation-links a[href='#{admin_groups_path}']")
-    expect(page).to have_css("#mobile-navigation-links button[aria-controls='global-book-search-dialog']", text: I18n.t("book_search.nav"), visible: true)
+    expect(page).to have_css("body > header a[href='#{admin_root_path}'] img", visible: true)
+    expect(all("#mobile-navigation-links a").map { |link| URI.parse(link[:href]).path }).to eq(
+      [ admin_users_path, admin_groups_path, admin_classrooms_path, admin_managed_announcements_path, admin_registration_invitations_path ]
+    )
+    expect(page).to have_no_css("body > header [aria-controls='global-book-search-dialog']", visible: :all)
     expect(page).to have_css("header a[href='#{notifications_path}']", visible: true)
-    profile_link = "header a[href='#{user_path(admin)}']"
-    expect(page).to have_css(profile_link, text: admin.name, visible: true)
-    expect(page).to have_css("#{profile_link} img", visible: true)
-    expect(find(profile_link)["aria-label"]).to eq(admin.name)
+    settings_link = "header a[href='#{account_settings_path}']"
+    expect(page).to have_css(settings_link, text: I18n.t("users.roles.global_admin"), visible: true)
+    expect(page).to have_css("#{settings_link} img[src*='logo_black_mini']", visible: true)
+    expect(find(settings_link)["aria-label"]).to include(I18n.t("settings.nav"))
     expect(page).to have_button(I18n.t("auth.actions.sign_out"), visible: true)
     expect(page.evaluate_script("document.querySelector('header').scrollWidth <= window.innerWidth")).to be(true)
 
@@ -358,16 +361,16 @@ RSpec.describe "Responsive navigation", type: :system do
         expect(page.evaluate_script("window.innerWidth")).to eq(width)
         expect(header.evaluate_script(<<~JS)).to be(true), "Desktop header does not fit at #{width}px"
           (() => {
-            const logo = this.querySelector('a[href="#{root_path}"]')
-            const links = Array.from(this.querySelectorAll('#mobile-navigation-links a, #mobile-navigation-links button'))
+            const logo = this.querySelector('a[href="#{admin_root_path}"]')
+            const links = Array.from(this.querySelectorAll('#mobile-navigation-links a'))
             const notifications = this.querySelector('a[href="#{notifications_path}"]')
-            const profile = this.querySelector('a[href="#{user_path(admin)}"]')
+            const account = this.querySelector('a[href="#{account_settings_path}"]')
             const logout = this.querySelector('#mobile-navigation-account button')
-            const name = profile.querySelector('span')
-            const boxes = [logo, ...links, notifications, profile, logout].map(control => control.getBoundingClientRect())
+            const name = account.querySelector('span')
+            const boxes = [logo, ...links, notifications, account, logout].map(control => control.getBoundingClientRect())
             const centerY = box => (box.top + box.bottom) / 2
 
-            return name.clientWidth > 0 && name.scrollWidth > name.clientWidth && getComputedStyle(name).textOverflow === 'ellipsis' &&
+            return name.clientWidth > 0 && name.scrollWidth <= name.clientWidth &&
               links.every(link => getComputedStyle(link).whiteSpace === 'nowrap') && this.scrollWidth <= window.innerWidth &&
               boxes.every((box, index) => box.width > 0 && Math.abs(centerY(box) - centerY(boxes[0])) < 2 &&
                 (index === 0 || boxes[index - 1].right <= box.left))

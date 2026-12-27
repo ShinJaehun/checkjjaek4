@@ -1,5 +1,10 @@
 module UsersHelper
   AVATAR_SIZES = [ 128, 512 ].freeze
+  SYSTEM_ADMIN_AVATAR = "logo/logo_black_mini.png".freeze
+
+  def user_display_name(user)
+    user.global_admin? ? user_role_label(:global_admin) : user.name
+  end
 
   def user_role_label(role)
     return t("classrooms.fields.teacher") if role.to_s == "lead_teacher"
@@ -189,6 +194,7 @@ module UsersHelper
 
   def user_avatar_path(user, size:)
     size = avatar_size(size)
+    return SYSTEM_ADMIN_AVATAR if user&.global_admin?
     return "avatars/withdrawn_user.svg" if user&.withdrawn?
 
     "avatars/user_profile_#{avatar_index_for(user).to_s.rjust(2, "0")}_#{size}.png"
@@ -196,7 +202,7 @@ module UsersHelper
 
   def user_avatar_image(user, size:, **options)
     size = avatar_size(size)
-    source = if user&.withdrawn? || !user&.avatar&.attached?
+    source = if user&.global_admin? || user&.withdrawn? || !user&.avatar&.attached?
       user_avatar_path(user, size:)
     else
       user_avatar_image_path(user, size: size)

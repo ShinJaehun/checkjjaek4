@@ -127,7 +127,7 @@ module NotificationsHelper
     return t("announcements.notification.unavailable") unless readable_announcement_notification?(notification)
 
     announcement = notification.notifiable
-    sender = announcement.group&.name || t("announcements.system_sender")
+    sender = announcement.group&.name || user_role_label(:global_admin)
     t("announcements.notification.published", sender:, title: announcement.title)
   end
 

@@ -56,6 +56,8 @@ checkjjaek4의 서버측 권한 판단은 Pundit policy 중심으로 유지한�
 
 `HomePolicy`, `DiscoveryPolicy`, `SearchPolicy`, `BookSearchPolicy`는 시스템 관리자에게 일반 탐색을 허용하지 않는다. `JjaekPolicy#visible_content?`는 인용 원문 및 기존 알림의 조회 판정을 제공하고 `visible_for_interaction?`는 시스템 관리자의 일반 반응을 차단한다. 사용자·동아리·짹·댓글·이미지 조사와 관리자 제재는 기존 읽기 및 운영자 권한을 적용한다. 상세 화면의 복귀 문맥은 권한 판정에 사용하지 않는다.
 
+공통 헤더는 `UserPolicy#view_admin_inventory?`로 운영 메뉴를 선택한다. `Account::SettingsController`는 프로필·아바타·관계 설정을 변경할 때 `UserPolicy#update_profile_settings?`로 일반 회원 본인인지 확인한다. 비밀번호 변경은 기존 계정 잠금과 현재 비밀번호 검증을 사용한다.
+
 ## 통합 검색
 
 통합 검색의 페이지 접근은 `SearchPolicy`, 결과 범위는 사용자 `SearchScope`, Jjaek `SearchScope`, Group `NameSearchScope`로 제한한다.

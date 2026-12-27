@@ -98,7 +98,7 @@ class SearchesController < ApplicationController
       pattern = "%#{ActiveRecord::Base.sanitize_sql_like(@query)}%"
       policy_scope(User, policy_scope_class: UserPolicy::SearchScope)
         .where("users.name ILIKE :pattern OR users.handle ILIKE :pattern", pattern:)
-        .select(:id, :name, :handle, :withdrawn_at, :default_avatar_index)
+        .select(:id, :name, :handle, :withdrawn_at, :default_avatar_index, :global_admin)
         .includes(avatar_attachment: :blob)
         .order(:name, :id)
     when "groups"

@@ -47,21 +47,27 @@ RSpec.describe "Users", type: :request do
       end
     end
 
-    it "keeps the operator badge on the administrator's profile while denying ordinary access" do
+    it "shows the fixed administrator identity and only the account settings action on the administrator profile" do
       profile_user.update_column(:global_admin, true)
+      legacy_post = profile_user.jjaeks.create!(content: "Previous administrator profile activity")
       sign_in viewer
       get user_path(profile_user)
       expect(response).to redirect_to(root_path)
 
       sign_in profile_user
       get user_path(profile_user)
-      header = Nokogiri::HTML(response.body).at_css("#profile-header")
-      expect(header.at_css("h1").text).to eq(profile_user.name)
-      expect(header.text).to include("책짹 운영자")
-      expect(header.text).not_to include("시스템 관리자")
+      page = Nokogiri::HTML(response.body)
+      header = page.at_css("#profile-header")
+      expect(header.at_css("h1").text).to eq("시스템 관리자")
+      expect(header.at_css("img")["src"]).to include("logo_black_mini")
+      expect(header.at_css("img")["alt"]).to eq("시스템 관리자")
+      expect(header.at_css("p")).to be_nil
+      expect(page.css("main a").map { |link| link["href"] }).to eq([ account_settings_path ])
+      expect(page.at_css("main form")).to be_nil
+      expect(page.at_css("main").text).not_to include(legacy_post.content, profile_user.name)
 
       get user_path(other_user)
-      expect(Nokogiri::HTML(response.body).at_css("#profile-header").text).not_to include("책짹 운영자")
+      expect(Nokogiri::HTML(response.body).at_css("#profile-header h1").text).to eq(other_user.name)
     end
 
     it "shows public books summary and only public jjaeks to unrelated users" do

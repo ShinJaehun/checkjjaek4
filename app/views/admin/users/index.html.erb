@@ -61,14 +61,15 @@
       </thead>
       <tbody>
         <% @users.each do |user| %>
+          <% name = user_display_name(user) %>
           <% account_status = user.moderation_status %>
           <% latest_activity = @latest_activities_by_user_id[user.id] %>
           <tr id="<%= dom_id(user) %>" class="border-b border-stone-100 hover:bg-stone-50/60 last:border-b-0 <%= account_status == :active ? nil : 'bg-stone-50 text-stone-500' %>">
             <td class="w-56 max-w-56 px-4 py-3.5" data-field="user">
               <div class="flex w-56 items-center gap-3">
-                <%= user_avatar_image(user, size: 128, alt: user.name, class: "h-9 w-9 shrink-0 rounded-full object-cover") %>
+                <%= user_avatar_image(user, size: 128, alt: name, class: "h-9 w-9 shrink-0 rounded-full object-cover") %>
                 <div class="min-w-0">
-                  <div class="font-medium text-stone-900" title="<%= user.name %>"><%= truncate(user.name, length: 15) %></div>
+                  <div class="font-medium text-stone-900" title="<%= name %>"><%= truncate(name, length: 15) %></div>
                   <div class="truncate text-xs text-stone-500" data-field="email"><%= user.withdrawn? ? "-" : user.email %></div>
                 </div>
               </div>

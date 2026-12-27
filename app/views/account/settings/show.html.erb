@@ -1,103 +1,106 @@
+<% profile_settings = policy(@user).update_profile_settings? %>
 <section class="mx-auto w-full max-w-2xl space-y-6">
   <div class="space-y-5">
     <%= render "shared/back_link", path: user_path(current_user) %>
     <header class="rounded-[2rem] border border-stone-200 bg-white p-6 shadow-sm">
       <h1 class="text-3xl font-semibold tracking-tight text-stone-900"><%= t("settings.title") %></h1>
-      <p class="mt-2 text-sm text-stone-600"><%= t("settings.description") %></p>
+      <p class="mt-2 text-sm text-stone-600"><%= t(profile_settings ? "settings.description" : "settings.admin_description") %></p>
     </header>
   </div>
 
-  <section id="profile-settings" class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
-    <h2 class="text-xl font-semibold text-stone-900"><%= t("settings.profile.title") %></h2>
-    <p class="mt-2 text-sm text-stone-500"><%= t("settings.profile.description") %></p>
+  <% if profile_settings %>
+    <section id="profile-settings" class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
+      <h2 class="text-xl font-semibold text-stone-900"><%= t("settings.profile.title") %></h2>
+      <p class="mt-2 text-sm text-stone-500"><%= t("settings.profile.description") %></p>
 
-    <%= form_with model: @user, url: account_settings_path, method: :patch, class: "mt-6 space-y-5" do |form| %>
-      <% if action_name == "update" && @user.errors.any? %>
-        <%= form_error_messages(@user.errors.map { |error| user_validation_error_message(error) }, role: "alert", class: "text-sm text-red-700") %>
+      <%= form_with model: @user, url: account_settings_path, method: :patch, class: "mt-6 space-y-5" do |form| %>
+        <% if action_name == "update" && @user.errors.any? %>
+          <%= form_error_messages(@user.errors.map { |error| user_validation_error_message(error) }, role: "alert", class: "text-sm text-red-700") %>
+        <% end %>
+
+        <div>
+          <%= form.label :name, t("settings.profile.name"), class: "mb-2 block text-sm font-medium text-stone-800" %>
+          <%= form.text_field :name, required: true, class: "w-full rounded-2xl border border-stone-300 px-4 py-3 text-sm" %>
+        </div>
+
+        <div>
+          <% if @user.handle_in_database.present? %>
+            <p class="mb-2 text-sm font-medium text-stone-800"><%= t("settings.profile.handle") %></p>
+            <p class="text-sm text-stone-700"><%= @user.handle_in_database %></p>
+          <% else %>
+            <%= form.label :handle, t("settings.profile.handle"), class: "mb-2 block text-sm font-medium text-stone-800" %>
+            <%= form.text_field :handle, minlength: 3, maxlength: 30, autocomplete: "username", class: "w-full rounded-2xl border border-stone-300 px-4 py-3 text-sm" %>
+            <p class="mt-2 text-xs text-stone-500"><%= t("settings.profile.handle_hint") %></p>
+            <p class="mt-2 text-xs text-stone-500"><%= t("user_handle.guidance") %></p>
+          <% end %>
+        </div>
+
+        <%= form.submit t("settings.actions.save"), class: "ui-button ui-button-primary" %>
       <% end %>
+    </section>
 
-      <div>
-        <%= form.label :name, t("settings.profile.name"), class: "mb-2 block text-sm font-medium text-stone-800" %>
-        <%= form.text_field :name, required: true, class: "w-full rounded-2xl border border-stone-300 px-4 py-3 text-sm" %>
-      </div>
-
-      <div>
-        <% if @user.handle_in_database.present? %>
-          <p class="mb-2 text-sm font-medium text-stone-800"><%= t("settings.profile.handle") %></p>
-          <p class="text-sm text-stone-700"><%= @user.handle_in_database %></p>
-        <% else %>
-          <%= form.label :handle, t("settings.profile.handle"), class: "mb-2 block text-sm font-medium text-stone-800" %>
-          <%= form.text_field :handle, minlength: 3, maxlength: 30, autocomplete: "username", class: "w-full rounded-2xl border border-stone-300 px-4 py-3 text-sm" %>
-          <p class="mt-2 text-xs text-stone-500"><%= t("settings.profile.handle_hint") %></p>
-          <p class="mt-2 text-xs text-stone-500"><%= t("user_handle.guidance") %></p>
+    <section id="avatar-settings" class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm"
+             data-controller="avatar-preview" data-action="turbo:before-cache@document->avatar-preview#reset"
+             data-avatar-preview-max-size-value="<%= User::MAX_AVATAR_SIZE %>"
+             data-avatar-preview-saved-value="<%= @user.avatar.attached? %>"
+             data-avatar-preview-remove-label-value="<%= t("settings.avatar.remove") %>"
+             data-avatar-preview-cancel-label-value="<%= t("settings.avatar.cancel_selection") %>">
+      <h2 class="text-xl font-semibold text-stone-900"><%= t("settings.avatar.title") %></h2>
+      <p class="mt-2 text-xs text-stone-500"><%= t("settings.avatar.description") %></p>
+      <div class="relative mt-5 w-24">
+        <%= user_avatar_image(@user, size: 128, alt: @user.name, class: "h-24 w-24 rounded-full object-cover", data: { avatar_preview_target: "image", action: "error->avatar-preview#imageError" }) %>
+        <%= form_with url: avatar_account_settings_path, method: :delete,
+                      class: "absolute -right-2 -top-2", html: { hidden: !@user.avatar.attached? },
+                      data: { avatar_preview_target: "removeControl" } do %>
+          <button type="button"
+                  class="group flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-600"
+                  data-avatar-preview-target="removeButton" data-action="avatar-preview#remove"
+                  aria-label="<%= t("settings.avatar.remove") %>">
+            <span class="flex h-6 w-6 items-center justify-center rounded-full bg-white text-stone-600 shadow-sm ring-1 ring-stone-300 group-hover:bg-stone-100" aria-hidden="true">
+              <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            </span>
+          </button>
         <% end %>
       </div>
+      <p class="mt-2 hidden text-xs text-stone-600" data-avatar-preview-target="status"><%= t("settings.avatar.preview_pending") %></p>
+      <p class="mt-2 hidden text-xs text-red-700" data-avatar-preview-target="error"><%= t("settings.avatar.preview_invalid") %></p>
 
-      <%= form.submit t("settings.actions.save"), class: "ui-button ui-button-primary" %>
-    <% end %>
-  </section>
-
-  <section id="avatar-settings" class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm"
-           data-controller="avatar-preview" data-action="turbo:before-cache@document->avatar-preview#reset"
-           data-avatar-preview-max-size-value="<%= User::MAX_AVATAR_SIZE %>"
-           data-avatar-preview-saved-value="<%= @user.avatar.attached? %>"
-           data-avatar-preview-remove-label-value="<%= t("settings.avatar.remove") %>"
-           data-avatar-preview-cancel-label-value="<%= t("settings.avatar.cancel_selection") %>">
-    <h2 class="text-xl font-semibold text-stone-900"><%= t("settings.avatar.title") %></h2>
-    <p class="mt-2 text-xs text-stone-500"><%= t("settings.avatar.description") %></p>
-    <div class="relative mt-5 w-24">
-      <%= user_avatar_image(@user, size: 128, alt: @user.name, class: "h-24 w-24 rounded-full object-cover", data: { avatar_preview_target: "image", action: "error->avatar-preview#imageError" }) %>
-      <%= form_with url: avatar_account_settings_path, method: :delete,
-                    class: "absolute -right-2 -top-2", html: { hidden: !@user.avatar.attached? },
-                    data: { avatar_preview_target: "removeControl" } do %>
-        <button type="button"
-                class="group flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-600"
-                data-avatar-preview-target="removeButton" data-action="avatar-preview#remove"
-                aria-label="<%= t("settings.avatar.remove") %>">
-          <span class="flex h-6 w-6 items-center justify-center rounded-full bg-white text-stone-600 shadow-sm ring-1 ring-stone-300 group-hover:bg-stone-100" aria-hidden="true">
-            <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg>
-          </span>
-        </button>
+      <% if @avatar_errors.present? %>
+        <%= form_error_messages(@avatar_errors, role: "alert", class: "mt-4 text-sm text-red-700") %>
       <% end %>
-    </div>
-    <p class="mt-2 hidden text-xs text-stone-600" data-avatar-preview-target="status"><%= t("settings.avatar.preview_pending") %></p>
-    <p class="mt-2 hidden text-xs text-red-700" data-avatar-preview-target="error"><%= t("settings.avatar.preview_invalid") %></p>
 
-    <% if @avatar_errors.present? %>
-      <%= form_error_messages(@avatar_errors, role: "alert", class: "mt-4 text-sm text-red-700") %>
-    <% end %>
+      <%= form_with model: @user, url: avatar_account_settings_path, method: :patch, multipart: true, class: "mt-5 space-y-4" do |form| %>
+        <div>
+          <%= form.label :avatar, t("settings.avatar.upload"), class: "mb-2 block text-sm font-medium text-stone-800" %>
+          <%= form.file_field :avatar, accept: "image/jpeg,image/png,image/webp", class: "block w-full rounded-2xl border border-stone-300 bg-white px-4 py-3 text-sm text-stone-700", data: { avatar_preview_target: "input", action: "change->avatar-preview#change cancel->avatar-preview#cancel" } %>
+        </div>
+        <%= form.submit t("settings.avatar.save"), class: "ui-button ui-button-primary" %>
+      <% end %>
 
-    <%= form_with model: @user, url: avatar_account_settings_path, method: :patch, multipart: true, class: "mt-5 space-y-4" do |form| %>
-      <div>
-        <%= form.label :avatar, t("settings.avatar.upload"), class: "mb-2 block text-sm font-medium text-stone-800" %>
-        <%= form.file_field :avatar, accept: "image/jpeg,image/png,image/webp", class: "block w-full rounded-2xl border border-stone-300 bg-white px-4 py-3 text-sm text-stone-700", data: { avatar_preview_target: "input", action: "change->avatar-preview#change cancel->avatar-preview#cancel" } %>
-      </div>
-      <%= form.submit t("settings.avatar.save"), class: "ui-button ui-button-primary" %>
-    <% end %>
+    </section>
 
-  </section>
+    <section id="interaction-preferences" class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
+      <h2 class="text-xl font-semibold text-stone-900"><%= t("settings.interactions.title") %></h2>
+      <p class="mt-2 text-sm text-stone-500"><%= t("settings.interactions.description") %></p>
 
-  <section id="interaction-preferences" class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
-    <h2 class="text-xl font-semibold text-stone-900"><%= t("settings.interactions.title") %></h2>
-    <p class="mt-2 text-sm text-stone-500"><%= t("settings.interactions.description") %></p>
-
-    <%= form_with model: @user, url: account_settings_path, method: :patch, class: "mt-6 space-y-5" do |form| %>
-      <% %i[accepts_book_friend_requests accepts_group_invitations allows_new_followers].each do |setting| %>
-        <% label_id = form.field_id(setting, :label) %>
-        <% description_id = form.field_id(setting, :description) %>
-        <%= form.label setting, class: "flex min-h-11 cursor-pointer items-start gap-3 rounded-lg p-2 hover:bg-stone-50" do %>
-          <%= form.check_box setting, class: "mt-1 shrink-0 rounded border-stone-300 text-stone-900",
-                             aria: { labelledby: label_id, describedby: description_id } %>
-          <span class="min-w-0">
-            <span id="<%= label_id %>" class="block text-sm font-medium text-stone-800"><%= t("settings.interactions.#{setting}.label") %></span>
-            <span id="<%= description_id %>" class="mt-1 block text-xs text-stone-500"><%= t("settings.interactions.#{setting}.description") %></span>
-          </span>
+      <%= form_with model: @user, url: account_settings_path, method: :patch, class: "mt-6 space-y-5" do |form| %>
+        <% %i[accepts_book_friend_requests accepts_group_invitations allows_new_followers].each do |setting| %>
+          <% label_id = form.field_id(setting, :label) %>
+          <% description_id = form.field_id(setting, :description) %>
+          <%= form.label setting, class: "flex min-h-11 cursor-pointer items-start gap-3 rounded-lg p-2 hover:bg-stone-50" do %>
+            <%= form.check_box setting, class: "mt-1 shrink-0 rounded border-stone-300 text-stone-900",
+                               aria: { labelledby: label_id, describedby: description_id } %>
+            <span class="min-w-0">
+              <span id="<%= label_id %>" class="block text-sm font-medium text-stone-800"><%= t("settings.interactions.#{setting}.label") %></span>
+              <span id="<%= description_id %>" class="mt-1 block text-xs text-stone-500"><%= t("settings.interactions.#{setting}.description") %></span>
+            </span>
+          <% end %>
         <% end %>
-      <% end %>
 
-      <%= form.submit t("settings.actions.save"), class: "ui-button ui-button-primary" %>
-    <% end %>
-  </section>
+        <%= form.submit t("settings.actions.save"), class: "ui-button ui-button-primary" %>
+      <% end %>
+    </section>
+  <% end %>
 
   <section id="password-settings" class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
     <h2 class="text-xl font-semibold text-stone-900"><%= t("settings.password.title") %></h2>
@@ -127,9 +130,11 @@
     <% end %>
   </section>
 
-  <section id="account-management" class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
-    <h2 class="text-xl font-semibold text-stone-900"><%= t("settings.account.title") %></h2>
-    <p class="mt-2 text-sm text-stone-500"><%= t("settings.account.description") %></p>
-    <%= link_to t("account_withdrawals.title"), account_withdrawal_path, class: "ui-button ui-button-danger mt-5" %>
-  </section>
+  <% if profile_settings %>
+    <section id="account-management" class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
+      <h2 class="text-xl font-semibold text-stone-900"><%= t("settings.account.title") %></h2>
+      <p class="mt-2 text-sm text-stone-500"><%= t("settings.account.description") %></p>
+      <%= link_to t("account_withdrawals.title"), account_withdrawal_path, class: "ui-button ui-button-danger mt-5" %>
+    </section>
+  <% end %>
 </section>

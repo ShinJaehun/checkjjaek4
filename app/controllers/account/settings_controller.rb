@@ -1,5 +1,7 @@
 module Account
   class SettingsController < ApplicationController
+    before_action :authorize_profile_settings, only: %i[update update_avatar destroy_avatar]
+
     def show
       @user = current_user
     end
@@ -70,6 +72,10 @@ module Account
     end
 
     private
+
+    def authorize_profile_settings
+      authorize current_user, :update_profile_settings?
+    end
 
     def with_settings_lock
       current_user.with_lock do

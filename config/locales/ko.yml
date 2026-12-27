@@ -85,6 +85,7 @@ ko:
     nav: "설정"
     title: "설정"
     description: "내 프로필과 관계, 계정을 관리합니다."
+    admin_description: "시스템 관리자 계정의 비밀번호를 관리합니다."
     profile:
       title: "프로필"
       description: "다른 사용자에게 표시되는 이름과 공개 주소를 관리합니다."
@@ -1639,7 +1640,6 @@ ko:
         target_label: "이동 대상 책장"
         title: "책장 정리"
     profile:
-      operator_badge: "책짹 운영자"
       activity_title: "최근 소식"
       invite_to_group: "%{group_name}에 초대"
       invite_to_group_menu: "동아리에 초대"

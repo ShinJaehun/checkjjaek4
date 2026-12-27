@@ -15,6 +15,10 @@ class UserPolicy < ApplicationPolicy
     user.present? && user.global_admin?
   end
 
+  def update_profile_settings?
+    user.present? && user == record && !user.global_admin?
+  end
+
   def manage_teacher_qualification?
     user&.global_admin? && user.active_account? && !user.suspended? &&
       (record.teacher? || (!record.global_admin? && record.moderation_status == :active))
