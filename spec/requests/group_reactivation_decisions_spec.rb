@@ -295,7 +295,7 @@ RSpec.describe "Group reactivation decisions", type: :request do
     end
     sign_in member
     submit_decision(:withdraw)
-    expect(response).to have_http_status(:not_found)
+    expect(response).to redirect_to(root_path)
 
     sign_in admin
     submit_decision(:withdraw)

@@ -18,10 +18,8 @@ class CommentPolicy < ApplicationPolicy
     def resolve
       return scope.none unless user.present?
 
-      readable_group_ids = GroupPolicy::ReadableContentScope.new(user, Group).resolve.select(:id)
-      past_group_ids = GroupPolicy::PastMembershipScope.new(user, Group).resolve.select(:id)
-      scope.joins(:jjaek).where(user_id: user.id, jjaeks: { group_id: past_group_ids })
-        .where.not(jjaeks: { group_id: readable_group_ids })
+      group_ids = GroupPolicy::CleanupContentScope.new(user, Group).resolve.select(:id)
+      scope.joins(:jjaek).where(user_id: user.id, jjaeks: { group_id: group_ids })
     end
   end
 
@@ -50,7 +48,7 @@ class CommentPolicy < ApplicationPolicy
     return false unless user.present? && !record.jjaek.deleted? && jjaek_policy.visible_for_interaction?
     return true if record.jjaek.group_id.blank?
 
-    record.jjaek.group.active? && record.jjaek.group.activity_allowed_for?(user)
+    record.jjaek.group.activity_allowed_for?(user)
   end
 
   def update?
@@ -79,13 +77,12 @@ class CommentPolicy < ApplicationPolicy
 
   def hide_as_group_admin?
     group_admin_moderation_context? &&
-      record.jjaek.group.active? &&
       !record.user.global_admin? &&
       !record.hidden?
   end
 
   def restore_as_group_admin?
-    return false unless group_admin_moderation_context? && (record.jjaek.group.active? || record.jjaek.group.inactive?) && record.hidden?
+    return false unless group_admin_moderation_context? && record.hidden?
 
     current_hide = block_given? ? yield : record.current_hide_action
     current_hide&.group_authority?
@@ -99,11 +96,8 @@ class CommentPolicy < ApplicationPolicy
 
   def group_admin_moderation_context?
     return false unless user.present? && !user.global_admin?
-    return false unless record.jjaek.group.present?
-    return false unless record.jjaek.group.group_admin?(user)
-    return false unless record.jjaek.group.operation_active?
-    return false if record.user_id == user.id
 
-    true
+    group = record.jjaek.group
+    group&.active? && group.group_admin?(user) && group.operation_active? && record.user_id != user.id
   end
 end

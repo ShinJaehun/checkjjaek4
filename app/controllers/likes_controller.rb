@@ -24,15 +24,20 @@ class LikesController < ApplicationController
   end
 
   def destroy
-    @like = @jjaek.likes.find_by(user: current_user)
+    destroyed = with_active_user_lock do
+      @jjaek.with_reaction_lock do
+        @like = @jjaek.likes.find_by(user: current_user)
+        if @like
+          authorize @like
+          @like.destroy!
+        end
+      end
+    end
 
-    unless @like
+    unless destroyed
       redirect_back fallback_location: root_path, alert: t("likes.alerts.not_found")
       return
     end
-
-    authorize @like
-    @like.destroy!
 
     unless policy(@jjaek).show?
       destination = policy(@jjaek).cleanup_profile_reactions? ? jjaek_path(@jjaek) : root_path

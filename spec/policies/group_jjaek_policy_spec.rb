@@ -61,6 +61,29 @@ RSpec.describe JjaekPolicy, "Group Jjaek" do
     expect(described_class::GroupContentScope.new(non_member, group.jjaeks).resolve).not_to include(jjaek)
   end
 
+  it "applies operation and membership restrictions to ordinary, group, and profile lists" do
+    group = Group.create!(lifecycle_status: :active, group_admin:, name: "Public content boundaries")
+    group.group_memberships.create!(user: member, status: :active)
+    membership = group.group_memberships.create!(user: non_member, status: :active)
+    jjaek = group_admin.jjaeks.create!(group:, content: "Membership boundary")
+    GroupMemberBans::Ban.new(membership, actor: group_admin, public_reason: "Rule").call!
+
+    expect(described_class.new(non_member, jjaek)).not_to be_show
+    [ described_class::Scope, described_class::GroupContentScope, described_class::ProfileScope ].each do |scope_class|
+      expect(scope_class.new(non_member, group.jjaeks).resolve).not_to include(jjaek)
+    end
+
+    group.update!(operation_suspended_at: Time.current)
+    expect(described_class::GroupContentScope.new(member, group.jjaeks).resolve).to include(jjaek)
+    expect(described_class::Scope.new(pending_user, Jjaek).resolve).not_to include(jjaek)
+    expect(described_class::ProfileScope.new(pending_user, group_admin.jjaeks).resolve).not_to include(jjaek)
+
+    group.update!(lifecycle_status: :inactive, closure_reason: "Closed", closed_at: Time.current, operation_suspended_at: nil)
+    group.pending_approval!
+    expect(described_class::GroupActivityScope.new(member, Jjaek).resolve).to include(jjaek)
+    expect(described_class::GroupContentScope.new(pending_user, group.jjaeks).resolve).not_to include(jjaek)
+  end
+
   it "requires a readable source for ordinary members viewing a hidden group requote tombstone" do
     group = Group.create!(lifecycle_status: :active, group_admin:, name: "Private", group_type: :private_group)
     group.group_memberships.create!(user: member, status: :active)

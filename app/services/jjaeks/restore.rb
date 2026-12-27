@@ -13,7 +13,7 @@ module Jjaeks
     end
 
     def call!
-      jjaek.with_lock do
+      jjaek.with_reaction_lock do
         current_hide = jjaek.current_hide_action
         raise InvalidState unless current_hide
 

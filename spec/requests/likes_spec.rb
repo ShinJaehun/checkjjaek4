@@ -232,7 +232,7 @@ RSpec.describe "Likes", type: :request do
     expect { post jjaek_like_path(group_jjaek) }.not_to change(Like, :count)
   end
 
-  it "blocks new likes but allows withdrawing an existing like while activity-suspended" do
+  it "blocks both like actions while activity-suspended" do
     group = Group.create!(lifecycle_status: :active, group_admin: author, name: "Moderated likes", group_type: :private_group)
     membership = group.group_memberships.create!(user:, status: :active)
     group_jjaek = author.jjaeks.create!(group:, content: "Group jjaek")
@@ -240,22 +240,23 @@ RSpec.describe "Likes", type: :request do
     membership.update!(moderation_status: :activity_suspended)
     sign_in user
 
-    expect { post jjaek_like_path(group_jjaek) }.not_to change(Like, :count)
-    expect { delete jjaek_like_path(group_jjaek) }.to change(Like, :count).by(-1)
+    post jjaek_like_path(group_jjaek)
+    expect(flash[:alert]).to eq(I18n.t("auth.alerts.not_authorized"))
+    expect { delete jjaek_like_path(group_jjaek) }.not_to change(Like, :count)
   end
 
-  it "lets a user remove a visible own like after group closure" do
+  it "keeps a visible own like after group closure" do
     group = Group.create!(lifecycle_status: :active, group_admin: author, name: "Public", group_type: :public_group)
-    membership = group.group_memberships.create!(user:, status: :active)
+    group.group_memberships.create!(user:, status: :active)
     group_jjaek = author.jjaeks.create!(group:, content: "Group jjaek")
     sign_in user
 
     group_jjaek.likes.create!(user:)
     group.update!(lifecycle_status: :inactive, closure_reason: "Closed", closed_at: Time.current)
-    expect { delete jjaek_like_path(group_jjaek) }.to change(Like, :count).by(-1)
+    expect { delete jjaek_like_path(group_jjaek) }.not_to change(Like, :count)
   end
 
-  it "blocks new likes and allows an existing own like to be removed from a tombstoned group jjaek" do
+  it "blocks both like actions on a tombstoned group jjaek" do
     group = Group.create!(lifecycle_status: :active, group_admin: author, name: "Readers", group_type: :public_group)
     group.group_memberships.create!(user:, status: :active)
     group_jjaek = author.jjaeks.create!(group:, content: "Group jjaek")
@@ -265,7 +266,7 @@ RSpec.describe "Likes", type: :request do
     sign_in user
 
     expect { post jjaek_like_path(group_jjaek) }.not_to change(Like, :count)
-    expect { delete jjaek_like_path(group_jjaek) }.to change(Like, :count).by(-1)
+    expect { delete jjaek_like_path(group_jjaek) }.not_to change(Like, :count)
   end
 
   it "does not remove another user's group like" do
@@ -295,7 +296,7 @@ RSpec.describe "Likes", type: :request do
     expect(like.reload).to be_persisted
   end
 
-  it "blocks unlike on a hidden group jjaek after losing read access" do
+  it "blocks unlike on a hidden group jjaek even after regaining read access" do
     admin = User.create!(
       name: "Moderator",
       email: "hidden-like-moderator@example.com",
@@ -320,35 +321,45 @@ RSpec.describe "Likes", type: :request do
     expect(like.reload).to be_persisted
 
     group.group_memberships.create!(user:, status: :active)
-    expect { delete jjaek_like_path(group_jjaek) }.to change(Like, :count).by(-1)
+    expect { delete jjaek_like_path(group_jjaek) }.not_to change(Like, :count)
   end
 
-  it "removes the empty like wrapper after a turbo unlike when another like is not allowed" do
-    group = Group.create!(lifecycle_status: :active, group_admin: author, name: "Public", group_type: :public_group)
-    membership = group.group_memberships.create!(user:, status: :active)
-    group_jjaek = author.jjaeks.create!(group:, content: "Group jjaek")
-    sign_in user
+  %i[operation_suspended reactivation_pending departed banned].each do |restriction|
+    it "denies both like requests when a public group is #{restriction}" do
+      group = Group.create!(lifecycle_status: :active, group_admin: author, name: "Public readers")
+      membership = group.group_memberships.create!(user:, status: :active)
+      group_jjaek = author.jjaeks.create!(group:, content: "Group post with an existing like")
+      like = group_jjaek.likes.create!(user:)
+      unliked_jjaek = author.jjaeks.create!(group:, content: "Group post without a like")
 
-    [
-      -> { group.update!(lifecycle_status: :inactive, closure_reason: "Closed", closed_at: Time.current) },
-      -> { membership.destroy! },
-      -> {
-        group_jjaek.comments.create!(user: author, content: "Keeps shell")
-        group_jjaek.destroy_or_tombstone!
-      }
-    ].each do |make_like_unavailable|
-      group.update_columns(lifecycle_status: Group.lifecycle_statuses[:active], closure_reason: nil, closed_at: nil)
-      membership = group.group_memberships.find_or_create_by!(user:) { |record| record.status = :active }
-      group_jjaek.update_columns(deleted_at: nil, content: "Group jjaek")
-      group_jjaek.likes.create!(user:)
-      make_like_unavailable.call
+      case restriction
+      when :operation_suspended
+        group.update!(operation_suspended_at: Time.current)
+      when :reactivation_pending
+        group.update!(lifecycle_status: :inactive, closure_reason: "Closed", closed_at: Time.current)
+        group.update!(lifecycle_status: :pending_approval)
+      when :departed
+        membership.destroy!
+      when :banned
+        GroupMemberBans::Ban.new(membership, actor: author, public_reason: "Repeated violations").call!
+      end
 
-      delete jjaek_like_path(group_jjaek), headers: { "Accept" => "text/vnd.turbo-stream.html" }
+      sign_in user
+      expect { post jjaek_like_path(unliked_jjaek) }.not_to change(Like, :count)
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq(I18n.t("auth.alerts.not_authorized"))
 
-      expect(response.body).to include(%(action="remove"))
-      expect(response.body).to include(%(target="like_action_jjaek_#{group_jjaek.id}"))
+      expect {
+        delete jjaek_like_path(group_jjaek), headers: { "Accept" => "text/vnd.turbo-stream.html" }
+      }.not_to change(Like, :count)
+      expect(response).to redirect_to(root_path)
+      expect(like.reload).to be_persisted
+
+      next if restriction == :banned
+
       get jjaek_path(group_jjaek)
-      expect(response.body).not_to include(%(id="like_action_jjaek_#{group_jjaek.id}"))
+      expect(response).to have_http_status(:ok)
+      expect(Nokogiri::HTML(response.body).at_css(%(form[action="#{jjaek_like_path(group_jjaek)}"]))).to be_nil
     end
   end
 

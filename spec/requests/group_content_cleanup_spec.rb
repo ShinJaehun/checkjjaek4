@@ -156,6 +156,29 @@ RSpec.describe "Cleaning up own content after losing group access", type: :reque
       get group_path(group.id, content: "comments")
       expect(cleanup_comment_ids).to be_empty
     end
+
+    it "lets a banned reader delete their own posts and comments without exposing other content" do
+      own_post.comments.create!(user: other, content: "KEPT COMMENT ON OWN POST")
+      GroupMemberBans::Ban.new(membership, actor: owner, public_reason: "Repeated rule violations").call!
+
+      get group_path(group.id)
+      expect(cleanup_post_ids).to contain_exactly(own_post.id, own_book_post.id)
+      expect(response.body).not_to include(parent.content, "KEPT COMMENT ON OWN POST", book.title)
+
+      get group_path(group.id, content: "comments")
+      expect(cleanup_comment_ids).to eq([ own_comment.id ])
+      expect(response.body).not_to include(parent.content, foreign_comment.content)
+
+      delete jjaek_path(own_post), params: { return_to: "group_restricted_content" }
+      expect(response).to redirect_to(group_path(group.id))
+      expect(own_post.reload).to be_deleted
+      expect(own_post.comments.pluck(:content)).to eq([ "KEPT COMMENT ON OWN POST" ])
+
+      delete jjaek_comment_path(parent, own_comment), params: { return_to: "group_restricted_content" }
+      expect(response).to redirect_to(group_path(group.id, content: "comments"))
+      expect(Comment.exists?(own_comment.id)).to be(false)
+      expect(foreign_comment.reload).to be_persisted
+    end
   end
 
   it "rechecks current access after rejoining" do

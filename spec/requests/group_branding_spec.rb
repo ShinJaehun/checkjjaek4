@@ -487,7 +487,7 @@ RSpec.describe "Group branding", type: :request do
     expect(page.at_css("[data-membership-id] [data-icon='users-round']")).to be_present
   end
 
-  it "uses icons in current and excluded cards for a retained member during reactivation review" do
+  it "shows branding in current and excluded cards for a retained member during reactivation review" do
     upload_branding
     group.group_memberships.create!(user: reader, status: :active)
     group.update!(lifecycle_status: :inactive, closure_reason: "Closed", closed_at: Time.current)
@@ -498,19 +498,16 @@ RSpec.describe "Group branding", type: :request do
     get groups_path
     page = Nokogiri::HTML(response.body)
     card = page.at_css("[data-group-grid] a[href='#{group_path(group)}']").ancestors("article").first
-    expect(card.at_css("[data-icon='users-round']")).to be_present
-    expect(response.body).not_to include(path)
+    expect(card.at_css("img[src='#{path}']")).to be_present
 
     get groups_membership_order_path, headers: { "Turbo-Frame" => "group-membership-order-frame" }
     page = Nokogiri::HTML(response.body)
-    expect(page.at_css("[data-membership-id] [data-icon='users-round']")).to be_present
-    expect(response.body).not_to include(path)
+    expect(page.at_css("[data-membership-id] img[src='#{path}']")).to be_present
 
     reader.group_list_hidings.create!(group:)
     get groups_membership_order_path, headers: { "Turbo-Frame" => "group-membership-order-frame" }
     page = Nokogiri::HTML(response.body)
-    expect(page.at_css("[data-hidden-groups] [data-icon='users-round']")).to be_present
-    expect(response.body).not_to include(path)
+    expect(page.at_css("[data-hidden-groups] img[src='#{path}']")).to be_present
   end
 
   it "colors group activity and detail feeds using each post's destination, including book posts and requotes" do

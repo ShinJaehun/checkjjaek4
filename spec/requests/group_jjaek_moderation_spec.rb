@@ -245,7 +245,7 @@ RSpec.describe "Group Jjaek moderation", type: :request do
     expect(response.body).not_to include("PLATFORM HIDDEN BODY")
   end
 
-  it "blocks new hides in an inactive group but restores a hide created before closure" do
+  it "blocks both new hides and restorations in an inactive group" do
     inactive_group = Group.create!(
       lifecycle_status: :active,
       group_admin:,
@@ -262,8 +262,10 @@ RSpec.describe "Group Jjaek moderation", type: :request do
     }.not_to change(ModerationAction, :count)
     expect(new_target.reload).not_to be_hidden
 
-    post jjaek_group_restorations_path(hidden_before_closure), params: { expected_action_id: hidden_before_closure.current_hide_action&.id, moderation_action: { public_reason: "Resolved" } }
-    expect(hidden_before_closure.reload).not_to be_hidden
+    expect {
+      post jjaek_group_restorations_path(hidden_before_closure), params: { expected_action_id: hidden_before_closure.current_hide_action&.id, moderation_action: { public_reason: "Resolved" } }
+    }.not_to change(ModerationAction, :count)
+    expect(hidden_before_closure.reload).to be_hidden
   end
 
   it "rejects ineligible hide targets" do

@@ -100,7 +100,7 @@ class Group < ApplicationRecord
   end
 
   def activity_allowed_for?(user)
-    operation_active? && user.present? && !user.global_admin? &&
+    active? && operation_active? && user.present? && !user.global_admin? && !member_banned?(user) &&
       group_memberships.active.where(user:).moderation_status_normal.exists?
   end
 

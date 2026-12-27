@@ -272,10 +272,6 @@ RSpec.describe JjaekPolicy do
     expect(described_class.new(viewer, group_jjaek)).to be_restore_as_group_admin
 
     inactive_target = original_author.jjaeks.create!(group:, content: "Inactive target")
-    group.update!(lifecycle_status: :inactive, closure_reason: "Closed", closed_at: Time.current)
-    expect(described_class.new(viewer, inactive_target)).not_to be_hide_as_group_admin
-    expect(described_class.new(viewer, group_jjaek)).to be_restore_as_group_admin
-
     original_author.update_column(:global_admin, true)
     expect(described_class.new(viewer, group_jjaek)).to be_restore_as_group_admin
     expect(described_class.new(viewer, original_author.jjaeks.create!(group:, content: "New global target"))).not_to be_hide_as_group_admin
@@ -283,6 +279,11 @@ RSpec.describe JjaekPolicy do
     ModerationAction.create!(target: inactive_target, actor: original_author, action_type: :hide, public_reason: "other", moderation_authority: "platform")
     inactive_target.update!(hidden_at: Time.current)
     expect(described_class.new(viewer, inactive_target)).not_to be_restore_as_group_admin
+
+    visible_target = original_author.jjaeks.create!(group:, content: "Visible target")
+    group.update!(lifecycle_status: :inactive, closure_reason: "Closed", closed_at: Time.current)
+    expect(described_class.new(viewer, visible_target)).not_to be_hide_as_group_admin
+    expect(described_class.new(viewer, group_jjaek)).not_to be_restore_as_group_admin
   end
 
   it "rejects platform and group moderation transitions for deleted jjaeks" do
@@ -582,6 +583,21 @@ RSpec.describe JjaekPolicy do
       group.update!(lifecycle_status: :inactive, closure_reason: "Closed", closed_at: Time.current)
 
       expect(described_class.new(viewer, group_jjaek).requote?).to be(false)
+    end
+
+    it "blocks a personal requote during member activity suspension and group operation suspension" do
+      group = Group.create!(lifecycle_status: :active, group_admin: original_author, name: "Suspended source")
+      membership = group.group_memberships.create!(user: viewer, status: :active)
+      source = original_author.jjaeks.create!(group:, content: "Readable source")
+
+      membership.moderation_status_activity_suspended!
+      expect(described_class.new(viewer, source)).to be_show
+      expect(described_class.new(viewer, source)).not_to be_requote
+
+      membership.moderation_status_normal!
+      group.update!(operation_suspended_at: Time.current)
+      expect(described_class.new(viewer, source)).to be_show
+      expect(described_class.new(viewer, source)).not_to be_requote
     end
 
     it "does not allow requoting a pending public group original" do

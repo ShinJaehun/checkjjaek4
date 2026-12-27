@@ -313,7 +313,7 @@ RSpec.describe "Group Jjaeks", type: :request do
     expect(response).to have_http_status(:ok)
   end
 
-  it "keeps public content readable after a ban without changing existing content" do
+  it "blocks public post and comment access after a ban while preserving the records" do
     group = Group.create!(lifecycle_status: :active, group_admin: group_admin, name: "Banned public", group_type: :public_group)
     membership = group.group_memberships.create!(user: non_member, status: :active)
     general = non_member.jjaeks.create!(group:, content: "Preserved public content")
@@ -324,10 +324,47 @@ RSpec.describe "Group Jjaeks", type: :request do
     sign_in non_member
     get jjaek_path(general)
 
-    expect(response).to have_http_status(:ok)
+    expect(response).to have_http_status(:not_found)
+
+    sign_in non_member
+    get jjaek_comments_path(general)
+    expect(response).to have_http_status(:not_found)
     expect(Jjaek.exists?(general.id)).to be(true)
     expect(Comment.exists?(comment.id)).to be(true)
     expect(Like.exists?(like.id)).to be(true)
+  end
+
+  it "keeps the feed, post, comments and book detail readable only by current members during restricted operation" do
+    group = Group.create!(lifecycle_status: :active, group_admin:, name: "Members only during pauses")
+    group.group_memberships.create!(user: member, status: :active)
+    post_record = create_jjaek_with_books(books: [ book ], user: group_admin, group:, content: "PRESERVED MEMBER POST")
+    comment = post_record.comments.create!(user: group_admin, content: "PRESERVED MEMBER COMMENT")
+
+    group.update!(operation_suspended_at: Time.current)
+    sign_in non_member
+    get group_path(group)
+    expect(response.body).not_to include(post_record.content)
+    get jjaek_path(post_record)
+    expect(response).to have_http_status(:not_found)
+    get book_path(book, group_id: group.id)
+    expect(response).to redirect_to(root_path)
+
+    group.update!(lifecycle_status: :inactive, closure_reason: "Closed", closed_at: Time.current, operation_suspended_at: nil)
+    group.pending_approval!
+    sign_in member
+    get group_path(group)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(post_record.content)
+    get jjaek_path(post_record)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(comment.content)
+    get book_path(book, group_id: group.id)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(post_record.content)
+
+    sign_in non_member
+    get jjaek_comments_path(post_record)
+    expect(response).to have_http_status(:not_found)
   end
 
   it "removes approval content access after a ban" do

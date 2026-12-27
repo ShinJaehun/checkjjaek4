@@ -13,7 +13,7 @@ module Comments
     end
 
     def call!
-      comment.with_lock do
+      comment.with_moderation_lock do
         current_hide = comment.current_hide_action
         raise InvalidState unless current_hide
 

@@ -37,8 +37,12 @@ RSpec.describe "Group Comment moderation", type: :request do
     group.group_memberships.create!(user: author, status: :active)
     sign_in author
     original_content = comment.content
+    hide_triggered = false
     allow_any_instance_of(Group).to receive(:with_lock).and_wrap_original do |original, &write|
-      Comments::Hide.new(Comment.find(comment.id), actor: group_admin, public_reason: "other").call!
+      unless hide_triggered
+        hide_triggered = true
+        Comments::Hide.new(Comment.find(comment.id), actor: group_admin, public_reason: "other").call!
+      end
       original.call(&write)
     end
 
@@ -110,7 +114,7 @@ RSpec.describe "Group Comment moderation", type: :request do
     expect(comment.reload).to be_hidden
   end
 
-  it "blocks new hides in an inactive group but restores a hide created before closure" do
+  it "blocks both new hides and restorations in an inactive group" do
     hidden_before_closure = jjaek.comments.create!(user: author, content: "Hidden before closure")
     new_target = jjaek.comments.create!(user: author, content: "New inactive target")
     Comments::Hide.new(hidden_before_closure, actor: group_admin, public_reason: "other").call!
@@ -121,11 +125,13 @@ RSpec.describe "Group Comment moderation", type: :request do
     }.not_to change(ModerationAction, :count)
     expect(new_target.reload).not_to be_hidden
 
-    post jjaek_comment_group_restorations_path(jjaek, hidden_before_closure), params: {
-      expected_action_id: hidden_before_closure.current_hide_action&.id,
-      moderation_action: { public_reason: "Resolved" }
-    }
-    expect(hidden_before_closure.reload).not_to be_hidden
+    expect {
+      post jjaek_comment_group_restorations_path(jjaek, hidden_before_closure), params: {
+        expected_action_id: hidden_before_closure.current_hide_action&.id,
+        moderation_action: { public_reason: "Resolved" }
+      }
+    }.not_to change(ModerationAction, :count)
+    expect(hidden_before_closure.reload).to be_hidden
   end
 
   it "rejects pending and operation-suspended Groups" do

@@ -182,7 +182,7 @@ class GroupsController < ApplicationController
     # Group#to_param includes its current name. Historical access only needs the numeric ID.
     group_id = params[:id].to_s.split("-", 2).first
     if action_name == "show"
-      @group = policy_scope(Group, policy_scope_class: GroupPolicy::PastMembershipScope).find_by(id: group_id)
+      @group = policy_scope(Group, policy_scope_class: GroupPolicy::CleanupContentScope).find_by(id: group_id)
     end
     @group ||= policy_scope(Group).find(params[:id])
   rescue ActiveRecord::RecordNotFound

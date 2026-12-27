@@ -11,7 +11,7 @@ module Jjaeks
     end
 
     def call!
-      jjaek.with_lock do
+      jjaek.with_reaction_lock do
         policy = JjaekPolicy.new(actor, jjaek)
         moderation_authority = if policy.hide?
           "platform"

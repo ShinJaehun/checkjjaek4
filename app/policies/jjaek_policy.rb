@@ -9,10 +9,8 @@ class JjaekPolicy < ApplicationPolicy
     def resolve
       return scope.none unless user.present?
 
-      readable_group_ids = GroupPolicy::ReadableContentScope.new(user, Group).resolve.select(:id)
-      past_group_ids = GroupPolicy::PastMembershipScope.new(user, Group).resolve.select(:id)
-      scope.where(user_id: user.id, deleted_at: nil, group_id: past_group_ids)
-        .where.not(group_id: readable_group_ids)
+      group_ids = GroupPolicy::CleanupContentScope.new(user, Group).resolve.select(:id)
+      scope.where(user_id: user.id, deleted_at: nil, group_id: group_ids)
     end
   end
 
@@ -122,7 +120,8 @@ class JjaekPolicy < ApplicationPolicy
     return false unless requote.quoted_jjaek_id == record.id && !requote.hidden? && !requote.deleted?
 
     group = requote.group
-    group&.active? && group.approval_group? && GroupPolicy.new(user, group).show? &&
+    group&.active? && group.operation_active? && group.approval_group? && !group.member_banned?(user) &&
+      GroupPolicy.new(user, group).show? &&
       UserPolicy.new(user, requote.user).show?
   end
 
@@ -176,7 +175,7 @@ class JjaekPolicy < ApplicationPolicy
     return false unless user.present? && !user.global_admin? && record.user_id == user.id && !record.deleted? && !record.hidden?
     return true if record.group_id.blank?
 
-    record.group.active? && record.group.activity_allowed_for?(user)
+    record.group.activity_allowed_for?(user)
   end
 
   def destroy?
@@ -194,7 +193,6 @@ class JjaekPolicy < ApplicationPolicy
 
   def hide_as_group_admin?
     group_admin_moderation_context? &&
-      record.group.active? &&
       !record.user.global_admin? &&
       !record.deleted? &&
       !record.hidden?
@@ -202,7 +200,6 @@ class JjaekPolicy < ApplicationPolicy
 
   def restore_as_group_admin?
     group_admin_moderation_context? &&
-      (record.group.active? || record.group.inactive?) &&
       !record.deleted? &&
       record.hidden? &&
       record.current_hide_action.present? &&
@@ -228,16 +225,18 @@ class JjaekPolicy < ApplicationPolicy
     def readable_member_group_ids
       return Group.none.select(:id) if user.global_admin?
 
-      GroupMembership.active
-        .joins(:group)
-        .where(user: user, groups: { lifecycle_status: %i[active inactive] })
-        .select(:group_id)
+      member_group_ids = GroupMembership.active.where(user:).select(:group_id)
+      readable_groups.where(id: member_group_ids).select(:id)
     end
 
     def readable_administered_group_ids
       return Group.none.select(:id) if user.global_admin?
 
-      Group.where(group_admin: user, lifecycle_status: %i[active inactive]).select(:id)
+      readable_groups.where(group_admin: user).select(:id)
+    end
+
+    def readable_groups
+      GroupPolicy::PublicOrMemberContentScope.new(user, Group).resolve
     end
   end
 
@@ -266,9 +265,7 @@ class JjaekPolicy < ApplicationPolicy
         .or(ordinary_records.where(visibility: Jjaek.visibilities[:public_jjaek]))
         .or(ordinary_records.where(user_id: friend_ids, visibility: Jjaek.visibilities[:book_friends]))
 
-      public_group_ids = Group.active.public_group.select(:id)
-      group_records = visible_scope.where(group_id: public_group_ids)
-        .or(visible_scope.where(group_id: readable_member_group_ids))
+      group_records = visible_scope.where(group_id: readable_groups.select(:id))
 
       personal_records.or(group_records)
     end
@@ -339,10 +336,7 @@ class JjaekPolicy < ApplicationPolicy
       visible_records = scope.where(
         id: JjaekPolicy::Scope.new(user, Jjaek.all).resolve.select(:id)
       )
-      hidden_scope = scope.where(user_id: user.id).where.not(hidden_at: nil)
-      public_group_ids = Group.active.public_group.select(:id)
-      hidden_own_records = hidden_scope.where(group_id: public_group_ids)
-        .or(hidden_scope.where(group_id: readable_member_group_ids))
+      hidden_own_records = scope.where(user_id: user.id, group_id: readable_groups.select(:id)).where.not(hidden_at: nil)
 
       hidden_administered_records = scope.where(group_id: readable_administered_group_ids).where.not(hidden_at: nil)
       group_hidden_records = readable_group_hidden_records
@@ -355,9 +349,7 @@ class JjaekPolicy < ApplicationPolicy
     def readable_group_hidden_records
       hidden_records = current_hidden_records(authority: "group")
 
-      public_group_ids = Group.active.public_group.select(:id)
-      readable_records = hidden_records.where(group_id: public_group_ids)
-        .or(hidden_records.where(group_id: readable_member_group_ids))
+      readable_records = hidden_records.where(group_id: readable_groups.select(:id))
 
       with_visible_quoted_jjaeks(readable_records, Jjaek.visible)
     end
@@ -379,11 +371,9 @@ class JjaekPolicy < ApplicationPolicy
 
     def hidden_own_records_for_profile
       hidden_scope = scope.where(user_id: user.id).where.not(hidden_at: nil)
-      public_group_ids = Group.active.public_group.select(:id)
 
       hidden_scope.where(group_id: nil)
-        .or(hidden_scope.where(group_id: public_group_ids))
-        .or(hidden_scope.where(group_id: readable_member_group_ids))
+        .or(hidden_scope.where(group_id: readable_groups.select(:id)))
     end
   end
 
@@ -444,7 +434,7 @@ class JjaekPolicy < ApplicationPolicy
     return false unless user.present? && !user.global_admin?
     return false unless record.group.present? && record.group.group_admin?(user)
 
-    record.group.operation_active? && record.user_id != user.id
+    record.group.active? && record.group.operation_active? && record.user_id != user.id
   end
 
   def group_admin_can_read_hidden_content?
@@ -454,7 +444,9 @@ class JjaekPolicy < ApplicationPolicy
   def requote_source_context_allowed?
     return true if record.group_id.blank?
 
-    record.group.active? && record.group.public_group?
+    group = record.group
+    group.active? && group.operation_active? && group.public_group? &&
+      !group.group_memberships.active.moderation_status_activity_suspended.exists?(user:)
   end
 
   def book_context_allowed?

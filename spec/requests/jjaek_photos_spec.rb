@@ -451,6 +451,26 @@ RSpec.describe "Jjaek photos", type: :request do
     expect_photo_access(jjaek, photo, :not_found)
   end
 
+  it "rechecks public Group photo access when operations stop or the reader is banned" do
+    group = Group.create!(name: "Public photos", group_admin: writer, lifecycle_status: :active)
+    sign_in writer
+    post group_jjaeks_path(group), params: { jjaek: { content: "Group photos", photo_files: [ photo_upload ] } }
+    jjaek = group.jjaeks.last
+    photo = jjaek.ordered_photos.first
+    sign_in reader
+    get jjaek_photo_path(jjaek, photo, size: :card)
+    expect(response).to have_http_status(:ok)
+
+    group.update!(operation_suspended_at: Time.current)
+    get jjaek_photo_path(jjaek, photo, size: :card)
+    expect(response).to have_http_status(:not_found)
+
+    group.update!(operation_suspended_at: nil)
+    membership = group.group_memberships.create!(user: reader, status: :active)
+    GroupMemberBans::Ban.new(membership, actor: writer, public_reason: "Rule").call!
+    expect_photo_access(jjaek, photo, :not_found)
+  end
+
   it "preserves administrator investigation of private photos without exposing them to an ordinary reader" do
     jjaek = create_photo_post(visibility: :private_jjaek)
     photo = jjaek.ordered_photos.first

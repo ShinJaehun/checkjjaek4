@@ -549,7 +549,7 @@ RSpec.describe "Comment moderation actions", type: :request do
     expect(response).to redirect_to(root_path)
   end
 
-  it "preserves inactive restoration and operation-suspension boundaries for Group actions" do
+  it "restricts Group actions during closure, reactivation and operation suspension while allowing platform restoration" do
     hidden_before_closure = jjaek.comments.create!(user: comment_author, content: "COMMENT HIDDEN BEFORE CLOSURE")
     hide = create_hide!(hidden_before_closure, actor: group_admin, authority: "group")
     inactive_target = jjaek.comments.create!(user: comment_author, content: "INACTIVE COMMENT HIDE TARGET")
@@ -561,10 +561,21 @@ RSpec.describe "Comment moderation actions", type: :request do
     post jjaek_comment_group_hides_path(jjaek, inactive_target), params: { moderation_action: { public_reason: "other" } }
     expect(response).to redirect_to(root_path)
     get new_jjaek_comment_group_restoration_path(jjaek, hidden_before_closure)
-    expect(response).to have_http_status(:ok)
-    post jjaek_comment_group_restorations_path(jjaek, hidden_before_closure), params: { expected_action_id: hidden_before_closure.current_hide_action&.id, moderation_action: { public_reason: "Resolved" } }
+    expect(response).to redirect_to(root_path)
+    restoration_params = { expected_action_id: hide.id, moderation_action: { public_reason: "Resolved" } }
+    post jjaek_comment_group_restorations_path(jjaek, hidden_before_closure), params: restoration_params
+    expect(response).to redirect_to(root_path)
+
+    group.pending_approval!
+    post jjaek_comment_group_restorations_path(jjaek, hidden_before_closure), params: restoration_params
+    expect(response).to redirect_to(root_path)
+    expect(ModerationAction.where(reversal_of: hide)).to be_empty
+
+    sign_in admin
+    post admin_jjaek_comment_restorations_path(jjaek, hidden_before_closure), params: restoration_params
     expect(response).to redirect_to(anchored_jjaek_path(hidden_before_closure))
-    expect(ModerationAction.find_by!(reversal_of: hide)).to be_group_authority
+    expect(ModerationAction.find_by!(reversal_of: hide)).to be_platform_authority
+    sign_in group_admin
 
     suspended_group = Group.create!(
       lifecycle_status: :active,

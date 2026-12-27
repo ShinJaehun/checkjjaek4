@@ -736,7 +736,7 @@ RSpec.describe "Groups", type: :request do
     expect(GroupMembershipRemoval.exists?(group: private_group, user:)).to be(false)
   end
 
-  it "keeps readable public details and restricts approval details for banned former members" do
+  it "shows the restricted detail for banned former members of public and approval groups" do
     group_admin = User.create!(name: "Group admin", email: "banned-visible-group-admin@example.com", password: "password123!")
     public_group = Group.create!(lifecycle_status: :active, group_admin:, name: "Banned public", group_type: :public_group)
     approval_group = Group.create!(lifecycle_status: :active, group_admin:, name: "Banned approval", group_type: :approval_group)
@@ -756,13 +756,8 @@ RSpec.describe "Groups", type: :request do
       get group_path(group)
       page = Nokogiri::HTML(response.body)
       expect(response).to have_http_status(:ok)
-      if group.public_group?
-        expect(response.body).to include("동아리 이용 제한", "VISIBLE BAN REASON")
-      else
-        expect(response.body).to include(I18n.t("groups.restricted_content.empty"))
-        expect(response.body).not_to include(group.name, group_admin.name)
-      end
-      expect(response.body).not_to include("HIDDEN BAN NOTE")
+      expect(response.body).to include(I18n.t("groups.restricted_content.empty"))
+      expect(response.body).not_to include(group.name, group_admin.name, "HIDDEN BAN NOTE")
       expect(page.at_css(%(form[action="#{group_group_memberships_path(group)}"]))).to be_nil
       expect(page.at_css(%(form[action="#{group_group_memberships_path(group.id)}"]))).to be_nil
     end

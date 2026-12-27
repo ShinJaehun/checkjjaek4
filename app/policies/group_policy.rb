@@ -19,7 +19,8 @@ class GroupPolicy < ApplicationPolicy
       return scope.none unless user.present? && !user.global_admin?
 
       writable_group_ids = GroupMembership.active.moderation_status_normal.where(user: user).select(:group_id)
-      scope.active.where(operation_suspended_at: nil, id: writable_group_ids)
+      banned_group_ids = GroupMemberBan.where(user:).select(:group_id)
+      scope.active.where(operation_suspended_at: nil, id: writable_group_ids).where.not(id: banned_group_ids)
     end
   end
 
@@ -34,8 +35,19 @@ class GroupPolicy < ApplicationPolicy
     end
   end
 
+  class CleanupContentScope < ApplicationPolicy::Scope
+    def resolve
+      return scope.none unless user.present? && !user.global_admin?
+
+      past_groups = PastMembershipScope.new(user, scope).resolve
+      banned_group_ids = GroupMemberBan.where(user:).select(:group_id)
+      readable_group_ids = PublicOrMemberContentScope.new(user, Group).resolve.select(:id)
+      past_groups.or(scope.where(id: banned_group_ids)).where.not(id: readable_group_ids)
+    end
+  end
+
   def cleanup_content?
-    user.present? && !read_jjaeks? && PastMembershipScope.new(user, Group).resolve.exists?(record.id)
+    CleanupContentScope.new(user, Group).resolve.exists?(record.id)
   end
 
   def hide_from_list?
@@ -49,11 +61,18 @@ class GroupPolicy < ApplicationPolicy
   class PublicOrMemberContentScope < ApplicationPolicy::Scope
     def resolve
       return scope.none unless user.present?
-      return scope.active.public_group if user.global_admin?
+
+      open_public_groups = scope.active.public_group.where(operation_suspended_at: nil)
+      return open_public_groups if user.global_admin?
 
       membership_group_ids = GroupMembership.active.where(user:).select(:group_id)
-      scope.where(lifecycle_status: %i[active inactive], id: membership_group_ids)
-        .or(scope.active.public_group)
+      member_groups = scope.where(id: membership_group_ids)
+      banned_group_ids = GroupMemberBan.where(user:).select(:group_id)
+
+      open_public_groups
+        .or(member_groups.where(lifecycle_status: %i[active inactive]))
+        .or(member_groups.pending_approval.where.not(closed_at: nil))
+        .where.not(id: banned_group_ids)
     end
   end
 
@@ -66,10 +85,17 @@ class GroupPolicy < ApplicationPolicy
     end
   end
 
-  class AnnouncementScope < PublicOrMemberContentScope
+  class AnnouncementScope < ApplicationPolicy::Scope
     def resolve
+      return scope.none unless user.present?
+
       banned_group_ids = GroupMemberBan.where(user:).select(:group_id)
-      super.where.not(id: banned_group_ids)
+      public_groups = scope.active.public_group
+      return public_groups.where.not(id: banned_group_ids) if user.global_admin?
+
+      membership_group_ids = GroupMembership.active.where(user:).select(:group_id)
+      public_groups.or(scope.where(lifecycle_status: %i[active inactive], id: membership_group_ids))
+        .where.not(id: banned_group_ids)
     end
   end
 
@@ -93,7 +119,8 @@ class GroupPolicy < ApplicationPolicy
     return false unless user.present?
     return true if operational_investigator?
     return record.group_admin?(user) if record.application_ended?
-    return record.group_admin?(user) if record.pending_approval?
+    return record.group_admin?(user) if record.pending_opening_application?
+    return record.group_admin?(user) || member_with_basic_access? if record.pending_reactivation_request?
     return member_with_basic_access? if record.inactive?
     return true unless record.private_group?
 
@@ -119,14 +146,11 @@ class GroupPolicy < ApplicationPolicy
   end
 
   def read_public_or_member_jjaeks?
-    return false unless user.present?
-    return record.active_member?(user) if record.inactive?
-
-    record.active? && (record.public_group? || record.active_member?(user))
+    record.persisted? && PublicOrMemberContentScope.new(user, Group).resolve.exists?(record.id)
   end
 
   def create_jjaek?
-    user.present? && record.active? && record.activity_allowed_for?(user)
+    record.activity_allowed_for?(user)
   end
 
   def view_members?
@@ -198,11 +222,12 @@ class GroupPolicy < ApplicationPolicy
 
       accessible_group_ids = GroupMembership.active.where(user: user).select(:group_id)
       active_discoverable = scope.active.where(group_type: %i[public_group approval_group])
-      active_or_inactive_memberships = scope.where(lifecycle_status: %i[active inactive], id: accessible_group_ids)
+      current_memberships = scope.where(id: accessible_group_ids)
       administered_applications = scope.where(lifecycle_status: %i[pending_approval rejected cancelled], group_admin: user)
 
       active_discoverable
-        .or(active_or_inactive_memberships)
+        .or(current_memberships.where(lifecycle_status: %i[active inactive]))
+        .or(current_memberships.pending_approval.where.not(closed_at: nil))
         .or(administered_applications)
         .distinct
     end

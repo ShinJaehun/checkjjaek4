@@ -28,7 +28,7 @@ class BooksController < ApplicationController
   def show
     @group = find_group_context
     can_manage_reading = policy(BookshelfEntry).index?
-    authorize @group, (can_manage_reading ? :create_jjaek? : :read_jjaeks?) if @group.present?
+    authorize @group, :read_jjaeks? if @group.present?
     if can_manage_reading && !feed_page_request?
       @bookshelf_entry = current_user.bookshelf_entries.find_by(book: @book)
       prepare_book_write_context

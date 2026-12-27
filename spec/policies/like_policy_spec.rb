@@ -96,15 +96,15 @@ RSpec.describe LikePolicy do
       end
     end
 
-    it "blocks new group likes during operation suspension but allows withdrawal" do
+    it "blocks both group like actions during operation suspension" do
       group = Group.create!(lifecycle_status: :active, group_admin: other_user, name: "Suspended", group_type: :public_group)
       group.group_memberships.create!(user:, status: :active)
       group_jjaek = other_user.jjaeks.create!(group:, content: "Group jjaek")
       like = group_jjaek.likes.create!(user:)
       group.update!(operation_suspended_at: Time.current)
 
-      expect(described_class.new(other_user, group_jjaek.likes.build(user: other_user)).create?).to be(false)
-      expect(described_class.new(user, like).destroy?).to be(true)
+      expect(described_class.new(user, like).create?).to be(false)
+      expect(described_class.new(user, like).destroy?).to be(false)
     end
 
     it "does not let a public group non-member create a like" do
@@ -137,14 +137,14 @@ RSpec.describe LikePolicy do
       expect(described_class.new(user, group_jjaek.likes.build(user:)).create?).to be(false)
     end
 
-    it "lets the owner remove a visible group like after the group becomes inactive" do
+    it "blocks withdrawal after group closure even for a current member" do
       group = Group.create!(lifecycle_status: :active, group_admin: other_user, name: "Readers", group_type: :public_group)
-      membership = group.group_memberships.create!(user:, status: :active)
+      group.group_memberships.create!(user:, status: :active)
       group_jjaek = other_user.jjaeks.create!(group:, content: "Group jjaek")
       like = group_jjaek.likes.create!(user:)
 
       group.update!(lifecycle_status: :inactive, closure_reason: "Closed", closed_at: Time.current)
-      expect(described_class.new(user, like).destroy?).to be(true)
+      expect(described_class.new(user, like).destroy?).to be(false)
     end
 
     it "does not let the owner remove a group like after membership ends and the jjaek is no longer visible" do
@@ -158,7 +158,7 @@ RSpec.describe LikePolicy do
       expect(described_class.new(user, like).destroy?).to be(false)
     end
 
-    it "blocks a new like but allows an existing own like on a tombstoned group jjaek to be removed" do
+    it "blocks both like actions on a tombstoned group jjaek" do
       group = Group.create!(lifecycle_status: :active, group_admin: other_user, name: "Readers", group_type: :public_group)
       group.group_memberships.create!(user:, status: :active)
       group_jjaek = other_user.jjaeks.create!(group:, content: "Group jjaek")
@@ -167,7 +167,7 @@ RSpec.describe LikePolicy do
       group_jjaek.destroy_or_tombstone!
 
       expect(described_class.new(user, group_jjaek.likes.build(user:)).create?).to be(false)
-      expect(described_class.new(user, like).destroy?).to be(true)
+      expect(described_class.new(user, like).destroy?).to be(false)
       expect(described_class.new(other_user, like).destroy?).to be(false)
     end
   end

@@ -21,6 +21,15 @@ class Comment < ApplicationRecord
     ModerationAction.current_hide_for(self)
   end
 
+  def with_moderation_lock(&block)
+    group = jjaek.group
+    if group
+      group.with_lock { with_lock(&block) }
+    else
+      with_lock(&block)
+    end
+  end
+
   private
 
   def advance_edit_version
