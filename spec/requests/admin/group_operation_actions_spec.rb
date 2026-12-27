@@ -86,7 +86,9 @@ RSpec.describe "Admin group operation actions", type: :request do
     expect(page.text).to include(group.name, group_admin.name, "운영 정지", "현재 정지 조치")
     suspension_entry = page.at_css("section h2 + [data-history-kind='platform'][data-history-entry='suspend_group_operation']")
     expect(suspension_entry).to be_present
-    expect(suspension_entry.text).to include("운영 관리", admin.name, "기타 운영 정책 위반", "Original note")
+    expect(suspension_entry.text).to include("운영 정지", "시스템 관리자", admin.name, "기타 운영 정책 위반", "Original note")
+    expect(suspension_entry.text).not_to include("운영 관리")
+    expect(suspension_entry["class"]).to include("border-amber-200", "bg-amber-50")
     expect(suspension_entry.at_css("[data-history-detail='reason']")).to be_present
     expect(suspension_entry.at_css("[data-history-detail='memo']")).to be_present
     expect(page.at_css("form[action='#{create_path}'] textarea[name='moderation_action[public_reason]']")).to be_present
@@ -112,7 +114,9 @@ RSpec.describe "Admin group operation actions", type: :request do
     expect(page.text).to include(group.name, group_admin.name, "현재 정지 조치")
     suspension_entry = page.at_css("section h2 + [data-history-kind='platform'][data-history-entry='suspend_group_operation']")
     expect(suspension_entry).to be_present
-    expect(suspension_entry.text).to include("운영 관리", admin.name, "기타 운영 정책 위반", "Original note")
+    expect(suspension_entry.text).to include("운영 정지", "시스템 관리자", admin.name, "기타 운영 정책 위반", "Original note")
+    expect(suspension_entry.text).not_to include("운영 관리")
+    expect(suspension_entry["class"]).to include("border-amber-200", "bg-amber-50")
     expect(suspension_entry.at_css("[data-history-detail='reason']")).to be_present
     expect(suspension_entry.at_css("[data-history-detail='memo']")).to be_present
     expect(page.at_css("textarea[name='moderation_action[public_reason]']").text.strip).to eq("Retry after review")
