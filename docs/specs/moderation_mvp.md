@@ -84,10 +84,10 @@ suspend의 `internal_note`는 선택이다. restore에는 정지 사유와 별�
 ### moderation 범위와 용어
 
 - **계정 정지 / 계정 복구**는 global admin이 현재 global admin이 아닌 `User`의 서비스 로그인과 신규 mutation을 제한·복구하는 현재 구현 기능이다.
-- **동아리 활동 정지 / 동아리 활동 복구**는 group admin이 특정 `GroupMembership` 범위에서만 회원 활동을 제한·복구하는 구현 기능이다. active membership과 읽기 권한은 유지하고 해당 Group의 Jjaek·책짹·Comment 생성·수정과 새 Like를 차단하되 자기 콘텐츠 삭제와 기존 Like 철회는 허용한다. 개인 프로필·개인 콘텐츠·다른 Group·서재·로그인에는 영향을 주지 않으며 `User#suspended_at`을 재사용하지 않는다.
-- **동아리 운영 정지 / 동아리 운영 복구**는 global admin이 `Group#operation_suspended_at`으로 Group 자체의 새 운영 mutation을 제한·복구하는 기능이다. group admin의 기존 자발적 운영 종료 lifecycle과 별도이며 Group 대상 append-only `ModerationAction`에 사유와 복구 연결을 남긴다.
+- **동아리 활동 정지 / 동아리 활동 복구**는 group admin이 특정 `GroupMembership` 범위에서만 회원 활동을 제한·복구하는 기능이다. [GR-01A](account_group_lifecycle.md#gr-01a-동아리-접근-및-자기-콘텐츠-정리)에서는 active membership을 유지하고 읽기와 자기 짹·댓글 삭제만 허용한다. 좋아요의 추가와 철회는 이 삭제 권한에 포함하지 않는다. 개인 프로필·개인 콘텐츠·다른 Group·서재·로그인에는 영향을 주지 않으며 `User#suspended_at`을 재사용하지 않는다.
+- **동아리 운영 정지 / 동아리 운영 복구**는 global admin이 `Group#operation_suspended_at`으로 Group 자체의 운영을 제한·복구하는 기능이다. 운영 정지 중 일반 콘텐츠 열람은 현재 회원으로 제한한다. group admin의 기존 자발적 운영 종료 lifecycle과 별도이며 Group 대상 append-only `ModerationAction`에 사유와 복구 연결을 남긴다.
 
-동아리 활동 정지·복구는 별도 `moderation_status`와 `GroupMembership` 대상 append-only 감사 row로 구현되어 있으며 이번 closure에서 완료된 기반으로 유지한다. 동아리 이용 제한은 `GroupMemberBan` 현재 marker와 ban/unban 감사 row로 구현하며 membership을 종료하고 재참여를 차단한다. 해제는 membership을 복구하지 않는다. 일반 membership의 탈퇴·내보내기와 Group의 자발적 운영 종료 lifecycle을 moderation 상태로 해석하지 않는다.
+동아리 활동 정지·복구는 별도 `moderation_status`와 `GroupMembership` 대상 append-only 감사 row를 사용한다. 동아리 이용 제한은 `GroupMemberBan` 현재 marker와 ban/unban 감사 row를 사용하며 membership을 종료하고 재참여를 차단한다. GR-01A에서 이용 제한 중에는 일반 콘텐츠 열람을 차단하되 자기 콘텐츠 삭제를 허용한다. 해제는 membership을 복구하지 않는다. 일반 membership의 탈퇴·내보내기와 Group의 자발적 운영 종료 lifecycle은 각각 별도 상태로 다룬다.
 활동 정지는 현재 GroupMembership에만 적용된다. 자발적 탈퇴·내보내기·이용 제한으로 membership이 삭제되면 현재 정지 상태도 종료되며 감사 row는 보존한다. global admin은 Group membership moderation을 실행하지 않고 전체 이력을 조사하며 service-wide 제재는 User 계정 정지·복구로 수행한다.
 계정 정지, 동아리 활동 정지와 동아리 운영 정지는 서로 자동 전파되지 않는다.
 운영 정지되지 않은 `active` Group에서는 새 회원 활동 정지·이용 제한과 기존 조치의 복구·해제를 허용한다.
@@ -176,11 +176,11 @@ button 노출, action page GET, 실행 POST는 같은 `GroupPolicy#suspend_opera
 - 현재 구현에서는 global admin만 현재 global admin이 아닌 사용자가 작성한 Jjaek을 운영상 숨기고 복구할 수 있다.
 - 기존 hide/restore 이력은 보존한다. 관리자 자신의 Jjaek은 시스템 운영자 숨김·복구 대상이 될 수 없다.
 - global admin도 자신이 작성한 Jjaek에는 hide와 restore를 실행하지 않는다.
-- 자기 Jjaek은 작성자 lifecycle의 기존 삭제 기능을 사용한다.
+- 일반 작성자의 자기 Jjaek은 기존 작성자 삭제 정책을 따른다. 시스템 관리자 계정의 일반 변경 요청에는 [GA-01 활동 제한](global_admin_role_management.md)을 적용한다.
 - 다른 moderation 주체가 자기 Jjaek을 숨긴 경우에도 해당 Jjaek에서는 작성자 수준의 조회 권한만 적용한다.
   자기 원문, 실제 숨김 주체에 따른 숨김 상태와 현재 hide의 공개 사유는 볼 수 있지만
   내부 운영 메모와 moderation 전체 감사 상세는 운영자 권한으로 열람할 수 없다.
-  hide/restore와 수정 및 새 Comment·Like·ReJjaek은 실행할 수 없고 기존 작성자 삭제만 가능하다.
+  hide/restore와 수정 및 새 Comment·Like·ReJjaek은 차단한다. 일반 작성자는 기존 삭제 권한을 유지한다.
 - moderation 대상 Jjaek의 작성자인 global admin에게는 그 Jjaek에 한해 작성자 권한이
   moderation 운영자 권한보다 우선한다. 작성자 권한과 moderation 운영자 권한을 같은 Jjaek에서 혼용하지 않는다.
 - 일반 사용자와 작성자는 자기 글이라는 이유로 hide/restore 권한을 얻지 않는다.
@@ -207,11 +207,8 @@ button 노출, action page GET, 실행 POST는 같은 `GroupPolicy#suspend_opera
   global admin의 hide를 복구할 수 없다. Group 밖 콘텐츠와 다른 Group 콘텐츠에는 이 조회 권한이 적용되지 않는다.
 - Group admin Jjaek moderation은 global admin이 작성한 Group Jjaek을
   Group admin의 신규 hide 대상에서 제외한다. direct request도 차단하되, 과거에 적법하게 발생한 group hide 복구는 아래 예외를 따른다.
-- global admin 작성자는 자기 Group Jjaek에 moderation hide/restore를 사용하지 않고,
-  기존 작성자 권한 조건 안에서 자기 글을 수정·삭제하는 lifecycle을 따른다.
-  시스템 관리자 권한으로도 자기 글에 hide/restore를 실행할 수 없다.
-- 해당 Group의 group admin은 자기 Group moderation 주체로서 조치를 수행하고,
-  같은 Group authority에서 발생한 hide를 복구할 수 있다.
+- global admin 자신의 Group Jjaek에는 author-first 정보 경계와 GA-01 일반 활동 제한을 적용한다. 자기 글의 hide/restore는 차단한다.
+- 정상 운영 중인 Group의 현재 관리자는 자기 Group의 허용된 콘텐츠를 숨기고 같은 Group authority에서 발생한 hide를 복구할 수 있다.
 - 대상 Jjaek의 작성자가 아닌 global admin은 서비스 전체 조사 권한으로 원문과 moderation 정보를
   확인한다. group-admin-originated hide 복구는 대상 작성자가 현재 global admin이 아닐 때만 허용한다.
 - 숨겨진 Jjaek에는 새 Comment·Like·ReJjaek을 만들 수 없다. 화면 비노출뿐 아니라 서버 권한에서도 차단한다.
@@ -292,16 +289,14 @@ button 노출, action page GET, 실행 POST는 같은 `GroupPolicy#suspend_opera
 18. 사용자-facing 화면에는 `시스템 관리자에 의해 숨겨진 짹입니다.` 또는
     `시스템 관리자에 의해 숨겨진 책짹입니다.`를 사용한다.
 19. Group admin Jjaek moderation은 global admin이 작성한 Group Jjaek을
-    Group admin의 신규 hide 대상에서 제외한다. 과거의 적법한 group hide는 현재 Group admin이 복구할 수 있다.
-    작성자인 global admin은 자기 글에 moderation 권한을 사용하지 않고 기존 작성자 lifecycle을 따르며,
-    시스템 관리자 권한으로도 자기 글에 hide/restore를 실행할 수 없다.
+    Group admin의 신규 hide 대상에서 제외한다. 과거의 적법한 group hide는 정상 운영 중인 Group의 현재 관리자가 복구할 수 있다.
+    작성자인 global admin에는 자기 글에 대한 author-first 정보 경계와 GA-01 일반 활동 제한을 적용한다.
 20. 숨김·복구와 관계없는 일반 Jjaek visibility, Group 접근, 작성자 삭제 및
     기존 Comment·Like·ReJjaek 데이터는 회귀하지 않는다.
 
 ### Group admin Jjaek 숨김·복구 구현 단위
 
-이 단위는 현재 구현되어 있다. 기존 global admin 숨김·복구의 상태·감사 구조와
-interaction 경계를 재사용하되, Group admin에게는 자기 Group 안의 콘텐츠에 한정된 권한만 추가한다.
+기존 global admin 숨김·복구의 상태·감사 구조를 재사용한다. Group admin의 조치 범위는 정상 운영 중인 자기 Group의 콘텐츠로 제한한다.
 
 #### 대상과 Group 경계
 
@@ -314,7 +309,7 @@ interaction 경계를 재사용하되, Group admin에게는 자기 Group 안의 
 - 권한은 policy와 action 처리 양쪽에서 현재 `group_admin_id`, 대상의 `group_id`, 작성자 불일치와 lifecycle 조건을 다시 확인해야 한다.
 - policy와 action 처리는 신규 hide에서 대상 작성자의 현재 global admin 여부도 다시 확인해 direct request를 거부한다.
 - 관리자 계정의 과거 적법한 group-origin hide는
-  현재 Group admin이 복구할 수 있다. 이는 기존 group-origin moderation의 reversal이며,
+  정상 운영 중인 Group의 현재 관리자가 복구할 수 있다. 이는 기존 group-origin moderation의 reversal이며,
   global admin 콘텐츠에 대한 새로운 moderation 권한을 부여하지 않는다.
   과거 hide의 `moderation_authority = group` snapshot은 그대로 보존하고 작성자 자신의 self-restore는 author-first에 따라 금지한다.
 
@@ -322,12 +317,8 @@ interaction 경계를 재사용하되, Group admin에게는 자기 Group 안의 
 
 - Group lifecycle이 `active`이고 별도의 Group operation 상태가 active(운영 정지되지 않은 상태)일 때
   현재 Group admin은 새 숨김과 기존 group-origin hide의 복구를 수행할 수 있다.
-- `inactive`는 과거 콘텐츠의 읽기와 관리 책임을 보존하는 자발적 lifecycle이다. Group operation 상태가 active이면
-  새 숨김은 시작하지 않고 종료 전에 발생한 group-origin hide의 복구만 허용한다.
-- lifecycle이 `pending_approval`이거나 operation suspended 상태이면 Group admin의 숨김과 복구를 모두 차단한다.
-- 콘텐츠 moderation은 새 Jjaek·Comment 같은 사용자 활동과는 구분하지만 Group 상태를 바꾸는 운영 mutation이다.
-  따라서 global admin의 운영 정지가 유지되는 동안에는 작성자 삭제 같은 기존 cleanup 경계만 유지하고,
-  Group admin moderation은 운영 복구 뒤 다시 허용한다.
+- 운영 종료(`inactive`), 재운영 승인 대기와 운영 정지 중에는 Group admin의 새 숨김과 기존 group-origin hide 복구를 모두 차단한다. 최초 개설 승인 대기에서도 두 조치를 허용하지 않는다.
+- 일반 열람, 작성자 삭제와 Group admin 조치는 별도로 판단한다. 시스템 관리자의 기존 운영 조사 및 긴급 숨김·복구 권한과 감사 기록은 그대로 적용한다.
 
 #### hide origin과 restore authority
 
@@ -337,7 +328,7 @@ interaction 경계를 재사용하되, Group admin에게는 자기 Group 안의 
 - 각 Jjaek hide/restore 감사 row에는 조치 당시 authority를 `platform` 또는 `group`으로 보존한다.
   hide origin과 사용자-facing attribution 및 restore authority는 이 저장값만 사용하며 actor의 이후 역할 변경으로 바뀌지 않는다.
   `internal_note` 유무는 authority 판단에 영향을 주지 않는다.
-- 현재 Group admin은 같은 Group moderation authority에서 발생한 현재 hide를 복구할 수 있다.
+- 정상 운영 중인 Group의 현재 관리자는 같은 Group moderation authority에서 발생한 현재 hide를 복구할 수 있다.
   정확히 같은 actor인지는 요구하지 않으므로 관리자 이전 전의 Group admin이 숨긴 글도 새 현재 Group admin이 복구할 수 있다.
 - Group admin은 global-admin-originated hide를 복구할 수 없다. 숨겨진 원문을 조사할 권한과 복구 권한을 동일시하지 않는다.
 - 대상 작성자가 현재 global admin이 아닌 경우 global admin은 master operational authority에 따라 group-admin-originated hide도 복구할 수 있다.
@@ -378,14 +369,14 @@ interaction 경계를 재사용하되, Group admin에게는 자기 Group 안의 
 
 #### Acceptance criteria
 
-1. 현재 Group admin은 lifecycle이 `active`이고 operation 상태가 active인 자기 Group의 허용된 타인 짹·책짹만 새로 숨길 수 있다. `inactive`에서는 새 숨김을 거부하되 기존 group-origin hide의 복구는 허용한다.
-2. 자기 글, personal Jjaek, 다른 Group Jjaek, lifecycle이 `pending_approval`이거나 operation suspended인 Group Jjaek은 direct request에서도 거부한다.
+1. 현재 Group admin은 운영 정지되지 않은 `active` 자기 Group에서만 허용된 타인 짹·책짹을 숨기거나 기존 group-origin hide를 복구할 수 있다.
+2. 운영 정지·종료·재운영 승인 대기에는 두 조치를 모두 차단한다. 자기 글, personal Jjaek, 다른 Group Jjaek과 최초 개설 승인 대기 Group의 Jjaek도 direct request에서 거부한다.
 3. global admin 작성 Group Jjaek의 신규 Group hide는 direct request에서도 거부한다.
-   관리자 계정의 과거 적법한 group hide는 현재 Group admin이 복구할 수 있으며,
+   관리자 계정의 과거 적법한 group hide는 정상 운영 중인 Group의 현재 관리자가 복구할 수 있으며,
    과거 hide의 group authority snapshot은 유지한다. 작성자는 self-restore할 수 없다.
 4. Group admin hide/restore는 공개 사유를 필수로 받고 선택적 internal note를 허용하며, 기존 hidden 상태와 append-only 감사를 원자적으로 기록한다.
    실제 actor, 공개 사유, internal note, `moderation_authority` snapshot과 restore의 `reversal_of` 연결을 보존한다.
-5. 현재 Group admin은 같은 Group authority에서 발생한 현재 hide를 actor 변경과 관계없이 복구할 수 있지만 global admin hide는 복구할 수 없다.
+5. 정상 운영 중인 Group의 현재 관리자는 같은 Group authority에서 발생한 현재 hide를 actor 변경과 관계없이 복구할 수 있다. Platform-origin hide의 복구는 시스템 관리자 권한을 따른다.
 6. 대상 작성자가 현재 global admin이 아닌 경우 global admin은 group-admin-originated hide를 복구할 수 있으며 각 restore는 별도 공개 복구 사유와 `reversal_of` 연결을 남긴다.
 7. hidden 원문의 조회 권한과 restore 권한을 별도로 판단한다. 현재 Group admin은 자기 Group의 group-origin internal note만
    관리자 변경과 관계없이 열람하고, 다른 Group 또는 platform-origin internal note와 platform 전체 감사 이력은 열람하지 못한다.
@@ -505,7 +496,7 @@ Acceptance criteria:
 - teacher/Classroom moderation
 - 신고 queue
 
-Comment moderation은 아래 canonical 정책대로 구현되어 있다. 신고와 Classroom 역할,
+Comment moderation은 기존 조치 경로를 사용한다. GR-01A 적용 전후 차이는 [현재 시스템](../architecture/current_system.md#gr-01a-확정-정책과-현재-구현의-차이)을 참고한다. 신고와 Classroom 역할,
 새로운 moderation framework와 작성자 삭제 lifecycle 변경은 이 구현 단위에 포함하지 않는다.
 알림은 `docs/specs/notifications_mvp.md`, 기본 rate limit은 `docs/specs/basic_rate_limiting.md`에
 따라 별도로 구현되어 있다.
@@ -518,7 +509,7 @@ Comment moderation은 아래 canonical 정책대로 구현되어 있다. 신고�
 
 ### 상태와 재사용 기준
 
-Comment moderation의 상태·권한·표시·Action page와 기존 Comment CRUD/Turbo 흐름은 구현되어 있으며 이 절을 현재 불변 조건의 canonical 기준으로 삼는다.
+Comment moderation의 상태·표시·Action page와 기존 Comment CRUD/Turbo 경로를 사용한다. 이 절의 Group 콘텐츠 접근 및 숨김·복구 권한에는 GR-01A 확정 정책을 반영한다.
 
 - 현재 Comment는 Jjaek·작성자 연결과 본문을 가지며 일반 삭제는 hard delete다. 읽기는 부모 Jjaek 권한을 따르고,
   hidden 부모에서는 기존 댓글 읽기와 자기 삭제만 유지하며 새 작성·기존 댓글 수정은 차단한다.
@@ -543,8 +534,7 @@ Comment moderation의 상태·권한·표시·Action page와 기존 Comment CRUD
   필수로 선택한다. 같은 reason 값을 사용하고 정의되지 않은 값은 거부한다. 기타에도 추가 공개 문장을 요구하지 않는다.
 - restore에는 hide 사유와 별개의 공개 복구 사유를 필수 자유 텍스트로 입력한다. hide/restore 모두 내부 메모는 선택이며
   공개 사유와 분리한다. restore 시 hide 사유·메모를 복사하거나 덮어쓰지 않는다.
-- 각 조치의 authority는 행위 당시 `platform` 또는 `group`으로 저장한다. 이후 Group 관리자 이전이나 과거 계정 역할 상태에 따라
-  과거 authority를 재계산하지 않는다. global admin이 Group 관리자도 겸하면 platform authority로 조치한다.
+- 각 조치의 authority는 행위 당시 `platform` 또는 `group`으로 저장한다. 이후 Group 관리자 이전이나 계정 역할 상태 변경 후에도 당시 값을 보존한다. 시스템 관리자는 운영 조치에 platform authority를 사용하며 과거 겸임 이력으로 Group 관리자 권한을 행사할 수 없다.
 - 상태 변경과 감사 row 생성은 대상 lock 안에서 현재 권한·상태를 다시 확인하고 하나의 transaction으로 처리한다.
   어느 한쪽 실패 시 모두 되돌린다. 중복 hide, visible Comment restore, 과거 cycle의 중복 restore를 허용하지 않는다.
 - restore는 현재 유효한 미복구 hide를 `reversal_of`로 참조한다. `hide A → restore A → hide B → restore B → hide C`의
@@ -560,7 +550,7 @@ Comment moderation의 상태·권한·표시·Action page와 기존 Comment CRUD
   global admin과 group admin 모두 자기 Comment에는 self-hide/self-restore를 할 수 없다.
 - 기존 hide/restore 이력은 보존한다. 관리자 자신의 Comment는 시스템 운영자 숨김·복구 대상이 될 수 없다.
 - 다른 운영자가 숨긴 자기 Comment는 자기 원문, 숨김 상태·authority와 현재 hide의 공개 사유만 확인한다.
-  global admin이어도 내부 메모와 전체 moderation history를 추가로 볼 수 없고 수정은 금지하며 자기 삭제만 허용한다.
+  내부 메모·전체 이력·수정은 차단한다. 일반 작성자는 기존 삭제 권한을 유지하며 시스템 관리자에게는 GA-01 활동 제한을 적용한다.
 - 부모 Jjaek 작성자라는 이유로 타인의 Comment 수정·삭제·원문 조사·moderation 권한을 얻지 않는다.
   반대로 부모 Jjaek의 author-first가 타인의 Comment에 대한 정당한 운영 권한까지 제거하지 않는다.
   부모와 Comment 각각의 대상별 권한을 판단한다.
@@ -570,18 +560,16 @@ Comment moderation의 상태·권한·표시·Action page와 기존 Comment CRUD
 
 - Group moderation 대상은 **부모 Jjaek이 자신이 현재 관리하는 Group에 속한 Comment**다.
   댓글 작성자의 현재 소속 Group으로 판단하지 않는다. 탈퇴한 회원의 기존 댓글도 같은 경계를 따른다.
-- 개인 Jjaek의 Comment, 다른 Group의 Comment, 자기 Comment는 group admin moderation 대상이 아니다.
-  Group lifecycle이 `active`이고 별도의 Group operation 상태가 active일 때만 새 hide를 허용한다.
-  `inactive`이고 Group operation 상태가 active이면 종료 전에 발생한 group-origin hide의 restore만 허용한다.
-  lifecycle이 `pending_approval`이거나 operation suspended 상태이면 Group admin hide/restore 모두 거부한다.
+- 개인 Jjaek의 Comment, 다른 Group의 Comment, 자기 Comment는 group admin moderation 대상에서 제외한다.
+  동아리 관리자 숨김·복구는 운영 정지되지 않은 `active` Group에서만 허용한다. 운영 정지·종료·재운영 승인 대기와 최초 개설 승인 대기 중에는 두 조치를 모두 차단한다.
   읽기·원문 조사·이력 권한은 기존 Group read 경계를 따르며 조치 가능 여부와 별개다.
 - group admin은 현재 global admin인 사용자의 Comment를 새로 숨길 수 없다.
   부모 Jjaek 작성자의 global admin 여부가 아니라 Comment 작성자의 역할을 판단한다.
 - Comment 관리자 계정의 과거 적법한 group-origin hide는
-  현재 Group admin이 복구할 수 있다. 이는 Jjaek과 동일하게 기존 group-origin moderation의 reversal이며,
+  정상 운영 중인 Group의 현재 관리자가 복구할 수 있다. 이는 Jjaek과 동일하게 기존 group-origin moderation의 reversal이며,
   global admin 콘텐츠에 대한 새로운 moderation 권한을 부여하지 않는다.
   과거 hide의 `moderation_authority = group` snapshot은 그대로 보존하고 작성자 자신의 self-restore는 author-first에 따라 금지한다.
-- 현재 Group admin은 같은 Group의 group-origin 현재 hide를 복구할 수 있다. 이전 관리자가 만든 hide도 포함한다.
+- 정상 운영 중인 Group의 현재 관리자는 같은 Group의 group-origin 현재 hide를 복구할 수 있다. 이전 관리자가 만든 hide도 포함한다.
   관리자 이전 뒤 이전 관리자는 조치·내부 메모·운영 이력 권한을 잃고 새 관리자가 승계한다. 자기 Comment의 author-first는 계속 우선한다.
 - group admin은 platform-origin hide를 복구할 수 없다. 원문을 조사할 수 있어도 복구 권한이 생기지 않는다.
 - 해당 Comment 작성자가 현재 global admin이 아닌 경우 global admin은 group-origin hide도 조사·복구한다. 이때 restore authority는 platform이며
@@ -598,7 +586,7 @@ global admin의 운영 조사는 기존 별도 권한을 사용하되 자기 Com
 | 조회자 | hidden 원문 | 현재 상태·authority·공개 사유 | 내부 메모와 hide/restore 이력 | moderation 조치 |
 | --- | --- | --- | --- | --- |
 | 부모를 읽을 수 있는 일반 사용자 | 불가, placeholder | 표시 | 불가 | 불가 |
-| Comment 작성자(운영자 겸직 포함) | 가능 | 표시 | 불가 | 불가, 기존 자기 삭제만 |
+| Comment 작성자 | 기존 author-first 경계 적용 | 표시 | 불가 | 불가. 일반 작성자의 기존 자기 삭제는 별도 적용 |
 | 해당 Group의 현재 admin(댓글 작성자 아님) | 기존 Group read 경계 안에서 가능 | 표시 | 자기 Group의 group-origin만 | 위 Group lifecycle/origin 경계 적용 |
 | global admin(댓글 작성자 아님) | 운영 조사로 가능 | 표시 | platform/group-origin 전체 | 작성자가 현재 global admin이 아닐 때 두 origin 모두 hide/restore |
 
@@ -674,13 +662,11 @@ global admin의 운영 조사는 기존 별도 권한을 사용하되 자기 Com
 
 1. global admin은 현재 global admin이 아닌 작성자의 일반 Comment와 Group Comment를 hide/restore할 수 있다.
    운영 목적의 private 부모·private/inactive Group 조사도 유지하되 일반 interaction 권한은 늘리지 않는다.
-2. global admin 자신의 Comment는 self-hide/self-restore를 거부한다. 다른 운영자가 숨긴 자기 댓글에서도
-   원문·현재 공개 사유만 확인하고 내부 메모·전체 이력·수정은 차단하며 작성자 삭제는 유지한다. group admin 자신에게도 같은 author-first를 적용한다.
-3. 현재 group admin은 lifecycle이 `active`이고 operation 상태가 active인 자기 Group 부모의 허용된 타인 Comment만 새로 숨긴다. `inactive`이고 operation 상태가 active이면 기존 group-origin hide의 복구만 허용한다.
-   개인·다른 Group·자기 Comment, lifecycle이 `pending_approval`이거나 operation suspended인 Group,
-   부모/댓글 ID 바꿔치기는 direct request에서도 거부한다.
+2. global admin과 group admin의 자기 Comment는 self-hide/self-restore를 거부한다. 자기 댓글에는 author-first 정보 경계를 적용한다. 일반 작성자의 자기 삭제는 유지하며, 시스템 관리자의 일반 변경 요청에는 GA-01 활동 제한을 적용한다.
+3. 현재 group admin은 운영 정지되지 않은 `active` 자기 Group의 허용된 타인 Comment를 숨기거나 기존 group-origin hide를 복구할 수 있다. 운영 정지·종료·재운영 승인 대기에는 두 조치를 모두 차단한다.
+   개인·다른 Group·자기 Comment, 최초 개설 승인 대기 Group의 Comment, 부모/댓글 ID 바꿔치기는 direct request에서도 거부한다.
 4. group admin의 현재 global admin 작성 Comment 신규 hide는 거부한다. 일반 사용자일 때 적법하게 발생한 group hide는
-   관리자 계정의 과거 기록도 현재 Group admin이 복구할 수 있다. 과거 hide의 group snapshot과 author-first self-restore 금지를 유지한다.
+   관리자 계정의 과거 기록도 정상 운영 중인 Group의 현재 관리자가 복구할 수 있다. 과거 hide의 group snapshot과 author-first self-restore 금지를 유지한다.
    Group 관리자 이전 후 새 관리자는 같은 Group hide를 복구하고 이전 관리자는 조치·이력 권한을 잃는다.
 5. group admin은 platform hide를 복구하지 못한다. 대상 작성자가 아닌 global admin은 group hide를 복구하며
    restore에는 platform authority를 남기고 원 hide의 group authority를 보존한다.
@@ -724,7 +710,7 @@ admin inventory, 특정 User·Group 상세와 거기서 발견한 Jjaek 단건 �
 | 역할 | 책임 범위 | 허용되는 목표 권한 | 허용하지 않는 범위 |
 | --- | --- | --- | --- |
 | global admin | 서비스 전체 | 전체 User·Group·Jjaek·Comment 조회, 운영 목적의 비공개 Group 및 향후 교실 명세의 접근 경계를 따르는 Classroom 콘텐츠 확인, 일반 User 정지·복구, 현재 global admin이 아닌 작성자의 Jjaek·Comment 숨김·복구, Group 운영 정지·복구와 관리자 이전 판단, moderation 이력과 platform/group-origin 내부 메모 확인 | 관리자 본인의 계정·콘텐츠에 대한 시스템 운영자 제재, 운영자가 작성자 대신 원문을 수정하거나 작성자 삭제로 처리하는 행위 |
-| group admin | 자신이 관리하는 Group | 구성원·가입 요청·초대와 기존 lifecycle 관리, 자기 Group의 허용된 타인 Jjaek·책짹·Comment를 사유와 함께 숨김·복구, 자기 Group의 group-origin Jjaek·Comment moderation 내부 메모 입력·열람 | 서비스 전체 User 정지, 다른 Group이나 일반 공개 프로필 콘텐츠 관리, 원문 수정·hard delete, 신고자 신원·platform-origin 및 다른 Group 내부 메모 열람 |
+| group admin | 자신이 관리하는 Group | 구성원·가입 요청·초대와 기존 lifecycle 관리, 정상 운영 중인 자기 Group의 허용된 타인 Jjaek·책짹·Comment를 사유와 함께 숨김·복구, 자기 Group의 group-origin Jjaek·Comment moderation 내부 메모 입력·열람 | 서비스 전체 User 정지, 다른 Group이나 일반 공개 프로필 콘텐츠 관리, 원문 수정·hard delete, 신고자 신원·platform-origin 및 다른 Group 내부 메모 열람 |
 | teacher (후속 구현) | 현재 자신이 담당하는 Classroom과 Student | 담당 학생·콘텐츠·상호작용 관리, 담당 Classroom 콘텐츠를 사유와 함께 숨김·복구 | 공개 SNS 전체, 일반 User, 다른 교사의 Classroom 관리와 인계 전 다른 교사가 주고받은 비공개 글 열람 |
 | platform moderator | 향후 위임받을 공개 SNS 운영 범위 | User·Group·Jjaek·Comment 조사와 정해진 moderation 조치를 위임받을 수 있다는 원칙만 확정 | global admin 지정·해제, 서비스 핵심 설정, 소유권·교사 권한 관리 |
 

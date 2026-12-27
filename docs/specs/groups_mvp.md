@@ -60,7 +60,7 @@
 일반 member의 자발적 탈퇴와 동아리 관리자의 내보내기는 membership을 즉시 삭제한다.
 내보내기는 ban이 아니며 이후 기존 Group 유형에 따라 재가입·재신청·재초대할 수 있다.
 동아리 이용 제한은 `GroupMemberBan`으로 현재 Group/User 제한 상태를 보존하고 membership을 종료해 가입·신청·승인·초대·수락을 차단한다.
-global admin의 동아리 운영 정지는 nullable `operation_suspended_at`으로 현재 상태를 보존하며 group admin의 자발적 `inactive` 운영 종료와 구분한다. 정지 중 기존 visibility 읽기와 자기 콘텐츠 삭제·Like 철회는 유지하고 새 콘텐츠·membership·회원 moderation·Group 운영 mutation은 차단하며, 복구는 lifecycle·membership·User suspension·GroupMemberBan을 변경하지 않는다.
+global admin의 동아리 운영 정지는 nullable `operation_suspended_at`으로 현재 상태를 보존하며 group admin의 자발적 `inactive` 운영 종료와 구분한다. 정지 중 권한의 확정 기준은 [GR-01A](account_group_lifecycle.md#gr-01a-동아리-접근-및-자기-콘텐츠-정리)를 따른다. 복구 후에도 lifecycle·membership·User suspension·GroupMemberBan 상태는 각각 유지된다.
 해제는 ban marker만 제거하며 membership을 자동 복구하지 않는다.
 
 `GroupMembership`은 현재 membership 상태, `GroupMembershipRemoval`은 관리자 내보내기 후 private Group stale URL UX를
@@ -101,7 +101,7 @@ GroupMembership 대상 `ModerationAction`은 membership hard delete 후에도 �
 
 ## 동아리 종류
 
-사용자에게는 우선 다음 세 가지 프리셋을 제공한다.
+정상 운영 중에는 다음 세 가지 프리셋을 적용한다. 운영 정지·종료·재운영 승인 대기 및 이용 제한에 따른 일반 열람은 [GR-01A](account_group_lifecycle.md#gr-01a-동아리-접근-및-자기-콘텐츠-정리)를 따른다.
 
 ### 공개 동아리
 
@@ -201,8 +201,8 @@ GroupMembership 대상 `ModerationAction`은 membership hard delete 후에도 �
 
 - 동아리에서 새 Jjaek을 작성할 때 개인 Jjaek의 visibility 선택 UI를 그대로 제공하지 않는다.
 - 동아리 Jjaek의 가시성은 해당 동아리의 접근 정책을 따른다.
-- 공개 동아리에서는 동아리 비회원인 로그인 사용자도 글을 읽을 수 있지만 작성할 수 없다.
-- 승인 동아리와 비공개 동아리에서는 현재 멤버만 글을 읽고 작성할 수 있다.
+- 정상 운영 중인 공개 동아리에서는 이용 제한이 없는 비회원도 로그인하면 글을 읽을 수 있다. 글 작성에는 현재 회원 자격이 필요하다.
+- 승인 동아리와 비공개 동아리에서는 현재 멤버만 글을 읽을 수 있다. 작성에는 정상 운영과 해당 회원의 활동 권한도 필요하다.
 - 일반 열람에서는 동아리 접근 권한이 없는 경로를 통해 동아리 Jjaek을 조회할 수 없어야 한다. 아래 “내 글 정리” 예외는 본인 작성 내용 확인·삭제만 허용하며 일반 열람 권한을 부여하지 않는다.
 
 동아리 문맥을 기존 `visibility_rank`만으로 표현할 수 있다고 전제하지 않는다.
@@ -223,7 +223,9 @@ GroupMembership 대상 `ModerationAction`은 membership hard delete 후에도 �
 
 ## 현재·과거 동아리와 자기 콘텐츠 정리 — Delta Specs
 
-### ADDED: 기존 동아리 상세의 제한 화면
+### 기존 동아리 상세의 제한 화면
+
+아래는 현재 화면과 삭제 동선이다. 일반 열람과 작성자 삭제의 확정 권한은 [GR-01A](account_group_lifecycle.md#gr-01a-동아리-접근-및-자기-콘텐츠-정리)를 따른다. 제한 화면과 정리 동선의 개선은 후속 단계에서 다룬다.
 
 - 별도의 사용자 관리 페이지를 만들지 않는다. `/groups/:id`는 기존 읽기 권한이 있으면 일반 상세를 유지한다(탈퇴 후 공개 동아리 포함). 읽기 권한 없는 과거 실제 회원에게만 자기 콘텐츠 제한 화면을 제공하며 일반 상세 데이터 준비 전에 분기한다.
 - 서버에서 current user, 실제 참여 이력, 해당 Group을 검증한다. 본인의 삭제되지 않은 동아리 짹·책짹과 댓글만 종류별 50개씩 페이지네이션한다. 댓글은 tombstone 부모 아래에서도 정리할 수 있다. 타인·다른 Group·개인 영역은 제외한다.
@@ -331,16 +333,7 @@ ReJjaek row를 자동 삭제하거나 visibility를 변경하지 않는다.
 
 ### 동아리 댓글 권한
 
-- 공개 동아리
-  - 동아리 비회원인 로그인 사용자도 게시물과 댓글을 읽을 수 있다.
-  - 댓글 작성은 현재 동아리 멤버만 가능하다.
-- 승인 동아리
-  - 게시물·댓글 읽기와 댓글 작성 모두 현재 멤버만 가능하다.
-- 비공개 동아리
-  - 게시물·댓글 읽기와 댓글 작성 모두 현재 멤버만 가능하다.
-
-동아리 Jjaek도 기존 `Comment` 모델을 사용하며 댓글 visibility는 부모 Jjaek을 상속한다.
-댓글 작성과 자기 댓글 수정은 active member만 가능하다. 탈퇴하거나 내보내진 사용자의 기존 댓글은 유지되며 새 작성·수정은 불가하지만 자기 댓글 삭제는 가능하다.
+동아리 Jjaek은 기존 `Comment` 모델을 사용하며 댓글의 일반 열람은 부모 Jjaek을 따른다. 댓글 작성과 자기 댓글 수정은 정상 운영 중 활동 가능한 active member에게 허용한다. 탈퇴하거나 내보내진 사용자의 기존 댓글은 보존하며, 작성자 삭제는 현재 열람과 별도로 판단한다.
 동아리 관리자의 타인 댓글 삭제는 구현하지 않는다. 타인 Comment의 moderation hide/restore는 원문 수정이나 삭제와 분리된 상태로 구현되어 있다.
 
 ---
@@ -355,20 +348,19 @@ membership 탈퇴 후 콘텐츠 정책은 다음과 같이 확정한다.
 - 탈퇴 후 새 댓글을 작성할 수 없다.
 - 탈퇴 후 기존 댓글을 수정할 수 없다.
 - 본인이 작성한 기존 댓글은 탈퇴 후에도 삭제할 수 있다.
-- active 작성자는 자기 기존 동아리 Jjaek을 수정·삭제할 수 있다.
+- 정상 운영 중 활동 가능한 현재 회원은 자기가 작성한 기존 동아리 Jjaek을 수정·삭제할 수 있다.
 - 탈퇴하거나 내보내진 작성자는 자기 기존 동아리 Jjaek을 수정할 수 없지만 삭제할 수 있다.
 - 댓글이 없는 Jjaek은 hard delete하고, 댓글이 있으면 본문을 제거한 tombstone과 기존 댓글을 보존한다.
 - 삭제된 Jjaek에는 새 댓글·좋아요·ReJjaek을 허용하지 않는다.
 - 동아리 관리자의 타인 Jjaek 수정·작성자 삭제는 구현하지 않는다. 타인 Jjaek의 moderation hide/restore는 원문 lifecycle과 분리된 상태로 구현되어 있다.
 
-승인 동아리 또는 비공개 동아리에서 탈퇴해 원문 접근 권한을 잃은 사용자는 동아리 콘텐츠를 다시 볼 수 없어야 한다.
-위 권한을 만족시키는 정확한 UI, 메시지와 동선은 후속 구현에서 결정한다.
+탈퇴·내보내기 후의 일반 열람과 제한된 자기 콘텐츠 정리는 [GR-01A](account_group_lifecycle.md#gr-01a-동아리-접근-및-자기-콘텐츠-정리)를 따른다. 정리 화면과 동선은 후속 단계에서 개선한다.
 
 ### 동아리 좋아요 권한
 
-- 조회 가능한 active 동아리의 active member만 새 좋아요를 만들 수 있다.
+- 정상 운영 중이며 조회 가능한 동아리에서 활동 가능한 active member만 새 좋아요를 만들 수 있다.
 - 공개 동아리 비회원은 콘텐츠를 읽을 수 있어도 좋아요를 만들 수 없다.
-- 동아리가 inactive가 되거나 membership이 종료되거나 Jjaek이 삭제된 뒤에도, 현재 원문을 볼 수 있다면 기존 자기 좋아요는 철회할 수 있다.
+- 기존 자기 좋아요 철회에도 새 좋아요와 동일한 동아리 운영·회원 활동·원문 열람 권한 조건을 적용한다. 자기 콘텐츠 정리 권한에 좋아요 철회는 포함하지 않는다.
 - 원문 조회 권한을 잃은 경우에는 기존 좋아요 철회를 위해 접근 정책을 우회하지 않는다.
 - 타인의 좋아요는 철회할 수 없다.
 
@@ -376,11 +368,11 @@ membership 탈퇴 후 콘텐츠 정책은 다음과 같이 확정한다.
 
 ## moderation 정책
 
-group admin은 일반 active 회원의 동아리 활동을 정지·복구할 수 있다. membership과 내부 콘텐츠 읽기 권한은 유지하며 해당 Group의 Jjaek·책짹·Comment 생성·수정과 새 Like를 차단하되 자기 콘텐츠 삭제와 기존 Like 철회는 허용한다. global admin은 이 상태와 감사 이력을 조사하지만 Group membership moderation을 실행하지 않는다. 이는 일반 membership lifecycle 및 User 계정 정지와 별도이고 서로 자동 전파되지 않는다.
+group admin은 기존 정책에 따라 일반 active 회원의 동아리 활동을 정지·복구할 수 있다. 활동 정지 회원은 membership을 유지하며 읽기와 자기 콘텐츠 삭제만 할 수 있다. global admin은 이 상태와 감사 이력을 조사하며 Group membership moderation 권한은 group admin에게 속한다. 이는 일반 membership lifecycle 및 User 계정 정지와 별도이고 서로 자동 전파되지 않는다.
 활동 정지는 현재 GroupMembership에만 적용된다. 자발적 탈퇴·내보내기·이용 제한으로 membership이 삭제되면 현재 정지도 종료되고 새 membership에 자동 승계하지 않으며 기존 감사 row는 보존한다.
 승인 동아리의 pending 가입 신청은 승인·거절 심사 대상으로만 다루며 동아리 이용 제한 대상이 아니다. 동아리 이용 제한은 active membership에만 적용한다.
 
-동아리 관리자는 자기 Group의 Jjaek·책짹·Comment를 사유와 함께 숨김·복구할 수 있다.
+동아리 관리자는 정상 운영 중인 자기 Group에서 허용된 타인 Jjaek·책짹·Comment를 사유와 함께 숨김·복구할 수 있다.
 원문 수정·hard delete나 서비스 전체 User 정지는 허용하지 않으며 현재 Group당 group admin 1명 구조를 유지한다.
 상태 분리, 감사 기록, 역할 경계와 제외 범위의 canonical 기준은 `docs/specs/moderation_mvp.md`를 따른다.
 

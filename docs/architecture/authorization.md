@@ -418,6 +418,8 @@ Library 안에서 볼 수 있는 책장:
 Jjaek tombstone은 제외하고 그 아래 자기 댓글은 포함한다. 삭제는 기존 `destroy?`와 처리를 유지하며
 `group_restricted_content` return context 및 현재 `cleanup_content?`를 검사한 뒤 실제 콘텐츠 Group의 숫자 ID 경로로만 복귀한다.
 일반 `show?`·읽기·수정·작성·피드 scope와 인용 원문 권한은 확대하지 않는다.
+
+[GR-01A 확정 정책](../specs/account_group_lifecycle.md#gr-01a-동아리-접근-및-자기-콘텐츠-정리)은 일반 콘텐츠 열람과 작성자 삭제를 독립적으로 판단한다. 일반 단건·목록은 같은 동아리 접근 경계를 적용하고, 제한된 정리 경로는 작성자 본인의 콘텐츠 범위에서 기존 삭제 권한을 적용한다. [현재 구현과의 차이](current_system.md#gr-01a-확정-정책과-현재-구현의-차이)를 참고한다.
 `hide_from_list?`는 현재 활동 불가능하거나 과거 실제 회원인 동아리만 허용한다. 숨김/복원 대상은 서버의
 현재/과거 scope로 제한하고 Group → User 잠금 안에서 본인의 `GroupListHiding`만 변경한다.
 숨김은 membership·운영 감사·콘텐츠와 독립적이며 활동 자격 회복 시 해당 설정을 transaction 안에서 삭제한다.
@@ -442,8 +444,7 @@ inactive 자기 Group에서는 새 숨김 없이 기존 group-origin hide의 복
 현재 관리자가 복구할 수 있지만 global admin hide는 복구할 수 없다. pending 또는 operation suspended Group에서는
 새 숨김과 복구를 모두 거부한다.
 현재 global admin 작성 콘텐츠의 신규 Group hide와 자기 콘텐츠의 hide/restore는 direct request에서도 거부한다.
-Comment의 author-first는 부모 Jjaek 작성자가 아니라 Comment 작성자를 기준으로 한다. 작성자가 나중에 global admin으로
-관리자 계정에 남아 있는 적법한 group-origin hide는 현재 Group 관리자가 복구할 수 있으며 작성자 self-restore는 허용하지 않는다.
+Comment의 author-first는 해당 Comment 작성자를 기준으로 한다. 관리자 계정에 남아 있는 적법한 group-origin hide는 현재 Group 관리자가 기존 상태 조건에서 복구할 수 있으며 작성자 self-restore는 차단한다. GR-01A의 동아리 관리자 조치는 정상 운영 중에만 허용한다. [현재 구현과의 차이](current_system.md#gr-01a-확정-정책과-현재-구현의-차이)를 참고한다.
 시스템 관리자는 일반 회원의 personal·Group Comment를 platform 권한으로 숨김·복구하고 group-origin hide도 복구할 수 있다. 관리자 자신의 Comment에는 이 권한을 적용하지 않으며 과거 감사 이력과 Group authority 복구 예외를 보존한다.
 hide/restore authority는 `ModerationAction`에 조치 당시 `platform`/`group` snapshot으로 보존하며 actor의 현재 역할로 추론하지 않는다.
 `CommentPolicy#view_original_content?`, `#view_admin_inventory?`, `#view_group_moderation_history?`는 원문·이력의 author-first 및 Group read 경계를
@@ -457,7 +458,7 @@ admin User 상세의 action button, 계정 정지 action page의 GET/POST는 모
 정지·복구 권한은 타인을 대신한 일반 작성·수정·삭제·reaction 권한으로 이어지지 않는다.
 이 User 권한의 UI 용어는 **계정 정지 / 계정 복구**이며 서비스 전체 로그인과 신규 mutation에 적용된다.
 group admin은 일반 active 회원의 `GroupMembership`에만 적용되는 **동아리 활동 정지 / 동아리 활동 복구**와 현재 membership을 종료하고 재참여를 막는 **동아리 이용 제한 / 해제** 권한을 가진다. global admin은 모든 Group의 회원·제한·감사 이력을 조사하지만 Group membership moderation을 실행하지 않는다. service-wide 제재는 별도 User 계정 정지·복구를 사용한다.
-global admin은 active Group을 **동아리 운영 정지 / 동아리 운영 복구**할 수 있다. 이는 회원 제한 및 group admin의 자발적 `inactive` 운영 종료와 별도이며, 읽기와 기존 데이터는 유지하고 새 콘텐츠·membership·회원 moderation·Group lifecycle mutation만 차단한다.
+global admin은 active Group을 **동아리 운영 정지 / 동아리 운영 복구**할 수 있다. 이는 회원 제한 및 group admin의 자발적 `inactive` 운영 종료와 별도다. 현재 구현은 기존 읽기 범위와 데이터를 유지하고 새 콘텐츠·membership·회원 moderation·Group lifecycle mutation을 차단한다. GR-01A는 운영 정지 중 일반 열람을 현재 회원으로 제한한다.
 세 상태는 서로 자동 전파되지 않는다.
 
 Group 자체의 platform operation suspend/restore 이력 중 내부 메모 등 비공개 감사 정보는 global admin만 조사한다.
