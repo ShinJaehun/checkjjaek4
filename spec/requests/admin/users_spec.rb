@@ -274,7 +274,7 @@ RSpec.describe "Admin user inventory", type: :request do
     expect(identity.text).to include(reader.name, reader.email)
     expect(identity.at_css("img")['alt']).to eq(reader.name)
     admin_row = document.at_css("#user_#{admin.id}")
-    expect(admin_row.at_css("[data-field='user']").text).to include("시스템 관리자", admin.email)
+    expect(admin_row.at_css("[data-field='user']").text).to include("책짹 운영자", admin.email)
     expect(admin_row.at_css("[data-role-badge='global_admin']").text).to eq("시스템 관리자")
     expect(document.at_css("#user_#{withdrawn.id} [data-field='user'] [data-field='email']").text.strip).to eq("-")
     expect(document.at_css("#user_#{withdrawn.id} [data-field='latest-activity']").text.strip).to eq("-")

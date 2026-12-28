@@ -58,9 +58,9 @@ RSpec.describe "Users", type: :request do
       get user_path(profile_user)
       page = Nokogiri::HTML(response.body)
       header = page.at_css("#profile-header")
-      expect(header.at_css("h1").text).to eq("시스템 관리자")
-      expect(header.at_css("img")["src"]).to include("logo_black_mini")
-      expect(header.at_css("img")["alt"]).to eq("시스템 관리자")
+      expect(header.at_css("h1").text).to eq("책짹 운영자")
+      expect(header.at_css("img")["src"]).to include("system_admin_512")
+      expect(header.at_css("img")["alt"]).to eq("책짹 운영자")
       expect(header.at_css("p")).to be_nil
       expect(page.css("main a").map { |link| link["href"] }).to eq([ account_settings_path ])
       expect(page.at_css("main form")).to be_nil

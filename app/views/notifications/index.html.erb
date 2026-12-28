@@ -28,7 +28,7 @@
                   <% elsif current_student %>
                     <%= image_tag user_avatar_path(notification.actor, size: 128), alt: "", class: "size-9 shrink-0 rounded-full object-cover" %>
                   <% else %>
-                    <%= user_avatar_image(notification.actor, size: 128, alt: notification.actor.name, class: "h-9 w-9 shrink-0 rounded-full object-cover") %>
+                    <%= user_avatar_image(notification.actor, size: 128, alt: user_display_name(notification.actor), class: "h-9 w-9 shrink-0 rounded-full object-cover") %>
                   <% end %>
                 <% end %>
 

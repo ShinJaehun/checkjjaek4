@@ -1571,6 +1571,7 @@ en:
     formats:
       short: "%Y-%m-%d %H:%M"
   users:
+    platform_operator_name: "Checkjjaek Team"
     roles:
       global_admin: "System admin"
       group_admin: "Club admin"

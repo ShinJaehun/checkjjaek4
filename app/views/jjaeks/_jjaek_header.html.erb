@@ -6,9 +6,10 @@
 
 <% private_conversation = jjaek.profile_conversation? %>
 <% if policy(jjaek).view_original_content? %>
-  <% avatar = user_avatar_image(jjaek.user, size: 128, alt: (private_conversation ? "" : jjaek.user.name), class: "h-10 w-10 shrink-0 rounded-full object-cover") %>
+  <% author_name = user_display_name(jjaek.user) %>
+  <% avatar = user_avatar_image(jjaek.user, size: 128, alt: (private_conversation ? "" : author_name), class: "h-10 w-10 shrink-0 rounded-full object-cover") %>
   <% if private_conversation %>
-    <% avatar = link_to avatar, user_path(jjaek.user), class: "shrink-0", aria: { label: jjaek.user.name } %>
+    <% avatar = link_to avatar, user_path(jjaek.user), class: "shrink-0", aria: { label: author_name } %>
   <% end %>
   <% context_label = jjaek_context_label(jjaek) if book_friend_preview || show_context %>
   <% attribution = capture do %>
@@ -16,7 +17,7 @@
       <div class="text-sm text-stone-600"><%= context_label %></div>
     <% else %>
       <div class="text-sm font-semibold text-stone-900">
-        <%= link_to jjaek.user.name, user_path(jjaek.user), class: "hover:text-stone-700" %>
+        <%= link_to author_name, user_path(jjaek.user), class: "hover:text-stone-700" %>
       </div>
     <% end %>
   <% end %>

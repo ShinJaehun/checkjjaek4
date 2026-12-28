@@ -2,12 +2,13 @@
   <div class="flex items-start justify-between gap-3">
     <div class="flex min-w-0 items-start gap-3">
       <% if policy(source).view_restricted_requote_details?(requote) %>
-        <%= user_avatar_image(requote.user, size: 128, alt: requote.user.name, class: "h-10 w-10 shrink-0 rounded-full object-cover") %>
+        <% author_name = user_display_name(requote.user) %>
+        <%= user_avatar_image(requote.user, size: 128, alt: author_name, class: "h-10 w-10 shrink-0 rounded-full object-cover") %>
         <div class="min-w-0">
           <div class="text-sm text-stone-600">
             <%= t("requotes.restricted.context_html",
-                  author_name: link_to(requote.user.name, user_path(requote.user), class: "font-semibold text-stone-900 hover:text-stone-700"),
-                  source_author_name: link_to(source.user.name, user_path(source.user), class: "font-semibold text-stone-900 hover:text-stone-700"),
+                  author_name: link_to(author_name, user_path(requote.user), class: "font-semibold text-stone-900 hover:text-stone-700"),
+                  source_author_name: link_to(user_display_name(source.user), user_path(source.user), class: "font-semibold text-stone-900 hover:text-stone-700"),
                   source_kind: t("jjaeks.contexts.quoted_general"),
                   group_name: link_to(requote.group.name, group_path(requote.group), class: "font-semibold text-stone-900 hover:text-stone-700")) %>
           </div>

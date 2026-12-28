@@ -1586,6 +1586,7 @@ ko:
       short: "%Y-%m-%d %H:%M"
       long: "%Y년 %-m월 %-d일 %H:%M"
   users:
+    platform_operator_name: "책짹 운영자"
     roles:
       global_admin: "시스템 관리자"
       group_admin: "동아리 관리자"

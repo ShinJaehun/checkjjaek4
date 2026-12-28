@@ -24,6 +24,22 @@ RSpec.describe UsersHelper, type: :helper do
     end
   end
 
+  it "uses a localized operator display name for avatar links and preserves regular names" do
+    operator = User.new(id: 1, name: "Internal account", global_admin: true)
+    reader = User.new(id: 2, name: "Reader")
+
+    expect(helper.user_display_name(reader)).to eq(reader.name)
+    { ko: "책짹 운영자", en: "Checkjjaek Team" }.each do |locale, name|
+      I18n.with_locale(locale) do
+        expect(helper.user_display_name(operator)).to eq(name)
+        link = Nokogiri::HTML.fragment(helper.user_avatar_link(operator, image_class: "h-10", text_class: "font-medium"))
+        expect(link.at_css("span").text).to eq(name)
+        expect(link.at_css("img")["alt"]).to eq(name)
+        expect(link.at_css("img")["src"]).to include("system_admin_128")
+      end
+    end
+  end
+
   it "renders bookshelf visibility labels and badges without database queries" do
     badge_colors = {
       "public" => %w[border-blue-200 bg-blue-50 text-blue-800],
@@ -58,6 +74,14 @@ RSpec.describe UsersHelper, type: :helper do
     user = User.new(default_avatar_index: 7)
 
     expect(helper.user_avatar_path(user, size: 512)).to eq("avatars/user_profile_07_512.png")
+  end
+
+  it "uses the matching operator avatar for each supported size" do
+    operator = User.new(global_admin: true)
+
+    expect(helper.user_avatar_path(operator, size: 128)).to eq("avatars/system_admin_128.png")
+    expect(helper.user_avatar_path(operator, size: "512")).to eq("avatars/system_admin_512.png")
+    expect { helper.user_avatar_path(operator, size: 64) }.to raise_error(ArgumentError, "unsupported avatar size")
   end
 
   it "falls back to the first avatar when the index is missing or out of range" do

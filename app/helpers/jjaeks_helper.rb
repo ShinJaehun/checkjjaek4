@@ -61,7 +61,7 @@ module JjaeksHelper
       jjaek.user
     end
     if counterpart
-      t("jjaeks.labels.profile_conversation", name: counterpart.name)
+      t("jjaeks.labels.profile_conversation", name: user_display_name(counterpart))
     else
       t("jjaeks.labels.profile_conversation_participants")
     end
@@ -73,7 +73,7 @@ module JjaeksHelper
     elsif jjaek.group.present?
       t("jjaeks.form.placeholders.group", name: jjaek.group.name)
     elsif (recipient = profile_user || (jjaek.target_user if jjaek.profile_conversation?))
-      t("jjaeks.form.placeholders.profile", name: recipient.name)
+      t("jjaeks.form.placeholders.profile", name: user_display_name(recipient))
     else
       t("jjaeks.form.placeholders.home")
     end
@@ -468,12 +468,13 @@ module JjaeksHelper
   end
 
   def jjaek_context_user_link(user, avatar: false)
-    return link_to(user.name, user_path(user), class: "font-semibold text-stone-900 hover:text-stone-700") unless avatar
+    name = user_display_name(user)
+    return link_to(name, user_path(user), class: "font-semibold text-stone-900 hover:text-stone-700") unless avatar
 
     link_to user_path(user), class: "inline-flex items-center gap-1 align-middle font-semibold text-stone-900 hover:text-stone-700" do
       safe_join([
-        user_avatar_image(user, size: 128, alt: user.name, class: "h-5 w-5 rounded-full object-cover"),
-        tag.span(user.name)
+        user_avatar_image(user, size: 128, alt: name, class: "h-5 w-5 rounded-full object-cover"),
+        tag.span(name)
       ])
     end
   end

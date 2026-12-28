@@ -3,7 +3,9 @@ module NotificationsHelper
     if notification.classroom_private_content?
       return t("notifications.messages.classroom_private_content_unavailable") unless readable_classroom_notification_post(notification)
 
-      return t("notifications.messages.#{notification.action}", actor_name: notification.sender.name)
+      sender = notification.sender
+      actor_name = sender.is_a?(User) ? user_display_name(sender) : sender.name
+      return t("notifications.messages.#{notification.action}", actor_name:)
     end
 
     return announcement_notification_message(notification) if notification.announcement_published?
@@ -18,18 +20,18 @@ module NotificationsHelper
     if notification.requote_created? && notification.notifiable.group.present?
       requote = notification.notifiable
       message_key = requote.quoted_jjaek&.group_id == requote.group_id ? "group_inner_requote_created" : "group_requote_created"
-      return t("notifications.messages.#{message_key}", actor_name: notification.actor.name, group_name: requote.group.name)
+      return t("notifications.messages.#{message_key}", actor_name: user_display_name(notification.actor), group_name: requote.group.name)
     end
 
     if notification.comment_created? && notification.notifiable&.jjaek&.group.present?
       return t(
         "notifications.messages.group_comment_created",
-        actor_name: notification.actor.name,
+        actor_name: user_display_name(notification.actor),
         group_name: notification.notifiable.jjaek.group.name
       )
     end
 
-    t("notifications.messages.#{notification.action}", actor_name: notification.actor.name)
+    t("notifications.messages.#{notification.action}", actor_name: user_display_name(notification.actor))
   end
 
   def notification_target_path(notification)
@@ -127,7 +129,7 @@ module NotificationsHelper
     return t("announcements.notification.unavailable") unless readable_announcement_notification?(notification)
 
     announcement = notification.notifiable
-    sender = announcement.group&.name || user_role_label(:global_admin)
+    sender = announcement.group&.name || t("users.platform_operator_name")
     t("announcements.notification.published", sender:, title: announcement.title)
   end
 
@@ -167,7 +169,7 @@ module NotificationsHelper
       group_membership_invitation_accepted group_membership_invitation_declined
       group_membership_invitation_revoked
     ])
-      options[:actor_name] = notification.actor.name
+      options[:actor_name] = user_display_name(notification.actor)
     end
     t("notifications.messages.#{notification.action}", **options)
   end

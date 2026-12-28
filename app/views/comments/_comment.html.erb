@@ -28,10 +28,11 @@ end %>
 <% card_colors = comment.hidden? ? "bg-red-50/60 text-red-900 inset-ring-1 inset-ring-red-200" : "bg-stone-50" %>
 
 <% if original_content_visible %>
+  <% author_name = user_display_name(comment.user) %>
   <% author_details = capture do %>
     <div class="flex min-w-0 flex-1 basis-36 items-center gap-2">
-      <%= user_avatar_image(comment.user, size: 128, alt: comment.user.name, class: "h-8 w-8 shrink-0 rounded-full object-cover") %>
-      <div class="min-w-0 break-words text-sm font-medium text-stone-800"><%= comment.user.name %></div>
+      <%= user_avatar_image(comment.user, size: 128, alt: author_name, class: "h-8 w-8 shrink-0 rounded-full object-cover") %>
+      <div class="min-w-0 break-words text-sm font-medium text-stone-800"><%= author_name %></div>
     </div>
   <% end %>
   <% unless hide_action_missing %>

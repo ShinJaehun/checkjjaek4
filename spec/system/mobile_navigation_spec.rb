@@ -347,8 +347,8 @@ RSpec.describe "Responsive navigation", type: :system do
     expect(page).to have_no_css("body > header [aria-controls='global-book-search-dialog']", visible: :all)
     expect(page).to have_css("header a[href='#{notifications_path}']", visible: true)
     settings_link = "header a[href='#{account_settings_path}']"
-    expect(page).to have_css(settings_link, text: I18n.t("users.roles.global_admin"), visible: true)
-    expect(page).to have_css("#{settings_link} img[src*='logo_black_mini']", visible: true)
+    expect(page).to have_css(settings_link, text: I18n.t("users.platform_operator_name"), visible: true)
+    expect(page).to have_css("#{settings_link} img[src*='system_admin_128']", visible: true)
     expect(find(settings_link)["aria-label"]).to include(I18n.t("settings.nav"))
     expect(page).to have_button(I18n.t("auth.actions.sign_out"), visible: true)
     expect(page.evaluate_script("document.querySelector('header').scrollWidth <= window.innerWidth")).to be(true)

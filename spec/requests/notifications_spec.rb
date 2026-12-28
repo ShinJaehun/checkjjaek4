@@ -74,6 +74,34 @@ RSpec.describe "Notifications", type: :request do
     expect(response.body).not_to include(post.content, comment.content)
   end
 
+  it "uses the operator identity for prior public posts, comments and activity notifications" do
+    previous_post = actor.jjaeks.create!(content: "Previous public post")
+    discussion = recipient.jjaeks.create!(content: "Public discussion")
+    comment = discussion.comments.create!(user: actor, content: "Previous reply")
+    Notification.create!(recipient:, actor:, action: :comment_created, notifiable: comment)
+    actor.update_column(:global_admin, true)
+    sign_in recipient
+
+    operator_name = "책짹 운영자"
+    get jjaek_path(previous_post)
+    card = parse_html.at_css("#jjaek_#{previous_post.id}")
+    expect(card.at_css("a[href='#{user_path(actor)}']").text).to eq(operator_name)
+    expect(card.at_css(%(img[alt="#{operator_name}"]))["src"]).to include("system_admin_128")
+    expect(card.to_html).not_to include(actor.name)
+
+    get jjaek_path(discussion)
+    card = parse_html.at_css("#comment_#{comment.id}")
+    expect(card.text).to include(operator_name, comment.content)
+    expect(card.at_css(%(img[alt="#{operator_name}"]))["src"]).to include("system_admin_128")
+    expect(card.to_html).not_to include(actor.name)
+
+    get notifications_path
+    item = parse_html.at_css("article a[href='#{jjaek_path(discussion, return_to: notifications_path)}']")
+    expect(item.text).to include(I18n.t("notifications.messages.comment_created", actor_name: operator_name))
+    expect(item.at_css(%(img[alt="#{operator_name}"]))["src"]).to include("system_admin_128")
+    expect(item.to_html).not_to include(actor.name)
+  end
+
   it "shows an unread badge for a notification arriving after the inbox is marked as read" do
     post = actor.jjaeks.create!(target_user: recipient, content: "First notification")
     existing = Notification.create!(recipient:, actor:, action: :profile_jjaek_created, notifiable: post)

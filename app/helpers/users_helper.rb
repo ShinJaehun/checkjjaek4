@@ -1,9 +1,12 @@
 module UsersHelper
   AVATAR_SIZES = [ 128, 512 ].freeze
-  SYSTEM_ADMIN_AVATAR = "logo/logo_black_mini.png".freeze
+  SYSTEM_ADMIN_AVATARS = {
+    128 => "avatars/system_admin_128.png",
+    512 => "avatars/system_admin_512.png"
+  }.freeze
 
   def user_display_name(user)
-    user.global_admin? ? user_role_label(:global_admin) : user.name
+    user.global_admin? ? t("users.platform_operator_name") : user.name
   end
 
   def user_role_label(role)
@@ -194,7 +197,7 @@ module UsersHelper
 
   def user_avatar_path(user, size:)
     size = avatar_size(size)
-    return SYSTEM_ADMIN_AVATAR if user&.global_admin?
+    return SYSTEM_ADMIN_AVATARS.fetch(size) if user&.global_admin?
     return "avatars/withdrawn_user.svg" if user&.withdrawn?
 
     "avatars/user_profile_#{avatar_index_for(user).to_s.rjust(2, "0")}_#{size}.png"
@@ -212,10 +215,11 @@ module UsersHelper
   end
 
   def user_avatar_link(user, image_class:, text_class:)
+    name = user_display_name(user)
     link_to user_path(user), class: "flex min-w-0 items-center gap-3" do
       safe_join([
-        user_avatar_image(user, size: 128, alt: user.name, class: image_class),
-        tag.span(user.name, class: text_class)
+        user_avatar_image(user, size: 128, alt: name, class: image_class),
+        tag.span(name, class: text_class)
       ])
     end
   end

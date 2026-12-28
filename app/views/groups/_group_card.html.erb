@@ -42,10 +42,11 @@
         <% if member_preview.any? %>
           <div class="flex shrink-0 -space-x-2" data-member-preview>
             <% member_preview.each do |member| %>
+              <% name = user_display_name(member) %>
               <%= link_to user_path(member),
                           class: "relative shrink-0 rounded-full bg-stone-100 p-0.5 ring-1 ring-stone-200 hover:z-10 focus:z-10",
-                          title: member.name, aria: { label: member.name } do %>
-                <%= user_avatar_image(member, size: 128, alt: member.name, class: "h-5 w-5 rounded-full object-cover") %>
+                          title: name, aria: { label: name } do %>
+                <%= user_avatar_image(member, size: 128, alt: name, class: "h-5 w-5 rounded-full object-cover") %>
               <% end %>
             <% end %>
           </div>

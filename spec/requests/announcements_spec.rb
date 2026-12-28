@@ -410,7 +410,9 @@ RSpec.describe "Announcements", type: :request do
     get notifications_path
     page = Nokogiri::HTML(response.body)
     expect(page.at_css("a[href='#{announcements_path}']")).to be_present
-    expect(page.at_css("article a[href='#{announcement_path(announcement)}']").text).to include(announcement.title)
+    expect(page.at_css("article a[href='#{announcement_path(announcement)}']").text).to include(
+      I18n.t("announcements.notification.published", sender: club.name, title: announcement.title)
+    )
     expect(notification.reload).not_to be_unread
     get announcement_path(announcement)
     expect(response.body).to include(announcement.body)
@@ -434,9 +436,9 @@ RSpec.describe "Announcements", type: :request do
     }.each do |path, selector|
       get path
       display = Nokogiri::HTML(response.body).at_css(selector)
-      expect(display.text).to include("시스템 관리자")
-      expect(display.text).not_to include(operator.name)
-      expect(display.css("img").map { |image| image["src"] }).to contain_exactly(a_string_including("logo_black_mini"))
+      expect(display.text).to include("책짹 운영자")
+      expect(display.text).not_to include(operator.name, "시스템 관리자")
+      expect(display.css("img").map { |image| image["src"] }).to contain_exactly(a_string_including("system_admin_128"))
     end
 
     announcement.withdraw!
@@ -454,7 +456,7 @@ RSpec.describe "Announcements", type: :request do
     sign_in reader
     get announcements_path
     page = Nokogiri::HTML(response.body)
-    expect(page.at_css("article a[href='#{announcement_path(system)}'] img")["src"]).to include("logo_black_mini")
+    expect(page.at_css("article a[href='#{announcement_path(system)}'] img")["src"]).to include("system_admin_128")
     card = page.at_css("article a[href='#{announcement_path(announcement)}']").parent
     expect(card.at_css("[data-group-color='blue']")["style"]).to include(club.brand_color_hex)
     expect(card.at_css("[data-icon='users-round']")).to be_present
