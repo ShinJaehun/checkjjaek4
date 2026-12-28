@@ -1,10 +1,10 @@
 <% if moderation_actions.present? %>
   <% card_class = local_assigns[:nested] ? "rounded-2xl p-4" : "rounded-3xl p-5" %>
-  <section id="<%= section_id %>" class="<%= card_class %> border border-amber-200 bg-amber-50/60 text-sm text-amber-950">
-    <h2 class="font-semibold"><%= t("admin.jjaeks.moderation.history") %></h2>
-    <ol id="<%= list_id %>" class="mt-3">
+  <section id="<%= section_id %>" class="<%= card_class %> border border-stone-200 bg-stone-50/70">
+    <h2 class="text-lg font-semibold text-stone-900"><%= t("admin.jjaeks.moderation.history") %></h2>
+    <ol id="<%= list_id %>" class="mt-4 space-y-2">
       <% moderation_actions.each do |action| %>
-        <li data-moderation-action-id="<%= action.id %>" class="border-t border-amber-200 py-3 first:border-t-0 first:pt-0 last:pb-0">
+        <li data-moderation-action-id="<%= action.id %>">
           <%= render "jjaeks/moderation_history_entry", action: action %>
         </li>
       <% end %>

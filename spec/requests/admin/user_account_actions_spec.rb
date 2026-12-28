@@ -119,6 +119,8 @@ RSpec.describe "Admin user account actions", type: :request do
       User.suspension_reason_label(suspension.public_reason),
       "Original note"
     )
+    expect(current_suspension.at_css("[data-history-action]").text).to eq("계정 정지")
+    expect(current_suspension.at_css("time")["datetime"]).to eq(suspension.created_at.iso8601)
     expect(page.at_css("form[action='#{create_path}'] textarea[name='moderation_action[public_reason]']")).to be_present
     expect(page.at_css("a[href='#{admin_user_path(reader)}']")).to be_present
 
@@ -149,7 +151,7 @@ RSpec.describe "Admin user account actions", type: :request do
 
     get admin_user_path(reader)
     history = Nokogiri::HTML(response.body).at_css("#account_history")
-    expect(history["class"].split).to include("border-amber-200", "bg-amber-50/60")
+    expect(history["class"].split).to include("border-stone-200", "bg-stone-50/70")
     expect(history.text).to include(
       "계정 정지",
       User.suspension_reason_label(suspension.public_reason),
@@ -164,10 +166,38 @@ RSpec.describe "Admin user account actions", type: :request do
     )
     { restored: "계정 복구", suspended: "계정 정지" }.each do |event, title|
       entry = history.at_css("[data-account-event='#{event}'] [data-account-moderation-action]")
-      expect(entry.at_css(".font-semibold").text).to eq(title)
+      expect(entry.at_css("[data-history-action]").text).to eq(title)
       expect(entry.at_css("[data-role-badge='global_admin']").text).to eq("시스템 관리자")
-      expect(entry.at_css("[data-account-moderation-detail='reason']")["class"].split).to include("border-amber-200")
+      expect(entry["class"].split).to include("border-amber-200", "bg-amber-50")
+      reason = entry.at_css("[data-history-detail='reason']")
+      memo = entry.at_css("[data-history-detail='memo']")
+      expect(reason.parent["class"].split).to include("border-l-2", "border-amber-300")
+      expect(memo.parent).to eq(reason.parent)
+      expect(memo["class"].split).to include("border-t")
     end
+  end
+
+  it "keeps every audit entry newest first, ahead of lifecycle events at the same time" do
+    latest_time = Time.zone.local(2026, 1, 2, 12)
+    reader.update_columns(created_at: latest_time - 1.day, withdrawn_at: latest_time)
+    first_suspension = ModerationAction.create!(target: reader, actor: admin, action_type: :suspend,
+                                               created_at: latest_time - 1.hour, public_reason: "spam_or_manipulation")
+    ModerationAction.create!(target: reader, actor: admin, action_type: :restore, reversal_of: first_suspension,
+                             created_at: latest_time, public_reason: "Review complete")
+    ModerationAction.create!(target: reader, actor: admin, action_type: :suspend,
+                             created_at: latest_time, public_reason: "other")
+    sign_in admin
+
+    get admin_user_path(reader)
+
+    history = Nokogiri::HTML(response.body).at_css("#account_history")
+    entries = history.css("[data-account-event]")
+    expect(entries.map { |entry| entry["data-account-event"] }).to eq(%w[suspended restored withdrawn suspended joined])
+    expect(entries.map { |entry| entry.at_css("time")["datetime"] }).to eq(
+      [ latest_time, latest_time, latest_time, latest_time - 1.hour, reader.created_at ].map(&:iso8601)
+    )
+    expect(history.css("[data-history-detail='memo']")).to be_empty
+    expect(history.css("[data-account-event='withdrawn'] [data-role-badge], [data-account-event='joined'] [data-role-badge]")).to be_empty
   end
 
   it "renders each action page with entered values when its service fails" do

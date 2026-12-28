@@ -16,12 +16,92 @@ RSpec.describe "Comment moderation display", type: :request do
     comment_article = Nokogiri::HTML(response.body).at_css("#comment_#{comment.id}")
     expect(response.body).to include("시스템 관리자에 의해 숨겨진 댓글입니다.", "숨김 사유", "기타", "댓글 1개")
     expect(response.body).not_to include("HIDDEN COMMENT SECRET", "PRIVATE NOTE", new_admin_jjaek_comment_restoration_path(jjaek, comment))
+    expect(comment_article.to_html).not_to include(author.name, user_path(author), author.email)
+    expect(comment_article.css("img")).to be_empty
+    expect(comment_article["class"].split).to include("bg-red-50/60", "text-red-900", "inset-ring-1", "inset-ring-red-200")
+    expect(comment_article.at_css("p.font-semibold").text).to eq(I18n.t("comments.moderation.hidden_by_platform"))
+    expect(comment_article.element_children.size).to eq(1)
     expect(comment_article.at_css("[data-comment-moderation-action]")).to be_nil
     expect(comment_article.text).not_to include("콘텐츠 관리", "현재 상태")
 
     get jjaek_comments_path(jjaek), headers: { "Accept" => "text/vnd.turbo-stream.html" }
     expect(response.body).to include("시스템 관리자에 의해 숨겨진 댓글입니다.", "기타")
     expect(response.body).not_to include("HIDDEN COMMENT SECRET", "PRIVATE NOTE")
+    comment_article = Nokogiri::HTML.fragment(response.body).at_css("#comment_#{comment.id}")
+    expect(comment_article.to_html).not_to include(author.name, user_path(author), author.email)
+    expect(comment_article.css("img")).to be_empty
+  end
+
+  it "omits the hidden comment author from a personal book's inline panel" do
+    book = Book.create!(title: "Inline comment book", authors_text: "Book author")
+    book_jjaek = create_jjaek_with_books(books: [ book ], user: viewer, content: "Book parent")
+    book_comment = book_jjaek.comments.create!(user: author, content: "Hidden book comment")
+    Comments::Hide.new(book_comment, actor: admin, public_reason: "other").call!
+    sign_in viewer
+
+    get jjaek_comments_path(book_jjaek, comments_context: :book, book_id: book.id),
+        headers: { "Accept" => "text/vnd.turbo-stream.html" }
+
+    article = Nokogiri::HTML.fragment(response.body).at_css("#comment_#{book_comment.id}")
+    expect(article.text).to include(I18n.t("comments.moderation.hidden_by_platform"))
+    expect(article.to_html).not_to include(author.name, user_path(author), book_comment.content)
+    expect(article.css("img")).to be_empty
+  end
+
+  { platform: :admin, group: :group_admin }.each do |authority, actor_name|
+    it "limits author details for #{authority}-hidden group comments and restores them for members" do
+      group = Group.create!(lifecycle_status: :active, group_admin:, name: "Author visibility group", group_type: :approval_group)
+      [ author, viewer ].each { |member| group.group_memberships.create!(user: member, status: :active) }
+      books = authority == :group ? [ Book.create!(title: "Group comment book", authors_text: "Book author") ] : []
+      parent = create_jjaek_with_books(books:, user: group_admin, group:, content: "Group parent")
+      group_comment = parent.comments.create!(user: author, content: "Group comment source")
+      actor = public_send(actor_name)
+      Comments::Hide.new(group_comment, actor:, public_reason: "spam_advertising", internal_note: "Private moderation note").call!
+
+      comment_selector = "#comment_#{group_comment.id}"
+      avatar_selector = %(img[alt="#{author.name}"])
+      notice = I18n.t("comments.moderation.hidden_by_#{authority}")
+      [ admin, group_admin, author ].each do |reader|
+        sign_in reader
+        get jjaek_path(parent)
+        article = Nokogiri::HTML(response.body).at_css(comment_selector)
+        expect(article.text).to include(author.name, group_comment.content, notice)
+        expect(article.at_css(avatar_selector)).to be_present
+      end
+
+      sign_in viewer
+      get jjaek_path(parent)
+      article = Nokogiri::HTML(response.body).at_css(comment_selector)
+      expect(response.body).to include("댓글 1개")
+      expect(article.text).to include(notice, I18n.t("jjaeks.moderation.reasons.spam_advertising"))
+      expect(article.to_html).not_to include(author.name, user_path(author), author.email, group_comment.content, "Private moderation note")
+      expect(article.css("img")).to be_empty
+      expect(article["class"].split).to include("bg-red-50/60")
+
+      comments_path = jjaek_comments_path(parent, comments_context: :group)
+      headers = { "Accept" => "text/vnd.turbo-stream.html" }
+      get comments_path, headers:
+      article = Nokogiri::HTML.fragment(response.body).at_css(comment_selector)
+      expect(article.text).to include(notice)
+      expect(article.to_html).not_to include(author.name, user_path(author), group_comment.content)
+      expect(article.css("img")).to be_empty
+
+      Comments::Restore.new(group_comment, actor:, expected_action_id: group_comment.current_hide_action.id,
+                            public_reason: "Review complete").call!
+      expect(group_comment.reload).not_to be_hidden
+
+      get(comments_path, headers:)
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+
+      article = Nokogiri::HTML.fragment(response.body).at_css(comment_selector)
+      expect(article).to be_present
+      expect(article.text).to include(author.name, group_comment.content)
+      expect(article.at_css(avatar_selector)).to be_present
+      expect(article.text).not_to include(notice, "Review complete", "Private moderation note")
+      expect(article["class"].split).to include("bg-stone-50")
+      expect(article["class"].split).not_to include("bg-red-50/60", "inset-ring-red-200")
+    end
   end
 
   [
@@ -52,6 +132,10 @@ RSpec.describe "Comment moderation display", type: :request do
       expect(response.media_type).to eq(media_type)
       article = Nokogiri::HTML.fragment(response.body).at_css("#comment_#{comment.id}")
       expect(article.css("p").map { |paragraph| paragraph.text.strip }).to include(I18n.t("comments.moderation.statuses.hidden"))
+      if reader == :viewer
+        expect(article.to_html).not_to include(author.name, user_path(author))
+        expect(article.css("img")).to be_empty
+      end
       expect(article.text).not_to include(I18n.t("comments.moderation.reason"))
       expect(article.at_css("[data-comment-moderation-action]")).to be_nil
       expect(response.body).not_to include(comment.content, hide_note, restore_note)
@@ -62,6 +146,9 @@ RSpec.describe "Comment moderation display", type: :request do
       expect(response).to have_http_status(:ok)
       article = Nokogiri::HTML.fragment(response.body).at_css("#comment_#{comment.id}")
       expect(article.at_css("[data-comment-edit-target='display']").text).to eq(comment.content)
+      expect(article.at_css(%(img[alt="#{author.name}"]))).to be_present
+      expect(article["class"].split).to include("bg-stone-50")
+      expect(article["class"].split).not_to include("bg-red-50/60", "text-red-900", "inset-ring-1", "inset-ring-red-200")
       expect(article.css("p").map { |paragraph| paragraph.text.strip }).not_to include(I18n.t("comments.moderation.statuses.hidden"))
       if reader == :admin
         expect(article.at_css("#moderation_history_comment_#{comment.id}").text).to include(hide_note, restore_note)
@@ -84,6 +171,10 @@ RSpec.describe "Comment moderation display", type: :request do
     expect(response.body).not_to include(new_jjaek_comment_group_restoration_path(jjaek, comment))
     expect(comment_article.at_css("[data-comment-moderation-action]")).to be_nil
     expect(comment_article.text).not_to include("콘텐츠 관리", "현재 상태")
+    notice, original_card = comment_article.element_children
+    expect(notice.at_css(%(form[action="#{jjaek_comment_path(jjaek, comment)}"]))).to be_present
+    expect(original_card.at_css(%(img[alt="#{author.name}"]))).to be_present
+    expect(original_card.text).to include(comment.content)
   end
 
   it "shows Group hide and restore Action links only to the current Group admin" do
@@ -98,6 +189,9 @@ RSpec.describe "Comment moderation display", type: :request do
     action = comment_article.at_css("[data-comment-moderation-action]")
     expect(action["href"]).to eq(new_jjaek_comment_group_hide_path(group_jjaek, group_comment))
     expect(action.text.strip).to eq("숨김")
+    header = comment_article.element_children.first
+    expect(header.at_css(%(img[alt="#{author.name}"]))).to be_present
+    expect(header.at_css("[data-comment-moderation-action]")).to eq(action)
     expect(comment_article.text).not_to include("콘텐츠 관리", "현재 상태")
     expect(response.body).not_to include(%(name="moderation_action[public_reason]"), %(name="moderation_action[internal_note]"))
     expect(response.body).not_to include(new_admin_jjaek_comment_hide_path(group_jjaek, group_comment))
@@ -115,9 +209,19 @@ RSpec.describe "Comment moderation display", type: :request do
     comment_article = Nokogiri::HTML(response.body).at_css("#comment_#{group_comment.id}")
     action = comment_article.at_css("[data-comment-moderation-action]")
     expect(response.body).to include("GROUP COMMENT SECRET", "동아리 관리자에 의해 숨겨진 댓글입니다.")
+    expect(comment_article["class"].split).to include("bg-red-50/60", "text-red-900", "inset-ring-1", "inset-ring-red-200")
+    expect(comment_article.at_css("p.font-semibold").text).to eq(I18n.t("comments.moderation.hidden_by_group"))
     expect(action["href"]).to eq(new_jjaek_comment_group_restoration_path(group_jjaek, group_comment))
     expect(action.text.strip).to eq("숨김 해제")
     expect(response.body).not_to include(new_admin_jjaek_comment_restoration_path(group_jjaek, group_comment))
+
+    notice, original_card, history_area = comment_article.element_children
+    expect(notice.element_children.first.text).to include(I18n.t("comments.moderation.hidden_by_group"), "기타")
+    expect(notice.at_css("[data-comment-moderation-action]")).to eq(action)
+    expect(original_card["class"].split).to include("bg-white", "rounded-xl", "border-red-100")
+    expect(original_card.at_css(%(img[alt="#{author.name}"]))).to be_present
+    expect(original_card.text).to include(author.name, group_comment.content)
+    expect(history_area.at_css("#moderation_history_comment_#{group_comment.id}")).to be_present
   end
 
   it "shows platform controls for another user's comment but author-first for an admin's own comment" do
@@ -184,6 +288,7 @@ RSpec.describe "Comment moderation display", type: :request do
     expect(action["href"]).to eq(new_admin_jjaek_comment_hide_path(jjaek, comment))
     expect(comment_article.text).not_to include("콘텐츠 관리", "현재 상태")
     expect(history.css("li").map { |entry| entry["data-moderation-action-id"].to_i }).to eq(comment.moderation_actions.order(created_at: :desc, id: :desc).ids)
+    expect(history.css("[data-history-action]").map(&:text)).to eq(%w[복구 숨김])
     expect(history.text).to include("Admin", "시스템 관리자", "PLATFORM HIDE NOTE", "Platform restored", "PLATFORM RESTORE NOTE")
     expect(history.text).to include(I18n.l(comment.moderation_actions.first.created_at, format: :short))
 
@@ -197,6 +302,9 @@ RSpec.describe "Comment moderation display", type: :request do
     history = Nokogiri::HTML(response.body).at_css("#moderation_history_comment_#{group_comment.id}")
     expect(history.css("li").map { |entry| entry["data-moderation-action-id"].to_i }).to eq(group_comment.moderation_actions.order(created_at: :desc, id: :desc).ids)
     expect(history.text).to include("GROUP HIDE NOTE", "PLATFORM GROUP NOTE")
+    expect(history.css("[data-history-detail='memo']").map(&:text)).to match(
+      [ include("PLATFORM GROUP NOTE"), include("GROUP HIDE NOTE") ]
+    )
 
     sign_in author
     get jjaek_path(jjaek)

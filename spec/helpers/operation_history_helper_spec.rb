@@ -14,7 +14,7 @@ RSpec.describe OperationHistoryHelper, type: :helper do
     expect(entries.pluck(:title)).to eq([ "운영 정지", "재운영 승인", "개설 승인" ])
     expect(entries.pluck(:actor)).to eq([ "Recorded approver" ] * 3)
     expect(entries.pluck(:actor_role)).to eq([ :global_admin ] * 3)
-    expect(entries.select { |entry| entry[:platform] }).to eq([ entries.first ])
+    expect(entries.select { |entry| entry[:highlighted] }).to eq([ entries.first ])
     expect(Nokogiri::HTML.fragment(entries.first.fetch(:time)).at_css("time")["datetime"]).to eq(timestamp.iso8601)
   end
 
@@ -39,7 +39,7 @@ RSpec.describe OperationHistoryHelper, type: :helper do
 
     expect(entries.pluck(:title)).to eq([ "재운영", "운영 종료", "운영 종료" ])
     expect(entries.pluck(:actor_role)).to eq([ :global_admin, :global_admin, :group_admin ])
-    expect(entries.none? { |entry| entry[:platform] }).to be true
+    expect(entries.none? { |entry| entry[:highlighted] }).to be true
   end
 
   it "uses descending classroom event IDs at the same timestamp and records the actor role separately" do
@@ -80,14 +80,14 @@ RSpec.describe OperationHistoryHelper, type: :helper do
       [ :automatically_closed, nil, "annual_closure", nil, false ]
     ]
     timestamp = Time.zone.local(2026, 1, 1, 12)
-    cases.each do |event_type, actor, cause, _role, _platform|
+    cases.each do |event_type, actor, cause, _role, _highlighted|
       classroom.lifecycle_events.create!(teacher:, actor:, event_type:, cause:, detail: "Recorded detail", created_at: timestamp)
     end
 
     entries = helper.classroom_operation_history_entries(classroom, admin_view: true, show_application_description: false)
 
-    expect(entries.map { |entry| [ entry.fetch(:data).fetch(:classroom_event), entry[:actor_role], entry.fetch(:platform) ] }).to eq(
-      cases.reverse.map { |event_type, _actor, _cause, role, platform| [ event_type.to_s, role, platform ] }
+    expect(entries.map { |entry| [ entry.fetch(:data).fetch(:classroom_event), entry[:actor_role], entry.fetch(:highlighted) ] }).to eq(
+      cases.reverse.map { |event_type, _actor, _cause, role, highlighted| [ event_type.to_s, role, highlighted ] }
     )
     expect(entries.first.fetch(:actor)).to eq(I18n.t("classrooms.history.system"))
   end

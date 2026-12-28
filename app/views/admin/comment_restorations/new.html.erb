@@ -13,7 +13,7 @@
   <% if @current_hide_action %>
     <section class="mt-6">
       <h2 class="mb-3 text-lg font-semibold text-stone-900"><%= t("comments.moderation.current_hide") %></h2>
-      <div class="rounded-2xl bg-amber-50 p-4 text-sm text-amber-950" data-current-hide-action-id="<%= @current_hide_action.id %>">
+      <div data-current-hide-action-id="<%= @current_hide_action.id %>">
         <%= render "jjaeks/moderation_history_entry", action: @current_hide_action %>
       </div>
     </section>

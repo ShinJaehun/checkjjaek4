@@ -12,12 +12,10 @@
   <% if @current_suspension_action.present? %>
     <section class="mt-6">
       <h2 class="mb-3 text-lg font-semibold text-stone-900"><%= t("admin.users.moderation.current_suspension") %></h2>
-      <div class="rounded-2xl bg-amber-50 p-4 text-sm text-amber-950">
-        <%= render "admin/users/account_moderation_history_entry",
-                   action: @current_suspension_action,
-                   event_type: :suspended,
-                   occurred_at: @current_suspension_action.created_at %>
-      </div>
+      <%= render "admin/users/account_history_entry",
+                 event_type: :suspended,
+                 occurred_at: @current_suspension_action.created_at,
+                 action: @current_suspension_action %>
     </section>
   <% end %>
 

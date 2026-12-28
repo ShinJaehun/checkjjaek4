@@ -54,6 +54,7 @@ Classroom의 실제 교사·학생 사용 전에 운영자가 검색·제한·�
 - 단일 시스템 관리자 계정은 정지·복구 대상이 될 수 없다. 과거 계정 감사 이력은 보존한다.
 - 복구 감사 row는 현재 미복구 suspend row를 `reversal_of`로 참조한다.
 - admin User 상세의 계정 운영 이력은 가입, 모든 정지·복구 감사 row와 탈퇴를 최신순으로 보여준다. 같은 시각이면 정지·복구 감사 이력을 먼저 표시한다.
+- 계정 운영 이력은 동아리·교실의 공용 운영 이력 카드 디자인을 사용한다. 가입·탈퇴는 흰색 카드로, 정지·복구는 조치와 조치 당시 역할 배지가 있는 노란색 카드로 표시한다. 공개 사유와 선택적 내부 메모는 카드 안의 작은 인용 박스에서 구분한다. 복구 화면의 현재 정지에도 같은 항목 디자인을 사용한다.
 - admin User 상세는 현재 허용된 계정 정지 또는 복구 action link만 제공하고, 공개 사유와 내부 메모는
   `/admin/users/:user_id/account_suspensions/new` 또는 `/admin/users/:user_id/account_restorations/new`의
   독립 page에서 입력한다. button 노출, action page GET, 실행 POST는 각각 같은
@@ -159,6 +160,9 @@ button 노출, action page GET, 실행 POST는 같은 `GroupPolicy#suspend_opera
 - 원문을 보존한 별도의 가역적 moderation 상태로 처리한다.
 - Jjaek hide는 글의 존재를 삭제하지 않고 본문을 가리는 조치다. platform-origin과 group-origin 모두
   기존 read boundary 안에서는 원문 대신 authority별 placeholder와 기존 읽기 맥락을 보존하되 새 mutation 권한은 추가하지 않는다.
+- 숨겨진 짹과 댓글의 작성자 이름·썸네일·프로필 링크 등 식별 정보는 기존 원문 열람 범위에 있는 시스템 관리자, 해당 동아리의 현재 관리자, 작성자 본인에게만 표시한다.
+  다른 열람자의 HTML과 Turbo 응답에는 작성자 식별 정보를 포함하지 않는다. 숨김 조치 주체와 첨부 여부에 관계없이 같은 기준을 적용한다.
+  숨김 상태에서 댓글 보존용 tombstone이 된 짹에도 이 기준을 적용하며 삭제 표시와 기존 댓글 열람 범위는 유지한다.
 - global admin은 조사와 복구를 위해 확인할 수 있다.
 - 작성자는 자신의 콘텐츠가 제한됐다는 사실과 공개 가능한 조치 사유를 확인할 수 있다.
 - deleted/tombstoned Jjaek은 콘텐츠 lifecycle의 terminal state이므로 새 hide와 기존 hide의 restore를 모두 허용하지 않는다.
@@ -457,7 +461,7 @@ Acceptance criteria:
 - 과거 조치는 별도 `운영 이력` 카드에 `created_at DESC, id DESC` 순서로 표시하고 반복 hide/restore cycle을 모두 보존한다.
 - Group admin과 global admin의 각 history entry는 authority source(`시스템 관리자`/`동아리 관리자`),
   조치 종류, 실제 처리자, `public_reason`, present인 `internal_note`, 처리 시각을 같은 순서와 디자인 문법으로 표시한다.
-- `internal_note`는 `public_reason`과 같은 일반 본문으로 이어 붙이지 않고, 현재 Group admin UI의 별도 memo 시각 표현을 공통으로 사용한다.
+- 숨김·복구 항목과 복구 화면의 현재 숨김은 동아리·교실의 공용 운영 이력 카드 디자인을 사용한다. 조치와 조치 당시 역할은 배지로 표시하고, 공개 사유와 선택적 내부 메모는 카드 안의 작은 인용 박스에서 구분한다.
 - 이 문법은 일반 짹, 책짹, Group 짹, Group 책짹에 동일하게 적용한다.
 - UI 일관성은 권한 통일을 뜻하지 않는다. global admin, 현재 Group admin, 작성자, 일반 사용자의 기존 조회·조치 범위,
   internal note/history 노출 범위, platform-origin restore 제한과 author-first 경계를 그대로 유지한다.
@@ -584,18 +588,21 @@ Comment moderation의 상태·표시·Action page와 기존 Comment CRUD/Turbo �
 부모·Group을 새로 열어 주지 않는다. 기존의 읽기 권한과 별개인 자기 삭제 cleanup은 유지하며 응답으로 부모나 다른 댓글을 유출하지 않는다.
 global admin의 운영 조사는 기존 별도 권한을 사용하되 자기 Comment에는 항상 author-first 정보 경계를 적용한다.
 
-| 조회자 | hidden 원문 | 현재 상태·authority·공개 사유 | 내부 메모와 hide/restore 이력 | moderation 조치 |
-| --- | --- | --- | --- | --- |
-| 부모를 읽을 수 있는 일반 사용자 | 불가, placeholder | 표시 | 불가 | 불가 |
-| Comment 작성자 | 기존 author-first 경계 적용 | 표시 | 불가 | 불가. 일반 작성자의 기존 자기 삭제는 별도 적용 |
-| 해당 Group의 현재 admin(댓글 작성자 아님) | 기존 Group read 경계 안에서 가능 | 표시 | 자기 Group의 group-origin만 | 위 Group lifecycle/origin 경계 적용 |
-| global admin(댓글 작성자 아님) | 운영 조사로 가능 | 표시 | platform/group-origin 전체 | 작성자가 현재 global admin이 아닐 때 두 origin 모두 hide/restore |
+| 조회자 | hidden 원문 | 작성자 정보 | 현재 상태·authority·공개 사유 | 내부 메모와 hide/restore 이력 | moderation 조치 |
+| --- | --- | --- | --- | --- | --- |
+| 부모를 읽을 수 있는 일반 사용자 | 불가, placeholder | 비노출 | 표시 | 불가 | 불가 |
+| Comment 작성자 | 기존 author-first 경계 적용 | 기존 읽기 범위 안에서 표시 | 표시 | 불가 | 불가. 일반 작성자의 기존 자기 삭제는 별도 적용 |
+| 해당 Group의 현재 admin(댓글 작성자 아님) | 기존 Group read 경계 안에서 가능 | 기존 조사 범위 안에서 표시 | 표시 | 자기 Group의 group-origin만 | 위 Group lifecycle/origin 경계 적용 |
+| global admin(댓글 작성자 아님) | 운영 조사로 가능 | 기존 조사 범위 안에서 표시 | 표시 | platform/group-origin 전체 | 작성자가 현재 global admin이 아닐 때 두 origin 모두 hide/restore |
 
 - 일반 사용자에게 `시스템 관리자에 의해 숨겨진 댓글입니다.` 또는 `동아리 관리자에 의해 숨겨진 댓글입니다.`와
   현재 hide의 공개 사유를 표시한다. authority 표시는 저장된 snapshot을 사용하고 실제 actor 이름은 운영 이력에만 표시한다.
 - 댓글을 숨김 상태로 읽은 뒤 복구가 완료되어 현재 숨김 조치를 찾을 수 없으면 해당 응답에서는 숨김 상태만 표시한다.
   다음 요청에서는 최신 댓글 상태와 기존 열람 권한을 적용한다.
-- hidden Comment도 기존 댓글 위치·작성자 표시와 댓글 개수에 남긴다. placeholder만 남은 panel도 빈 panel이 아니다.
+- hidden Comment도 기존 댓글 위치와 댓글 개수에 남긴다. placeholder만 남은 panel도 빈 panel이 아니다.
+  분홍색 카드 상단 왼쪽에는 숨김 안내와 공개 사유를, 오른쪽에는 허용된 조치를 표시한다.
+  그 아래 흰색 내부 카드에 열람 권한에 따른 작성자 정보와 원문을 표시하고, 운영 이력은 내부 카드 밖에 이어서 표시한다.
+  표시할 정보가 없는 영역은 렌더링하지 않는다. 복구된 댓글은 기본 댓글 스타일과 작성자 정보를 다시 표시한다.
 - 원문 열람이 금지된 응답에는 본문을 넣지 않는다. CSS로만 감추거나 edit form, data 속성, Turbo 응답, 목록 excerpt로
   원문을 우회 제공하지 않는다. 내부 메모·이력도 권한 없는 HTML에 포함하지 않는다.
 - 현재 Group admin은 platform-origin hidden 원문·현재 공개 사유는 조사할 수 있지만 해당 platform 이력·내부 메모는 볼 수 없다.
@@ -677,8 +684,8 @@ global admin의 운영 조사는 기존 별도 권한을 사용하되 자기 Com
    restore의 정확한 reversal 연결과 반복 cycle 전체 이력, restore 후 visible 상태의 이력 표시를 검증한다.
 8. 과거 조치자의 계정 상태나 이후 Group 관리자 이전과 관계없이 기존 authority snapshot·사용자-facing 숨김 주체가 바뀌지 않는다.
 9. 일반 사용자는 hidden Comment 위치의 placeholder·공개 사유·유지된 댓글 개수를 확인한다.
-   본문·메모·이력이 HTML/Turbo/form/excerpt로 유출되지 않고 부모 read boundary 밖에는 댓글 존재도 새로 노출하지 않는다.
-10. 작성자·현재 Group admin·global admin의 원문/메모/이력 경계를 정보 표대로 검증한다.
+   작성자 정보·본문·메모·이력이 HTML/Turbo/form/excerpt로 유출되지 않고 부모 read boundary 밖에는 댓글 존재도 새로 노출하지 않는다.
+10. 두 숨김 authority에 대해 작성자·현재 Group admin·global admin의 작성자 정보와 원문/메모/이력 경계를 정보 표대로 검증한다. 복구 후에는 기존 읽기 범위 안에서 작성자 정보와 기본 댓글 스타일을 다시 표시한다.
     Group admin에게 platform 이력을 노출하지 않고, admin inventory에서도 자기 Comment의 author-first를 우회하지 않는다.
 11. 부모/Comment의 네 visible/hidden 조합을 검증한다. hidden 부모에서 기존 댓글 읽기와 자기 삭제는 유지하고
     신규 작성·기존 댓글 수정은 차단한다. 부모/자식의 hide/restore는 서로 전파되지 않는다.

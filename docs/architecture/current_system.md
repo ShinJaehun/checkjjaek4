@@ -399,6 +399,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - group admin의 타인 Comment 숨김과 기존 group-origin hide 복구는 운영 정지되지 않은 active 자기 동아리에서만 허용함. 운영 정지·종료·재운영 승인 대기에는 두 조치를 모두 차단함
 - Comment 카드의 콘텐츠 관리 영역은 authority별 policy가 허용한 숨김 또는 복구 Action link만 표시함. platform 입력·실행은 `/admin/jjaeks/:jjaek_id/comments/:comment_id/hides/new`와 `/admin/jjaeks/:jjaek_id/comments/:comment_id/restorations/new`, Group authority 입력·실행은 `/jjaeks/:jjaek_id/comments/:comment_id/group_hides/new`와 `/jjaeks/:jjaek_id/comments/:comment_id/group_restorations/new`의 독립 page에서 기존 policy와 service로 처리하고 댓글 위치 anchor로 복귀함
 - hidden Comment는 부모 Jjaek의 기존 read boundary 안에서 authority placeholder와 현재 공개 사유를 표시하고, 작성자·허용된 운영자에게만 원문을 보여줌. 작성자 hard delete는 유지하며 부모와 Comment의 hidden 상태는 독립됨. deleted parent에서도 원래 Jjaek context의 read boundary 안에서 tombstone과 기존 댓글을 읽되 새 댓글 작성·기존 댓글 수정은 금지하고, Comment 작성자 삭제와 살아 있는 Comment의 hide/restore는 유지함
+- 숨겨진 짹과 댓글의 작성자 이름·프로필 이미지 등은 각 Policy의 원문 열람 범위에 있는 응답에서만 렌더링함. 숨김 짹의 삭제 기록에도 같은 기준을 적용하고, 댓글 복구 후에는 기본 카드와 작성자 정보가 다시 표시됨
 - Comment 전체 hide/restore 이력과 internal note는 대상 작성자가 아닌 global admin에게, group-origin 이력·메모는 현재 Group admin에게만 표시함. 일반 사용자·작성자·이전 관리자는 전체 이력과 메모를 볼 수 없음. restore Action page의 현재 hide도 같은 moderation history entry 표현을 재사용함
 - Comment moderation 전용 Turbo mutation은 사용하지 않으며, comments panel의 index/create/update/destroy와 inline open/close Turbo 갱신은 기존 구조를 유지함
 - 댓글도 작성 권한도 없으면 빈 comments panel을 렌더링하지 않고, hidden Comment placeholder가 하나라도 있으면 panel을 유지함. hide는 Comment row와 count를 줄이지 않음

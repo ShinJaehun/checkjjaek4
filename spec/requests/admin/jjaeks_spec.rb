@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe "Admin Jjaek moderation", type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   let!(:author) { User.create!(name: "Author", email: "admin-jjaek-author@example.com", password: "password123!") }
   let!(:viewer) { User.create!(name: "Viewer", email: "admin-jjaek-viewer@example.com", password: "password123!") }
   let!(:admin) { User.create!(name: "Admin", email: "admin-jjaek-moderator@example.com", password: "password123!", global_admin: true) }
@@ -119,6 +121,11 @@ RSpec.describe "Admin Jjaek moderation", type: :request do
     expect(response.body).to include(%(href="#{new_admin_jjaek_restoration_path(jjaek)}"), "HIDE INTERNAL")
     expect(response.body).not_to include("복구 사유")
 
+    get new_admin_jjaek_restoration_path(jjaek)
+    current_hide = Nokogiri::HTML(response.body).at_css("[data-current-hide-action-id='#{hide.id}']")
+    expect(current_hide.at_css("[data-history-action]").text).to eq("숨김")
+    expect(current_hide.at_css("[data-history-detail='memo']").text).to include("HIDE INTERNAL")
+
     expect {
       post admin_jjaek_restorations_path(jjaek), params: { expected_action_id: jjaek.current_hide_action&.id, moderation_action: { public_reason: "" } }
     }.not_to change(ModerationAction, :count)
@@ -145,8 +152,10 @@ RSpec.describe "Admin Jjaek moderation", type: :request do
     group.group_memberships.create!(user: author, status: :active)
     jjaek = author.jjaeks.create!(group:, content: "COMBINED HISTORY TARGET")
 
-    Jjaeks::Hide.new(jjaek, actor: group_admin, public_reason: "other", internal_note: "GROUP HIDE NOTE").call!
-    Jjaeks::Restore.new(jjaek, expected_action_id: jjaek.current_hide_action&.id, actor: group_admin, public_reason: "Group restore", internal_note: "GROUP RESTORE NOTE").call!
+    travel_to(1.day.ago) do
+      Jjaeks::Hide.new(jjaek, actor: group_admin, public_reason: "other", internal_note: "GROUP HIDE NOTE").call!
+      Jjaeks::Restore.new(jjaek, expected_action_id: jjaek.current_hide_action&.id, actor: group_admin, public_reason: "Group restore", internal_note: "GROUP RESTORE NOTE").call!
+    end
     Jjaeks::Hide.new(jjaek, actor: admin, public_reason: "spam_advertising", internal_note: "PLATFORM HIDE NOTE").call!
     Jjaeks::Restore.new(jjaek, expected_action_id: jjaek.current_hide_action&.id, actor: admin, public_reason: "Platform restore", internal_note: "PLATFORM RESTORE NOTE").call!
     sign_in admin
@@ -163,6 +172,14 @@ RSpec.describe "Admin Jjaek moderation", type: :request do
     expect(entries[2].text.squish).to include("복구", "동아리 관리자", "Group moderator", "Group restore", "GROUP RESTORE NOTE", I18n.l(actions[2].created_at, format: :short))
     expect(entries[3].text.squish).to include("숨김", "동아리 관리자", "Group moderator", "기타", "GROUP HIDE NOTE", I18n.l(actions[3].created_at, format: :short))
     expect(entries.map { |entry| entry.at_css("[data-role-badge]")["data-role-badge"] }).to eq(%w[global_admin global_admin group_admin group_admin])
+    expect(entries.map { |entry| entry.at_css("[data-history-action]").text }).to eq(%w[복구 숨김 복구 숨김])
+    expect(entries.map { |entry| entry.at_css("time")["datetime"] }).to eq(actions.map { |action| action.created_at.iso8601 })
+    restored_entry = entries.first.at_css("article")
+    expect(restored_entry["class"].split).to include("border-amber-200", "bg-amber-50")
+    reason = restored_entry.at_css("[data-history-detail='reason']")
+    memo = restored_entry.at_css("[data-history-detail='memo']")
+    expect(reason.parent["class"].split).to include("border-l-2", "border-amber-300")
+    expect(memo.parent).to eq(reason.parent)
     expect(history.text).not_to include("조치 주체:", "실제 처리자:", "처리 시각:")
   end
 

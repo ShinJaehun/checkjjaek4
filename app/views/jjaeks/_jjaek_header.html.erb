@@ -5,18 +5,20 @@
 <% show_view_link = local_assigns.fetch(:show_view_link, false) %>
 
 <% private_conversation = jjaek.profile_conversation? %>
-<% avatar = user_avatar_image(jjaek.user, size: 128, alt: (private_conversation ? "" : jjaek.user.name), class: "h-10 w-10 shrink-0 rounded-full object-cover") %>
-<% if private_conversation %>
-  <% avatar = link_to avatar, user_path(jjaek.user), class: "shrink-0", aria: { label: jjaek.user.name } %>
-<% end %>
-<% context_label = jjaek_context_label(jjaek) if book_friend_preview || show_context %>
-<% attribution = capture do %>
-  <% if context_label.present? %>
-    <div class="text-sm text-stone-600"><%= context_label %></div>
-  <% else %>
-    <div class="text-sm font-semibold text-stone-900">
-      <%= link_to jjaek.user.name, user_path(jjaek.user), class: "hover:text-stone-700" %>
-    </div>
+<% if policy(jjaek).view_original_content? %>
+  <% avatar = user_avatar_image(jjaek.user, size: 128, alt: (private_conversation ? "" : jjaek.user.name), class: "h-10 w-10 shrink-0 rounded-full object-cover") %>
+  <% if private_conversation %>
+    <% avatar = link_to avatar, user_path(jjaek.user), class: "shrink-0", aria: { label: jjaek.user.name } %>
+  <% end %>
+  <% context_label = jjaek_context_label(jjaek) if book_friend_preview || show_context %>
+  <% attribution = capture do %>
+    <% if context_label.present? %>
+      <div class="text-sm text-stone-600"><%= context_label %></div>
+    <% else %>
+      <div class="text-sm font-semibold text-stone-900">
+        <%= link_to jjaek.user.name, user_path(jjaek.user), class: "hover:text-stone-700" %>
+      </div>
+    <% end %>
   <% end %>
 <% end %>
 <% context = capture do %>

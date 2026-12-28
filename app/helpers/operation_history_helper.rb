@@ -37,7 +37,7 @@ module OperationHistoryHelper
       title: t("groups.lifecycle_history.platform.events.#{record.action_type}"),
       actor: record.actor&.name || t("groups.lifecycle_history.actor.unknown"),
       actor_role: (:global_admin if record.actor && record.action_type.in?(%w[suspend_group_operation restore_group_operation])),
-      platform: true,
+      highlighted: true,
       time: operation_history_time(record.created_at),
       data: { history_kind: "platform", history_entry: record.action_type },
       details:
@@ -63,12 +63,67 @@ module OperationHistoryHelper
         title: t("classrooms.events.#{event.event_type}"),
         actor: classroom_history_actor(event, admin_view:),
         actor_role: classroom_history_actor_role(event),
-        platform: event.operation_suspended? || event.operation_restored?,
+        highlighted: event.operation_suspended? || event.operation_restored?,
         time: operation_history_time(event.created_at),
         data: { classroom_event: event.event_type },
         details:
       }
     end
+  end
+
+  def account_operation_history_entry(event_type:, occurred_at:, action:)
+    entry = {
+      title: t("admin.users.account_history.events.#{event_type}.title"),
+      time: operation_history_time(occurred_at),
+      data: {},
+      details: []
+    }
+    return entry unless action
+
+    reason = action.action_type_suspend? ? User.suspension_reason_label(action.public_reason) : action.public_reason
+    details = [ { key: "reason", label: t("admin.users.account_history.reason"), text: reason } ]
+    if action.internal_note.present?
+      details << { key: "memo", label: t("admin.users.account_history.memo"), text: action.internal_note }
+    end
+
+    entry.merge(
+      actor: action.actor.name,
+      actor_role: :global_admin,
+      action_badge: true,
+      highlighted: true,
+      data: { account_moderation_action: action.action_type },
+      details:
+    )
+  end
+
+  def content_operation_history_entry(action)
+    actor_role = { "platform" => :global_admin, "group" => :group_admin }[action.moderation_authority]
+    details = [ {
+      key: "reason", label: t("admin.jjaeks.moderation.reason"), text: moderation_action_reason_label(action),
+      data: { moderation_detail: "reason" }
+    } ]
+    if action.internal_note.present?
+      details << {
+        key: "memo", label: t("admin.jjaeks.moderation.memo"), text: action.internal_note,
+        data: { role: "internal-note", moderation_detail: "memo" }
+      }
+    end
+
+    {
+      title: t("admin.jjaeks.moderation.actions.#{action.action_type}"),
+      actor: action.actor.name,
+      actor_role:,
+      action_badge: true,
+      highlighted: true,
+      time: operation_history_time(action.created_at),
+      data: { moderation_history_entry: action.id },
+      details:
+    }
+  end
+
+  def operation_history_action_badge(label)
+    tag.span(label, class: "inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900",
+             data: { history_action: true })
   end
 
   private

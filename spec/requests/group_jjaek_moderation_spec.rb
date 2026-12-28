@@ -197,11 +197,17 @@ RSpec.describe "Group Jjaek moderation", type: :request do
     expect(response).to have_http_status(:ok)
     expect(response.body).to include(I18n.t("jjaeks.labels.deleted"), "HIDDEN DELETED GROUP COMMENT")
     expect(response.body).not_to include("HIDDEN DELETED GROUP BODY")
+    tombstone = Nokogiri::HTML(response.body).at_css("#jjaek_#{target.id}")
+    expect(tombstone.to_html).not_to include(author.name, user_path(author), author.email)
+    expect(tombstone.css("img")).to be_empty
+    expect(tombstone.at_css(%(time[datetime="#{target.deleted_at.iso8601}"]))).to be_present
 
     sign_in group_admin
     get jjaek_path(target)
     detail = Nokogiri::HTML(response.body)
     jjaek_article = detail.at_css("#jjaek_#{target.id}")
+    expect(jjaek_article.at_css(%(img[alt="#{author.name}"]))).to be_present
+    expect(jjaek_article.at_css(%(a[href="#{user_path(author)}"]))).to be_present
     expect(jjaek_article.at_css("[data-jjaek-moderation-action]")).to be_nil
     expect(jjaek_article.at_css("[data-jjaek-moderation-history]")).to be_present
     expect(jjaek_article.at_css("#group_moderation_history")).to be_present

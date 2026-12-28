@@ -442,7 +442,8 @@ Comment의 author-first는 해당 Comment 작성자를 기준으로 한다. 관�
 hide/restore authority는 `ModerationAction`에 조치 당시 `platform`/`group` snapshot으로 보존하며 actor의 현재 역할로 추론하지 않는다.
 `CommentPolicy#view_original_content?`, `#view_admin_inventory?`, `#view_group_moderation_history?`는 원문·이력의 author-first 및 Group read 경계를
 유지한다. global admin은 타인 Comment의 platform/group-origin 전체 이력·메모를 보고, 현재 Group admin은 자기 Group의
-group-origin 이력·메모만 본다. 작성자와 일반 사용자는 현재 상태·공개 사유만 보고 전체 이력·메모는 보지 못한다.
+group-origin 이력·메모만 본다. 작성자와 일반 사용자에게는 전체 이력·메모를 표시하지 않는다.
+숨겨진 짹과 댓글의 작성자 표시는 각각 기존 `view_original_content?`를 따른다. 짹의 숨김과 삭제가 겹친 경우에도 `view_deleted_tombstone?`만으로 작성자 정보가 표시되지는 않는다.
 상세 경계는 `docs/specs/moderation_mvp.md`를 따른다.
 
 단일 시스템 관리자는 일반 active User를 `suspend?`로 정지하고 suspended User를 `restore?`로 복구할 수 있다. 시스템 관리자 계정과 탈퇴한 User는 정지·복구 대상에서 제외된다. 일반 User와 Group 관리자는 플랫폼 제재 권한을 갖지 않는다.

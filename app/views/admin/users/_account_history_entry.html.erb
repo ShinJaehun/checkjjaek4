@@ -1,0 +1,3 @@
+<%= render "shared/operation_history_entry",
+           entry: account_operation_history_entry(event_type:, occurred_at:, action:),
+           heading_tag: local_assigns.fetch(:heading_tag, :h3) %>
