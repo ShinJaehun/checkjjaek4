@@ -25,7 +25,7 @@ module Admin
     def prepare_operation
       @classroom = policy_scope(Classroom, policy_scope_class: ClassroomPolicy::AdminScope).find(params[:classroom_id])
       @operation = params[:operation].to_s
-      raise Pundit::NotAuthorizedError unless @operation.in?(%w[approve reject suspend_operation restore_operation])
+      raise Pundit::NotAuthorizedError unless @operation.in?(%w[approve reject])
 
       authorize @classroom, "#{@operation}?"
     end

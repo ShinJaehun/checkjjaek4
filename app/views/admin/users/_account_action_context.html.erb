@@ -2,7 +2,7 @@
   <div class="flex min-w-0 items-center gap-3">
     <%= user_avatar_image(user, size: 128, alt: user.name, class: "h-10 w-10 shrink-0 rounded-full object-cover") %>
     <div class="min-w-0">
-      <p class="truncate font-semibold"><%= user.name %></p>
+      <p class="truncate font-semibold"><%= admin_user_profile_name(user, label: user.name) %></p>
       <p class="truncate text-xs text-amber-900/70" data-field="email"><%= user.withdrawn? ? "-" : user.email %></p>
     </div>
   </div>

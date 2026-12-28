@@ -8,7 +8,7 @@
                             class: "h-16 w-16 shrink-0 rounded-full object-cover sm:h-24 sm:w-24") %>
       <div class="contents lg:block lg:min-w-0 lg:flex-1">
         <div class="min-w-0">
-          <h1 class="truncate text-3xl font-semibold tracking-tight text-stone-900" title="<%= name %>"><%= name %></h1>
+          <h1 class="truncate text-3xl font-semibold tracking-tight text-stone-900" title="<%= name %>"><%= admin_user_profile_name(user) %></h1>
           <p class="mt-1 text-sm text-stone-500 max-lg:wrap-anywhere lg:truncate" data-field="email"><%= user.withdrawn? ? "-" : user.email %></p>
         </div>
         <div class="col-span-2 flex flex-wrap gap-2 lg:mt-3">

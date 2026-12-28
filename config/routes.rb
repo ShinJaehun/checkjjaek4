@@ -87,6 +87,10 @@ Rails.application.routes.draw do
   namespace :admin do
     resources :classrooms, only: %i[index show] do
       resources :operations, only: %i[new create], controller: "classroom_operations"
+      resources :operation_suspensions, only: %i[new create], controller: "classroom_operation_moderations",
+                defaults: { operation: "suspend_operation" }
+      resources :operation_restorations, only: %i[new create], controller: "classroom_operation_moderations",
+                defaults: { operation: "restore_operation" }
     end
     resources :managed_announcements, path: :announcements, only: %i[index show new create edit update],
       controller: "/managed_announcements" do

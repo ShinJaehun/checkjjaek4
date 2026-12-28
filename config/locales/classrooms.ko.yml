@@ -29,6 +29,9 @@ ko:
       back: "교실 관리로"
       operations_title: "운영 관리"
       current_status: "현재 운영 상태"
+      current_suspension: "현재 정지 정보"
+      operation_cancel: "교실 운영 상세로 돌아가기"
+      operation_reason_hint: "담당 교사에게 안내할 사유를 최대 %{maximum}자까지 입력할 수 있습니다."
       search: "교실 이름 검색"
     statuses:
       pending_approval: "승인 대기"
@@ -47,6 +50,7 @@ ko:
       approved_at: "운영 시작 시각"
       closed_at: "종료 시각"
       suspension_reason: "운영 정지 사유"
+      restoration_reason: "운영 복구 사유"
       reason: "사유 (최대 500자)"
     actions:
       save: "저장"

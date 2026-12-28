@@ -10,9 +10,10 @@
     </header>
     <dl>
       <dt class="sr-only"><%= t("classrooms.fields.teacher") %></dt>
-      <dd class="flex min-w-0 items-center gap-2">
+      <dd class="flex min-w-0 items-center gap-2" data-field="teacher">
         <%= user_avatar_image(classroom.teacher, size: 128, alt: classroom.teacher.name, class: "size-7 shrink-0 rounded-full object-cover") %>
-        <span class="min-w-0 wrap-anywhere text-sm text-stone-800" title="<%= classroom.teacher.name %>"><%= truncate(classroom.teacher.name, length: 15) %></span>
+        <%= admin_user_profile_name(classroom.teacher, label: truncate(classroom.teacher.name, length: 15), title: classroom.teacher.name,
+                                    class: "min-w-0 wrap-anywhere text-sm text-stone-800") %>
       </dd>
     </dl>
     <dl class="flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs text-stone-600">

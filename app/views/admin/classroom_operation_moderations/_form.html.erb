@@ -1,0 +1,22 @@
+<%= form_with url: action_path, scope: :classroom_operation, method: :post, class: "mt-6 space-y-4" do |form| %>
+  <%= hidden_field_tag :expected_event_id, @expected_event_id %>
+  <%= form_error_messages(Array(@operation_errors), role: "alert", class: "rounded-2xl bg-red-50 p-4 text-sm text-red-700") %>
+
+  <div class="space-y-2">
+    <% reason_label = @restore_operation ? "restoration_reason" : "suspension_reason" %>
+    <% hint_id = form.field_id(:reason, :hint) %>
+    <% error_id = form.field_id(:reason, :error) if @reason_errors.present? %>
+    <%= form.label :reason, t("classrooms.fields.#{reason_label}"), class: "block text-sm font-medium text-stone-800" %>
+    <%= form.text_area :reason, value: @reason, required: true, maxlength: Classroom::REASON_LIMIT, rows: 3,
+                       aria: { invalid: (true if error_id), describedby: [ hint_id, error_id ].compact.join(" ") },
+                       class: "w-full rounded-xl border border-stone-300 px-3 py-2" %>
+    <% if error_id %>
+      <%= form_error_messages(@reason_errors, id: error_id, role: "alert", class: "text-sm text-red-700") %>
+    <% end %>
+    <p id="<%= hint_id %>" class="text-xs text-stone-500">
+      <%= t("classrooms.admin.operation_reason_hint", maximum: Classroom::REASON_LIMIT) %>
+    </p>
+  </div>
+
+  <%= form.submit title, class: "ui-button ui-button-warning" %>
+<% end %>

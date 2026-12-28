@@ -16,10 +16,13 @@
         </div>
         <div class="col-span-2 flex min-w-0 flex-wrap items-center gap-3 text-sm text-stone-600 lg:mt-3">
           <%= user_role_badge(:lead_teacher) %>
-          <%= link_to admin_user_path(teacher), class: "inline-flex min-w-0 items-center gap-2 font-medium text-stone-800 hover:underline", data: { field: "teacher-profile" } do %>
-            <%= user_avatar_image(teacher, size: 128, alt: "", class: "h-9 w-9 shrink-0 rounded-full object-cover") %>
-            <span class="min-w-0 wrap-anywhere"><%= teacher.name %></span>
-          <% end %>
+          <div class="inline-flex min-w-0 items-center gap-2 font-medium text-stone-800" data-field="teacher-profile">
+            <%= link_to admin_user_path(teacher), class: "shrink-0 rounded-full",
+                        aria: { label: "#{teacher.name} · #{t('admin.actions.show')}" } do %>
+              <%= user_avatar_image(teacher, size: 128, alt: "", class: "h-9 w-9 rounded-full object-cover") %>
+            <% end %>
+            <%= admin_user_profile_name(teacher, label: teacher.name, class: "min-w-0 wrap-anywhere") %>
+          </div>
           <span class="whitespace-nowrap" data-active-student-count><%= t("classrooms.active_student_count", count: active_student_count) %></span>
         </div>
       </div>

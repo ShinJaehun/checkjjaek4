@@ -26,7 +26,7 @@
     <%= form_with url: action_path, scope: :classroom_operation, class: "mt-5 space-y-4" do |form| %>
       <%= hidden_field_tag :operation, @operation %>
       <%= hidden_field_tag :expected_event_id, @expected_event_id %>
-      <% if @operation.in?(%w[reject suspend_operation restore_operation close]) %>
+      <% if @operation.in?(%w[reject close]) %>
         <div>
           <%= form.label :reason, t("classrooms.fields.reason"), class: "block text-sm font-medium text-stone-700" %>
           <%= form.text_area :reason, value: @reason, required: true, maxlength: Classroom::REASON_LIMIT,

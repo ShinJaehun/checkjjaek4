@@ -69,7 +69,9 @@
               <div class="flex w-56 items-center gap-3">
                 <%= user_avatar_image(user, size: 128, alt: name, class: "h-9 w-9 shrink-0 rounded-full object-cover") %>
                 <div class="min-w-0">
-                  <div class="font-medium text-stone-900" title="<%= name %>"><%= truncate(name, length: 15) %></div>
+                  <div class="font-medium text-stone-900">
+                    <%= admin_user_profile_name(user, label: truncate(name, length: 15), title: name) %>
+                  </div>
                   <div class="truncate text-xs text-stone-500" data-field="email"><%= user.withdrawn? ? "-" : user.email %></div>
                 </div>
               </div>

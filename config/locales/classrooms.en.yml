@@ -31,6 +31,9 @@ en:
       back: "Back to classroom management"
       operations_title: "Operation management"
       current_status: "Current operation status"
+      current_suspension: "Current suspension"
+      operation_cancel: "Back to classroom details"
+      operation_reason_hint: "Enter the reason to share with the lead teacher, up to %{maximum} characters."
       search: "Search by classroom name"
     statuses:
       pending_approval: "Pending approval"
@@ -49,6 +52,7 @@ en:
       approved_at: "Opened at"
       closed_at: "Closed at"
       suspension_reason: "Suspension reason"
+      restoration_reason: "Restoration reason"
       reason: "Reason (up to 500 characters)"
     actions:
       save: "Save"

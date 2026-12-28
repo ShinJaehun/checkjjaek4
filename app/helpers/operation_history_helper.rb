@@ -46,29 +46,33 @@ module OperationHistoryHelper
 
   def classroom_operation_history_entries(classroom, admin_view:, show_application_description:)
     classroom.lifecycle_events.includes(:actor).order(created_at: :desc, id: :desc).map do |event|
-      details = []
-      detail = event.detail_label
-      if detail.present? && (!event.opening_requested? || show_application_description)
-        label = if event.opening_requested?
-          t("classrooms.fields.description")
-        elsif event.cause.present?
-          t("classrooms.history.cause")
-        else
-          t("classrooms.history.reason")
-        end
-        details << { label:, text: detail }
-      end
-
-      {
-        title: t("classrooms.events.#{event.event_type}"),
-        actor: classroom_history_actor(event, admin_view:),
-        actor_role: classroom_history_actor_role(event),
-        highlighted: event.operation_suspended? || event.operation_restored?,
-        time: operation_history_time(event.created_at),
-        data: { classroom_event: event.event_type },
-        details:
-      }
+      classroom_operation_history_entry(event, admin_view:, show_application_description:)
     end
+  end
+
+  def classroom_operation_history_entry(event, admin_view:, show_application_description: false)
+    details = []
+    detail = event.detail_label
+    if detail.present? && (!event.opening_requested? || show_application_description)
+      label = if event.opening_requested?
+        t("classrooms.fields.description")
+      elsif event.cause.present?
+        t("classrooms.history.cause")
+      else
+        t("classrooms.history.reason")
+      end
+      details << { label:, text: detail }
+    end
+
+    {
+      title: t("classrooms.events.#{event.event_type}"),
+      actor: classroom_history_actor(event, admin_view:),
+      actor_role: classroom_history_actor_role(event),
+      highlighted: event.operation_suspended? || event.operation_restored?,
+      time: operation_history_time(event.created_at),
+      data: { classroom_event: event.event_type },
+      details:
+    }
   end
 
   def account_operation_history_entry(event_type:, occurred_at:, action:)

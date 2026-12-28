@@ -49,7 +49,7 @@
             <td class="px-4 py-3.5" data-field="teacher">
               <div class="flex items-center gap-2">
                 <%= user_avatar_image(classroom.teacher, size: 128, alt: classroom.teacher.name, class: "h-8 w-8 shrink-0 rounded-full object-cover") %>
-                <span title="<%= classroom.teacher.name %>"><%= truncate(classroom.teacher.name, length: 15) %></span>
+                <%= admin_user_profile_name(classroom.teacher, label: truncate(classroom.teacher.name, length: 15), title: classroom.teacher.name) %>
               </div>
             </td>
             <td class="px-4 py-3.5" data-field="active-student-count"><%= @active_student_counts.fetch(classroom.id, 0) %></td>

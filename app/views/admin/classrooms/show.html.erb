@@ -1,3 +1,4 @@
+<% classroom_policy = policy(@classroom) %>
 <section class="mx-auto w-full max-w-5xl">
   <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
     <%= render "shared/back_link", path: admin_classrooms_path, label: t("classrooms.admin.back") %>
@@ -15,16 +16,23 @@
           <dd><time datetime="<%= @classroom.closed_at.iso8601 %>"><%= l(@classroom.closed_at, format: :short) %></time></dd>
         </dl>
       <% end %>
-      <% if @operations.any? %>
+      <% if classroom_policy.suspend_operation? %>
+        <%= link_to t("classrooms.actions.suspend_operation"), new_admin_classroom_operation_suspension_path(@classroom),
+                    class: "ui-button ui-button-warning mt-4" %>
+      <% elsif classroom_policy.restore_operation? %>
+        <%= link_to t("classrooms.actions.restore_operation"), new_admin_classroom_operation_restoration_path(@classroom),
+                    class: "ui-button ui-button-warning mt-4" %>
+      <% end %>
+      <% if @application_operations.any? %>
         <div class="mt-4 flex flex-wrap gap-2">
-          <% @operations.each do |operation| %>
+          <% @application_operations.each do |operation| %>
             <%= link_to t("classrooms.actions.#{operation}"),
                         new_admin_classroom_operation_path(@classroom, operation:),
                         class: "ui-button ui-button-warning" %>
           <% end %>
         </div>
       <% end %>
-      <% if @classroom.operation_suspended? %>
+      <% if @classroom.operation_suspended? && !@classroom.current_suspension_event %>
         <div class="mt-4"><%= render "classrooms/suspension_notice", classroom: @classroom %></div>
       <% end %>
     </section>

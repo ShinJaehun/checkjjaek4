@@ -1,0 +1,36 @@
+<% title = t("classrooms.actions.#{@operation}") %>
+<% return_path = admin_classroom_path(@classroom) %>
+<% action_path = @restore_operation ? admin_classroom_operation_restorations_path(@classroom) : admin_classroom_operation_suspensions_path(@classroom) %>
+<% teacher = @classroom.teacher %>
+<div class="mx-auto mb-4 w-full max-w-2xl">
+  <%= render "shared/back_link", path: return_path %>
+</div>
+<section class="mx-auto w-full max-w-2xl rounded-3xl border border-amber-200 bg-white p-6 shadow-sm">
+  <h1 class="text-2xl font-semibold text-stone-900"><%= title %></h1>
+  <p class="mt-2 text-sm text-stone-600"><%= t("classrooms.confirmations.#{@operation}") %></p>
+
+  <div class="mt-5 rounded-2xl border border-stone-200 bg-stone-50 p-4 text-sm text-stone-800">
+    <p class="font-semibold"><%= @classroom.name %></p>
+    <div class="mt-3"><%= classroom_status_badge(@classroom) %></div>
+    <p class="mt-3 text-xs font-medium text-stone-500"><%= t("classrooms.fields.teacher") %></p>
+    <div class="mt-2 flex items-center gap-2">
+      <%= user_avatar_image(teacher, size: 128, alt: "", class: "h-8 w-8 shrink-0 rounded-full object-cover") %>
+      <%= admin_user_profile_name(teacher, label: teacher.name, class: "min-w-0 wrap-anywhere font-medium") %>
+    </div>
+  </div>
+
+  <% if @restore_operation %>
+    <section class="mt-6">
+      <h2 class="mb-3 text-lg font-semibold text-stone-900"><%= t("classrooms.admin.current_suspension") %></h2>
+      <% if (event = @classroom.current_suspension_event) %>
+        <%= render "shared/operation_history_entry", entry: classroom_operation_history_entry(event, admin_view: true) %>
+      <% else %>
+        <%= render "classrooms/suspension_notice", classroom: @classroom %>
+      <% end %>
+    </section>
+  <% end %>
+
+  <%= render "form", action_path:, title: %>
+  <%= link_to t("classrooms.admin.operation_cancel"), return_path,
+              class: "mt-5 inline-block text-sm font-medium text-stone-600 underline" %>
+</section>

@@ -322,7 +322,7 @@ RSpec.describe "Admin user inventory", type: :request do
     get admin_user_path(reader)
     detail = Nokogiri::HTML(response.body)
     expect(detail.at_css("#admin_user_identity [data-field='account-status']")["class"]).to include("bg-red-100")
-    expect(detail.at_css("section.border-amber-200 span.rounded-full")["class"]).to include("bg-red-100")
+    expect(detail.at_css("#account_history [data-field='account-status'] span")["class"]).to include("bg-red-100")
 
     get admin_users_path, params: { status: "active" }
     expect(listed_ids).to contain_exactly(admin.id)
@@ -361,17 +361,43 @@ RSpec.describe "Admin user inventory", type: :request do
     expect(event.at_css("[data-history-actor]").text).to eq(admin.name)
   end
 
-  it "hides the withdrawn replacement email while retaining lifecycle details" do
+  it "links available names to their public profile while retaining admin actions" do
+    reader.update!(handle: "alpha_reader")
+    sign_in admin
+
+    get admin_users_path
+    page = Nokogiri::HTML(response.body)
+    [ "#user_#{reader.id}", "#admin_inventory_card_user_#{reader.id}" ].each do |selector|
+      item = page.at_css(selector)
+      expect(item.at_css("[data-field='user'] a[href='/users/alpha_reader']").text).to eq(reader.name)
+      expect(item.at_css("a[href='#{admin_user_path(reader)}']")).to be_present
+    end
+
+    get admin_user_path(reader)
+    identity = Nokogiri::HTML(response.body).at_css("#admin_user_identity")
+    profile = identity.at_css("h1 a[href='#{user_path(reader)}']")
+    expect(profile.text).to eq(reader.name)
+    expect(identity.at_css("[data-field='title-actions'] a[href='#{content_admin_user_path(reader)}']")).to be_present
+    get profile["href"]
+    expect(response).to have_http_status(:ok)
+  end
+
+  it "hides the withdrawn replacement email and profile links while retaining lifecycle details" do
     sign_in admin
     get admin_users_path, params: { status: "withdrawn" }
 
-    row = Nokogiri::HTML(response.body).at_css("#user_#{withdrawn.id}")
+    page = Nokogiri::HTML(response.body)
+    row = page.at_css("#user_#{withdrawn.id}")
+    expect(row.at_css("[data-field='user'] a")).to be_nil
+    expect(page.at_css("#admin_inventory_card_user_#{withdrawn.id} [data-field='user'] a")).to be_nil
+    expect(row.at_css("a[href='#{admin_user_path(withdrawn, inventory: { status: 'withdrawn' })}']")).to be_present
     expect(row.text).to include("본인 탈퇴")
     expect(row.at_css('[data-field="email"]').text.strip).to eq("-")
     expect(row.text).not_to include(withdrawn.email)
 
     get admin_user_path(withdrawn)
     detail = Nokogiri::HTML(response.body)
+    expect(detail.at_css("#admin_user_identity h1 a")).to be_nil
     expect(response.body).to include("본인 탈퇴", I18n.l(withdrawn.withdrawn_at, format: :short))
     expect(detail.at_css("#admin_user_identity [data-field='email']").text.strip).to eq("-")
     expect(detail.at_css("#admin_user_identity [data-field='withdrawn-at']").text).to include(

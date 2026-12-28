@@ -5,6 +5,12 @@ module Admin
     USER_STATUS_FILTERS = %w[active suspended withdrawn].freeze
     USER_ROLE_FILTERS = %w[global_admin group_admin regular].freeze
 
+    def admin_user_profile_name(user, label: user_display_name(user), **options)
+      return tag.span(label, **options) if user.withdrawn? || !policy(user).show?
+
+      link_to label, user_path(user), **options.merge(class: class_names(options[:class], "underline-offset-2 hover:underline"))
+    end
+
     def admin_user_status_label(status)
       t("admin.users.statuses.#{status}")
     end

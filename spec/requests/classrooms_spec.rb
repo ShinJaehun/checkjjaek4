@@ -74,8 +74,10 @@ RSpec.describe "Classroom operations", type: :request do
     row = inventory.at_css("#admin_classroom_inventory_table #classroom_#{classroom.id}")
     expect(row.at_css("[data-field='classroom-name']").text).to include(classroom.name.truncate(15), I18n.t("classrooms.statuses.pending_approval"))
     expect(row.at_css("[data-field='teacher'] img")["alt"]).to eq(teacher.name)
+    expect(row.at_css("[data-field='teacher'] a[href='#{user_path(teacher)}']").text).to eq(teacher.name)
     expect(row.at_css("time")["datetime"]).to eq(classroom.created_at.iso8601)
     card = inventory.at_css("#admin_inventory_card_classroom_#{classroom.id}")
+    expect(card.at_css("[data-field='teacher'] a[href='#{user_path(teacher)}']").text).to eq(teacher.name)
     expect(card.at_css("[data-field='actions'] a")["href"]).to eq(admin_classroom_path(classroom))
     expect(row.at_css("[data-field='actions'] a")["href"]).to eq(admin_classroom_path(classroom))
 
@@ -334,9 +336,9 @@ RSpec.describe "Classroom operations", type: :request do
     expect(identity.at_css("h1").text).to eq(classroom.name)
     expect(identity.at_css("[data-field='current-status']").text.strip).to eq("운영 중")
     expect(identity.at_css("span[aria-hidden='true'][style]")["style"]).to include(classroom.brand_color_hex)
-    profile = identity.at_css("a[href='#{admin_user_path(teacher)}']")
+    profile = identity.at_css("a[href='#{user_path(teacher)}']")
     expect(profile.text.strip).to eq(teacher.name)
-    expect(profile.at_css("img")).to be_present
+    expect(identity.at_css("a[href='#{admin_user_path(teacher)}'] img")).to be_present
     expect(identity.at_css('[data-role-badge="lead_teacher"]').text).to eq("담당 교사")
     expect(identity.at_css("[data-field='account-status'], [data-field='teacher-qualification']")).to be_nil
     expect(identity.at_css("[data-active-student-count]").text).to eq(I18n.t("classrooms.active_student_count", count: 1))
@@ -379,8 +381,8 @@ RSpec.describe "Classroom operations", type: :request do
   it "shows the current operation and retains suspension and restoration reasons newest first" do
     classroom = apply_classroom
     change_classroom(classroom, :approve)
-    suspend_path = new_admin_classroom_operation_path(classroom, operation: :suspend_operation)
-    restore_path = new_admin_classroom_operation_path(classroom, operation: :restore_operation)
+    suspend_path = new_admin_classroom_operation_suspension_path(classroom)
+    restore_path = new_admin_classroom_operation_restoration_path(classroom)
 
     sign_in admin
     get admin_classroom_path(classroom)
@@ -388,13 +390,34 @@ RSpec.describe "Classroom operations", type: :request do
     expect(operations.at_css("[data-field='operation-current-status']").text).to include("운영 중")
     expect(operations.css("a").map { |link| link["href"] }).to eq([ suspend_path ])
 
-    change_classroom(classroom, :suspend_operation, reason: "Scheduled review")
+    get suspend_path
+    expect(response).to have_http_status(:ok)
+    page = Nokogiri::HTML(response.body)
+    suspend_action = admin_classroom_operation_suspensions_path(classroom)
+    form = page.at_css("form[action='#{suspend_action}']")
+    expect(page.at_css("h1").text).to eq("운영 정지")
+    expect(page.at_css("a[href='#{user_path(teacher)}']").text).to eq(teacher.name)
+    expect(page.css("a[href='#{admin_classroom_path(classroom)}']").map { |link| link.text.strip }).to include("교실 운영 상세로 돌아가기")
+    expect(form.at_css("textarea[name='classroom_operation[reason]'][required]")["maxlength"]).to eq(Classroom::REASON_LIMIT.to_s)
+    expect(form.at_css("input[type='submit']")["value"]).to eq("운영 정지")
+    expect do
+      post suspend_action, params: {
+        expected_event_id: form.at_css("input[name='expected_event_id']")["value"],
+        classroom_operation: { reason: "Scheduled review" }
+      }
+    end.to change(ClassroomLifecycleEvent, :count).by(1)
+    expect(response).to have_http_status(:see_other)
+    expect(response).to redirect_to(admin_classroom_path(classroom))
+    expect(flash[:notice]).to eq(I18n.t("classrooms.notices.suspend_operation"))
+    expect(classroom.reload).to be_operation_suspended
+
     get admin_classroom_path(classroom)
     page = Nokogiri::HTML(response.body)
     operations = page.at_css("#classroom_operation_moderation")
     expect(operations.at_css("[data-field='operation-current-status']").text).to include("운영 정지")
     expect(operations.css("a").map { |link| link["href"] }).to eq([ restore_path ])
-    expect(operations.text).to include("Scheduled review")
+    expect(operations.text).not_to include("Scheduled review")
+    expect(page.at_css("#classroom_history").text).to include("Scheduled review")
 
     sign_in teacher
     get edit_classroom_path(classroom)
@@ -402,7 +425,25 @@ RSpec.describe "Classroom operations", type: :request do
     expect(Nokogiri::HTML(response.body).at_css("#classroom_history")).to be_nil
 
     sign_in admin
-    change_classroom(classroom, :restore_operation, reason: "Review complete")
+    get restore_path
+    expect(response).to have_http_status(:ok)
+    page = Nokogiri::HTML(response.body)
+    expect(page.at_css("[data-classroom-event='operation_suspended']").text).to include("Scheduled review")
+    expect(page.css("a[href='#{admin_classroom_path(classroom)}']").map { |link| link.text.strip }).to include("교실 운영 상세로 돌아가기")
+    restore_action = admin_classroom_operation_restorations_path(classroom)
+    form = page.at_css("form[action='#{restore_action}']")
+    expect(form.at_css("input[type='submit']")["value"]).to eq("운영 복구")
+    expect do
+      post restore_action, params: {
+        expected_event_id: form.at_css("input[name='expected_event_id']")["value"],
+        classroom_operation: { reason: "Review complete" }
+      }
+    end.to change(ClassroomLifecycleEvent, :count).by(1)
+    expect(response).to have_http_status(:see_other)
+    expect(response).to redirect_to(admin_classroom_path(classroom))
+    expect(flash[:notice]).to eq(I18n.t("classrooms.notices.restore_operation"))
+    expect(classroom.reload).not_to be_operation_suspended
+
     get admin_classroom_path(classroom)
     history = Nokogiri::HTML(response.body).at_css("#classroom_history")
     expect(history.css("[data-classroom-event]").map { |event| event["data-classroom-event"] }).to eq(
@@ -434,6 +475,85 @@ RSpec.describe "Classroom operations", type: :request do
       expect(teacher_entry.text).not_to include("운영 관리")
       expect(admin_entry.text.squish).to eq(teacher_entry.text.squish)
     end
+  end
+
+  it "keeps invalid operation reasons on the action form without changing classroom state or history" do
+    classroom = apply_classroom
+    change_classroom(classroom, :approve)
+    sign_in admin
+
+    suspend_action = admin_classroom_operation_suspensions_path(classroom)
+    expect do
+      post suspend_action, params: {
+        expected_event_id: classroom.lifecycle_events.maximum(:id), classroom_operation: { reason: " " }
+      }
+    end.not_to change(ClassroomLifecycleEvent, :count)
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(classroom.reload).not_to be_operation_suspended
+    form = Nokogiri::HTML(response.body).at_css("form[action='#{suspend_action}']")
+    expect(form.at_css("textarea[aria-invalid='true']")).to be_present
+    expect(form.at_css("[role='alert']").text).to include("운영 정지 사유")
+
+    change_classroom(classroom, :suspend_operation, reason: "Scheduled review")
+    restore_action = admin_classroom_operation_restorations_path(classroom)
+    long_reason = "R" * (Classroom::REASON_LIMIT + 1)
+    expect do
+      post restore_action, params: {
+        expected_event_id: classroom.lifecycle_events.maximum(:id), classroom_operation: { reason: long_reason }
+      }, headers: { "Accept" => "text/vnd.turbo-stream.html" }
+    end.not_to change(ClassroomLifecycleEvent, :count)
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.media_type).to eq("text/html")
+    expect(classroom.reload).to be_operation_suspended
+    page = Nokogiri::HTML(response.body)
+    expect(page.at_css("[data-classroom-event='operation_suspended']").text).to include("Scheduled review")
+    form = page.at_css("form[action='#{restore_action}']")
+    reason_input = form.at_css("textarea[aria-invalid='true']")
+    expect(reason_input.text.strip).to eq(long_reason)
+    expect(reason_input["aria-describedby"].split).to include(form.at_css("[role='alert']")["id"])
+  end
+
+  it "keeps suspension separate from the application route and rejects stale submissions" do    classroom = apply_classroom
+    change_classroom(classroom, :approve)
+    sign_in admin
+
+    expect do
+      submit_operation(admin_classroom_operations_path(classroom), classroom, :suspend_operation, reason: "Legacy use")
+    end.not_to change(ClassroomLifecycleEvent, :count)
+    expect(response).to redirect_to(root_path)
+
+    suspend_path = new_admin_classroom_operation_suspension_path(classroom)
+    suspend_action = admin_classroom_operation_suspensions_path(classroom)
+    get suspend_path
+    stale_event_id = Nokogiri::HTML(response.body).at_css("input[name='expected_event_id']")["value"]
+    change_classroom(classroom, :suspend_operation, reason: "Another review")
+    change_classroom(classroom, :restore_operation, reason: "Completed")
+
+    expect do
+      post suspend_action, params: { expected_event_id: stale_event_id, classroom_operation: { reason: "Stale review" } }
+    end.not_to change(ClassroomLifecycleEvent, :count)
+    expect(response).to redirect_to(admin_classroom_path(classroom))
+    expect(flash[:alert]).to eq(I18n.t("classrooms.alerts.stale_action"))
+    expect(classroom.reload).not_to be_operation_suspended
+  end
+
+  it "rejects classroom operation suspension requests from teachers" do
+    classroom = apply_classroom
+    change_classroom(classroom, :approve)
+    suspend_path = new_admin_classroom_operation_suspension_path(classroom)
+    suspend_action = admin_classroom_operation_suspensions_path(classroom)
+    sign_in teacher
+    get suspend_path
+    expect(response).to have_http_status(:not_found)
+
+    sign_in teacher
+    expect do
+      post suspend_action, params: {
+        expected_event_id: classroom.lifecycle_events.maximum(:id), classroom_operation: { reason: "Teacher review" }
+      }
+    end.not_to change(ClassroomLifecycleEvent, :count)
+    expect(response).to have_http_status(:not_found)
+    expect(classroom.reload).not_to be_operation_suspended
   end
 
   it "shows all active student avatars in attendance order with profile tooltips in the title card" do

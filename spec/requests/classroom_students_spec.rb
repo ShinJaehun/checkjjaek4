@@ -39,8 +39,8 @@ RSpec.describe "Classroom student registration and management", type: :request d
     expect(identity.at_css("[data-icon='users-round']")).to be_present
     expect(identity.at_css("[data-field='current-status']").text.strip).to eq("운영 중")
     expect(identity.at_css("span[aria-hidden='true'][style]")["style"]).to include(classroom.brand_color_hex)
-    teacher_profile = identity.at_css("a[href='#{admin_user_path(teacher)}']")
-    expect(teacher_profile.at_css("img")).to be_present
+    teacher_profile = identity.at_css("a[href='#{user_path(teacher)}']")
+    expect(identity.at_css("a[href='#{admin_user_path(teacher)}'] img")).to be_present
     expect(teacher_profile.text.strip).to eq(teacher.name)
     expect(identity.at_css("[data-active-student-count]").text.strip).to eq(I18n.t("classrooms.active_student_count", count: 1))
     expect(identity.css("[data-field='title-actions'] a").map { |link| [ link.text.strip, link["href"] ] }).to eq(

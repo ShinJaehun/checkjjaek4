@@ -16,7 +16,7 @@ module Admin
       @classroom = policy_scope(Classroom, policy_scope_class: ClassroomPolicy::AdminScope).find(params[:id])
       authorize @classroom, :admin_show?
       @active_student_count = @classroom.active_students_count
-      @operations = %w[approve reject suspend_operation restore_operation].select do |operation|
+      @application_operations = %w[approve reject].select do |operation|
         policy(@classroom).public_send("#{operation}?")
       end
     end

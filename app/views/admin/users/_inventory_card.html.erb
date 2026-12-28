@@ -7,7 +7,7 @@
       <div class="flex min-w-0 items-start gap-2" data-field="user">
         <%= user_avatar_image(user, size: 128, alt: name, class: "size-9 shrink-0 rounded-full object-cover") %>
         <div class="min-w-0">
-          <h2 id="<%= card_id %>_name" class="wrap-anywhere font-semibold text-stone-900"><%= name %></h2>
+          <h2 id="<%= card_id %>_name" class="wrap-anywhere font-semibold text-stone-900"><%= admin_user_profile_name(user) %></h2>
           <p class="wrap-anywhere text-xs text-stone-600" data-field="email"><%= user.withdrawn? ? "-" : user.email %></p>
         </div>
       </div>
