@@ -19,7 +19,8 @@ class NotificationsController < Classrooms::PortalController
     @notification_policy_results = {}
     notifiables = @notifications.filter_map(&:notifiable)
     events = notifiables.grep(GroupLifecycleEvent) + notifiables.grep(GroupMembershipEvent)
-    preload_notification_associations(events + notifiables.grep(Announcement), :group)
+    group_notifiables = events + notifiables.grep(Announcement)
+    preload_notification_associations(group_notifiables, :group)
     preload_notification_associations(notifiables.grep(ClassroomLifecycleEvent), :classroom)
     classroom_comments = notifiables.grep(ClassroomComment)
     preload_notification_associations(classroom_comments, :classroom_jjaek)
@@ -44,6 +45,9 @@ class NotificationsController < Classrooms::PortalController
       .filter_map(&:membership_group_id).uniq
     groups = Group.where(id: group_ids).index_by(&:id)
     @notification_membership_groups_by_id = group_ids.to_h { |id| [ id, groups[id] ] }
+
+    thumbnail_groups = (group_notifiables + jjaeks).filter_map(&:group) + targets.grep(Group) + groups.values
+    preload_notification_associations(thumbnail_groups, :profile_image_attachment)
   end
 
   def preload_notification_associations(records, associations)

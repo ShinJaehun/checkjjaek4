@@ -35,5 +35,5 @@ en:
       withdrawn: "Announcement withdrawn."
       invalid_transition: "This action is unavailable in the current state."
     notification:
-      published: "%{sender} announcement · %{title}"
+      published_html: "%{sender} announcement · %{title}"
       unavailable: "This announcement is unavailable."

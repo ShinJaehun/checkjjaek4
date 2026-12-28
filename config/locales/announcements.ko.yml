@@ -35,5 +35,5 @@ ko:
       withdrawn: "공지를 철회했습니다."
       invalid_transition: "현재 상태에서는 이 작업을 할 수 없습니다."
     notification:
-      published: "%{sender} 공지 · %{title}"
+      published_html: "%{sender} 공지 · %{title}"
       unavailable: "현재 열람할 수 없는 공지입니다."

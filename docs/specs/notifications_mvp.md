@@ -30,6 +30,32 @@ Lifecycle/moderation 알림의 `notifiable`은 가능한 한 User/Group 같은 �
 
 ---
 
+## 공통 표시와 문구 (NT-00B)
+
+- 사용자 관점의 1인칭을 기본으로 한다. 한국어는 ‘회원님의 짹·댓글’, ‘회원님을’, ‘회원님에게’ 대신 ‘내 짹·댓글’, ‘나를’, ‘나에게’를 사용한다. 개별 콘텐츠는 ‘짹’으로 통일하고 영어도 사용자 관점으로 표현한다.
+- 카드 안에서 이름 바로 앞에 24px 썸네일을 배치한다. 썸네일만 인라인 블록으로 정렬하고 이름·조사·본문에는 같은 기준선과 일반 줄바꿈을 적용한다. 이름과 조사 사이에는 공백을 추가하지 않는다. 한 문장에 사용자와 동아리 이름이 함께 나오면 각 이름 앞에 해당 썸네일을 표시한다. 카드 전체는 기존 목적지 링크로 사용하며 이름에는 별도 프로필 링크를 붙이지 않는다. 시간·읽음 상태·페이지네이션과 Turbo prefetch 차단을 유지한다.
+- 소셜 상호작용은 실제 행위자의 표시 이름과 썸네일을 사용한다. 동아리의 공식 운영 조치는 실제 조치자의 이름·썸네일을 공개하지 않고 기존 조회 경계 안에서 동아리 이름과 썸네일을 사용한다. 시스템 관리자 조치는 ‘시스템 관리자’와 책짹 로고를, 시스템 공지는 ‘책짹 운영자’와 책짹 로고를 사용한다. 감사 기록의 실제 조치자는 보존한다.
+- 운영 제재의 공개 사유는 카드 안에서 별도 인용 박스로 표시한다. 접근할 수 없는 소셜 콘텐츠와 공지에는 기존 대체 문구를 표시하며 개인·동아리 식별 정보와 콘텐츠 제목을 렌더링하지 않는다. 기존 운영 알림에 이미 제공되던 사건 정보와 안전한 복귀 링크는 이어서 사용하며 현재 열람 권한이 없는 동아리의 썸네일은 표시하지 않는다.
+- NT-00B는 소셜·공지를 개선하고 다른 알림에 공통 렌더링을 적용한다. 운영 조치·동아리 생명주기·회원 관리·교실 알림의 사건별 상세 문구와 발신자 분류 정리는 후속 범위다. 기존에 실제 상대방을 표시하는 회원 상호작용의 표시 범위를 유지한다.
+
+### 소셜 알림 문구
+
+| 사건 | 표시 |
+| --- | --- |
+| 책친구 신청 | 사용자님이 책친구를 신청했습니다. |
+| 책친구 수락 | 사용자님이 책친구 신청을 수락했습니다. |
+| 프로필 짹 | 사용자님이 내 프로필에 짹을 남겼습니다. |
+| 개인 짹 댓글 | 사용자님이 내 짹에 댓글을 남겼습니다. |
+| 동아리 짹 댓글 | 동아리 이름에서 사용자님이 내 짹에 댓글을 남겼습니다. |
+| 프로필 대화 댓글 | 사용자님이 프로필 대화에 댓글을 남겼습니다. |
+| 개인 다시짹 | 사용자님이 내 짹을 개인 소식에 다시짹했습니다. |
+| 동아리 다시짹 | 사용자님이 내 짹을 동아리 이름에 다시짹했습니다. |
+| 동아리 안에서 다시짹 | 사용자님이 내 짹을 동아리 이름 안에서 다시짹했습니다. |
+
+사용자와 동아리 이름은 실제 표시 데이터로 치환한다. 동아리 이름 뒤에 ‘동아리’를 덧붙이지 않는다. 프로필 대화 댓글은 수신자가 원글 작성자인지와 관계없이 같은 문구를 사용한다.
+
+---
+
 ## 기존 관계 요청 알림과의 관계
 
 기존 받은 책친구 요청 badge는
@@ -160,11 +186,11 @@ Moderation 사유로 사용자에게 보여줄 수 있는 것은 해당 `Moderat
 `public_reason`뿐이다. 미리 정의된 공개 사유 key는 기존 공개 label로 표시하고,
 legacy 자유 텍스트는 별도 내부 메모와 혼동하지 않는다.
 
-실제 처리자는 audit row와 `Notification.actor`에 보존한다. 다만 platform
-moderation의 사용자용 메시지에는 global admin의 실명·avatar를 노출하지 않고
-"운영팀"처럼 권한 주체를 표시한다. Lifecycle/moderation 알림 UI는 actor avatar를
-필수 요소로 가정하지 않는다. 기존 댓글·다시짹 등 social 알림의 actor 이름·avatar
-표시는 유지할 수 있다. 향후 system actor가 필요하면 별도 정책으로 정한다.
+실제 처리자는 audit row와 `Notification.actor`에 보존한다. Platform moderation의 사용자용 메시지는
+위 공통 표시에 따라 시스템 관리자 명칭과 책짹 로고를 사용한다. 계정 조치는 ‘시스템 관리자가 내 계정을 정지했습니다’처럼,
+동아리 운영 조치는 ‘시스템 관리자가 동아리 이름의 운영을 정지했습니다’처럼 표현한다. 동아리 자체의 조치는 동아리 이름을 주체로 표시한다.
+짹·댓글 조치의 주체는 저장된 `moderation_authority`를 따른다. 동아리 권한으로 이루어진 조치에서 현재 동아리 이름을 확인해 표시할 수 없으면
+일반 명칭 ‘동아리’를 사용한다.
 
 계정 정지 중에는 대상 User가 Notification inbox에 접근할 수 없다.
 따라서 정지 알림은 서비스 내부 전달 기록이며, 올바른 비밀번호 확인 후
@@ -180,8 +206,8 @@ recipient가 같으면 생성하지 않는다. 상태 변경과 audit row의 기
 Notification은 commit 후 기존 best-effort delivery로 생성한다.
 
 사용자 메시지에는 Group 이름, 활동 정지·복구 사실과 해당 action의
-`public_reason`만 표시한다. `internal_note`와 실제 group admin 이름·avatar는
-노출하지 않고 항상 "동아리 운영진"으로 표시한다. 이 사건의
+`public_reason`만 표시한다. ‘동아리 이름에서 내 활동을 정지했습니다’처럼 동아리 이름을 주체로 쓰고,
+`internal_note`와 실제 group admin 이름·avatar는 노출하지 않는다. 이 사건의
 `moderation_authority`는 기존 모델대로 `nil`이며 별도 snapshot을 추가하지 않는다.
 Group 이름과 목적지 확인에는 audit row의 `membership_group_id` attribution을
 사용한다. 클릭 시점에 Group read policy를 다시 확인하여 접근 가능하면 Group
@@ -234,8 +260,8 @@ Lifecycle 알림의 사용자-facing 표시에는 실제 actor 이름·avatar를
 기계적으로 재사용하지 않고 사건별로 표현한다.
 
 - `opening_requested`: "새 동아리 개설 신청"처럼 사건 중심
-- `opening_approved`, `reactivation_approved`, `reactivation_rejected`: "운영팀" 중심
-- `operations_closed`: "동아리 운영진" 중심
+- `opening_approved`, `opening_rejected`, `reactivation_approved`, `reactivation_rejected`: "시스템 관리자" 중심
+- `operations_closed`: ‘동아리 이름에서 운영을 종료했습니다’처럼 동아리 이름을 주체로 표시
 - `reactivation_requested`: "동아리 재운영 신청"처럼 사건 중심
 - `reactivation_withdrawn`: "동아리 재운영 신청 철회"처럼 사건 중심
 - `admin_role_revoked`, `admin_role_granted`: "관리자 권한 변경"처럼 사건 중심
@@ -325,8 +351,7 @@ Notification 자체가 승인 권한을 부여하지 않는다.
 실제 Group admin actor는 event와 `Notification.actor`에 보존하지만
 사용자-facing inbox에는 actor 이름·avatar를 표시하지 않는다.
 
-메시지는 Group 이름과 가입 승인 사실만 표시하고
-`동아리 운영진` 중심으로 표현한다.
+메시지는 ‘동아리 이름에서 내 가입 신청을 승인했습니다’로 표시한다.
 
 현재 `GroupPolicy#show?`가 허용하면 `group_path(group)`로,
 그렇지 않으면 `groups_path`로 연결한다.
@@ -405,7 +430,7 @@ Notification 수신 설정이 아니며 별도 Notification on/off 설정은 이
 | 사건 | notifiable | recipient | 표시와 destination |
 | --- | --- | --- | --- |
 | `join_request_cancelled` | 해당 `GroupMembershipEvent` | 사건 시점 Group admin | 신청자 이름·avatar와 Group 이름. 현재 `GroupPolicy#view_members?` 허용 시 회원 관리, 아니면 `groups_path` |
-| `removed` | 해당 `GroupMembershipEvent` | 내보내진 `event.user` | 운영 주체와 Group 이름만 표시하고 `groups_path`로 연결 |
+| `removed` | 해당 `GroupMembershipEvent` | 내보내진 `event.user` | ‘동아리 이름에서 나를 내보냈습니다’ 표시 후 `groups_path`로 연결 |
 | `ban_from_group` | 해당 `ModerationAction` | `membership_user_id` 대상 사용자 | 운영 주체, Group 이름, 이번 조치의 `public_reason`만 표시하고 `groups_path`로 연결 |
 | `unban_from_group` | 해당 `ModerationAction` | `membership_user_id` 대상 사용자 | 운영 주체, Group 이름, 이번 조치의 `public_reason`, 회원 자격이 자동 복구되지 않는다는 안내. 현재 Group 조회 가능 시 Group 상세, 아니면 `groups_path` |
 
@@ -431,7 +456,7 @@ Notification을 생성하지 않는다.
 
 `announcement_published`의 `notifiable`은 `Announcement`이며, 제목·본문·게시 상태의 기준은 공지 원본이다. 수신 대상은 최초 게시 트랜잭션에서 확정하며, Solid Queue가 기존 Notification을 배치로 생성한다. 공지·수신자당 한 건이며 수정과 철회에는 알림을 생성하지 않는다. 자세한 대상과 처리 기준은 [공지사항 명세](announcements.md)를 따른다.
 
-발신자 표시는 책짹 운영자 또는 동아리 이름이다. 열람 가능한 시스템 공지 알림은 [공지사항 명세](announcements.md)와 같은 책짹 로고 썸네일을 사용한다. 읽을 수 있는 공지는 상세로 연결하며, 읽을 수 없는 공지는 제목과 발신 주체를 가린 일반 안내로 표시하고 통합 공지사항으로 연결한다. 상세 URL은 현재 권한을 확인한다. 기존 inbox, 배지와 `/notifications` 방문 시 읽음 처리를 사용하고, 같은 화면 상단에 공지사항 진입 링크를 제공한다.
+알림 문구는 ‘책짹 운영자 공지 · 제목’ 또는 ‘동아리 이름 공지 · 제목’이다. 시스템 공지에는 [공지사항 명세](announcements.md)와 같은 책짹 로고를, 동아리 공지에는 동아리 썸네일을 이름 앞에 표시한다. 읽을 수 있는 공지는 상세로 연결하며, 읽을 수 없는 공지는 제목과 발신 주체를 가린 일반 안내로 표시하고 통합 공지사항으로 연결한다. 상세 URL은 현재 권한을 확인한다. 기존 inbox, 배지와 `/notifications` 방문 시 읽음 처리를 사용하고, 같은 화면 상단에 공지사항 진입 링크를 제공한다.
 
 ## 제외 범위
 

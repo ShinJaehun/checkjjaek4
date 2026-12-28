@@ -1,0 +1,198 @@
+module NotificationPresentationHelper
+  def notification_message(notification)
+    if notification.classroom_private_content?
+      return t("notifications.messages.classroom_private_content_unavailable") unless readable_classroom_notification_post(notification)
+
+      return t("notifications.messages.#{notification.action}_html", actor_name: notification_actor_identity(notification))
+    end
+
+    return announcement_notification_message(notification) if notification.announcement_published?
+    return moderation_notification_message(notification) if notification.moderation?
+    return group_lifecycle_notification_message(notification) if notification.group_lifecycle?
+    return classroom_lifecycle_notification_message(notification) if notification.classroom_lifecycle?
+    return group_membership_notification_message(notification) if notification.group_membership_workflow?
+    return comment_notification_message(notification) if notification.comment_created?
+    return requote_notification_message(notification) if notification.requote_created?
+
+    if notification.profile_jjaek_created? &&
+        (!readable_profile_jjaek_notification?(notification) || !notification_policy_allows?(notification.notifiable, :view_original_content?))
+      return t("notifications.messages.profile_jjaek_unavailable")
+    end
+
+    t("notifications.messages.#{notification.action}_html", actor_name: notification_actor_identity(notification))
+  end
+
+  def notification_public_reason(notification)
+    return unless notification.moderation?
+
+    action = notification.notifiable
+    return unless action&.public_reason.present?
+
+    case action.target_type
+    when "User"
+      User.suspension_reason_label(action.public_reason)
+    when "Group"
+      Group.suspension_reason_label(action.public_reason)
+    when "GroupMembership", "GroupMemberBan"
+      action.public_reason
+    when "Jjaek", "Comment"
+      action.action_type_hide? ? jjaek_hide_reason_label(action.public_reason) : action.public_reason
+    end
+  end
+
+  private
+
+  def comment_notification_message(notification)
+    return t("notifications.messages.comment_unavailable") unless readable_comment_notification?(notification)
+
+    comment = notification.notifiable
+    if comment.hidden? && !notification_policy_allows?(comment, :view_original_content?)
+      return t("notifications.messages.comment_unavailable")
+    end
+
+    actor_name = notification_actor_identity(notification)
+    jjaek = comment.jjaek
+    if jjaek.profile_conversation?
+      t("notifications.messages.profile_comment_created_html", actor_name:)
+    elsif jjaek.group.present?
+      t("notifications.messages.group_comment_created_html", group_name: notification_group_identity(jjaek.group), actor_name:)
+    else
+      t("notifications.messages.comment_created_html", actor_name:)
+    end
+  end
+
+  def requote_notification_message(notification)
+    return t("notifications.messages.requote_unavailable") unless readable_requote_notification?(notification)
+
+    requote = notification.notifiable
+    actor_name = notification_actor_identity(notification)
+    return t("notifications.messages.requote_created_html", actor_name:) unless requote.group
+
+    key = requote.quoted_jjaek&.group_id == requote.group_id ? :group_inner_requote_created_html : :group_requote_created_html
+    t("notifications.messages.#{key}", actor_name:, group_name: notification_group_identity(requote.group))
+  end
+
+  def announcement_notification_message(notification)
+    return t("announcements.notification.unavailable") unless readable_announcement_notification?(notification)
+
+    announcement = notification.notifiable
+    sender = if announcement.group
+      notification_group_identity(announcement.group)
+    else
+      notification_system_identity(t("users.platform_operator_name"))
+    end
+    t("announcements.notification.published_html", sender:, title: announcement.title)
+  end
+
+  def group_membership_notification_message(notification)
+    event = notification.notifiable
+    return t("notifications.membership.unavailable") unless event
+
+    fallback = t("notifications.membership.group_fallback")
+    options = if notification.show_actor_avatar?
+      { group_name: notification_group_label(event.group, fallback:), actor_name: notification_actor_identity(notification) }
+    else
+      { group_name: notification_group_label(event.group, fallback:) }
+    end
+    t("notifications.messages.#{notification.action}_html", **options)
+  end
+
+  def group_lifecycle_notification_message(notification)
+    event = notification.notifiable
+    return t("notifications.lifecycle.unavailable") unless event
+
+    group_name = notification_group_label(event.group, fallback: t("notifications.lifecycle.group_fallback"))
+    reason = event.detail if notification.group_opening_rejected? || notification.group_reactivation_rejected?
+    options = { group_name:, reason: }
+    if notification.action.in?(%w[group_opening_approved group_opening_rejected group_reactivation_approved group_reactivation_rejected])
+      options[:authority] = notification_platform_subject
+    end
+    t("notifications.messages.#{notification.action}_html", **options)
+  end
+
+  def classroom_lifecycle_notification_message(notification)
+    event = notification.notifiable
+    return t("classrooms.notifications.unavailable") unless event &&
+      (event.teacher_id == current_user.id || notification_policy_allows?(event.classroom, :admin_show?))
+
+    t("classrooms.notifications.#{event.event_type}", name: event.classroom.name, reason: event.detail_label)
+  end
+
+  def moderation_notification_message(notification)
+    action = notification.notifiable
+    return t("notifications.moderation.unavailable") unless action
+
+    options = case action.target_type
+    when "Group"
+      { authority: notification_platform_subject,
+        group_name: notification_group_label(action.target, fallback: t("notifications.moderation.group_fallback")) }
+    when "GroupMembership", "GroupMemberBan"
+      group_name = notification_group_label(notification_membership_group(action), fallback: t("notifications.authorities.group"))
+      { authority: t("notifications.authorities.group_subject_html", name: group_name) }
+    else
+      { authority: moderation_notification_subject(action) }
+    end
+    t("notifications.messages.#{notification.action}_html", **options)
+  end
+
+  def moderation_notification_subject(action)
+    return notification_platform_subject unless action.group_authority?
+
+    target = action.target
+    jjaek = target.is_a?(Comment) ? target.jjaek : target
+    name = if jjaek&.group && notification_policy_allows?(jjaek, :show?)
+      notification_group_identity(jjaek.group)
+    else
+      t("notifications.authorities.group")
+    end
+    t("notifications.authorities.group_subject_html", name:)
+  end
+
+  def notification_actor_identity(notification)
+    sender = notification.sender
+    image_class = "size-6 shrink-0 rounded-full object-cover"
+    if sender.is_a?(Student)
+      name = sender.name
+      avatar = student_avatar_image(sender, alt: "", class: image_class)
+    else
+      name = user_display_name(sender)
+      avatar = if current_student
+        image_tag user_avatar_path(sender, size: 128), alt: "", class: image_class
+      else
+        user_avatar_image(sender, size: 128, alt: name, class: image_class, aria: { hidden: true })
+      end
+    end
+    notification_identity(name, avatar)
+  end
+
+  def notification_group_label(group, fallback:)
+    return fallback unless group
+    return group.name unless notification_policy_allows?(group, :show?)
+
+    notification_group_identity(group)
+  end
+
+  def notification_group_identity(group)
+    avatar = if group.profile_image.attached?
+      image_tag group_profile_image_path(group), alt: "", loading: "lazy", class: "size-6 shrink-0 rounded-md object-cover"
+    else
+      render "shared/profile_image_placeholder", image_class: "size-6", element: :span
+    end
+    notification_identity(group.name, avatar)
+  end
+
+  def notification_system_identity(name)
+    avatar = render "announcements/system_logo", image_class: "size-6 shrink-0 rounded-md object-contain"
+    notification_identity(name, avatar)
+  end
+
+  def notification_platform_subject
+    name = notification_system_identity(t("notifications.authorities.platform"))
+    t("notifications.authorities.platform_subject_html", name:)
+  end
+
+  def notification_identity(name, avatar)
+    thumbnail = tag.span(avatar, class: "me-1 inline-block align-middle")
+    tag.span(safe_join([ thumbnail, name ]), data: { notification_identity: true })
+  end
+end

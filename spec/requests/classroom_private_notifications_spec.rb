@@ -51,7 +51,7 @@ RSpec.describe "Private classroom notification inboxes", type: :request do
     get notifications_path
     expect(html.css("article").size).to eq(20)
     expect(html.at_css("a[href='#{announcements_path}']")).to be_nil
-    expect(response.body).not_to include(I18n.t("notifications.messages.classroom_private_jjaek_created", actor_name: teacher.name))
+    expect(html.text).not_to include(I18n.t("notifications.messages.classroom_private_jjaek_created_html", actor_name: teacher.name))
     expect(visible.map { |notification| notification.reload.read_at }).to all(be_present)
     expect([ *historical, removed_comment, removed_post, peer_notification ].map { |notification| notification.reload.read_at }).to all(be_nil)
     expect(html.at_css("#notification-badge")).to be_nil
@@ -75,7 +75,8 @@ RSpec.describe "Private classroom notification inboxes", type: :request do
     expect(html.css("article").size).to eq(3)
     comment_link = classroom_jjaek_path(classroom, jjaek, comments: "1", anchor: "classroom_comment_#{comment.id}")
     expect(html.css("article a").map { |link| link["href"] }).to include(comment_link)
-    expect(html.css("article img").map { |img| img["src"] }.join).to include("#{student.avatar_key}_128")
+    thumbnails = html.css("article [data-notification-identity] .inline-block.align-middle > img.size-6")
+    expect(thumbnails.map { |img| img["src"] }.join).to include("#{student.avatar_key}_128")
     expect(ordinary.reload.read_at).to be_present
 
     incoming.reload.update!(read_at: nil)
@@ -106,7 +107,7 @@ RSpec.describe "Private classroom notification inboxes", type: :request do
     login_student(student)
     get notifications_path
     expect(html.css("article").size).to eq(1)
-    expect(response.body).to include(I18n.t("notifications.messages.classroom_private_comment_created", actor_name: teacher.name))
+    expect(html.text).to include(I18n.t("notifications.messages.classroom_private_comment_created_html", actor_name: teacher.name))
     expect(post_notification.reload.read_at).to be_nil
     expect(comment_notification.reload.read_at).to be_present
   end

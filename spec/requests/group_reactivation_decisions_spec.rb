@@ -74,8 +74,9 @@ RSpec.describe "Group reactivation decisions", type: :request do
 
     sign_in owner
     get notifications_path
-    expect(response.body).to include(I18n.t("notifications.messages.group_reactivation_rejected", group_name: group.name, reason: rejection.detail))
-    expect(Nokogiri::HTML(response.body).at_css("a[href='#{group_path(group)}']")).to be_present
+    card = Nokogiri::HTML(response.body).at_css("article")
+    expect(notification_text(card)).to include("시스템 관리자가 #{group.name} 재운영 신청을 거절했습니다. 사유: #{rejection.detail}")
+    expect(card.at_css("a[href='#{group_path(group)}']")).to be_present
     get edit_group_path(group)
     expect(response.body).to include("Private rejection reason")
     sign_in admin
@@ -147,8 +148,9 @@ RSpec.describe "Group reactivation decisions", type: :request do
 
     sign_in admin
     get notifications_path
-    expect(response.body).to include(I18n.t("notifications.messages.group_reactivation_withdrawn", group_name: group.name))
-    expect(Nokogiri::HTML(response.body).at_css("a[href='#{admin_group_path(group)}']")).to be_present
+    card = Nokogiri::HTML(response.body).at_css("article")
+    expect(card.text).to include(I18n.t("notifications.messages.group_reactivation_withdrawn_html", group_name: group.name))
+    expect(card.at_css("a[href='#{admin_group_path(group)}']")).to be_present
     admin.update_column(:global_admin, false)
     get notifications_path
     expect(Nokogiri::HTML(response.body).at_css("a[href='#{admin_group_path(group)}']")).to be_nil

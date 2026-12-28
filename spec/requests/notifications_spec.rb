@@ -44,7 +44,7 @@ RSpec.describe "Notifications", type: :request do
       articles = parse_html.css("article")
       expect(articles.size).to eq(1 + 3 * (index + 1))
       expect(articles.css("a").map { |link| link["href"] }).to include(jjaek_path(quote, return_to: notifications_path), group_path(group))
-      expect(response.body).to include(group.name, I18n.t("notifications.messages.group_comment_created", actor_name: actor.name, group_name: group.name))
+      expect(articles.map(&:text).join).to include(group.name, I18n.t("notifications.messages.group_comment_created_html", actor_name: actor.name, group_name: group.name))
       expect(articles.css("img").map { |img| img["alt"] }).to all(eq(actor.name))
       expect(articles.css("img").size).to eq(index + 2)
       expect(response.body).not_to include("PRIVATE_NOTE", source.content, quote.content)
@@ -70,6 +70,7 @@ RSpec.describe "Notifications", type: :request do
     unavailable = articles.find { |article| article.text.include?(I18n.t("notifications.messages.comment_unavailable")) }
     expect(unavailable.at_css("a")["href"]).to eq(root_path)
     expect(unavailable.at_css("img")).to be_nil
+    expect(unavailable.at_css("[data-notification-identity]")).to be_nil
     expect(articles.css("a").map { |link| link["href"] }).to include(jjaek_path(post, return_to: notifications_path))
     expect(response.body).not_to include(post.content, comment.content)
   end
@@ -97,7 +98,7 @@ RSpec.describe "Notifications", type: :request do
 
     get notifications_path
     item = parse_html.at_css("article a[href='#{jjaek_path(discussion, return_to: notifications_path)}']")
-    expect(item.text).to include(I18n.t("notifications.messages.comment_created", actor_name: operator_name))
+    expect(item.text).to include(I18n.t("notifications.messages.comment_created_html", actor_name: operator_name))
     expect(item.at_css(%(img[alt="#{operator_name}"]))["src"]).to include("system_admin_128")
     expect(item.to_html).not_to include(actor.name)
   end
@@ -223,7 +224,7 @@ RSpec.describe "Notifications", type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(response.body).to include(I18n.t("notifications.title"))
-    expect(response.body).to include(I18n.t("notifications.messages.profile_jjaek_created", actor_name: actor.name))
+    expect(parse_html.at_css("article").text).to include(I18n.t("notifications.messages.profile_jjaek_created_html", actor_name: actor.name))
     expect(response.body).to include("user_profile_")
     expect(response.body).to include("_128")
     expect(response.body).to include(%(alt="#{actor.name}"))
@@ -241,6 +242,7 @@ RSpec.describe "Notifications", type: :request do
     article = parse_html.at_css("article")
     expect(article.text).to include(actor.name, group.name, "가입을 신청했습니다")
     expect(article.at_css("img")["alt"]).to eq(actor.name)
+    expect(article.css("[data-notification-identity]").map { |node| notification_text(node) }).to eq([ actor.name, group.name ])
     expect(article.at_css("a")["href"]).to eq(group_members_path(group))
   end
 
@@ -264,7 +266,7 @@ RSpec.describe "Notifications", type: :request do
     get notifications_path
 
     article = parse_html.at_css("article")
-    expect(article.text).to include("동아리 운영진", group.name, "가입을 승인했습니다")
+    expect(notification_text(article)).to include("#{group.name}에서 내 가입 신청을 승인했습니다.")
     expect(article.text).not_to include(actor.name)
     expect(article.at_css("img")).to be_nil
     expect(article.at_css("a")["href"]).to eq(group_path(group))
@@ -285,7 +287,7 @@ RSpec.describe "Notifications", type: :request do
     get notifications_path
 
     article = parse_html.at_css("article")
-    expect(article.text).to include(group.name, "가입 신청이 거절되었습니다")
+    expect(notification_text(article)).to include("#{group.name}에서 내 가입 신청을 거절했습니다.")
     expect(article.text).not_to include(actor.name, "사유")
     expect(article.at_css("img")).to be_nil
     expect(article.at_css("a")["href"]).to eq(group_path(group))
@@ -306,6 +308,7 @@ RSpec.describe "Notifications", type: :request do
     article = parse_html.at_css("article")
     expect(article.text).to include(actor.name, group.name, "가입 신청을 취소했습니다")
     expect(article.at_css("img")["alt"]).to eq(actor.name)
+    expect(article.css("[data-notification-identity]").map { |node| notification_text(node) }).to eq([ actor.name, group.name ])
     expect(article.at_css("a")["href"]).to eq(group_members_path(group))
 
     group.group_memberships.create!(user: actor, status: :active)
@@ -326,7 +329,7 @@ RSpec.describe "Notifications", type: :request do
     get notifications_path
 
     article = parse_html.at_css("article")
-    expect(article.text).to include("동아리 운영진", group.name, "회원님을 내보냈습니다")
+    expect(notification_text(article)).to include("#{group.name}에서 나를 내보냈습니다.")
     expect(article.text).not_to include(actor.name, "사유")
     expect(article.at_css("img")).to be_nil
     expect(article.at_css("a")["href"]).to eq(groups_path)
@@ -345,7 +348,7 @@ RSpec.describe "Notifications", type: :request do
     get notifications_path
 
     article = parse_html.at_css("article")
-    expect(article.text).to include("동아리 운영진", group.name, "Group rule")
+    expect(notification_text(article)).to include("#{group.name}에서 내 이용을 제한했습니다.", "Group rule")
     expect(article.text).not_to include(actor.name, "PRIVATE_NOTE")
     expect(article.at_css("img")).to be_nil
     expect(article.at_css("a")["href"]).to eq(groups_path)
@@ -364,7 +367,7 @@ RSpec.describe "Notifications", type: :request do
     get notifications_path
 
     article = parse_html.at_css("article")
-    expect(article.text).to include("동아리 운영진", group.name, "회원 자격은 자동으로 복구되지 않습니다", "Resolved")
+    expect(notification_text(article)).to include("#{group.name}에서 내 이용 제한을 해제했습니다.", "회원 자격은 자동으로 복구되지 않습니다", "Resolved")
     expect(article.text).not_to include(actor.name, "PRIVATE_NOTE")
     expect(article.at_css("img")).to be_nil
     expect(article.at_css("a")["href"]).to eq(groups_path)
@@ -394,7 +397,7 @@ RSpec.describe "Notifications", type: :request do
     get notifications_path
 
     article = parse_html.at_css("article")
-    expect(article.text).to include(I18n.t("notifications.messages.group_membership_invited", actor_name: actor.name, group_name: group.name))
+    expect(article.text).to include(I18n.t("notifications.messages.group_membership_invited_html", actor_name: actor.name, group_name: group.name))
     expect(article.at_css("img")["alt"]).to eq(actor.name)
     expect(article.at_css("a")["href"]).to eq(groups_path)
   end
@@ -409,8 +412,9 @@ RSpec.describe "Notifications", type: :request do
     get notifications_path
 
     article = parse_html.at_css("article")
-    expect(article.text).to include(I18n.t("notifications.messages.group_membership_invitation_accepted", actor_name: actor.name, group_name: group.name))
+    expect(notification_text(article)).to include(I18n.t("notifications.messages.group_membership_invitation_accepted_html", actor_name: actor.name, group_name: group.name))
     expect(article.at_css("img")["alt"]).to eq(actor.name)
+    expect(article.css("[data-notification-identity]").map { |node| notification_text(node) }).to eq([ actor.name, group.name ])
     expect(article.at_css("a")["href"]).to eq(group_members_path(group))
 
     group.update!(group_admin: actor)
@@ -429,8 +433,9 @@ RSpec.describe "Notifications", type: :request do
     get notifications_path
 
     article = parse_html.at_css("article")
-    expect(article.text).to include(I18n.t("notifications.messages.group_membership_invitation_declined", actor_name: actor.name, group_name: group.name))
+    expect(notification_text(article)).to include(I18n.t("notifications.messages.group_membership_invitation_declined_html", actor_name: actor.name, group_name: group.name))
     expect(article.at_css("img")["alt"]).to eq(actor.name)
+    expect(article.css("[data-notification-identity]").map { |node| notification_text(node) }).to eq([ actor.name, group.name ])
     expect(article.at_css("a")["href"]).to eq(group_members_path(group))
 
     group.group_memberships.create!(user: actor, status: :active)
@@ -451,7 +456,7 @@ RSpec.describe "Notifications", type: :request do
     get notifications_path
 
     article = parse_html.at_css("article")
-    expect(article.text).to include(I18n.t("notifications.messages.group_membership_invitation_revoked", actor_name: actor.name, group_name: group.name))
+    expect(article.text).to include(I18n.t("notifications.messages.group_membership_invitation_revoked_html", actor_name: actor.name, group_name: group.name))
     expect(article.text).to include("초대를 취소했습니다")
     expect(article.text).not_to include("철회")
     expect(article.at_css("img")["alt"]).to eq(actor.name)
@@ -503,7 +508,7 @@ RSpec.describe "Notifications", type: :request do
     get notifications_path
 
     article = parse_html.at_css("article")
-    expect(article.text).to include("동아리 운영진", group.name)
+    expect(notification_text(article)).to include("#{group.name}에서 운영을 종료했습니다.")
     expect(article.text).not_to include(actor.name, "PRIVATE_CLOSURE")
     expect(article.at_css("img")).to be_nil
     expect(article.at_css("a")["href"]).to eq(groups_path)
@@ -520,8 +525,12 @@ RSpec.describe "Notifications", type: :request do
     get notifications_path
     articles = parse_html.css("article")
     expect(articles.map { |article| article.at_css("a")["href"] }).to eq([ group_path(group), group_path(group) ])
-    expect(articles.map(&:text).join).to include("운영팀", "관리자 권한")
-    expect(articles.flat_map { |article| article.css("img") }).to be_empty
+    approval_card = articles.find { |article| article.text.include?("시스템 관리자") }
+    role_card = articles.find { |article| article.text.include?("관리자 권한") }
+    expect(notification_text(approval_card)).to include("시스템 관리자가 #{group.name} 개설을 승인했습니다.")
+    expect(approval_card.css("img").map { |img| img["src"] }).to contain_exactly(a_string_including("system_admin_128"))
+    expect(role_card.css("img")).to be_empty
+    expect(articles.map(&:text).join).not_to include(actor.name)
 
     group.update!(group_type: :private_group)
     get notifications_path
@@ -633,7 +642,11 @@ RSpec.describe "Notifications", type: :request do
 
     get notifications_path
 
-    expect(response.body).to include(account_relationships_path(tab: "received_book_friend_requests", anchor: "received-book-friend-requests"))
+    card = parse_html.at_css("article")
+    expect(card.text).to include("#{actor.name}님이 책친구를 신청했습니다.")
+    expect(card.at_css("[data-notification-identity]").text).to eq(actor.name)
+    expect(card.at_css("a")["href"]).to eq(account_relationships_path(tab: "received_book_friend_requests", anchor: "received-book-friend-requests"))
+    expect(card.at_css("a")["data-turbo-prefetch"]).to eq("false")
   end
 
   it "shows an accepted request with the actor avatar and profile link after the friendship is deleted" do
@@ -646,7 +659,7 @@ RSpec.describe "Notifications", type: :request do
 
     article = parse_html.at_css("article")
     expect(notification.reload).to be_book_friendship_accepted
-    expect(article.text).to include(I18n.t("notifications.messages.book_friendship_accepted", actor_name: actor.name))
+    expect(article.text).to include(I18n.t("notifications.messages.book_friendship_accepted_html", actor_name: actor.name))
     expect(article.at_css("img")["alt"]).to eq(actor.name)
     expect(article.at_css("a")["href"]).to eq(user_path(actor))
   end
@@ -660,12 +673,18 @@ RSpec.describe "Notifications", type: :request do
     get notifications_path
 
     expect(response.body).to include(jjaek_path(jjaek))
-    expect(response.body).to include(I18n.t("notifications.messages.comment_created", actor_name: actor.name))
+    expect(parse_html.at_css("article").text).to include("#{actor.name}님이 내 짹에 댓글을 남겼습니다.")
   end
 
-  it "shows the club name for a group comment notification" do
-    group = Group.create!(lifecycle_status: :active, group_admin: recipient, name: "함께 읽기", group_type: :private_group)
+  it "pairs escaped club and actor names with inline avatars in the same card link" do
+    actor.update!(name: "Reader <i data-injected='actor'>")
+    group = Group.create!(lifecycle_status: :active, group_admin: recipient, name: "함께 읽기 <i data-injected='group'>", group_type: :private_group)
     group.group_memberships.create!(user: actor, status: :active)
+    File.open(Rails.root.join("app/assets/images/logo/main_bk_mobile_480.webp")) do |file|
+      group.profile_image.attach(io: file, filename: "club.webp", content_type: "image/webp",
+                                 metadata: { group_image: true, group_id: group.id, group_image_kind: "profile_image" })
+    end
+    expect(group.reload.profile_image).to be_attached
     jjaek = recipient.jjaeks.create!(group:, content: "GROUP_COMMENTED_JJAEK")
     comment = jjaek.comments.create!(user: actor, content: "GROUP_COMMENT_NOTIFICATION")
     Notification.notify_comment_created(comment)
@@ -673,10 +692,52 @@ RSpec.describe "Notifications", type: :request do
 
     get notifications_path
 
-    expect(response.body).to include(
-      I18n.t("notifications.messages.group_comment_created", actor_name: actor.name, group_name: group.name)
-    )
-    expect(response.body).to include(jjaek_path(jjaek))
+    card = parse_html.at_css("article")
+    expect(notification_text(card)).to include("#{group.name}에서 #{actor.name}님이 내 짹에 댓글을 남겼습니다.")
+    expect(card.at_css("[data-injected]")).to be_nil
+    expect(card.css("a").map { |link| link["href"] }).to eq([ jjaek_path(jjaek, return_to: notifications_path) ])
+    club_identity, actor_identity = card.css("p [data-notification-identity]")
+    expect(club_identity.xpath("./text()").text).to eq(group.name)
+    expect(club_identity.next_sibling.text).to start_with("에서")
+    expect(notification_text(club_identity)).to eq(group.name)
+    expect(club_identity.at_css(".inline-block.align-middle > img.size-6")["src"]).to eq(group_image_path(group, group.profile_image_attachment, size: :card))
+    expect(actor_identity.xpath("./text()").text).to eq(actor.name)
+    expect(actor_identity.next_sibling.text).to start_with("님이")
+    expect(actor_identity.text).to eq(actor.name)
+    expect(actor_identity.at_css(".inline-block.align-middle > img.size-6")["alt"]).to eq(actor.name)
+  ensure
+    group&.profile_image&.blob&.delete if group&.profile_image&.attached?
+  end
+
+  it "describes a profile conversation without calling the other participant's Jjaek mine" do
+    jjaek = actor.jjaeks.create!(target_user: recipient, content: "Profile conversation", visibility: :book_friends)
+    comment = jjaek.comments.create!(user: actor, content: "Follow-up from the author")
+    Notification.notify_comment_created(comment)
+    sign_in recipient
+
+    get notifications_path
+
+    card = parse_html.at_css("article")
+    expect(card.text).to include("#{actor.name}님이 프로필 대화에 댓글을 남겼습니다.")
+    expect(card.text).not_to include("내 짹")
+    expect(card.at_css("a")["href"]).to eq(jjaek_path(jjaek, return_to: notifications_path))
+    expect(card.at_css("[data-notification-identity] img")["alt"]).to eq(actor.name)
+  end
+
+  it "keeps an unreadable hidden comment's actor out of the card while retaining the parent link" do
+    jjaek = recipient.jjaeks.create!(content: "Readable parent")
+    comment = jjaek.comments.create!(user: actor, content: "Hidden reply")
+    Notification.notify_comment_created(comment)
+    comment.update!(hidden_at: Time.current)
+    sign_in recipient
+
+    get notifications_path
+
+    card = parse_html.at_css("article")
+    expect(card.text).to include(I18n.t("notifications.messages.comment_unavailable"))
+    expect(card.to_html).not_to include(actor.name, comment.content)
+    expect(card.at_css("[data-notification-identity]")).to be_nil
+    expect(card.at_css("a")["href"]).to eq(jjaek_path(jjaek, return_to: notifications_path))
   end
 
   it "links a requote notification to the new requote" do
@@ -688,7 +749,7 @@ RSpec.describe "Notifications", type: :request do
     get notifications_path
 
     expect(response.body).to include(jjaek_path(requote))
-    expect(response.body).to include(I18n.t("notifications.messages.requote_created", actor_name: actor.name))
+    expect(parse_html.at_css("article").text).to include("#{actor.name}님이 내 짹을 개인 소식에 다시짹했습니다.")
   end
 
   it "names the destination in an accessible group requote notification" do
@@ -701,9 +762,9 @@ RSpec.describe "Notifications", type: :request do
 
     get notifications_path
 
-    expect(response.body).to include(
-      I18n.t("notifications.messages.group_requote_created", actor_name: actor.name, group_name: group.name)
-    )
+    card = parse_html.at_css("article")
+    expect(notification_text(card)).to include("#{actor.name}님이 내 짹을 #{group.name}에 다시짹했습니다.")
+    expect(card.css("[data-notification-identity]").map { |node| notification_text(node) }).to eq([ actor.name, group.name ])
   end
 
   it "names the same group in an accessible internal requote notification" do
@@ -716,9 +777,9 @@ RSpec.describe "Notifications", type: :request do
 
     get notifications_path
 
-    expect(response.body).to include(
-      I18n.t("notifications.messages.group_inner_requote_created", actor_name: actor.name, group_name: group.name)
-    )
+    card = parse_html.at_css("article")
+    expect(notification_text(card)).to include("#{actor.name}님이 내 짹을 #{group.name} 안에서 다시짹했습니다.")
+    expect(card.css("[data-notification-identity]").map { |node| notification_text(node) }).to eq([ actor.name, group.name ])
   end
 
   it "falls back safely when a private group quote recipient loses membership" do
@@ -737,6 +798,7 @@ RSpec.describe "Notifications", type: :request do
 
     article = parse_html.at_css("article")
     expect(article.text).to include(I18n.t("notifications.messages.requote_unavailable"))
+    expect(article.at_css("[data-notification-identity]")).to be_nil
     expect(article.text).not_to include(group.name, source.content, quote.content, actor.name)
     expect(article.at_css("img")).to be_nil
     expect(article.at_css("a")["href"]).to eq(root_path)
@@ -778,6 +840,7 @@ RSpec.describe "Notifications", type: :request do
 
     article = parse_html.at_css("article")
     expect(article.text).to include(I18n.t("notifications.messages.comment_unavailable"))
+    expect(article.at_css("[data-notification-identity]")).to be_nil
     expect(article.text).not_to include(group.name, source.content, quote.content, actor.name)
     expect(article.at_css("img")).to be_nil
     expect(article.at_css("a")["href"]).to eq(root_path)
@@ -793,11 +856,17 @@ RSpec.describe "Notifications", type: :request do
     get notifications_path
 
     article = parse_html.at_css("article")
-    expect(article.text).to include(I18n.t("notifications.authorities.platform"))
-    expect(article.text).to include(User.suspension_reason_label("other"))
-    expect(article.text).not_to include(actor.name, "PRIVATE_INTERNAL_NOTE")
-    expect(article.at_css("img")).to be_nil
+    expect(notification_text(article)).to include("시스템 관리자가 내 계정을 정지했습니다.")
+    expect(article.at_css("[data-notification-public-reason]").text).to include(User.suspension_reason_label("other"))
+    expect(article.to_html).not_to include(actor.name, "PRIVATE_INTERNAL_NOTE")
+    expect(article.css("img").map { |img| img["src"] }).to contain_exactly(a_string_including("system_admin_128"))
     expect(article.at_css("a")["href"]).to eq(user_path(recipient))
+
+    restoration = ModerationAction.create!(target: recipient, actor:, action_type: :restore,
+                                           public_reason: "Restored access", reversal_of: action)
+    Notification.create!(recipient:, actor:, action: :user_account_restored, notifiable: restoration)
+    get notifications_path
+    expect(notification_text(parse_html.at_css("article"))).to include("시스템 관리자가 내 계정을 복구했습니다.", "Restored access")
   end
 
   it "shows group moderation as the club team while preserving the jjaek destination" do
@@ -812,9 +881,11 @@ RSpec.describe "Notifications", type: :request do
     get notifications_path
 
     article = parse_html.at_css("article")
-    expect(article.text).to include(I18n.t("notifications.authorities.group"))
+    expect(notification_text(article)).to include("#{group.name}에서 내 짹을 숨겼습니다.")
+    expect(notification_text(article.at_css("[data-notification-identity]"))).to eq(group.name)
+    expect(article.at_css("[data-notification-identity] .inline-block.align-middle [data-icon='users-round']")).to be_present
     expect(article.text).to include(I18n.t("jjaeks.moderation.reasons.other"))
-    expect(article.text).not_to include(actor.name, "PRIVATE_INTERNAL_NOTE")
+    expect(article.to_html).not_to include(actor.name, "PRIVATE_INTERNAL_NOTE")
     expect(article.at_css("img")).to be_nil
     expect(article.at_css("a")["href"]).to eq(jjaek_path(jjaek, return_to: notifications_path))
   end
@@ -828,8 +899,14 @@ RSpec.describe "Notifications", type: :request do
     get notifications_path
 
     article = parse_html.at_css("article")
-    expect(article.text).to include(group.name, Group.suspension_reason_label("other"))
+    expect(notification_text(article)).to include("시스템 관리자가 #{group.name}의 운영을 정지했습니다.", Group.suspension_reason_label("other"))
     expect(article.at_css("a")["href"]).to eq(groups_path)
+
+    restoration = ModerationAction.create!(target: group, actor:, action_type: :restore_group_operation,
+                                           public_reason: "Review complete", reversal_of: action)
+    Notification.create!(recipient:, actor:, action: :group_operation_restored, notifiable: restoration)
+    get notifications_path
+    expect(notification_text(parse_html.at_css("article"))).to include("시스템 관리자가 #{group.name}의 운영을 복구했습니다.", "Review complete")
   end
 
   it "falls back safely when a moderated comment has been deleted" do
@@ -882,7 +959,7 @@ RSpec.describe "Notifications", type: :request do
     get notifications_path
 
     article = parse_html.at_css("article")
-    expect(article.text).to include(I18n.t("notifications.authorities.group"), group.name, "Group rule")
+    expect(notification_text(article)).to include("#{group.name}에서 내 활동을 정지했습니다.", "Group rule")
     expect(article.text).not_to include(actor.name, "PRIVATE_INTERNAL_NOTE")
     expect(article.at_css("img")).to be_nil
     expect(article.at_css("a")["href"]).to eq(group_path(group))
@@ -892,8 +969,9 @@ RSpec.describe "Notifications", type: :request do
     group = Group.create!(lifecycle_status: :active, group_admin: actor, name: "Private circle", group_type: :private_group)
     membership = group.group_memberships.create!(user: recipient, status: :active)
     suspension = ModerationAction.create!(target: membership, actor:, action_type: :suspend_activity, public_reason: "Original")
+    resolution = "Resolved <i data-injected='reason'>"
     restoration = ModerationAction.create!(target: membership, actor:, action_type: :restore_activity,
-                                           public_reason: "Resolved", internal_note: "PRIVATE_RESTORE_NOTE", reversal_of: suspension)
+                                           public_reason: resolution, internal_note: "PRIVATE_RESTORE_NOTE", reversal_of: suspension)
     Notification.create!(recipient:, actor:, action: :group_member_activity_restored, notifiable: restoration)
     membership.destroy!
     sign_in recipient
@@ -901,7 +979,9 @@ RSpec.describe "Notifications", type: :request do
     get notifications_path
 
     article = parse_html.at_css("article")
-    expect(article.text).to include(I18n.t("notifications.authorities.group"), group.name, "Resolved")
+    expect(notification_text(article)).to include("#{group.name}에서 내 활동을 복구했습니다.")
+    expect(article.at_css("[data-notification-public-reason]").text).to include(resolution)
+    expect(article.at_css("[data-injected]")).to be_nil
     expect(article.text).not_to include(actor.name, "PRIVATE_RESTORE_NOTE")
     expect(article.at_css("img")).to be_nil
     expect(article.at_css("a")["href"]).to eq(groups_path)

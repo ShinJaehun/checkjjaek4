@@ -410,9 +410,14 @@ RSpec.describe "Announcements", type: :request do
     get notifications_path
     page = Nokogiri::HTML(response.body)
     expect(page.at_css("a[href='#{announcements_path}']")).to be_present
-    expect(page.at_css("article a[href='#{announcement_path(announcement)}']").text).to include(
-      I18n.t("announcements.notification.published", sender: club.name, title: announcement.title)
+    item = page.at_css("article a[href='#{announcement_path(announcement)}']")
+    expect(notification_text(item)).to include(
+      I18n.t("announcements.notification.published_html", sender: club.name, title: announcement.title)
     )
+    identity = item.at_css("[data-notification-identity]")
+    expect(notification_text(identity)).to eq(club.name)
+    expect(identity.at_css("[data-icon='users-round']")).to be_present
+    expect(item.text).not_to include(club_admin.name)
     expect(notification.reload).not_to be_unread
     get announcement_path(announcement)
     expect(response.body).to include(announcement.body)
@@ -420,12 +425,14 @@ RSpec.describe "Announcements", type: :request do
     membership.destroy!
     get notifications_path
     expect(response.body).not_to include(announcement.title, club.name)
-    expect(Nokogiri::HTML(response.body).at_css("article a[href='#{announcements_path}']")).to be_present
+    item = Nokogiri::HTML(response.body).at_css("article a[href='#{announcements_path}']")
+    expect(item).to be_present
+    expect(item.at_css("[data-notification-identity]")).to be_nil
   end
 
   it "shows the same system sender and logo in the list, detail and inbox" do
     sign_in reader
-    announcement = publish("System branding notice", author: operator)
+    announcement = publish("System branding notice <i data-injected='title'>", author: operator)
     AnnouncementNotificationJob.perform_now(announcement.id)
 
     detail_path = announcement_path(announcement)
@@ -440,6 +447,10 @@ RSpec.describe "Announcements", type: :request do
       expect(display.text).not_to include(operator.name, "시스템 관리자")
       expect(display.css("img").map { |image| image["src"] }).to contain_exactly(a_string_including("system_admin_128"))
     end
+    item = Nokogiri::HTML(response.body).at_css("article a[href='#{detail_path}']")
+    expect(item.text).to include("책짹 운영자 공지 · #{announcement.title}")
+    expect(item.at_css("[data-notification-identity] .inline-block.align-middle > img.size-6")).to be_present
+    expect(item.at_css("[data-injected]")).to be_nil
 
     announcement.withdraw!
     get notifications_path

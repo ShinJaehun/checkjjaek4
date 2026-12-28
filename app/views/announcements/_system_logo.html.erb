@@ -1,1 +1,2 @@
-<%= image_tag UsersHelper::SYSTEM_ADMIN_AVATARS.fetch(128), alt: "", class: "h-9 w-9 shrink-0 rounded-xl object-contain" %>
+<%= image_tag UsersHelper::SYSTEM_ADMIN_AVATARS.fetch(128), alt: "",
+              class: local_assigns.fetch(:image_class, "h-9 w-9 shrink-0 rounded-xl object-contain") %>
