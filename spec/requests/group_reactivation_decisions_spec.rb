@@ -75,7 +75,9 @@ RSpec.describe "Group reactivation decisions", type: :request do
     sign_in owner
     get notifications_path
     card = Nokogiri::HTML(response.body).at_css("article")
-    expect(notification_text(card)).to include("시스템 관리자가 #{group.name} 재운영 신청을 거절했습니다. 사유: #{rejection.detail}")
+    expect(notification_text(card.at_css("a > p"))).to eq("시스템 관리자가 #{group.name} 재운영 신청을 거절했습니다.")
+    expect(notification_text(card.at_css("[data-notification-public-reason] p:last-child"))).to eq(rejection.detail)
+    expect(card.text).not_to include(group.closure_reason, admin.name)
     expect(card.at_css("a[href='#{group_path(group)}']")).to be_present
     get edit_group_path(group)
     expect(response.body).to include("Private rejection reason")

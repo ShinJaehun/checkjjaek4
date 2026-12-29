@@ -19,10 +19,14 @@ RSpec.describe "Notifications", type: :request do
     observations = []
     3.times do |index|
       comment = quote.comments.create!(user: actor, content: "Reply #{index}")
+      moderated_comment = quote.comments.create!(user: recipient, content: "Moderated reply #{index}")
       event = GroupMembershipEvent.create!(group:, user: recipient, actor:, event_type: :approved)
       action = ModerationAction.create!(target: membership, actor:, action_type: :suspend_activity,
                                         public_reason: "Rule #{index}", internal_note: "PRIVATE_NOTE")
-      { comment_created: comment, group_membership_approved: event, group_member_activity_suspended: action }.each do |type, notifiable|
+      hide = ModerationAction.create!(target: moderated_comment, actor:, action_type: :hide,
+                                      public_reason: "other", moderation_authority: "platform")
+      { comment_created: comment, group_membership_approved: event, group_member_activity_suspended: action,
+        comment_hidden: hide }.each do |type, notifiable|
         Notification.create!(recipient:, actor:, action: type, notifiable:, read_at: Time.current)
       end
       next if index == 1
@@ -42,11 +46,13 @@ RSpec.describe "Notifications", type: :request do
       end
       observations << queries
       articles = parse_html.css("article")
-      expect(articles.size).to eq(1 + 3 * (index + 1))
+      expect(articles.size).to eq(1 + 4 * (index + 1))
       expect(articles.css("a").map { |link| link["href"] }).to include(jjaek_path(quote, return_to: notifications_path), group_path(group))
       expect(articles.map(&:text).join).to include(group.name, I18n.t("notifications.messages.group_comment_created_html", actor_name: actor.name, group_name: group.name))
-      expect(articles.css("img").map { |img| img["alt"] }).to all(eq(actor.name))
-      expect(articles.css("img").size).to eq(index + 2)
+      avatars = articles.css("img").reject { |img| img["src"].include?("system_admin_128") }
+      expect(avatars.map { |img| img["alt"] }).to all(eq(actor.name))
+      expect(avatars.size).to eq(index + 2)
+      expect(articles.css("img[src*='system_admin_128']").size).to eq(index + 1)
       expect(response.body).not_to include("PRIVATE_NOTE", source.content, quote.content)
     end
 
@@ -479,9 +485,9 @@ RSpec.describe "Notifications", type: :request do
     end
   end
 
-  it "renders a lifecycle request without actor identity or application detail and links eligible admins to review" do
+  it "shows the opening applicant to reviewers and keeps the application detail out of the card" do
     recipient.update_column(:global_admin, true)
-    group = Group.create!(group_admin: actor, name: "Review club", group_type: :public_group, application_purpose: "PRIVATE_APPLICATION")
+    group = Group.create!(group_admin: actor, name: "Review club", group_type: :private_group, application_purpose: "PRIVATE_APPLICATION")
     event = GroupLifecycleEvent.create!(group:, actor:, event_type: :opening_requested, detail: "PRIVATE_DETAIL")
     Notification.create!(recipient:, actor:, action: :group_opening_requested, notifiable: event)
     sign_in recipient
@@ -489,14 +495,59 @@ RSpec.describe "Notifications", type: :request do
     get notifications_path
 
     article = parse_html.at_css("article")
-    expect(article.text).to include("새 동아리 개설 신청", group.name)
-    expect(article.text).not_to include(actor.name, "PRIVATE_APPLICATION", "PRIVATE_DETAIL")
-    expect(article.at_css("img")).to be_nil
+    expect(notification_text(article)).to include("#{actor.name}님이 #{group.name} 개설을 신청했습니다.")
+    applicant, club = article.css("[data-notification-identity]")
+    expect([ applicant, club ].map { |node| notification_text(node) }).to eq([ actor.name, group.name ])
+    expect(applicant.at_css("img")["alt"]).to eq(actor.name)
+    expect(club.at_css("[data-icon='users-round']")).to be_present
+    expect(article.text).not_to include("PRIVATE_APPLICATION", "PRIVATE_DETAIL")
+    expect(article.at_css("[data-notification-public-reason]")).to be_nil
     expect(article.at_css("a")["href"]).to eq(admin_group_path(group))
 
     recipient.update_column(:global_admin, false)
     get notifications_path
-    expect(parse_html.at_css("article a")["href"]).to eq(groups_path)
+    article = parse_html.at_css("article")
+    expect(notification_text(article)).to include("새 동아리 개설 신청", group.name)
+    expect(article.text).not_to include(actor.name, "PRIVATE_APPLICATION", "PRIVATE_DETAIL")
+    expect(article.at_css("[data-notification-identity]")).to be_nil
+    expect(article.at_css("a")["href"]).to eq(groups_path)
+
+    recipient.update_column(:global_admin, true)
+    actor.update_column(:withdrawn_at, Time.current)
+    get notifications_path
+    article = parse_html.at_css("article")
+    expect(notification_text(article)).to include("새 동아리 개설 신청", group.name)
+    expect(article.text).not_to include(actor.name)
+    expect(article.at_css("a")["href"]).to eq(admin_group_path(group))
+  end
+
+  it "shows the historic reactivation applicant after an admin transfer and falls back after withdrawal" do
+    recipient.update_column(:global_admin, true)
+    successor = User.create!(name: "Successor", email: "reactivation-successor@example.com", password: "password123!")
+    group = Group.create!(group_admin: actor, name: "Returning club", lifecycle_status: :active)
+    group.update!(lifecycle_status: :inactive, closed_at: Time.current, closure_reason: "PRIVATE_CLOSURE")
+    group.update!(lifecycle_status: :pending_approval)
+    event = group.lifecycle_events.create!(actor:, event_type: :reactivation_requested)
+    Notification.create!(recipient:, actor:, action: :group_reactivation_requested, notifiable: event)
+    group.update!(lifecycle_status: :active)
+    group.group_memberships.create!(user: successor, status: :active)
+    group.transfer_admin_to!(successor, by: actor)
+    sign_in recipient
+
+    get notifications_path
+
+    article = parse_html.at_css("article")
+    expect(notification_text(article)).to include("#{actor.name}님이 #{group.name} 재운영을 신청했습니다.")
+    expect(article.css("[data-notification-identity]").map { |node| notification_text(node) }).to eq([ actor.name, group.name ])
+    expect(article.text).not_to include(successor.name, "PRIVATE_CLOSURE")
+    expect(article.at_css("a")["href"]).to eq(admin_group_path(group))
+
+    actor.update_column(:withdrawn_at, Time.current)
+    get notifications_path
+    article = parse_html.at_css("article")
+    expect(notification_text(article)).to include("동아리 재운영 신청", group.name)
+    expect(article.text).not_to include(actor.name, successor.name)
+    expect(article.at_css("img")).to be_nil
   end
 
   it "shows a closure without its reason and falls back when the club is unreadable" do
@@ -517,24 +568,31 @@ RSpec.describe "Notifications", type: :request do
   it "links lifecycle approvals and admin-role changes only to a currently readable group" do
     group = Group.create!(group_admin: actor, name: "Public club", group_type: :public_group, lifecycle_status: :active)
     approval = GroupLifecycleEvent.create!(group:, actor:, event_type: :opening_approved)
-    role_change = GroupMembershipEvent.create!(group:, user: recipient, actor:, event_type: :admin_role_granted)
     Notification.create!(recipient:, actor:, action: :group_opening_approved, notifiable: approval)
-    Notification.create!(recipient:, actor:, action: :group_admin_role_granted, notifiable: role_change)
+    %i[admin_role_granted admin_role_revoked].each do |event_type|
+      role_change = GroupMembershipEvent.create!(group:, user: recipient, actor:, event_type:)
+      Notification.create!(recipient:, actor:, action: "group_#{event_type}", notifiable: role_change)
+    end
     sign_in recipient
 
     get notifications_path
     articles = parse_html.css("article")
-    expect(articles.map { |article| article.at_css("a")["href"] }).to eq([ group_path(group), group_path(group) ])
+    expect(articles.map { |article| article.at_css("a")["href"] }).to eq([ group_path(group) ] * 3)
     approval_card = articles.find { |article| article.text.include?("시스템 관리자") }
-    role_card = articles.find { |article| article.text.include?("관리자 권한") }
+    role_cards = articles.select { |article| article.text.include?("관리자 권한") }
     expect(notification_text(approval_card)).to include("시스템 관리자가 #{group.name} 개설을 승인했습니다.")
     expect(approval_card.css("img").map { |img| img["src"] }).to contain_exactly(a_string_including("system_admin_128"))
-    expect(role_card.css("img")).to be_empty
+    expect(role_cards.map { |article| notification_text(article.at_css("a > p")) }).to contain_exactly(
+      "#{group.name}에서 내 관리자 권한이 해제되었습니다.", "#{group.name}에서 내게 관리자 권한이 부여되었습니다."
+    )
+    role_cards.each do |card|
+      expect(card.css("img")).to be_empty
+    end
     expect(articles.map(&:text).join).not_to include(actor.name)
 
     group.update!(group_type: :private_group)
     get notifications_path
-    expect(parse_html.css("article a").map { |link| link["href"] }).to eq([ groups_path, groups_path ])
+    expect(parse_html.css("article a").map { |link| link["href"] }).to eq([ groups_path ] * 3)
   end
 
   it "marks unread notifications as read when opening the list" do
@@ -876,6 +934,7 @@ RSpec.describe "Notifications", type: :request do
     action = ModerationAction.create!(target: jjaek, actor:, action_type: :hide,
                                       public_reason: "other", moderation_authority: "group", internal_note: "PRIVATE_INTERNAL_NOTE")
     Notification.create!(recipient:, actor:, action: :jjaek_hidden, notifiable: action)
+    actor.update_column(:global_admin, true)
     sign_in recipient
 
     get notifications_path
@@ -888,6 +947,54 @@ RSpec.describe "Notifications", type: :request do
     expect(article.to_html).not_to include(actor.name, "PRIVATE_INTERNAL_NOTE")
     expect(article.at_css("img")).to be_nil
     expect(article.at_css("a")["href"]).to eq(jjaek_path(jjaek, return_to: notifications_path))
+  end
+
+  { jjaek: "짹", comment: "댓글" }.each do |content_type, label|
+    it "shows the readable club for a system-admin #{content_type} hide and restore using the recorded authority" do
+      actor.update_column(:global_admin, true)
+      group = Group.create!(group_admin: recipient, name: "Private reading club", group_type: :private_group, lifecycle_status: :active)
+      member = User.create!(name: "Club member", email: "moderated-#{content_type}@example.com", password: "password123!")
+      membership = group.group_memberships.create!(user: member, status: :active)
+      post = member.jjaeks.create!(group:, content: "PRIVATE_POST_CONTENT")
+      target = content_type == :comment ? post.comments.create!(user: member, content: "PRIVATE_COMMENT_CONTENT") : post
+      hide = ModerationAction.create!(target:, actor:, action_type: :hide, moderation_authority: "platform",
+                                      public_reason: "other", internal_note: "PRIVATE_HIDE_NOTE")
+      restore = ModerationAction.create!(target:, actor:, action_type: :restore, moderation_authority: "platform",
+                                         public_reason: "Review complete", internal_note: "PRIVATE_RESTORE_NOTE", reversal_of: hide)
+      Notification.create!(recipient: member, actor:, action: "#{content_type}_hidden", notifiable: hide)
+      Notification.create!(recipient: member, actor:, action: "#{content_type}_restored", notifiable: restore)
+      actor.update_column(:global_admin, false)
+      sign_in member
+
+      get notifications_path
+
+      cards = parse_html.css("article")
+      expect(cards.map { |card| notification_text(card.at_css("a > p")) }).to contain_exactly(
+        "#{group.name}에서 시스템 관리자가 내 #{label}을 숨겼습니다.", "#{group.name}에서 시스템 관리자가 내 #{label}을 복구했습니다."
+      )
+      expect(cards.map { |card| notification_text(card.at_css("[data-notification-public-reason] p:last-child")) }).to contain_exactly(
+        I18n.t("jjaeks.moderation.reasons.other"), "Review complete"
+      )
+      destination = jjaek_path(post, return_to: notifications_path, anchor: ("comment_#{target.id}" if content_type == :comment))
+      cards.each do |card|
+        identities = card.css("[data-notification-identity]")
+        expect(identities.map { |node| notification_text(node) }).to eq([ group.name, "시스템 관리자" ])
+        expect(identities.first.at_css("[data-icon='users-round']")).to be_present
+        expect(card.css("img[src*='system_admin_128']").size).to eq(1)
+        expect(card.css("a").map { |link| link["href"] }).to eq([ destination ])
+      end
+      expect(cards.to_html).not_to include(actor.name, "PRIVATE_HIDE_NOTE", "PRIVATE_RESTORE_NOTE", "PRIVATE_POST_CONTENT", "PRIVATE_COMMENT_CONTENT")
+
+      membership.destroy!
+      get notifications_path
+
+      cards = parse_html.css("article")
+      expect(cards.map { |card| notification_text(card.at_css("a > p")) }).to contain_exactly(
+        "시스템 관리자가 내 #{label}을 숨겼습니다.", "시스템 관리자가 내 #{label}을 복구했습니다."
+      )
+      expect(cards.css("[data-notification-identity]").map { |node| notification_text(node) }).to eq([ "시스템 관리자", "시스템 관리자" ])
+      expect(cards.css("a").map { |link| link["href"] }).to eq([ groups_path, groups_path ])
+    end
   end
 
   it "falls back to the club list when a group operation target is no longer readable" do
@@ -910,7 +1017,8 @@ RSpec.describe "Notifications", type: :request do
   end
 
   it "falls back safely when a moderated comment has been deleted" do
-    jjaek = recipient.jjaeks.create!(content: "Parent")
+    group = Group.create!(group_admin: recipient, name: "Reading club", lifecycle_status: :active)
+    jjaek = recipient.jjaeks.create!(content: "Parent", group:)
     comment = jjaek.comments.create!(user: recipient, content: "Comment")
     action = ModerationAction.create!(target: comment, actor:, action_type: :hide,
                                       public_reason: "other", moderation_authority: "platform")
@@ -920,7 +1028,10 @@ RSpec.describe "Notifications", type: :request do
 
     get notifications_path
 
-    expect(parse_html.at_css("article a")["href"]).to eq(user_path(recipient))
+    article = parse_html.at_css("article")
+    expect(article.at_css("a")["href"]).to eq(user_path(recipient))
+    expect(notification_text(article.at_css("a > p"))).to eq("시스템 관리자가 내 댓글을 숨겼습니다.")
+    expect(article.css("[data-notification-identity]").map { |node| notification_text(node) }).to eq([ "시스템 관리자" ])
   end
 
   it "links a moderated comment to its readable parent context" do
@@ -933,7 +1044,9 @@ RSpec.describe "Notifications", type: :request do
 
     get notifications_path
 
-    expect(parse_html.at_css("article a")["href"]).to eq(jjaek_path(jjaek, return_to: notifications_path, anchor: "comment_#{comment.id}"))
+    article = parse_html.at_css("article")
+    expect(article.at_css("a")["href"]).to eq(jjaek_path(jjaek, return_to: notifications_path, anchor: "comment_#{comment.id}"))
+    expect(notification_text(article.at_css("a > p"))).to eq("시스템 관리자가 내 댓글을 숨겼습니다.")
   end
 
   it "does not link to a moderated jjaek that the recipient can no longer read" do

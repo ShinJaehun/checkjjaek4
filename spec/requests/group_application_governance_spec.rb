@@ -72,6 +72,7 @@ RSpec.describe "Group opening application governance", type: :request do
   describe "rejection" do
     it "preserves filters, the rejection reason, the audit row, and the applicant notification" do
       group = application
+      reason = "Please clarify the reading plan <i data-injected='reason'>"
       callbacks = []
       allow(ActiveRecord).to receive(:after_all_transactions_commit) { |&callback| callbacks << callback }
       sign_in admin
@@ -82,13 +83,13 @@ RSpec.describe "Group opening application governance", type: :request do
       expect(form.at_css("textarea[name='group_lifecycle_event[detail]']")["maxlength"]).to eq("500")
       expect(form["action"]).to include("return_to=inventory", "q=Opening")
 
-      post reject_admin_group_approvals_path(group, navigation), params: { group_lifecycle_event: { detail: "Please clarify the reading plan" } }
+      post reject_admin_group_approvals_path(group, navigation), params: { group_lifecycle_event: { detail: reason } }
 
       expect(response).to redirect_to(admin_groups_path(filters))
       expect(group.reload).to be_rejected
       expect(group.closed_at).to be_nil
       rejection = group.lifecycle_events.opening_rejected.sole
-      expect(rejection).to have_attributes(actor: admin, detail: "Please clarify the reading plan")
+      expect(rejection).to have_attributes(actor: admin, detail: reason)
       expect(rejection.created_at).to be_within(5.seconds).of(Time.current)
       expect(group.lifecycle_events.opening_requested.sole.detail).to eq("Read and discuss books")
       expect(Notification.where(notifiable: rejection)).to be_empty
@@ -98,7 +99,12 @@ RSpec.describe "Group opening application governance", type: :request do
 
       sign_in owner
       get notifications_path
-      expect(response.body).to include("Please clarify the reading plan", group_path(group))
+      card = Nokogiri::HTML(response.body).at_css("article")
+      expect(notification_text(card.at_css("a > p"))).to eq("시스템 관리자가 #{group.name} 개설 신청을 거절했습니다.")
+      expect(notification_text(card.at_css("[data-notification-public-reason] p:last-child"))).to eq(reason)
+      expect(card.at_css("[data-injected]")).to be_nil
+      expect(card.text).not_to include("Read and discuss books", admin.name)
+      expect(card.at_css("a")["href"]).to eq(group_path(group))
       submit_application
       expect(response).to redirect_to(group_path(Group.find_by!(name: "New club")))
     end

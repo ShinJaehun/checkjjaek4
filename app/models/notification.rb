@@ -216,7 +216,9 @@ class Notification < ApplicationRecord
   end
 
   def show_actor_avatar?
-    !announcement_published? && !moderation? && !group_lifecycle? && !classroom_lifecycle? &&
+    return group_opening_requested? || group_reactivation_requested? if group_lifecycle?
+
+    !announcement_published? && !moderation? && !classroom_lifecycle? &&
       !group_membership_approved? && !group_membership_request_rejected? &&
       !group_membership_removed?
   end

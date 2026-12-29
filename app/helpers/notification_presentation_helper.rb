@@ -23,6 +23,13 @@ module NotificationPresentationHelper
   end
 
   def notification_public_reason(notification)
+    if notification.group_opening_rejected? || notification.group_reactivation_rejected?
+      event = notification.notifiable
+      return event.detail if event.is_a?(GroupLifecycleEvent) && notification.action == "group_#{event.event_type}"
+
+      return
+    end
+
     return unless notification.moderation?
 
     action = notification.notifiable
@@ -101,9 +108,15 @@ module NotificationPresentationHelper
     event = notification.notifiable
     return t("notifications.lifecycle.unavailable") unless event
 
-    group_name = notification_group_label(event.group, fallback: t("notifications.lifecycle.group_fallback"))
-    reason = event.detail if notification.group_opening_rejected? || notification.group_reactivation_rejected?
-    options = { group_name:, reason: }
+    group = event.group
+    group_name = notification_group_label(group, fallback: t("notifications.lifecycle.group_fallback"))
+    if notification.show_actor_avatar? && group && notification_policy_allows?(group, :view_admin_details?) &&
+        notification.actor&.active_account? && notification.actor_id == event.actor_id
+      return t("notifications.messages.#{notification.action}_with_applicant_html",
+               group_name:, actor_name: notification_actor_identity(notification))
+    end
+
+    options = { group_name: }
     if notification.action.in?(%w[group_opening_approved group_opening_rejected group_reactivation_approved group_reactivation_rejected])
       options[:authority] = notification_platform_subject
     end
@@ -129,23 +142,29 @@ module NotificationPresentationHelper
     when "GroupMembership", "GroupMemberBan"
       group_name = notification_group_label(notification_membership_group(action), fallback: t("notifications.authorities.group"))
       { authority: t("notifications.authorities.group_subject_html", name: group_name) }
+    when "Jjaek", "Comment"
+      return content_moderation_notification_message(notification, action)
     else
-      { authority: moderation_notification_subject(action) }
+      { authority: notification_platform_subject }
     end
     t("notifications.messages.#{notification.action}_html", **options)
   end
 
-  def moderation_notification_subject(action)
-    return notification_platform_subject unless action.group_authority?
-
+  def content_moderation_notification_message(notification, action)
     target = action.target
     jjaek = target.is_a?(Comment) ? target.jjaek : target
-    name = if jjaek&.group && notification_policy_allows?(jjaek, :show?)
-      notification_group_identity(jjaek.group)
-    else
-      t("notifications.authorities.group")
+    group = jjaek.group if jjaek&.group && notification_policy_allows?(jjaek, :show?)
+    key = "notifications.messages.#{notification.action}_html"
+
+    if action.group_authority?
+      name = group ? notification_group_identity(group) : t("notifications.authorities.group")
+      return t(key, authority: t("notifications.authorities.group_subject_html", name:))
     end
-    t("notifications.authorities.group_subject_html", name:)
+
+    message = t(key, authority: notification_platform_subject)
+    return message unless action.platform_authority? && group && !jjaek.deleted?
+
+    t("notifications.moderation.group_context_html", group_name: notification_group_identity(group), message:)
   end
 
   def notification_actor_identity(notification)

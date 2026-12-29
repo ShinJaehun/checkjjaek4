@@ -518,7 +518,8 @@ GR-01B에서 [GR-01A 접근 정책](../specs/account_group_lifecycle.md#gr-01a-�
 - navbar를 서버에서 렌더링할 때만 현재 사용자의 unread count를 조회해 배지에 표시
 - `/notifications` 진입 시 현재 수신 주체의 열람 가능한 unread 알림을 read 처리한다. 교사에게 기존 User 알림과 교실 비공개 짹·댓글 알림을 통합하고 학생에게 자신의 교실 알림만 제공한다. 교실 알림의 목록·배지·읽음 처리는 같은 SQL 권한 범위를 사용한다.
 - User용 알림 상단에서 `/announcements`로 이동한다. 통합 목록과 동아리별 공지 목록·상세는 `AnnouncementPolicy`의 현재 권한 범위를 적용한다. 시스템 공지의 목록·상세·열람 가능한 알림은 책짹 운영자라는 발신자명과 128px 책짹 로고 썸네일을 표시한다.
-- 알림 카드는 `NotificationsHelper`에서 기존 접근 권한과 이동 경로를 확인하고 `NotificationPresentationHelper`에서 본문과 이름별 24px 썸네일을 렌더링한다. 카드 링크는 하나이며 공개 제재 사유는 별도 인용 영역에 표시한다. 알림 목록은 현재 페이지에 필요한 발신자 및 동아리 썸네일 연관을 일괄 로드한다.
+- 알림 카드는 `NotificationsHelper`에서 기존 접근 권한과 이동 경로를 확인하고 `NotificationPresentationHelper`에서 본문과 이름별 24px 썸네일을 렌더링한다. 카드 링크는 하나이며 운영 조치의 공개 사유와 개설·재운영 거절 이벤트의 사유는 별도 인용 영역에 표시한다. 알림 목록은 현재 페이지에 필요한 발신자 및 동아리 썸네일 연관을 일괄 로드한다.
+- 개설·재운영 신청 카드는 운영 상세를 열람할 수 있는 수신자에게 이벤트와 알림에 기록된 신청자와 동아리의 이름·썸네일을 표시한다. 관리자 이전 카드는 수신자의 권한 해제 또는 부여를 표시한다.
 - 시스템·동아리 관리 내비게이션의 공지 관리 목록에서 작성·게시·철회한다. 작성 폼은 별도 작성·수정 화면과 공유하고 검증 오류는 목록에서 표시한다. 사용자용 동아리 공지 목록은 현재 동아리 브랜딩을 사용한다.
 - 공지 수정 화면은 `content-edit`로 공지 ID별 Web Lock을 획득한다. `ManagedAnnouncementsController`는 기존 사용자·동아리 관리 잠금과 재인가를 거쳐 공지 행 잠금 안에서 `edit_version`을 비교한다. 검증 실패는 수정 폼을 다시 렌더링하고 충돌은 관리 상세로 303 이동한다.
 - 최초 게시 트랜잭션에서 `AnnouncementDelivery`에 대상 ID를 저장한다. `AnnouncementNotificationJob`은 게시 commit 후와 운영 정기 실행에서 이를 배치 처리하고 `announcement_published` 알림과 배지를 갱신한다. 세부 정책은 [공지사항 명세](../specs/announcements.md)를 따름.
@@ -528,7 +529,7 @@ GR-01B에서 [GR-01A 접근 정책](../specs/account_group_lifecycle.md#gr-01a-�
 - 프로필 짹·다시짹·댓글의 알림은 콘텐츠 저장 성공 후 생성한다. 명세에 정한 알림 저장 예외는 서버 로그에 기록하고 콘텐츠의 성공 응답을 반환한다. 세부 기준은 [알림 명세](../specs/notifications_mvp.md)를 따름
 - User 계정·Group 운영 정지/복구와 Jjaek·Comment 숨김/복구는 이번 조치의 `ModerationAction`을 참조하는 알림을 핵심 transaction commit 뒤 best-effort로 전달하며, group 수신자는 조치 시점 active membership으로 확정
 - GroupMembership 활동 정지·복구도 대상 회원에게 실제 `ModerationAction`을 참조하는 알림을 commit 뒤 전달하며, 운영진 권한 표시·공개 사유와 현재 Group 접근 권한에 따른 링크를 사용
-- moderation 알림은 실제 actor를 audit/알림에 보존하되 사용자 화면에는 운영 주체와 공개 사유만 표시하고, 클릭 시 현재 policy를 다시 적용해 접근 불가 대상은 안전한 화면으로 연결
+- moderation 알림은 실제 actor를 audit/알림에 보존하고 사용자 화면에 운영 주체와 공개 사유를 표시한다. 동아리 짹·댓글에 대한 시스템 관리자 조치는 저장된 `moderation_authority`와 현재 짹 상세 열람 권한을 바탕으로 동아리 문맥을 표시한다. 클릭 시 현재 policy를 다시 적용해 접근 불가 대상은 안전한 화면으로 연결한다.
 - BookFriendship / Jjaek / Comment의 source of truth를 대체하지 않음
 
 관련 코드:
