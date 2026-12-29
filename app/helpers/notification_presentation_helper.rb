@@ -1,9 +1,11 @@
 module NotificationPresentationHelper
   def notification_message(notification)
     if notification.classroom_private_content?
-      return t("notifications.messages.classroom_private_content_unavailable") unless readable_classroom_notification_post(notification)
+      post = readable_classroom_notification_post(notification)
+      return t("notifications.messages.classroom_private_content_unavailable") unless post
 
-      return t("notifications.messages.#{notification.action}_html", actor_name: notification_actor_identity(notification))
+      return t("notifications.messages.#{notification.action}_html",
+               classroom_name: notification_classroom_identity(post.classroom), actor_name: notification_actor_identity(notification))
     end
 
     return announcement_notification_message(notification) if notification.announcement_published?
@@ -23,6 +25,8 @@ module NotificationPresentationHelper
   end
 
   def notification_public_reason(notification)
+    return classroom_lifecycle_notification_public_reason(notification) if notification.classroom_lifecycle?
+
     if notification.group_opening_rejected? || notification.group_reactivation_rejected?
       event = notification.notifiable
       return event.detail if event.is_a?(GroupLifecycleEvent) && notification.action == "group_#{event.event_type}"
@@ -124,11 +128,40 @@ module NotificationPresentationHelper
   end
 
   def classroom_lifecycle_notification_message(notification)
-    event = notification.notifiable
-    return t("classrooms.notifications.unavailable") unless event &&
-      (event.teacher_id == current_user.id || notification_policy_allows?(event.classroom, :admin_show?))
+    event = readable_classroom_lifecycle_event(notification)
+    return t("classrooms.notifications.unavailable") unless event
 
-    t("classrooms.notifications.#{event.event_type}", name: event.classroom.name, reason: event.detail_label)
+    key = "classrooms.notifications.#{event.event_type}"
+    options = { name: notification_classroom_identity(event.classroom) }
+    case event.event_type
+    when "opening_requested", "opening_cancelled", "operations_closed"
+      actor = notification.actor if event.cause.blank? && notification.actor_id == event.actor_id
+      if actor&.active_account?
+        key += "_by_teacher"
+        avatar = user_avatar_image(actor, size: 128, alt: "", class: "size-6 shrink-0 rounded-full object-cover")
+        options[:actor_name] = notification_identity(actor.name, avatar)
+      end
+    when "opening_approved", "opening_rejected", "operation_restored"
+      options[:authority] = notification_platform_subject
+    when "operation_suspended"
+      if event.cause.blank?
+        key += "_by_admin"
+        options[:authority] = notification_platform_subject
+      end
+    end
+    t("#{key}_html", **options)
+  end
+
+  def classroom_lifecycle_notification_public_reason(notification)
+    event = readable_classroom_lifecycle_event(notification)
+    return unless event
+
+    case event.event_type
+    when "opening_rejected", "operation_suspended", "operation_restored", "operations_closed", "automatically_closed"
+      event.detail_label
+    when "opening_cancelled"
+      event.detail_label if event.cause.present?
+    end
   end
 
   def moderation_notification_message(notification)
@@ -198,6 +231,11 @@ module NotificationPresentationHelper
       render "shared/profile_image_placeholder", image_class: "size-6", element: :span
     end
     notification_identity(group.name, avatar)
+  end
+
+  def notification_classroom_identity(classroom)
+    avatar = render "shared/profile_image_placeholder", image_class: "size-6", element: :span
+    notification_identity(classroom.name, avatar)
   end
 
   def notification_system_identity(name)

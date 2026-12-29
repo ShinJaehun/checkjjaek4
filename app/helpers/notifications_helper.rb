@@ -42,6 +42,13 @@ module NotificationsHelper
     jjaek if jjaek&.private_post? && notification_policy_allows?(jjaek, :show?)
   end
 
+  def readable_classroom_lifecycle_event(notification)
+    event = notification.notifiable
+    return unless event&.classroom && current_user
+
+    event if event.teacher_id == current_user.id || notification_policy_allows?(event.classroom, :admin_show?)
+  end
+
   def classroom_lifecycle_notification_target_path(notification)
     classroom = notification.notifiable&.classroom
     if classroom

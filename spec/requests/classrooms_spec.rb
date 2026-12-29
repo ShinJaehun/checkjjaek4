@@ -5,8 +5,8 @@ RSpec.describe "Classroom operations", type: :request do
   let(:other) { User.create!(name: "Other teacher", email: "classroom-request-other@example.com", password: "password123!", teacher: true) }
   let(:admin) { User.create!(name: "Admin", email: "classroom-request-admin@example.com", password: "password123!", global_admin: true) }
 
-  def apply_classroom
-    Classrooms::Apply.new(Classroom.new(name: "Reading classroom", description: "Private application purpose"), actor: teacher).call!
+  def apply_classroom(name: "Reading classroom")
+    Classrooms::Apply.new(Classroom.new(name:, description: "Private application purpose"), actor: teacher).call!
   end
 
   def change_classroom(classroom, operation, actor: admin, reason: nil)
@@ -20,6 +20,12 @@ RSpec.describe "Classroom operations", type: :request do
       operation:, expected_event_id: classroom.lifecycle_events.maximum(:id),
       classroom_operation: { reason: }
     }
+  end
+
+  def deliver_classroom_notices(recipient, *events)
+    events.each do |event|
+      Notification.notify_once(recipient:, actor: event.actor, action: "classroom_#{event.event_type}", notifiable: event)
+    end
   end
 
   it "shows application, approval and management through the normal teacher and administrator routes" do
@@ -838,8 +844,133 @@ RSpec.describe "Classroom operations", type: :request do
     expect(classroom.reload).to be_active
   end
 
-  it "displays a system closure notification and routes it through the current classroom read policy" do
+  it "shows the recorded teacher on application, cancellation, and direct closure notices" do
+    teacher.update!(name: "해웃 <i data-injected>")
+    classroom = apply_classroom(name: "함께 읽는 <i data-injected> 교실")
+    cancelled = apply_classroom(name: "열린 교실")
+    change_classroom(classroom, :approve)
+    change_classroom(classroom, :close, actor: teacher, reason: "Term complete")
+    change_classroom(cancelled, :cancel, actor: teacher)
+    deliver_classroom_notices(admin, classroom.lifecycle_events.opening_requested.sole,
+                             classroom.lifecycle_events.operations_closed.sole, cancelled.lifecycle_events.opening_cancelled.sole)
+    classroom.update_column(:teacher_id, other.id)
+    teacher.update_column(:teacher, false)
+    sign_in admin
+
+    get notifications_path
+
+    cards = Nokogiri::HTML(response.body).css("article")
+    expected = {
+      "#{teacher.name}님이 #{classroom.name} 개설을 신청했습니다." => [ classroom, nil ],
+      "#{teacher.name}님이 #{cancelled.name} 개설 신청을 취소했습니다." => [ cancelled, nil ],
+      "#{teacher.name}님이 #{classroom.name}의 운영을 종료했습니다." => [ classroom, "Term complete" ]
+    }
+    expected.each do |message, (record, reason)|
+      card = cards.find { |article| notification_text(article.at_css("a > p")) == message }
+      expect(card).to be_present
+      actor_identity, classroom_identity = card.css("[data-notification-identity]")
+      expect([ actor_identity, classroom_identity ].map { |node| notification_text(node) }).to eq([ teacher.name, record.name ])
+      expect(actor_identity.at_css(".inline-block.align-middle > img.size-6")["src"]).to include(format("user_profile_%02d_128", teacher.default_avatar_index))
+      expect(classroom_identity.at_css(".inline-block.align-middle > .size-6 [data-icon='users-round']")).to be_present
+      expect(card.css("a").map { |link| link["href"] }).to eq([ admin_classroom_path(record) ])
+      reason_box = card.at_css("[data-notification-public-reason] p:last-child")
+      expect(reason_box&.text).to eq(reason)
+    end
+    expect(cards.css("[data-injected]")).to be_empty
+    expect(cards.text).not_to include(other.name, classroom.description)
+
+    admin.update_column(:global_admin, false)
+    get notifications_path
+    cards = Nokogiri::HTML(response.body).css("article")
+    expect(cards.size).to be >= expected.size
+    expect(cards.map { |card| notification_text(card.at_css("a > p")) }).to all(eq(I18n.t("classrooms.notifications.unavailable")))
+    expect(cards.css("[data-notification-identity], [data-notification-public-reason]")).to be_empty
+    expect(cards.text).not_to include(classroom.name, teacher.name, "Term complete")
+  end
+
+  it "uses the system logo and shows only event reasons for direct administrator decisions" do
+    classroom = apply_classroom(name: "독서 교실")
+    rejected = apply_classroom(name: "신청 교실")
+    rejection_reason = "Please review <i data-injected>"
+    change_classroom(classroom, :approve)
+    change_classroom(rejected, :reject, reason: rejection_reason)
+    change_classroom(classroom, :suspend_operation, reason: "Public suspension reason")
+    change_classroom(classroom, :restore_operation, reason: "Public restoration reason")
+    deliver_classroom_notices(teacher, *classroom.lifecycle_events.where(actor: admin), rejected.lifecycle_events.opening_rejected.sole)
+    admin.update_column(:global_admin, false)
+    sign_in teacher
+
+    get notifications_path
+
+    cards = Nokogiri::HTML(response.body).css("article")
+    expected = {
+      "시스템 관리자가 #{classroom.name} 개설을 승인했습니다." => [ classroom, nil ],
+      "시스템 관리자가 #{rejected.name} 개설 신청을 거절했습니다." => [ rejected, rejection_reason ],
+      "시스템 관리자가 #{classroom.name}의 운영을 정지했습니다." => [ classroom, "Public suspension reason" ],
+      "시스템 관리자가 #{classroom.name}의 운영을 복구했습니다." => [ classroom, "Public restoration reason" ]
+    }
+    expect(cards.map { |card| notification_text(card.at_css("a > p")) }).to match_array(expected.keys)
+    cards.each do |card|
+      record, reason = expected.fetch(notification_text(card.at_css("a > p")))
+      expect(card.css("[data-notification-identity]").map { |node| notification_text(node) }).to eq([ "시스템 관리자", record.name ])
+      expect(card.at_css("img.size-6[src*='system_admin_128']")).to be_present
+      expect(card.at_css(".size-6 [data-icon='users-round']")).to be_present
+      expect(card.css("a").map { |link| link["href"] }).to eq([ classroom_path(record) ])
+      expect(card.at_css("[data-notification-public-reason] p:last-child")&.text).to eq(reason)
+    end
+    expect(cards.css("[data-injected]")).to be_empty
+    expect(cards.text).not_to include(admin.name, teacher.name, classroom.description)
+  end
+
+  %w[teacher_registration_revoked account_suspended].each do |cause|
+    it "shows a neutral suspension notice with the public #{cause} label" do
+      classroom = apply_classroom
+      change_classroom(classroom, :approve)
+      if cause == "teacher_registration_revoked"
+        Users::ChangeTeacherQualification.new(teacher, actor: admin, action: :revoke,
+                                               reason: "Private registration memo", expected_change_id: nil).call!
+      else
+        Users::SuspendAccount.new(teacher, actor: admin, public_reason: "other", internal_note: "Private account memo").call!
+        Users::RestoreAccount.new(teacher, actor: admin, public_reason: "Restored account",
+                                 expected_action_id: teacher.current_suspension_action.id).call!
+      end
+      deliver_classroom_notices(teacher, classroom.lifecycle_events.operation_suspended.sole)
+      sign_in teacher
+
+      get notifications_path
+
+      cards = Nokogiri::HTML(response.body).css("article")
+      card = cards.find { |article| notification_text(article.at_css("a > p")) == "#{classroom.name}의 운영이 정지되었습니다." }
+      expect(card).to be_present
+      expect(card.css("[data-notification-identity]").map { |node| notification_text(node) }).to eq([ classroom.name ])
+      expect(card.at_css("img")).to be_nil
+      expect(card.at_css("[data-notification-public-reason] p:last-child").text).to eq(I18n.t("classrooms.causes.#{cause}"))
+      expect(card.text).not_to include(admin.name, cause)
+      expect(cards.text).not_to include("Private registration memo", "Private account memo")
+    end
+  end
+
+  it "keeps the applicant withdrawal cause and falls back for the withdrawn actor's earlier application" do
     classroom = apply_classroom
+    opening = classroom.lifecycle_events.opening_requested.sole
+    Users::WithdrawAccount.new(teacher, current_password: "password123!").call!
+    deliver_classroom_notices(admin, opening, classroom.lifecycle_events.opening_cancelled.sole)
+    sign_in admin
+
+    get notifications_path
+
+    cards = Nokogiri::HTML(response.body).css("article")
+    expect(cards.map { |card| notification_text(card.at_css("a > p")) }).to contain_exactly(
+      "#{classroom.name} 개설 신청이 접수되었습니다.", "#{classroom.name} 개설 신청이 취소되었습니다."
+    )
+    expect(cards.css("[data-notification-identity]").map { |node| notification_text(node) }).to eq([ classroom.name ] * 2)
+    expect(cards.css("img")).to be_empty
+    expect(cards.css("[data-notification-public-reason] p:last-child").map(&:text)).to eq([ I18n.t("classrooms.causes.account_withdrawn") ])
+    expect(cards.text).not_to include(User::WITHDRAWN_NAME, classroom.description)
+  end
+
+  it "displays a system closure notification and routes it through the current classroom read policy" do
+    classroom = apply_classroom(name: "정기 종료 교실")
     change_classroom(classroom, :approve)
     classroom.close_operation!(actor: nil, reason: "annual_closure", cause: "annual_closure")
     event = classroom.lifecycle_events.automatically_closed.sole
@@ -860,12 +991,20 @@ RSpec.describe "Classroom operations", type: :request do
     sign_in teacher
     get notifications_path
     page = Nokogiri::HTML(response.body)
-    expect(page.at_css("a[href='#{classroom_path(classroom)}']").text).to include("교실 운영이 정기 종료되었습니다.")
+    card = page.css("article").find { |article| article.at_css("[data-notification-public-reason]") }
+    expect(card.at_css("a")["href"]).to eq(classroom_path(classroom))
+    expect(notification_text(card.at_css("a > p"))).to eq("#{classroom.name}의 운영이 자동 종료되었습니다.")
+    expect(card.css("[data-notification-identity]").map { |node| notification_text(node) }).to eq([ classroom.name ])
+    expect(card.at_css(".size-6 [data-icon='users-round']")).to be_present
+    expect(card.at_css("img")).to be_nil
+    expect(card.at_css("[data-notification-public-reason] p:last-child").text).to eq(I18n.t("classrooms.causes.annual_closure"))
 
     Users::ChangeTeacherQualification.new(teacher, actor: admin, action: :revoke, expected_change_id: nil).call!
     get notifications_path
     page = Nokogiri::HTML(response.body)
     expect(page.at_css("a[href='#{classroom_path(classroom)}']")).to be_nil
-    expect(page.css("a[href='#{classrooms_path}']").map(&:text)).to include(a_string_including("교실 운영이 정기 종료되었습니다."))
+    expect(page.css("article a[href='#{classrooms_path}']").map { |link| notification_text(link) }).to include(
+      a_string_including("#{classroom.name}의 운영이 자동 종료되었습니다.", I18n.t("classrooms.causes.annual_closure"))
+    )
   end
 end

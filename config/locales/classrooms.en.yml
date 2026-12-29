@@ -107,14 +107,18 @@ en:
       annual_closure: "Annual classroom closure"
     notifications:
       unavailable: "This classroom operation is unavailable."
-      opening_requested: "An application was submitted for %{name}."
-      opening_approved: "The application for %{name} was approved."
-      opening_rejected: "The application for %{name} was rejected. %{reason}"
-      opening_cancelled: "The application for %{name} was cancelled. %{reason}"
-      operation_suspended: "Operation of %{name} was suspended. %{reason}"
-      operation_restored: "Operation of %{name} was restored. %{reason}"
-      operations_closed: "%{name} was closed. %{reason}"
-      automatically_closed: "%{name} was automatically closed for the year."
+      opening_requested_html: "An application was submitted to open %{name}."
+      opening_requested_by_teacher_html: "%{actor_name} applied to open %{name}."
+      opening_approved_html: "%{authority} approved the opening of %{name}."
+      opening_rejected_html: "%{authority} rejected the application to open %{name}."
+      opening_cancelled_html: "The application to open %{name} was cancelled."
+      opening_cancelled_by_teacher_html: "%{actor_name} cancelled the application to open %{name}."
+      operation_suspended_html: "Operations at %{name} were suspended."
+      operation_suspended_by_admin_html: "%{authority} suspended operations at %{name}."
+      operation_restored_html: "%{authority} restored operations at %{name}."
+      operations_closed_html: "%{name} was closed."
+      operations_closed_by_teacher_html: "%{actor_name} closed %{name}."
+      automatically_closed_html: "%{name} was automatically closed."
   activerecord:
     attributes:
       classroom:

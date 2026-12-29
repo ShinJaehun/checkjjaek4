@@ -105,14 +105,18 @@ ko:
       annual_closure: "정기 교실 운영 종료"
     notifications:
       unavailable: "교실 운영 조치 내용을 확인할 수 없습니다."
-      opening_requested: "%{name} 교실의 개설 신청이 접수되었습니다."
-      opening_approved: "%{name} 교실의 개설이 승인되었습니다."
-      opening_rejected: "%{name} 교실의 개설 신청이 거절되었습니다. %{reason}"
-      opening_cancelled: "%{name} 교실의 개설 신청이 취소되었습니다. %{reason}"
-      operation_suspended: "%{name} 교실 운영이 정지되었습니다. %{reason}"
-      operation_restored: "%{name} 교실 운영이 복구되었습니다. %{reason}"
-      operations_closed: "%{name} 교실 운영이 종료되었습니다. %{reason}"
-      automatically_closed: "%{name} 교실 운영이 정기 종료되었습니다."
+      opening_requested_html: "%{name} 개설 신청이 접수되었습니다."
+      opening_requested_by_teacher_html: "%{actor_name}님이 %{name} 개설을 신청했습니다."
+      opening_approved_html: "%{authority} %{name} 개설을 승인했습니다."
+      opening_rejected_html: "%{authority} %{name} 개설 신청을 거절했습니다."
+      opening_cancelled_html: "%{name} 개설 신청이 취소되었습니다."
+      opening_cancelled_by_teacher_html: "%{actor_name}님이 %{name} 개설 신청을 취소했습니다."
+      operation_suspended_html: "%{name}의 운영이 정지되었습니다."
+      operation_suspended_by_admin_html: "%{authority} %{name}의 운영을 정지했습니다."
+      operation_restored_html: "%{authority} %{name}의 운영을 복구했습니다."
+      operations_closed_html: "%{name}의 운영이 종료되었습니다."
+      operations_closed_by_teacher_html: "%{actor_name}님이 %{name}의 운영을 종료했습니다."
+      automatically_closed_html: "%{name}의 운영이 자동 종료되었습니다."
   activerecord:
     attributes:
       classroom:
