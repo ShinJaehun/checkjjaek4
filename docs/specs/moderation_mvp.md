@@ -726,7 +726,7 @@ admin inventory, 특정 User·Group 상세와 거기서 발견한 Jjaek 단건 �
 
 | 역할 | 책임 범위 | 허용되는 목표 권한 | 허용하지 않는 범위 |
 | --- | --- | --- | --- |
-| global admin | 서비스 전체 | 전체 User·Group·Jjaek·Comment 조회, 일반 User 정지·복구, 현재 global admin이 아닌 작성자의 Jjaek·Comment 숨김·복구, Group 운영 정지·복구와 관리자 이전 판단, moderation 이력과 platform/group-origin 내부 메모 확인. 교실 공개 콘텐츠 조사·조치는 CL-08C의 교실 권한을 적용 | 관리자 본인의 계정·콘텐츠에 대한 시스템 운영자 제재, 운영자가 작성자 대신 원문을 수정하거나 작성자 삭제로 처리하는 행위, 교실 비공개 대화와 학생 서재·독서 기록 조사 |
+| global admin | 서비스 전체 | 전체 User·Group·Jjaek·Comment 조회, 일반 User 정지·복구, 현재 global admin이 아닌 작성자의 Jjaek·Comment 숨김·복구, Group 운영 정지·복구와 관리자 이전 판단, moderation 이력과 platform/group-origin 내부 메모 확인. 교실 공개 콘텐츠 조사·조치와 학생 서재·독서 기록 열람에는 [CL-08C](classrooms.md#교실-콘텐츠-관리-cl-08c)의 교실 권한을 적용 | 관리자 본인의 계정·콘텐츠에 대한 시스템 운영자 제재, 운영자가 작성자 대신 원문을 수정하거나 작성자 삭제로 처리하는 행위, 교실 비공개 대화 조사, 학생 서재·독서 기록 변경 |
 | group admin | 자신이 관리하는 Group | 구성원·가입 요청·초대와 기존 lifecycle 관리, 정상 운영 중인 자기 Group의 허용된 타인 Jjaek·책짹·Comment를 사유와 함께 숨김·복구, 자기 Group의 group-origin Jjaek·Comment moderation 내부 메모 입력·열람 | 서비스 전체 User 정지, 다른 Group이나 일반 공개 프로필 콘텐츠 관리, 원문 수정·hard delete, 신고자 신원·platform-origin 및 다른 Group 내부 메모 열람 |
 | teacher | 현재 자신이 담당하는 Classroom과 Student | 기존 학생 관리·교실 참여. 정상 운영 중인 담당 교실의 공개 짹·댓글 숨김·복구에 CL-08C의 교실 권한을 적용 | 다른 교실 또는 일반 User 콘텐츠의 운영 조치, 비공개 대화에 대한 운영자 조사·조치 |
 | platform moderator | 향후 위임받을 공개 SNS 운영 범위 | User·Group·Jjaek·Comment 조사와 정해진 moderation 조치를 위임받을 수 있다는 원칙만 확정 | global admin 지정·해제, 서비스 핵심 설정, 소유권·교사 권한 관리 |

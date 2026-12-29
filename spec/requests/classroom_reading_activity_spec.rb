@@ -196,7 +196,8 @@ RSpec.describe "Classroom reading records and activity", type: :request do
     inactive.update!(active: false)
     regular_post = teacher.jjaeks.create!(content: "Regular book discussion", visibility: :public_jjaek)
     expect(regular_post.update_attached_books(books: [ book ])).to be(true)
-    peer_activity = peer.student_bookshelf_entries.create!(book:).student_book_activities.sole
+    peer_entry = peer.student_bookshelf_entries.create!(book:)
+    peer_activity = peer_entry.student_book_activities.sole
     addition = entry.student_book_activities.sole
     recent_changes = %w[wish reading finished].map do |status|
       record = entry.student_book
@@ -216,6 +217,14 @@ RSpec.describe "Classroom reading records and activity", type: :request do
     [ foreign_activity, inactive_activity ].each do |activity|
       expect(page.at_css("#classroom_book_activity_student_book_activity_#{activity.id}")).to be_nil
     end
+
+    [ foreign_activity, peer_activity, inactive_activity ].each { |activity| activity.update!(created_at: stamp + 1.minute) }
+    peer_entry.destroy!
+    sign_in create_user("Admin", global_admin: true)
+    get detail_path
+    expect(page.css("[data-classroom-book-activity]").map { |card| card["id"] }).to eq(
+      [ inactive_activity, *recent_changes.reverse.first(2) ].map { |activity| "classroom_book_activity_student_book_activity_#{activity.id}" }
+    )
   end
 
   it "publishes a classroom post from the book detail without registering the book or changing reading records" do
@@ -259,10 +268,8 @@ RSpec.describe "Classroom reading records and activity", type: :request do
     expect(entry.student_book.reload).to be_wish
   end
 
-  it "keeps ended classroom reading activity available only to its current teacher and rejects writes" do
+  it "keeps ended classroom reading activity read-only for the current eligible teacher" do
     entry.student_book.update!(status: :reading, sticker_definitions: [ sticker ])
-    public_post = write_post(student, content: "Public book discussion")
-    private_post = write_post(student, target_user: teacher, content: "Private book discussion")
     classroom.close_operation!(actor: teacher, reason: "Term over")
     sign_in teacher
     get profile_path
@@ -280,27 +287,59 @@ RSpec.describe "Classroom reading records and activity", type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
-    sign_in create_user("Admin", global_admin: true)
-    [ detail_path, profile_path ].each do |path|
-      get path
-      expect(response).to have_http_status(:ok)
-      expect(page.at_css("#classroom_jjaek_#{public_post.id}").text).to include(public_post.content)
-      expect(page.at_css("#book-my-reading, #classroom-book-activities, [data-current-reading-state]")).to be_nil
-      expect(page.at_css("#student_book_activity_#{entry.student_book_activities.sole.id}")).to be_nil
-      expect(response.body).not_to include(private_post.content, sticker.name)
-    end
-    [ classroom_jjaek_path(classroom, private_post), classroom_student_library_path(classroom, student) ].each do |path|
-      get path
-      expect(response).to have_http_status(:not_found)
-    end
-    expect {
-      patch update_path, params: { bookshelf_entry: { status: "finished", sticker_definition_ids: [] } }, headers: json
-    }.not_to change(StudentBookActivity, :count)
-    expect(response).to have_http_status(:not_found)
-
     sign_in replacement
     get detail_path
     expect(page.at_css("[data-classroom-book-activity]")).to be_present
     expect(entry.student_book.reload).to have_attributes(status: "reading", sticker_definition_ids: [ sticker.id ])
+  end
+
+  %i[active suspended inactive].each do |status|
+    it "lets administrators read student libraries and activity without writing or reading private conversations in #{status} classrooms" do
+      admin = create_user("Admin", global_admin: true)
+      shelf = student.student_bookshelves.create!(name: "Class reading", color_key: "blue")
+      entry.move_to_bookshelf!(shelf, expected_bookshelf_id: entry.student_bookshelf_id)
+      addition = entry.student_book_activities.sole
+      entry.student_book.update!(status: :reading, sticker_definitions: [ sticker ])
+      change = StudentBookActivity.record_reading_change!(entry, previous_status: nil, previous_sticker_definition_ids: [])
+      public_post = write_post(student, content: "Public book discussion")
+      private_post = write_post(student, target_user: teacher, content: "Private book discussion")
+      private_comment = private_post.comments.create!(user: teacher, content: "Private response")
+      library_path = classroom_student_library_path(classroom, student)
+      classroom.suspend_operation!(actor: admin, reason: "Review") if status == :suspended
+      classroom.close_operation!(actor: teacher, reason: "Term over") if status == :inactive
+      sign_in admin
+
+      get profile_path
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css("a[href='#{library_path}']")).to be_present
+      expect(page.at_css("#student_book_activity_#{addition.id}")).to be_present
+      expect(page.at_css("#student_book_activity_#{change.id}")).to be_nil
+      expect(response.body).not_to include(private_post.content, private_comment.content)
+
+      get library_path, params: { bookshelf_id: shelf.id }
+      expect(response).to have_http_status(:ok)
+      expect(page.text).to include(shelf.name, book.title)
+      expect(page.at_css("#library-bookshelves [data-reading-status='reading']")).to be_present
+      expect(page.at_css("#library-bookshelves [data-reading-sticker='#{sticker.key}']")).to be_present
+      expect(page.at_css("[data-library-toolbar], [data-controller='bookshelf-entries-sort']")).to be_nil
+
+      get detail_path
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css("#classroom_jjaek_#{public_post.id} [data-current-reading-state] [data-reading-status='reading']")).to be_present
+      expect(page.at_css("#classroom_jjaek_#{public_post.id} [data-reading-sticker='#{sticker.key}']")).to be_present
+      expect(page.at_css("#classroom_book_activity_student_book_activity_#{change.id}").text).to include(sticker.name)
+      expect(page.at_css("#book-my-reading, #book-reading-dialog, #book-jjaek-form")).to be_nil
+      expect(response.body).not_to include(private_post.content, private_comment.content)
+
+      [ classroom_jjaek_path(classroom, private_post), classroom_jjaek_comments_path(classroom, private_post) ].each do |path|
+        get path
+        expect(response).to have_http_status(:not_found)
+      end
+      expect {
+        patch update_path, params: { bookshelf_entry: { status: "finished", sticker_definition_ids: [] } }, headers: json
+      }.not_to change(StudentBookActivity, :count)
+      expect(response).to have_http_status(:not_found)
+      expect(entry.student_book.reload).to have_attributes(status: "reading", sticker_definition_ids: [ sticker.id ])
+    end
   end
 end

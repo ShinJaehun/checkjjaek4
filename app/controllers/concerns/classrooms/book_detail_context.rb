@@ -11,8 +11,7 @@ module Classrooms
 
       composer = @classroom.classroom_jjaeks.build(actor_attributes)
       @classroom_book_jjaek = composer if policy(composer).create?
-      investigating = ClassroomFeedPolicy.new(pundit_user, @classroom).investigate?
-      prepare_classroom_book_activities unless investigating || (cursor.present? && feed_page_request?)
+      prepare_classroom_book_activities unless cursor.present? && feed_page_request?
 
       posts = policy_scope(@classroom.classroom_jjaeks).public_posts.where(deleted_at: nil)
         .where(id: ClassroomJjaekBook.where(book_id: @book.id).select(:classroom_jjaek_id))

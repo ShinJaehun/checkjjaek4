@@ -217,7 +217,7 @@ RSpec.describe "Classroom student libraries and books", type: :request do
     end
   end
 
-  it "allows public book investigation while restricting library access and keeping User reading records out of the classroom" do
+  it "allows read-only library and book investigation while keeping User reading records out of the classroom" do
     teacher.bookshelf_entries.create!(book:)
     social_post = teacher.jjaeks.create!(content: "General profile post", visibility: :public_jjaek)
     expect(social_post.update_attached_books(books: [ book ])).to be(true)
@@ -247,12 +247,17 @@ RSpec.describe "Classroom student libraries and books", type: :request do
     expect(response).to have_http_status(:ok)
     expect(page.at_css("#classroom_jjaek_#{public_post.id}").text).to include(public_post.content)
     expect(response.body).not_to include(social_post.content, private_post.content)
-    expect(page.at_css("#book-my-reading, #classroom-book-activities, form[action='#{registration_path}']")).to be_nil
-    [ library_path, search_path_in_classroom, lookup_classroom_books_path(classroom) ].each do |path|
+    expect(page.at_css("#classroom-book-activities")).to be_present
+    expect(page.at_css("#book-my-reading, form[action='#{registration_path}']")).to be_nil
+    [ search_path_in_classroom, lookup_classroom_books_path(classroom) ].each do |path|
       get path
       expect(response).to have_http_status(:not_found)
     end
     expect { post registration_path, params: { book_id: book.id } }.not_to change(StudentBookshelfEntry, :count)
+    expect(response).to have_http_status(:not_found)
+
+    foreign = create_student(other_classroom, 2)
+    get classroom_student_library_path(classroom, foreign)
     expect(response).to have_http_status(:not_found)
 
     sign_in teacher
@@ -584,6 +589,45 @@ RSpec.describe "Classroom student libraries and books", type: :request do
           expect { delete classroom_student_bookshelf_path(classroom, shelf) }.not_to change(StudentBookshelf, :count)
           expect(response).to have_http_status(:not_found)
         end
+      end
+    end
+
+    it "denies administrator registration, shelf changes and placement changes in every readable classroom state" do
+      admin = create_user("LibraryAdmin", global_admin: true)
+      entry = student.student_bookshelf_entries.create!(book:)
+      unregistered_book = Book.create!(title: "Unregistered book")
+      target_shelf = novels
+
+      %i[active suspended inactive].each do |status|
+        classroom.suspend_operation!(actor: admin, reason: "Review") if status == :suspended
+        classroom.close_operation!(actor: teacher, reason: "Term over") if status == :inactive
+
+        sign_in admin
+        get transfer_path
+        expect(response).to have_http_status(:not_found)
+        expect {
+          sign_in admin
+          post registration_path, params: { book_id: unregistered_book.id }, headers: stream
+          expect(response).to have_http_status(:not_found)
+          sign_in admin
+          post shelves_path, params: { bookshelf: { name: "New shelf", color_key: "blue" } }
+          expect(response).to have_http_status(:not_found)
+          sign_in admin
+          patch classroom_student_bookshelf_path(classroom, target_shelf), params: { bookshelf: { name: "Renamed shelf" } }
+          expect(response).to have_http_status(:not_found)
+          sign_in admin
+          patch move_classroom_student_bookshelf_entry_path(classroom, entry),
+            params: { bookshelf_id: target_shelf.id, expected_bookshelf_id: default_shelf.id }, headers: json
+          expect(response).to have_http_status(:not_found)
+          sign_in admin
+          delete classroom_student_bookshelf_entry_path(classroom, entry)
+          expect(response).to have_http_status(:not_found)
+          sign_in admin
+          delete classroom_student_bookshelf_path(classroom, target_shelf)
+          expect(response).to have_http_status(:not_found)
+        }.not_to change { [ StudentBookshelf.count, StudentBookshelfEntry.count, StudentBook.count, StudentBookActivity.count ] }
+        expect(target_shelf.reload.name).to eq("Novels")
+        expect(entry.reload.student_bookshelf).to eq(default_shelf)
       end
     end
 

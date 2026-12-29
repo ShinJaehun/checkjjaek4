@@ -37,7 +37,7 @@ RSpec.describe StudentLibraryPolicy, type: :policy do
     [ peer, teacher, outsider, replacement, regular, admin, nil ].each do |actor|
       expect(described_class.new(actor, student).manage?).to be(false)
     end
-    [ outsider, replacement, regular, admin, nil ].each do |actor|
+    [ outsider, replacement, regular, nil ].each do |actor|
       expect(described_class.new(actor, student).show?).to be(false)
       expect(readable(actor)).to be_empty
     end
@@ -56,7 +56,7 @@ RSpec.describe StudentLibraryPolicy, type: :policy do
     expect(readable(student)).to be_empty
   end
 
-  it "blocks a suspended classroom and allows only qualified teacher reads after closure" do
+  it "blocks participants in a suspended classroom and allows qualified teacher reads after closure" do
     student
     classroom.update!(operation_suspended_at: Time.current, operation_suspension_reason: "Review")
     [ student, teacher ].each do |actor|
@@ -76,6 +76,34 @@ RSpec.describe StudentLibraryPolicy, type: :policy do
     teacher.update!(teacher: false)
     expect(described_class.new(teacher, student).show?).to be(false)
     expect(readable(teacher)).to be_empty
+  end
+
+  it "gives administrators read-only access to active and inactive students across classroom operations" do
+    admin = create_user("Admin", global_admin: true)
+    peer.update!(active: false)
+
+    %i[active suspended inactive].each do |status|
+      classroom.suspend_operation!(actor: admin, reason: "Review") if status == :suspended
+      classroom.close_operation!(actor: teacher, reason: "Term over") if status == :inactive
+
+      [ student, peer ].each do |reader|
+        policy = described_class.new(admin, reader.reload)
+        expect(policy.show?).to be(true)
+        expect(policy.manage?).to be(false)
+      end
+      expect(readable(admin)).to contain_exactly(student, peer)
+    end
+  end
+
+  it "excludes classrooms outside the administrator investigation scope" do
+    admin = create_user("Admin", global_admin: true)
+    student
+
+    %i[pending_approval rejected cancelled].each do |status|
+      classroom.update_column(:lifecycle_status, status)
+      expect(described_class.new(admin, student.reload).show?).to be(false)
+      expect(readable(admin)).to be_empty
+    end
   end
 
   it "checks the current assignment for both direct reads and the shelf owner scope" do

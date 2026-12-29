@@ -31,19 +31,19 @@ RSpec.describe "Classroom public content moderation", type: :request do
     expect(response).to redirect_to(classroom_path(classroom))
   end
 
-  it "links an administrator to public content while excluding private posts and reading activity" do
+  it "links an administrator to public content while excluding private posts and comments" do
     jjaek.save_with_books!([ public_book ])
     teacher_post = classroom.classroom_jjaeks.create!(user: teacher, content: "Public teacher text")
     private_post = classroom.classroom_jjaeks.create!(student: author, target_user: teacher, content: "Private question")
     private_post.comments.create!(user: teacher, content: "Private answer")
     private_post.save_with_books!([ public_book ])
-    private_book = Book.create!(title: "Private reading record")
-    author.student_bookshelf_entries.create!(book: private_book)
+    library_book = Book.create!(title: "Library-only book")
+    author.student_bookshelf_entries.create!(book: library_book)
     entry = author.student_bookshelf_entries.create!(book: public_book)
-    sticker = StickerDefinition.create!(key: "private-classroom-reading-sticker", name: "Private reader sticker")
+    sticker = StickerDefinition.create!(key: "classroom-reading-sticker", name: "Reader sticker")
     entry.student_book.update!(status: :reading, sticker_definitions: [ sticker ])
     author.update!(active: false)
-    login_path = classroom_student_library_path(classroom, author)
+    library_path = classroom_student_library_path(classroom, author)
     sign_in admin
 
     get admin_classroom_path(classroom)
@@ -52,15 +52,19 @@ RSpec.describe "Classroom public content moderation", type: :request do
       classroom_book_path(classroom, public_book) ].each do |path|
       get path
       expect(response).to have_http_status(:ok)
-      expect(response.body).not_to include(private_post.content, "Private answer", private_book.title, sticker.name, login_path)
+      expect(response.body).not_to include(private_post.content, "Private answer")
       expect(page.at_css("#classroom_jjaek_#{private_post.id}")).to be_nil
     end
     expect(page.at_css("#classroom_jjaek_#{jjaek.id}")).to be_present
-    expect(page.at_css("#classroom-book-activities")).to be_nil
+    expect(page.at_css("#classroom-book-activities")).to be_present
+    get library_path
+    expect(response).to have_http_status(:ok)
+    expect(page.text).to include(library_book.title)
+    expect(page.at_css("#library-bookshelves [data-reading-sticker='#{sticker.key}']")).to be_present
     get classroom_jjaek_path(classroom, teacher_post)
     expect(response.body).to include(teacher_post.content)
 
-    [ login_path, classroom_jjaek_path(classroom, private_post), classroom_jjaek_comments_path(classroom, private_post) ].each do |path|
+    [ classroom_jjaek_path(classroom, private_post), classroom_jjaek_comments_path(classroom, private_post) ].each do |path|
       get path
       expect(response).to have_http_status(:not_found)
     end

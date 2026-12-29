@@ -5,6 +5,8 @@ module Classrooms
     private
 
     def classroom_read_scope
+      return super if action_name == "show"
+
       ClassroomFeedPolicy::Scope
     end
 
