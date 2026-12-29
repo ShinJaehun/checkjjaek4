@@ -4,7 +4,7 @@ class ClassroomLikePolicy < ApplicationPolicy
   end
 
   def destroy?
-    parent_access.manage_existing_interaction? && record.authored_by?(user)
+    parent_access.manage_existing_interaction? && !record.classroom_jjaek.hidden? && record.authored_by?(user)
   end
 
   private

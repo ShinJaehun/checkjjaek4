@@ -1,13 +1,19 @@
 <% comment_policy = policy(comment) %>
+<% show_original = !comment.hidden? || classroom_content_moderation_policy(comment).view_original_content? %>
+<% editable = comment_policy.edit? %>
+<% deletable = comment_policy.destroy? %>
+<% operation = classroom_moderation_operation(comment) %>
 <% editing = @comment&.id == comment.id && @comment.errors.any? %>
-<% edit_data = if comment_policy.edit?
+<% edit_data = if editable
      { controller: "comment-edit", comment_edit_key_value: dom_id(comment),
        action: "turbo:load@document->comment-edit#resume pageshow@window->comment-edit#resume pagehide@window->comment-edit#close" }
    else
      {}
    end %>
-<article id="<%= dom_id(comment) %>" class="rounded-2xl bg-stone-50 px-4 py-3" <%= tag.attributes(data: edit_data) %>>
-  <div class="flex flex-wrap items-center justify-between gap-3">
+<% card_colors = comment.hidden? ? "bg-red-50/60 text-red-900 inset-ring-1 inset-ring-red-200" : "bg-stone-50" %>
+
+<% if show_original %>
+  <% author_details = capture do %>
     <div class="flex min-w-0 flex-1 basis-36 items-center gap-2">
       <%= classroom_actor_profile_link(comment.author, jjaek.classroom, class: "flex min-w-0 items-center gap-2 hover:underline") do %>
         <%= classroom_actor_avatar(comment.author, alt: "", class: "h-8 w-8 shrink-0 rounded-full object-cover") %>
@@ -15,22 +21,54 @@
       <% end %>
       <time class="text-xs text-stone-500" datetime="<%= comment.created_at.iso8601 %>"><%= l(comment.created_at, format: :short) %></time>
     </div>
-    <% if comment_policy.edit? %>
-      <div class="flex max-w-full flex-wrap items-center justify-end gap-3 <%= 'hidden' if editing %>" data-comment-edit-target="actions">
-        <button type="button" class="shrink-0 whitespace-nowrap text-xs font-medium text-stone-600"
-                data-action="comment-edit#open"><%= t("comments.actions.edit") %></button>
-        <%= button_to t("comments.actions.delete"), classroom_jjaek_comment_path(jjaek.classroom, jjaek, comment),
-                      method: :delete, class: "whitespace-nowrap text-xs text-red-600",
-                      form: { class: "shrink-0", data: { turbo_frame: "_top" } } %>
+  <% end %>
+  <% body = capture do %>
+    <p class="mt-2 whitespace-pre-wrap wrap-anywhere text-sm leading-6 text-stone-700 <%= 'hidden' if editing %>" data-comment-edit-target="display"><%= comment.content %></p>
+  <% end %>
+<% end %>
+
+<% actions = capture do %>
+  <div class="<%= class_names('flex max-w-full flex-wrap items-center justify-end gap-3', 'ml-auto' => comment.hidden?, 'hidden' => editing) %>"
+       data-comment-edit-target="actions">
+    <% if editable %>
+      <button type="button" class="shrink-0 whitespace-nowrap text-xs font-medium text-stone-600"
+              data-action="comment-edit#open"><%= t("comments.actions.edit") %></button>
+    <% end %>
+    <% if deletable %>
+      <%= button_to t("comments.actions.delete"), classroom_jjaek_comment_path(jjaek.classroom, jjaek, comment),
+                    method: :delete, class: "whitespace-nowrap text-xs text-red-600",
+                    form: { class: "shrink-0", data: { turbo_frame: "_top" } } %>
+    <% end %>
+    <%= render "classrooms/content_moderations/controls", record: comment, operation: operation if operation %>
+  </div>
+<% end if editable || deletable || operation %>
+
+<article id="<%= dom_id(comment) %>" class="rounded-2xl px-4 py-3 <%= card_colors %>" <%= tag.attributes(data: edit_data) %>>
+  <% if comment.hidden? %>
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <%= render "classrooms/content_moderations/notice", record: comment %>
+      <%= actions %>
+    </div>
+    <% if show_original %>
+      <div class="mt-3 rounded-xl border border-red-100 bg-white p-3">
+        <%= author_details %>
+        <%= body %>
       </div>
     <% end %>
-  </div>
-  <p class="mt-2 whitespace-pre-wrap wrap-anywhere text-sm leading-6 text-stone-700 <%= 'hidden' if editing %>" data-comment-edit-target="display"><%= comment.content %></p>
-  <% if comment_policy.edit? %>
+  <% else %>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <%= author_details %>
+      <%= actions %>
+    </div>
+    <%= body %>
+  <% end %>
+
+  <% if editable %>
     <p hidden role="alert" class="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
        data-comment-edit-target="blocked"><%= t("content_edit.locked") %></p>
-    <div class="mt-3 <%= "hidden" unless editing %>" data-comment-edit-target="form">
+    <div class="mt-3 <%= 'hidden' unless editing %>" data-comment-edit-target="form">
       <%= render "classrooms/comments/form", jjaek:, comment: editing ? @comment : comment, editing: true %>
     </div>
   <% end %>
+  <%= render "classrooms/content_moderations/history", record: comment %>
 </article>

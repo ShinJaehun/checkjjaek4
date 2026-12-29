@@ -1,6 +1,6 @@
 <% count = @like_counts.fetch(jjaek.id, 0) %>
 <% like = @actor_likes[jjaek.id] %>
-<% can_unlike = like && policy(jjaek).manage_existing_interaction? %>
+<% can_unlike = like && !jjaek.hidden? && policy(jjaek).manage_existing_interaction? %>
 <% can_like = !like && policy(jjaek).interact? %>
 <% count_label = t("jjaeks.meta.likes", count:) %>
 <div id="<%= dom_id(jjaek, :like) %>" class="shrink-0">

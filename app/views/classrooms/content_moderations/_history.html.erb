@@ -1,0 +1,8 @@
+<% actions = classroom_content_history(record) %>
+<% if actions.any? %>
+  <div class="mt-4">
+    <%= render "jjaeks/moderation_history", moderation_actions: actions,
+               section_id: dom_id(record, :moderation_history), list_id: dom_id(record, :moderation_history_list),
+               nested: record.is_a?(ClassroomJjaek) %>
+  </div>
+<% end %>

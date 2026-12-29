@@ -1,7 +1,7 @@
 class ClassroomJjaekPolicy < ApplicationPolicy
   class Scope < ApplicationPolicy::Scope
     def resolve
-      classrooms = ClassroomFeedPolicy::Scope.new(user, Classroom.all).resolve
+      classrooms = ClassroomFeedPolicy::ReadScope.new(user, Classroom.all).resolve
       posts = scope.where(classroom_id: classrooms.select(:id))
       case user
       when Student
@@ -13,6 +13,8 @@ class ClassroomJjaekPolicy < ApplicationPolicy
         received = posts.where(target_student_id: user.id, user_id: teacher_id)
         posts.public_posts.or(sent).or(received)
       when User
+        return posts.public_posts if user.global_admin?
+
         sent = posts.where(user_id: user.id).where.not(target_student_id: nil)
         posts.public_posts.or(sent).or(posts.where(target_user_id: user.id))
       else
@@ -22,6 +24,8 @@ class ClassroomJjaekPolicy < ApplicationPolicy
   end
 
   def show?
+    return !record.private_post? if classroom_access.investigate?
+
     classroom_access.show? && (!record.private_post? || private_participant?)
   end
 
@@ -33,10 +37,12 @@ class ClassroomJjaekPolicy < ApplicationPolicy
     interact? && record.authored_by?(user)
   end
 
-  alias_method :destroy?, :update?
+  def destroy?
+    manage_existing_interaction? && !record.deleted? && record.authored_by?(user)
+  end
 
   def interact?
-    manage_existing_interaction? && !record.deleted?
+    manage_existing_interaction? && !record.deleted? && !record.hidden?
   end
 
   def manage_existing_interaction?

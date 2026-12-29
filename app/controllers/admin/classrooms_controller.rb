@@ -15,6 +15,7 @@ module Admin
     def show
       @classroom = policy_scope(Classroom, policy_scope_class: ClassroomPolicy::AdminScope).find(params[:id])
       authorize @classroom, :admin_show?
+      @can_investigate_classroom = ClassroomFeedPolicy.new(current_user, @classroom).investigate?
       @active_student_count = @classroom.active_students_count
       @application_operations = %w[approve reject].select do |operation|
         policy(@classroom).public_send("#{operation}?")

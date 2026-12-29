@@ -32,6 +32,7 @@ module Classrooms
         student: :classroom, target_student: :classroom, user: { avatar_attachment: :blob },
         target_user: { avatar_attachment: :blob }), book_activities:, cursor:)
       jjaeks = @feed_page.items.grep(ClassroomJjaek)
+      prepare_classroom_hides(ClassroomJjaek, jjaeks)
       prepare_classroom_reading_states(jjaeks)
       ids = jjaeks.map(&:id)
       @comment_counts = ClassroomComment.where(classroom_jjaek_id: ids).group(:classroom_jjaek_id).count
@@ -41,6 +42,12 @@ module Classrooms
       @actor_likes = likes.where(actor).index_by(&:classroom_jjaek_id)
       @feed_next_url = yield(@feed_page.next_cursor) if @feed_page.next_cursor
       render "classrooms/feed_page" if cursor.present? && feed_page_request?
+    end
+
+    def prepare_classroom_hides(type, records)
+      ids = records.select(&:hidden?).map(&:id)
+      @classroom_hides ||= {}
+      @classroom_hides[type.name] = ids.empty? ? {} : ModerationAction.current_hides(type.name, ids)
     end
 
     def prepare_classroom_reading_states(jjaeks)

@@ -1,4 +1,4 @@
-<% management_path = classroom_management_settings_path(classroom) unless current_student %>
+<% management_path = classroom_management_settings_path(classroom) unless current_student || @investigating %>
 <section class="relative rounded-[2rem] border border-stone-200 bg-white shadow-sm" data-classroom-title-card>
   <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
     <%= render "shared/brand_color_stripe", color: classroom.brand_color_hex %>

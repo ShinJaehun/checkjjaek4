@@ -6,6 +6,7 @@ module Classrooms
       @student = policy_scope(@classroom.students, policy_scope_class: ClassroomStudentProfilePolicy::Scope).find(params[:id])
       @student.association(:classroom).target = @classroom
       authorize @student, :show?, policy_class: ClassroomStudentProfilePolicy
+      @can_view_student_library = StudentLibraryPolicy.new(pundit_user, @student).show?
 
       if ClassroomStudentProfilePolicy.new(pundit_user, @student).create_private_jjaek?
         @private_jjaek = ClassroomJjaek.new(target_student: @student)

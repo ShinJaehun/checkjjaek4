@@ -85,6 +85,47 @@ RSpec.describe ModerationAction, type: :model do
     expect(restore).not_to be_valid
   end
 
+  it "validates classroom authority, public reasons, and the target of a classroom reversal" do
+    user.update!(teacher: true)
+    classroom = Classroom.create!(teacher: user, name: "Readers", lifecycle_status: :active, approved_at: Time.current)
+    post = classroom.classroom_jjaeks.create!(user:, content: "Classroom post")
+    reply = post.comments.create!(user:, content: "Classroom reply")
+    [ post, reply ].each do |target|
+      audit = action_for(target:, action_type: :hide)
+      audit.public_reason = "other"
+      audit.moderation_authority = "group"
+      expect(audit).not_to be_valid
+      audit.moderation_authority = "classroom"
+      expect(audit).to be_valid
+      audit.public_reason = "unknown"
+      expect(audit).not_to be_valid
+    end
+    hide = described_class.create!(target: post, actor:, action_type: :hide, public_reason: "other", moderation_authority: "classroom")
+    restore = described_class.new(target: reply, actor:, action_type: :restore, public_reason: "Resolved",
+                                   moderation_authority: "platform", reversal_of: hide)
+    expect(restore).not_to be_valid
+    expect(restore.errors[:reversal_of]).to be_present
+    restore.target = post
+    expect(restore).to be_valid
+  end
+
+  it "rejects private classroom targets and classroom authority on ordinary content" do
+    user.update!(teacher: true)
+    classroom = Classroom.create!(teacher: user, name: "Readers", lifecycle_status: :active, approved_at: Time.current)
+    student = classroom.students.create!(name: "Reader", student_number: 1, avatar_key: Student::AVATAR_KEYS.first)
+    private_post = classroom.classroom_jjaeks.create!(user:, target_student: student, content: "Private post")
+    private_reply = private_post.comments.create!(student:, content: "Private reply")
+    [ private_post, private_reply ].each do |target|
+      audit = described_class.new(target:, actor:, action_type: :hide, public_reason: "other", moderation_authority: "platform")
+      expect(audit).not_to be_valid
+      expect(audit.errors[:target]).to be_present
+    end
+    ordinary_hide = action_for(target: comment, action_type: :hide)
+    ordinary_hide.moderation_authority = "classroom"
+    expect(ordinary_hide).not_to be_valid
+    expect(ordinary_hide.errors[:moderation_authority]).to be_present
+  end
+
   it "allows supported original moderation actions" do
     expect(action_for(target: user, action_type: :suspend)).to be_valid
     expect(action_for(target: group, action_type: :suspend_group_operation)).to be_valid

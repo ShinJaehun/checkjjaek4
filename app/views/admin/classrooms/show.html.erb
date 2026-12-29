@@ -3,6 +3,9 @@
   <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
     <%= render "shared/back_link", path: admin_classrooms_path, label: t("classrooms.admin.back") %>
     <%= render "classrooms/identity", classroom: @classroom, active_student_count: @active_student_count, section: :detail %>
+    <% if @can_investigate_classroom %>
+      <div><%= link_to t("classroom_feed.public_feed"), classroom_path(@classroom), class: "ui-button ui-button-secondary" %></div>
+    <% end %>
 
     <section id="classroom_operation_moderation" class="rounded-3xl border border-amber-200 bg-amber-50/60 p-5 text-sm text-amber-950">
       <h2 class="font-semibold"><%= t("classrooms.admin.operations_title") %></h2>

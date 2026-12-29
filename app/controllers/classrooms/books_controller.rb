@@ -34,6 +34,10 @@ module Classrooms
 
     private
 
+    def classroom_read_scope
+      action_name == "lookup" ? ClassroomFeedPolicy::Scope : super
+    end
+
     def redirect_to_search_error(key)
       redirect_to classroom_book_return_path || classroom_book_search_path(@classroom),
                   alert: t("book_search.errors.#{key}"), status: :see_other

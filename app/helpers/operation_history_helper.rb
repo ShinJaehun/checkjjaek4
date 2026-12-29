@@ -101,7 +101,7 @@ module OperationHistoryHelper
   end
 
   def content_operation_history_entry(action)
-    actor_role = { "platform" => :global_admin, "group" => :group_admin }[action.moderation_authority]
+    actor_role = { "platform" => :global_admin, "group" => :group_admin, "classroom" => :lead_teacher }[action.moderation_authority]
     details = [ {
       key: "reason", label: t("admin.jjaeks.moderation.reason"), text: moderation_action_reason_label(action),
       data: { moderation_detail: "reason" }

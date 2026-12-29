@@ -15,16 +15,17 @@ class ClassroomsController < Classrooms::PortalController
   end
 
   def show
-    if current_student
-      authorize @classroom, :show?, policy_class: ClassroomFeedPolicy
+    feed_access = ClassroomFeedPolicy.new(pundit_user, @classroom)
+    @investigating = feed_access.investigate?
+    if current_student || @investigating
+      authorize @classroom, :read?, policy_class: ClassroomFeedPolicy
     else
       authorize @classroom
       @can_view_login_info = current_user.teacher? && policy(@classroom).manage_students?
       @show_application_result = @classroom.lifecycle_status.in?(%w[rejected cancelled]) && policy(@classroom).view_history?
     end
 
-    feed_access = ClassroomFeedPolicy.new(pundit_user, @classroom)
-    @can_read_classroom_content = feed_access.show?
+    @can_read_classroom_content = feed_access.read?
     unless @can_read_classroom_content
       raise ActiveRecord::RecordNotFound if params[:cursor].present? || params.key?(:tag)
       return
@@ -34,7 +35,7 @@ class ClassroomsController < Classrooms::PortalController
     posts = policy_scope(@classroom.classroom_jjaeks)
     if params.key?(:tag)
       @tag = Tag.canonical_name(params[:tag])
-      posts = @tag ? posts.tagged(@tag) : posts.none
+      posts = @tag ? posts.tagged(@tag).where(hidden_at: nil) : posts.none
     end
     prepare_classroom_feed(posts, cursor: params[:cursor]) { |cursor| classroom_path(@classroom, cursor:, tag: @tag) }
     return if performed?
@@ -95,8 +96,8 @@ class ClassroomsController < Classrooms::PortalController
   end
 
   def find_classroom
-    classrooms = if current_student
-      policy_scope(Classroom, policy_scope_class: ClassroomFeedPolicy::Scope)
+    classrooms = if action_name == "show" && (current_student || current_user&.global_admin?)
+      policy_scope(Classroom, policy_scope_class: ClassroomFeedPolicy::ReadScope)
     else
       policy_scope(Classroom)
     end

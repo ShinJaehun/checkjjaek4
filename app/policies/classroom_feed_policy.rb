@@ -18,6 +18,22 @@ class ClassroomFeedPolicy < ApplicationPolicy
     end
   end
 
+  class ReadScope < Scope
+    def resolve
+      return scope.where(lifecycle_status: %i[active inactive]) if user.is_a?(User) && user.global_admin? && user.moderation_status == :active
+
+      super
+    end
+  end
+
+  def investigate?
+    user.is_a?(User) && user.global_admin? && user.moderation_status == :active && (record.active? || record.inactive?)
+  end
+
+  def read?
+    show? || investigate?
+  end
+
   def show?
     case user
     when Student

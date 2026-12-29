@@ -1,15 +1,29 @@
 <% detail = local_assigns.fetch(:detail, false) %>
 <% jjaek_policy = policy(jjaek) %>
 <% show_comments = detail && !@comments.nil? %>
-<article id="<%= dom_id(jjaek) %>" class="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm <%= 'relative' unless detail %>">
+<% show_original = !jjaek.hidden? || classroom_content_moderation_policy(jjaek).view_original_content? %>
+<% card_colors = jjaek.hidden? ? "border-red-200 bg-red-50/60 text-red-900" : "border-stone-200 bg-white" %>
+<article id="<%= dom_id(jjaek) %>" class="rounded-3xl border p-5 shadow-sm <%= card_colors %> <%= 'relative' unless detail %>">
   <% unless detail %>
     <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
       <%= render "shared/brand_color_stripe", color: jjaek.classroom.brand_color_hex %>
     </div>
   <% end %>
-  <%= render "classrooms/jjaeks/header", jjaek:, jjaek_policy:, detail: %>
-
-  <%= render "classrooms/jjaeks/body", jjaek: %>
+  <% if jjaek.hidden? %>
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <%= render "classrooms/content_moderations/notice", record: jjaek %>
+      <% if !show_original && !detail %>
+        <%= link_to t("jjaeks.actions.view"), classroom_jjaek_path(jjaek.classroom, jjaek),
+                    class: "ml-auto shrink-0 whitespace-nowrap text-xs font-medium text-red-800" %>
+      <% end %>
+    </div>
+  <% end %>
+  <% if show_original || jjaek.deleted? %>
+    <div class="<%= 'mt-4 rounded-2xl border border-red-100 bg-white p-5 text-stone-900' if jjaek.hidden? %>">
+      <%= render "classrooms/jjaeks/header", jjaek:, jjaek_policy:, detail: detail if show_original %>
+      <%= render "classrooms/jjaeks/body", jjaek: %>
+    </div>
+  <% end %>
 
   <div class="mt-4 flow-root text-xs text-stone-500">
     <div class="float-start me-4"><%= render "classrooms/likes/action", jjaek: %></div>
@@ -30,4 +44,5 @@
       <% end %>
     </details>
   </div>
+  <%= render "classrooms/content_moderations/history", record: jjaek if detail %>
 </article>

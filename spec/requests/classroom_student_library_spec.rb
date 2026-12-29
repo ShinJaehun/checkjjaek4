@@ -217,11 +217,17 @@ RSpec.describe "Classroom student libraries and books", type: :request do
     end
   end
 
-  it "limits classroom access to its members and keeps teacher and general User reading records out of the classroom detail" do
+  it "allows public book investigation while restricting library access and keeping User reading records out of the classroom" do
     teacher.bookshelf_entries.create!(book:)
     social_post = teacher.jjaeks.create!(content: "General profile post", visibility: :public_jjaek)
     expect(social_post.update_attached_books(books: [ book ])).to be(true)
-    [ other_teacher, create_user("Reader"), create_user("Admin", global_admin: true) ].each do |actor|
+    public_post = classroom.classroom_jjaeks.create!(student:, content: "Public book post")
+    public_post.save_with_books!([ book ])
+    private_post = classroom.classroom_jjaeks.create!(student:, target_user: teacher, content: "Private book post")
+    private_post.save_with_books!([ book ])
+    student.student_bookshelf_entries.create!(book:)
+
+    [ other_teacher, create_user("Reader") ].each do |actor|
       [ detail_path, library_path, search_path_in_classroom ].each do |path|
         sign_in actor
         get path
@@ -233,6 +239,19 @@ RSpec.describe "Classroom student libraries and books", type: :request do
     expect(response).to have_http_status(:not_found)
     get search_path_in_classroom
     expect(response).to have_http_status(:not_found)
+    expect { post registration_path, params: { book_id: book.id } }.not_to change(StudentBookshelfEntry, :count)
+    expect(response).to have_http_status(:not_found)
+
+    sign_in create_user("Admin", global_admin: true)
+    get detail_path
+    expect(response).to have_http_status(:ok)
+    expect(page.at_css("#classroom_jjaek_#{public_post.id}").text).to include(public_post.content)
+    expect(response.body).not_to include(social_post.content, private_post.content)
+    expect(page.at_css("#book-my-reading, #classroom-book-activities, form[action='#{registration_path}']")).to be_nil
+    [ library_path, search_path_in_classroom, lookup_classroom_books_path(classroom) ].each do |path|
+      get path
+      expect(response).to have_http_status(:not_found)
+    end
     expect { post registration_path, params: { book_id: book.id } }.not_to change(StudentBookshelfEntry, :count)
     expect(response).to have_http_status(:not_found)
 
@@ -554,14 +573,17 @@ RSpec.describe "Classroom student libraries and books", type: :request do
       patch reorder_classroom_student_bookshelf_entries_path(classroom), params: { bookshelf_id: default_shelf.id }, headers: json
       expect(response).to have_http_status(:forbidden)
 
+      shelves = [ default_shelf, novels ]
       [ other_teacher, create_user("LibraryAdmin", global_admin: true) ].each do |actor|
         sign_in actor
         get transfer_path
         expect(response).to have_http_status(:not_found)
 
-        sign_in actor
-        delete classroom_student_bookshelf_path(classroom, default_shelf)
-        expect(response).to have_http_status(:not_found)
+        shelves.each do |shelf|
+          sign_in actor
+          expect { delete classroom_student_bookshelf_path(classroom, shelf) }.not_to change(StudentBookshelf, :count)
+          expect(response).to have_http_status(:not_found)
+        end
       end
     end
 

@@ -4,7 +4,7 @@
 <% kind_badge = timeline_content_badge(record) %>
 <% kind_badge[:label] = t("my_content_history.classroom_comment") if is_comment %>
 <% deleted = !is_comment && post.deleted? %>
-<% status = deleted ? :deleted : :active %>
+<% status = deleted ? :deleted : (record.hidden? ? :hidden : :active) %>
 <% audience = capture do %>
   <% if post.private_post? %>
     <%= render "shared/content_timeline_badge", badge: { kind: "private", label: t("my_content_history.classroom_private"), classes: "bg-amber-50 text-amber-900" } %>
@@ -22,6 +22,8 @@
     <p class="mt-1 truncate text-xs text-stone-500" data-field="source">
       <% if post.deleted? %>
         <%= t("jjaeks.labels.deleted") %>
+      <% elsif post.hidden? && !classroom_content_moderation_policy(post).view_original_content? %>
+        <%= t("classroom_feed.moderation.hidden") %>
       <% else %>
         <%= classroom_actor_profile_link(post.author, classroom, class: "hover:underline") { post.author.name } %>
         <span aria-hidden="true">·</span>

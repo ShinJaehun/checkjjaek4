@@ -1,6 +1,7 @@
 module Classrooms
   class MyContentHistoriesController < ContentController
     def show
+      authorize @classroom, :show?, policy_class: ClassroomFeedPolicy
       @actor = pundit_user
       @filters = history_filters
       @history = ClassroomContentHistoryQuery.new(readable_posts: policy_scope(@classroom.classroom_jjaeks),

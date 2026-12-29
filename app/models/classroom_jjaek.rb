@@ -2,6 +2,7 @@ class ClassroomJjaek < ApplicationRecord
   include ClassroomContentActor
 
   MAX_ATTACHED_BOOKS = 5
+  MODERATION_HIDE_REASONS = %w[inappropriate_content personal_information service_disruption other].freeze
 
   belongs_to :classroom
   belongs_to :target_user, class_name: "User", optional: true
@@ -10,6 +11,7 @@ class ClassroomJjaek < ApplicationRecord
 
   has_many :comments, class_name: "ClassroomComment", dependent: :delete_all, inverse_of: :classroom_jjaek
   has_many :likes, class_name: "ClassroomLike", dependent: :delete_all, inverse_of: :classroom_jjaek
+  has_many :moderation_actions, as: :target
   has_many :classroom_jjaek_books, -> { order(:position) }, dependent: :delete_all, inverse_of: :classroom_jjaek
   has_many :attached_books, through: :classroom_jjaek_books, source: :book
   has_many :classroom_jjaek_tags, dependent: :delete_all, inverse_of: :classroom_jjaek
@@ -46,6 +48,10 @@ class ClassroomJjaek < ApplicationRecord
 
   def deleted?
     deleted_at.present?
+  end
+
+  def hidden?
+    hidden_at.present?
   end
 
   # Called under the classroom lock on writes. A new book is persisted only

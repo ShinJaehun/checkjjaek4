@@ -86,8 +86,8 @@ module JjaeksHelper
     @current_reading_states.to_h[[ jjaek.user_id, book.id ]] if book
   end
 
-  def jjaek_hide_reason_options
-    Jjaek::MODERATION_HIDE_REASONS.map do |reason|
+  def jjaek_hide_reason_options(reasons = Jjaek::MODERATION_HIDE_REASONS)
+    reasons.map do |reason|
       [ jjaek_hide_reason_label(reason), reason ]
     end
   end

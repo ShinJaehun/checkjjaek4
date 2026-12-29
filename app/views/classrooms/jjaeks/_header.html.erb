@@ -1,4 +1,6 @@
 <% classroom = jjaek.classroom %>
+<% show_actions = local_assigns.fetch(:show_actions, true) %>
+<% moderation_operation = classroom_moderation_operation(jjaek) if detail && show_actions %>
 <% author = jjaek.author %>
 <% avatar = capture do %>
   <%= classroom_actor_profile_link(author, classroom, class: "shrink-0", aria: { label: author.name }) do %>
@@ -34,7 +36,7 @@
   <% end %>
 <% end %>
 <% actions = capture do %>
-  <% if !detail || jjaek_policy.update? || jjaek_policy.destroy? %>
+  <% if show_actions && (!detail || jjaek_policy.update? || jjaek_policy.destroy? || moderation_operation) %>
     <% mobile_action_classes = "max-sm:inline-flex max-sm:min-h-11 max-sm:min-w-11 max-sm:items-center max-sm:justify-center max-sm:rounded-lg max-sm:px-2" %>
     <div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 text-xs text-stone-500 max-sm:gap-x-3">
       <% unless detail %>
@@ -50,6 +52,7 @@
                       form: { class: "shrink-0", data: { turbo_confirm: t("jjaeks.confirmations.destroy") } },
                       class: "whitespace-nowrap text-red-600 #{mobile_action_classes}" %>
       <% end %>
+      <%= render "classrooms/content_moderations/controls", record: jjaek, operation: moderation_operation if moderation_operation %>
     </div>
   <% end %>
 <% end %>

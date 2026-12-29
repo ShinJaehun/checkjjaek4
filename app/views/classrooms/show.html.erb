@@ -1,5 +1,5 @@
 <section class="mx-auto flex w-full max-w-5xl flex-col gap-6">
-  <%= render "shared/back_link", path: classrooms_path unless current_student %>
+  <%= render "shared/back_link", path: (@investigating ? admin_classroom_path(@classroom) : classrooms_path) unless current_student %>
   <%= render "classrooms/title_card", classroom: @classroom, active_students: @active_students,
              show_description: @can_read_classroom_content %>
   <%= render "classrooms/suspension_notice", classroom: @classroom if @classroom.operation_suspended? %>
@@ -10,7 +10,7 @@
     <%= render "classrooms/history", classroom: @classroom %>
   <% end %>
 
-  <% if @feed_page %>
+  <% if @feed_page && !@investigating %>
     <div class="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-end gap-3">
       <%= link_to t("my_content_history.classroom_title"), classroom_my_content_history_path(@classroom),
                   class: "ui-button ui-button-secondary" %>
@@ -26,7 +26,7 @@
   <% if @feed_page %>
     <section class="mx-auto w-full max-w-3xl space-y-4">
       <% unless @can_write %>
-        <p class="rounded-xl bg-stone-100 p-3 text-sm text-stone-600"><%= t("classroom_feed.read_only") %></p>
+        <p class="rounded-xl bg-stone-100 p-3 text-sm text-stone-600"><%= t(@investigating ? "classroom_feed.investigation_read_only" : "classroom_feed.read_only") %></p>
       <% end %>
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-2xl font-semibold tracking-tight text-stone-900"><%= t("classrooms.index.news") %></h2>

@@ -322,7 +322,7 @@ RSpec.describe "Classroom feed", type: :request do
     expect(response.body).not_to include("classroomsecret", "A classroom post")
   end
 
-  it "denies access by ordinary users, unrelated teachers, an admin and anonymous requests" do
+  it "denies access by ordinary users, unrelated teachers and anonymous requests" do
     parent = classroom_post
     reads = [
       classroom_path(classroom, tag: "red"),
@@ -330,7 +330,7 @@ RSpec.describe "Classroom feed", type: :request do
       classroom_jjaek_comments_path(classroom, parent),
       classroom_book_selection_path(classroom, query: "Book")
     ]
-    [ member, other_teacher, admin ].each do |actor|
+    [ member, other_teacher ].each do |actor|
       reads.each do |path|
         sign_in actor
         get path
@@ -340,7 +340,7 @@ RSpec.describe "Classroom feed", type: :request do
       post classroom_jjaek_like_path(classroom, parent), headers: stream
       expect(response).to have_http_status(:not_found)
     end
-    sign_out admin
+    sign_out other_teacher
     get classroom_jjaek_path(classroom, parent)
     expect(response).to redirect_to(new_user_session_path)
 

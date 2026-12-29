@@ -1,5 +1,6 @@
 class ModerationAction < ApplicationRecord
   MODERATION_AUTHORITIES = %w[platform group].freeze
+  CLASSROOM_MODERATION_AUTHORITIES = %w[platform classroom].freeze
 
   TARGET_ACTIONS = {
     "User" => %w[suspend restore],
@@ -7,7 +8,9 @@ class ModerationAction < ApplicationRecord
     "GroupMembership" => %w[suspend_activity restore_activity],
     "GroupMemberBan" => %w[ban_from_group unban_from_group],
     "Jjaek" => %w[hide restore],
-    "Comment" => %w[hide restore]
+    "Comment" => %w[hide restore],
+    "ClassroomJjaek" => %w[hide restore],
+    "ClassroomComment" => %w[hide restore]
   }.freeze
 
   enum :action_type,
@@ -36,6 +39,7 @@ class ModerationAction < ApplicationRecord
   validate :action_type_must_match_target
   validate :moderation_hide_reason_must_be_allowed
   validate :moderation_authority_must_be_valid
+  validate :classroom_moderation_target_must_be_public, on: :create
   validate :group_member_attribution_must_match_target, on: :create
   validate :reversal_must_match_action
 
@@ -77,11 +81,15 @@ class ModerationAction < ApplicationRecord
       .first
   end
 
-  def self.current_comment_hides(comment_ids)
-    unreversed_hides.where(target_type: "Comment", target_id: comment_ids)
+  def self.current_hides(target_type, target_ids)
+    unreversed_hides.where(target_type:, target_id: target_ids)
       .select("DISTINCT ON (target_id) id", :target_id, :moderation_authority, :public_reason)
       .order(:target_id, created_at: :desc, id: :desc)
       .index_by(&:target_id)
+  end
+
+  def self.current_comment_hides(comment_ids)
+    current_hides("Comment", comment_ids)
   end
 
   def self.unreversed_hides
@@ -102,6 +110,10 @@ class ModerationAction < ApplicationRecord
     moderation_authority == "group"
   end
 
+  def classroom_authority?
+    moderation_authority == "classroom"
+  end
+
   def delete
     raise ActiveRecord::ReadOnlyRecord, "#{self.class.name} is append-only" if persisted?
 
@@ -111,18 +123,34 @@ class ModerationAction < ApplicationRecord
   private
 
   def moderation_hide_reason_must_be_allowed
-    return unless target_type.in?(%w[Jjaek Comment]) && action_type_hide?
-    return if public_reason.in?(target.class::MODERATION_HIDE_REASONS)
+    return unless content_target? && action_type_hide?
+    return if target && public_reason.in?(target.class::MODERATION_HIDE_REASONS)
 
     errors.add(:public_reason, :inclusion)
   end
 
   def moderation_authority_must_be_valid
-    if target_type.in?(%w[Jjaek Comment]) && (action_type_hide? || action_type_restore?)
-      errors.add(:moderation_authority, :inclusion) unless moderation_authority.in?(MODERATION_AUTHORITIES)
+    if content_target? && (action_type_hide? || action_type_restore?)
+      authorities = classroom_content_target? ? CLASSROOM_MODERATION_AUTHORITIES : MODERATION_AUTHORITIES
+      errors.add(:moderation_authority, :inclusion) unless moderation_authority.in?(authorities)
     elsif moderation_authority.present?
       errors.add(:moderation_authority, :invalid)
     end
+  end
+
+  def content_target?
+    target_type.in?(%w[Jjaek Comment]) || classroom_content_target?
+  end
+
+  def classroom_content_target?
+    target_type.in?(%w[ClassroomJjaek ClassroomComment])
+  end
+
+  def classroom_moderation_target_must_be_public
+    return unless classroom_content_target?
+
+    post = target_type == "ClassroomComment" ? target&.classroom_jjaek : target
+    errors.add(:target, :invalid) if post&.private_post?
   end
 
   def set_group_member_attribution

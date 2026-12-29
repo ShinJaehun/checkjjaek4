@@ -76,7 +76,7 @@ RSpec.describe "System administrator role isolation" do
     expect(group.group_membership_events.admin_role_granted.sole).to have_attributes(actor: admin, user: reader)
   end
 
-  it "blocks Teacher qualification and teacher access without losing student administration" do
+  it "allows public classroom investigation and student administration while blocking teacher participation" do
     sign_in admin
     expect {
       post admin_user_teacher_qualification_changes_path(admin),
@@ -86,6 +86,9 @@ RSpec.describe "System administrator role isolation" do
     expect(admin.reload).not_to be_teacher
 
     classroom = Classroom.create!(teacher: owner, name: "Classroom", lifecycle_status: :active, approved_at: Time.current)
+    student = classroom.students.create!(name: "Reader", student_number: 1, avatar_key: Student::AVATAR_KEYS.first)
+    public_post = classroom.classroom_jjaeks.create!(student:, content: "Public classroom discussion")
+    private_post = classroom.classroom_jjaeks.create!(student:, target_user: owner, content: "Private classroom question")
     # Simulate prior ownership retained by the migration.
     admin.update_column(:teacher, true)
     classroom.update_column(:teacher_id, admin.id)
@@ -94,7 +97,18 @@ RSpec.describe "System administrator role isolation" do
     }.not_to change(Classroom, :count)
     expect(response).to redirect_to(root_path)
     get classroom_path(classroom)
+    expect(response).to have_http_status(:ok)
+    feed = Nokogiri::HTML(response.body)
+    expect(feed.at_css("#classroom_jjaek_#{public_post.id}").text).to include(public_post.content)
+    expect(feed.at_css("form[action='#{classroom_jjaeks_path(classroom)}']")).to be_nil
+    expect(response.body).not_to include(private_post.content)
+
+    get classroom_jjaek_path(classroom, private_post)
     expect(response).to have_http_status(:not_found)
+    expect {
+      post classroom_jjaeks_path(classroom), params: { classroom_jjaek: { content: "Administrator participation" } }
+    }.not_to change(ClassroomJjaek, :count)
+    expect(response).to have_http_status(:forbidden)
 
     get classroom_students_path(classroom)
     expect(response).to have_http_status(:ok)

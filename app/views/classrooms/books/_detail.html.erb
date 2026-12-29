@@ -70,19 +70,21 @@
           <h2 class="text-2xl font-semibold tracking-tight text-stone-900"><%= t("books.show.timeline_title") %></h2>
           <%= render "classrooms/feed", empty_text: t("books.show.empty_jjaeks") %>
         </section>
-        <section id="classroom-book-activities" class="space-y-4">
-          <h2 class="text-2xl font-semibold text-stone-900"><%= t("classroom_library.recent_activities") %></h2>
-          <% if @recent_classroom_book_activities.any? %>
-            <div class="space-y-3">
-              <% @recent_classroom_book_activities.each do |activity| %>
-                <%= render "classrooms/student_book_activities/card", activity:, classroom:, context: :book,
-                           sticker_definitions: @classroom_activity_stickers %>
-              <% end %>
-            </div>
-          <% else %>
-            <p class="rounded-3xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-500"><%= t("classroom_library.empty_activities") %></p>
-          <% end %>
-        </section>
+        <% if @recent_classroom_book_activities %>
+          <section id="classroom-book-activities" class="space-y-4">
+            <h2 class="text-2xl font-semibold text-stone-900"><%= t("classroom_library.recent_activities") %></h2>
+            <% if @recent_classroom_book_activities.any? %>
+              <div class="space-y-3">
+                <% @recent_classroom_book_activities.each do |activity| %>
+                  <%= render "classrooms/student_book_activities/card", activity:, classroom:, context: :book,
+                             sticker_definitions: @classroom_activity_stickers %>
+                <% end %>
+              </div>
+            <% else %>
+              <p class="rounded-3xl border border-dashed border-stone-300 bg-white p-6 text-sm text-stone-500"><%= t("classroom_library.empty_activities") %></p>
+            <% end %>
+          </section>
+        <% end %>
       <% end %>
     <% end %>
   </div>

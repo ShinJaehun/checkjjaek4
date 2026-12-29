@@ -5,8 +5,12 @@ module Classrooms
     private
 
     def find_readable_classroom
-      @classroom = policy_scope(Classroom, policy_scope_class: ClassroomFeedPolicy::Scope).find(params[:classroom_id])
-      authorize @classroom, :show?, policy_class: ClassroomFeedPolicy
+      @classroom = policy_scope(Classroom, policy_scope_class: classroom_read_scope).find(params[:classroom_id])
+      authorize @classroom, :read?, policy_class: ClassroomFeedPolicy
+    end
+
+    def classroom_read_scope
+      ClassroomFeedPolicy::ReadScope
     end
 
     def with_classroom_write
@@ -48,6 +52,7 @@ module Classrooms
     end
 
     def prepare_jjaek_summary
+      prepare_classroom_hides(ClassroomJjaek, [ @jjaek ])
       prepare_classroom_reading_states([ @jjaek ])
       @comment_counts = { @jjaek.id => @jjaek.comments.count }
       @like_counts = { @jjaek.id => @jjaek.likes.count }
@@ -58,6 +63,19 @@ module Classrooms
       @comments = @jjaek.comments.includes(student: :classroom, user: { avatar_attachment: :blob })
                         .order(:created_at, :id).to_a
       @comments.each { |comment| comment.association(:classroom_jjaek).target = @jjaek }
+      prepare_classroom_hides(ClassroomComment, @comments)
+      prepare_classroom_moderation_history(@comments)
+    end
+
+    def prepare_classroom_moderation_history(records)
+      readable = records.select { |record| ClassroomContentModerationPolicy.new(pundit_user, record).view_history? }
+      return if readable.empty?
+
+      authorities = ClassroomContentModerationPolicy.new(pundit_user, readable.first).moderation_scope
+      actions = ModerationAction.where(target: readable, moderation_authority: authorities)
+                                .includes(:actor).order(created_at: :desc, id: :desc)
+      @classroom_moderation_history ||= {}
+      @classroom_moderation_history[readable.first.class.name] = actions.group_by(&:target_id)
     end
 
     def user_not_authorized

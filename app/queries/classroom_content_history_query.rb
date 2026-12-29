@@ -30,6 +30,10 @@ class ClassroomContentHistoryQuery
     posts = @readable_posts.where(@actor_ids)
     comments = ClassroomComment.where(@actor_ids).where(classroom_jjaek_id: @readable_posts.select(:id))
     posts = deleted_posts? ? posts.where.not(deleted_at: nil) : posts.where(deleted_at: nil)
+    if @filters[:status] == "active"
+      posts = posts.where(hidden_at: nil)
+      comments = comments.where(hidden_at: nil)
+    end
     posts = posts.none if @filters[:content] == "comments" || @filters[:status] == "hidden"
     comments = comments.none if @filters[:content] == "jjaeks" || deleted_posts? || @filters[:status] == "hidden"
 
@@ -51,7 +55,7 @@ class ClassroomContentHistoryQuery
     comments = comment_scope.where(id: comment_ids).index_by(&:id)
     post_ids = entries.filter_map { |type, id| id if type == "post" }
     posts = @readable_posts.where(id: post_ids + comments.values.map(&:classroom_jjaek_id))
-      .includes(:attached_books, :user, :target_user, :target_student, student: :classroom)
+      .includes(:classroom, :attached_books, :user, :target_user, :target_student, student: :classroom)
       .index_by(&:id)
 
     entries.filter_map do |type, id|

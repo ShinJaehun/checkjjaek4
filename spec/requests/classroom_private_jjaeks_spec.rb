@@ -203,11 +203,15 @@ RSpec.describe "Private classroom Jjaeks and student profiles", type: :request d
       expect(response).to have_http_status(:not_found)
     }.not_to change { [ ClassroomComment.count, ClassroomLike.count, Notification.count ] }
 
-    [ replacement, admin, create_user("Ordinary") ].each do |actor|
+    [ replacement, create_user("Ordinary") ].each do |actor|
       sign_in actor
       get profile_path
       expect(response).to have_http_status(:not_found)
     end
+    sign_in admin
+    get profile_path
+    expect(feed_ids).to eq([ "classroom_jjaek_#{public_post.id}" ])
+    expect(response.body).not_to include("Personal question", "Personal answer", related_book.title, "Private response")
     login_student(outsider)
     get profile_path
     expect(response).to have_http_status(:not_found)
@@ -241,11 +245,15 @@ RSpec.describe "Private classroom Jjaeks and student profiles", type: :request d
     get classroom_jjaek_path(classroom, student_post)
     expect(response).to have_http_status(:not_found)
 
-    [ replacement, admin, create_user("Ordinary") ].each do |actor|
+    [ replacement, create_user("Ordinary") ].each do |actor|
       sign_in actor
       get teacher_profile_path
       expect(response).to have_http_status(:not_found)
     end
+    sign_in admin
+    get teacher_profile_path
+    expect(feed_ids).to eq([ "classroom_jjaek_#{public_post.id}" ])
+    expect(response.body).not_to include("Personal question", "Personal answer", "Peer conversation")
     login_student(outsider)
     get teacher_profile_path
     expect(response).to have_http_status(:not_found)

@@ -4,6 +4,10 @@ module Classrooms
 
     private
 
+    def classroom_read_scope
+      ClassroomFeedPolicy::Scope
+    end
+
     def prepare_student_library(selected_id: params[:bookshelf_id], new_bookshelf: nil, managed_bookshelf: nil)
       @can_manage_library = StudentLibraryPolicy.new(pundit_user, @student).manage?
       load_student_bookshelves

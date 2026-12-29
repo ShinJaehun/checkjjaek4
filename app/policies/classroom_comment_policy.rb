@@ -4,10 +4,12 @@ class ClassroomCommentPolicy < ApplicationPolicy
   end
 
   def update?
-    parent_access.manage_existing_interaction? && record.authored_by?(user)
+    destroy? && !record.hidden? && !record.classroom_jjaek.hidden?
   end
 
-  alias_method :destroy?, :update?
+  def destroy?
+    parent_access.manage_existing_interaction? && record.authored_by?(user)
+  end
 
   private
 

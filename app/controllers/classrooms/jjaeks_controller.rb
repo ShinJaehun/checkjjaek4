@@ -8,6 +8,7 @@ module Classrooms
       find_jjaek
       authorize @jjaek
       prepare_jjaek_summary
+      prepare_classroom_moderation_history([ @jjaek ])
       prepare_comments if params[:comments] == "1"
     end
 

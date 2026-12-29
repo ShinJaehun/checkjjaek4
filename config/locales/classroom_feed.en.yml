@@ -14,10 +14,27 @@ en:
     audience_fixed: "The author, classroom and audience are fixed after publishing."
     members_only: "Only classroom members can see this post and its comments."
     read_only: "This classroom has closed. You can read its past posts."
+    public_feed: "View public feed"
+    investigation_read_only: "You can review public posts and comments for moderation."
     clear_tag: "View all classroom posts"
     empty_tag: "No posts include this hashtag."
     save_failed: "The post could not be saved. Check the attached books and try again."
     unlike: "Remove like (%{count})"
+    moderation:
+      hidden: "This content is hidden."
+      hidden_jjaek_by_teacher: "This Jjaek was hidden by the classroom teacher."
+      hidden_jjaek_by_platform: "This Jjaek was hidden by a system administrator."
+      hidden_comment_by_teacher: "This comment was hidden by the classroom teacher."
+      hidden_comment_by_platform: "This comment was hidden by a system administrator."
+      hide_title: "Hide classroom content"
+      hide_description: "Hide the original content and record the moderation action."
+      restore_title: "Restore classroom content"
+      restore_description: "Lift the current hide and record a separate restoration reason."
+      public_reason_hint: "The author and classroom readers can see this reason. Keep student personal information out of it."
+      internal_note: "Internal note"
+      internal_note_hint: "Only moderators with access to this history can see the note."
+      saved: "The moderation action was saved."
+      stale: "The content state has changed. Check its current status."
   activerecord:
     attributes:
       classroom_jjaek:

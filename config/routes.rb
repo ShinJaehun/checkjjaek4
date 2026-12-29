@@ -34,7 +34,10 @@ Rails.application.routes.draw do
     get :content, on: :member
     scope module: :classrooms do
       resources :jjaeks, only: %i[show edit create update destroy] do
-        resources :comments, only: %i[index create update destroy]
+        resource :moderation, only: %i[new create], controller: "content_moderations"
+        resources :comments, only: %i[index create update destroy] do
+          resource :moderation, only: %i[new create], controller: "content_moderations"
+        end
         resource :like, only: %i[create destroy]
       end
       resource :book_selection, only: %i[show create destroy], controller: :book_selections

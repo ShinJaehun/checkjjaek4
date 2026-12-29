@@ -7,33 +7,37 @@ RSpec.describe ClassroomFeedPolicy, type: :policy do
   let(:student) { classroom.students.create!(name: "Student", student_number: 1, avatar_key: Student::AVATAR_KEYS.first) }
   let(:post) { classroom.classroom_jjaeks.create!(student:, content: "A post") }
 
-  it "restricts feed scopes to the current teacher or an active member student" do
+  it "limits participation to the current teacher or student and grants administrators public investigation" do
     other_classroom = Classroom.create!(teacher:, name: "Other", description: "Read", lifecycle_status: :active, approved_at: Time.current)
     other_post = other_classroom.classroom_jjaeks.create!(user: teacher, content: "Other post")
     expect(ClassroomJjaekPolicy::Scope.new(teacher, ClassroomJjaek.all).resolve).to contain_exactly(post, other_post)
     expect(ClassroomJjaekPolicy::Scope.new(student, ClassroomJjaek.all).resolve).to contain_exactly(post)
-    [ admin, nil ].each do |actor|
-      expect(ClassroomJjaekPolicy::Scope.new(actor, ClassroomJjaek.all).resolve).to be_empty
-      expect(described_class.new(actor, classroom).show?).to be(false)
-    end
+    expect(ClassroomJjaekPolicy::Scope.new(nil, ClassroomJjaek.all).resolve).to be_empty
+    expect(described_class.new(nil, classroom).show?).to be(false)
+    expect(ClassroomJjaekPolicy::Scope.new(admin, ClassroomJjaek.all).resolve).to contain_exactly(post, other_post)
+    expect(described_class.new(admin, classroom).read?).to be(true)
+    expect(described_class.new(admin, classroom).show?).to be(false)
+    expect(described_class.new(admin, classroom).create?).to be(false)
 
     student.update!(active: false)
     expect(described_class.new(student, classroom).show?).to be(false)
     expect(ClassroomJjaekPolicy::Scope.new(student, ClassroomJjaek.all).resolve).to be_empty
   end
 
-  it "denies suspended access and gives only a qualified current teacher read access after closure" do
+  it "keeps the participant boundary during suspension and closure while allowing public investigation" do
     post
     classroom.update!(operation_suspended_at: Time.current, operation_suspension_reason: "Review")
     expect(described_class.new(teacher, classroom).show?).to be(false)
     expect(described_class.new(student, classroom).show?).to be(false)
     expect(ClassroomJjaekPolicy::Scope.new(teacher, ClassroomJjaek.all).resolve).to be_empty
+    expect(described_class.new(admin, classroom).investigate?).to be(true)
 
     classroom.update!(lifecycle_status: :inactive, closed_at: Time.current, closure_reason: "Term ended")
     expect(described_class.new(teacher, classroom).show?).to be(true)
     expect(described_class.new(teacher, classroom).create?).to be(false)
     expect(described_class.new(student, classroom).show?).to be(false)
     expect(described_class.new(admin, classroom).show?).to be(false)
+    expect(described_class.new(admin, classroom).investigate?).to be(true)
     expect(ClassroomJjaekPolicy::Scope.new(teacher, ClassroomJjaek.all).resolve).to contain_exactly(post)
 
     teacher.update!(teacher: false)
@@ -62,7 +66,7 @@ RSpec.describe ClassroomFeedPolicy, type: :policy do
     peer_post = classroom.classroom_jjaeks.create!(student: peer, target_user: teacher, content: "Peer to teacher")
 
     { teacher => [ post, from_student, from_teacher, peer_post ], student => [ post, from_student, from_teacher ],
-      peer => [ post, peer_post ], admin => [] }.each do |actor, expected|
+      peer => [ post, peer_post ], admin => [ post ] }.each do |actor, expected|
       expect(ClassroomJjaekPolicy::Scope.new(actor, ClassroomJjaek.all).resolve).to match_array(expected)
       records = [ post, from_student, from_teacher, peer_post ]
       expect(records.select { |record| ClassroomJjaekPolicy.new(actor, record).show? }).to match_array(expected)

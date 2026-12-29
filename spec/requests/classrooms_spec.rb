@@ -150,8 +150,15 @@ RSpec.describe "Classroom operations", type: :request do
     end
     expect(response.body).not_to include(public_post.content, public_comment.content, private_post.content,
                                          private_comment.content, student_message.content, teacher_reply.content)
-    get classroom_jjaek_path(classroom, public_post)
-    expect(response).to have_http_status(:not_found)
+    get classroom_jjaek_path(classroom, public_post, comments: "1")
+    expect(response).to have_http_status(:ok)
+    detail = Nokogiri::HTML(response.body)
+    expect(detail.at_css("#classroom_jjaek_#{public_post.id}").text).to include(public_post.content, public_comment.content)
+    expect(response.body).not_to include(private_post.content, private_comment.content)
+    [ classroom_jjaek_path(classroom, private_post), classroom_jjaek_comments_path(classroom, private_post) ].each do |path|
+      get path
+      expect(response).to have_http_status(:not_found)
+    end
   end
 
   it "combines classroom name, status, sort and page size and preserves the filters on the next page" do

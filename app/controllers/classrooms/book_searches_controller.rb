@@ -11,6 +11,10 @@ module Classrooms
 
     private
 
+    def classroom_read_scope
+      ClassroomFeedPolicy::Scope
+    end
+
     def book_search_actor
       current_student
     end

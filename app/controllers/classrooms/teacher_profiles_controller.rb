@@ -3,7 +3,7 @@ module Classrooms
     before_action :prepare_feed_response_format
 
     def show
-      authorize @classroom, :show?, policy_class: ClassroomTeacherProfilePolicy
+      authorize @classroom, :read?, policy_class: ClassroomTeacherProfilePolicy
       @teacher = @classroom.teacher
       if ClassroomTeacherProfilePolicy.new(pundit_user, @classroom).create_private_jjaek?
         @private_jjaek = ClassroomJjaek.new(target_user: @teacher)
