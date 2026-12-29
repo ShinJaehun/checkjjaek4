@@ -24,7 +24,7 @@ Classroom의 실제 교사·학생 사용 전에 운영자가 검색·제한·�
 - 공개 프로필 활동, 동아리 생성·가입, 일반 사용자 대상 짹 작성에 참여하지 않는다.
 - 작성과 상호작용은 소속 Classroom 문맥으로 제한한다.
 - Classroom 콘텐츠를 일반 SNS에 노출하거나 이관하지 않는다. 학생 계정의 일반 User 승격·연동과 다른 교실로의 계정 및 독서 기록 이전을 제공하지 않는다.
-- 학생 계정과 교실의 확정된 기본 정책은 [교실 명세](classrooms.md)를 따른다. 학생 계정 schema와 인증의 상세 구현은 후속 설계에서 다룬다.
+- 학생 계정·인증과 교실의 확정된 정책은 [교실 명세](classrooms.md)를 따른다.
 
 ---
 
@@ -700,6 +700,15 @@ global admin의 운영 조사는 기존 별도 권한을 사용하되 자기 Com
 
 ---
 
+## 교실 공개 콘텐츠에 적용하는 공통 moderation 정책 (CL-08C)
+
+CL-08C-1에서 확정한 목표다. [교실 콘텐츠 관리 명세](classrooms.md#교실-콘텐츠-관리-cl-08c)가 교실별 조회·조치 권한, 운영 상태, 비공개 제외 범위와 화면을 정의한다.
+
+- 공개 교실 짹·댓글에는 동아리 콘텐츠와 같은 작성자 삭제와 운영자 숨김의 상태 분리, 대상 작성자 기준 author-first, 부모 짹과 댓글의 독립적인 조치, [원문·이력 공개 경계](#hidden-comment-정보-공개-범위)를 적용한다. 동아리 관리자에 대응하는 교실 운영 주체는 현재 담당 교사다.
+- 작성자가 아닌 일반 학생에게는 교실의 숨김 짹과 숨김 대체 카드를 제공하지 않는다. 목록·검색·집계와 직접 접근에는 [교실 명세의 숨김 표시 정책](classrooms.md#비공개-대화와-숨김-콘텐츠-표시)을 적용한다. 댓글 목록·개수와 숨겨진 부모의 기존 댓글 접근은 CL-08C-2에서 확정한다.
+- 숨김의 정의된 공개 사유, 복구의 별도 필수 공개 사유, 선택적 내부 메모를 재사용한다. 실제 조치자와 조치 당시 권한을 감사 이력에 보존하고 숨김 안내·복구 권한은 저장된 권한을 기준으로 판단한다. 복구는 같은 대상의 현재 유효한 미복구 숨김을 검증하고 참조한다. 상태 변경과 감사 기록은 원자적으로 처리하며 반복 조치 이력은 누적 보존한다.
+- 담당 교사와 시스템 관리자의 복구 및 내부 메모 접근은 [교실 권한 범위](classrooms.md#교실-콘텐츠-관리-cl-08c)를 적용한다. 조치 알림의 공통 표시와 전달 경계는 [알림 명세](notifications_mvp.md#교실-콘텐츠-조치-알림-cl-08c)를 따른다.
+
 ## 책임과 권한 범위
 
 ### global admin의 master operational authority
@@ -717,19 +726,17 @@ admin inventory, 특정 User·Group 상세와 거기서 발견한 Jjaek 단건 �
 
 | 역할 | 책임 범위 | 허용되는 목표 권한 | 허용하지 않는 범위 |
 | --- | --- | --- | --- |
-| global admin | 서비스 전체 | 전체 User·Group·Jjaek·Comment 조회, 운영 목적의 비공개 Group 및 향후 교실 명세의 접근 경계를 따르는 Classroom 콘텐츠 확인, 일반 User 정지·복구, 현재 global admin이 아닌 작성자의 Jjaek·Comment 숨김·복구, Group 운영 정지·복구와 관리자 이전 판단, moderation 이력과 platform/group-origin 내부 메모 확인 | 관리자 본인의 계정·콘텐츠에 대한 시스템 운영자 제재, 운영자가 작성자 대신 원문을 수정하거나 작성자 삭제로 처리하는 행위 |
+| global admin | 서비스 전체 | 전체 User·Group·Jjaek·Comment 조회, 일반 User 정지·복구, 현재 global admin이 아닌 작성자의 Jjaek·Comment 숨김·복구, Group 운영 정지·복구와 관리자 이전 판단, moderation 이력과 platform/group-origin 내부 메모 확인. 교실 공개 콘텐츠 조사·조치는 CL-08C 목표 범위 | 관리자 본인의 계정·콘텐츠에 대한 시스템 운영자 제재, 운영자가 작성자 대신 원문을 수정하거나 작성자 삭제로 처리하는 행위, 교실 비공개 대화와 학생 서재·독서 기록 조사 |
 | group admin | 자신이 관리하는 Group | 구성원·가입 요청·초대와 기존 lifecycle 관리, 정상 운영 중인 자기 Group의 허용된 타인 Jjaek·책짹·Comment를 사유와 함께 숨김·복구, 자기 Group의 group-origin Jjaek·Comment moderation 내부 메모 입력·열람 | 서비스 전체 User 정지, 다른 Group이나 일반 공개 프로필 콘텐츠 관리, 원문 수정·hard delete, 신고자 신원·platform-origin 및 다른 Group 내부 메모 열람 |
-| teacher (후속 구현) | 현재 자신이 담당하는 Classroom과 Student | 담당 학생·콘텐츠·상호작용 관리, 담당 Classroom 콘텐츠를 사유와 함께 숨김·복구 | 공개 SNS 전체, 일반 User, 다른 교사의 Classroom 관리와 인계 전 다른 교사가 주고받은 비공개 글 열람 |
+| teacher | 현재 자신이 담당하는 Classroom과 Student | 기존 학생 관리·교실 참여. 정상 운영 중인 담당 교실의 공개 짹·댓글 숨김·복구는 CL-08C 목표 범위 | 다른 교실 또는 일반 User 콘텐츠의 운영 조치, 비공개 대화에 대한 운영자 조사·조치 |
 | platform moderator | 향후 위임받을 공개 SNS 운영 범위 | User·Group·Jjaek·Comment 조사와 정해진 moderation 조치를 위임받을 수 있다는 원칙만 확정 | global admin 지정·해제, 서비스 핵심 설정, 소유권·교사 권한 관리 |
 
-global admin의 비공개 콘텐츠 접근은 일반 사용자 열람 권한이 아니라 조사·안전·복구를 위한 운영 권한이다.
+일반 짹과 동아리 콘텐츠에 대한 global admin의 비공개 접근은 조사·안전·복구를 위한 운영 권한이다.
 `private_jjaek`의 나만 보기와 `book_friends` visibility를 포함한 사용자 공개 설정은 이 운영 조사를 차단하지 않는다.
 시스템 관리자는 초기 구축 시 생성하는 단일 운영 전용 계정이다. 앱에서 자격 부여·회수는 지원하지 않으며 과거 역할 변경 감사는 보존한다. 본인 계정과 콘텐츠에는 시스템 운영자 제재를 실행할 수 없다. 상세 정책은 [시스템 관리자 명세](global_admin_role_management.md)를 따른다.
 group admin은 현재와 같이 Group당 정확히 한 명이며 이번 MVP에서 cardinality를 변경하지 않는다.
 
-교실 비공개 글은 [교실 명세](classrooms.md)의 작성 당시 당사자와 현재 접근 권한 조건을 우선한다. 기존 일반 짹·동아리 운영 조사 권한은 이 경계를 확대하지 않는다.
-teacher/Classroom policy는 Classroom 도메인이 만들어질 때 연결한다. 교사와 학생이 실제 사용하기 전에는
-teacher의 자기 Classroom 관리 기능이 반드시 완성되어야 한다.
+교실 비공개 글은 [교실 명세](classrooms.md)의 작성 당시 당사자와 현재 접근 권한 조건을 적용한다. 교실 공개 콘텐츠의 운영 조사와 조치는 [CL-08C](classrooms.md#교실-콘텐츠-관리-cl-08c)의 별도 경계를 따른다.
 
 `platform_moderator`는 global admin의 공개 SNS moderation 병목을 줄이기 위한 미래 위임 역할이다.
 이번 MVP에서는 role, DB 필드, UI, 권한을 구현하지 않는다. 이후 도입할 때 global admin 조건을 여러 policy에
@@ -844,9 +851,9 @@ Jjaek·Comment 숨김/복구는 이 감사 기반에 연결되어 있다. 각 �
 
 ### 권한 경계
 
-- global admin은 서비스 전체 inventory를 조회한다. 향후 Classroom의 비공개 글은 교실 명세의 접근 경계를 적용한다.
+- global admin은 기존 사용자·동아리 inventory를 조회한다. CL-08C의 교실 공개 콘텐츠 조사는 해당 교실의 전용 관리 범위에서 제공한다.
 - group admin은 자신이 관리하는 Group 내부의 구성원과 콘텐츠만 모니터링한다.
-- teacher는 향후 현재 자신이 담당하는 Classroom과 Student만 모니터링한다. 비공개 글에는 교실 명세의 당사자별 접근 경계를 적용한다.
+- 담당 교사의 CL-08C 콘텐츠 관리 목록은 현재 담당 교실의 공개 콘텐츠로 제한한다. 교실의 비공개 짹·댓글은 운영자 목록·검색·집계 전에 제외한다.
 - `platform_moderator`가 도입되면 위임받은 플랫폼 범위에서 같은 monitoring 기반을 재사용한다.
 - 서버측 권한 scope를 먼저 적용한 뒤 그 결과 안에서 검색·필터·정렬한다.
 - URL query parameter를 조작해 다른 Group·Classroom·비공개 콘텐츠로 조회 범위를 넓힐 수 없어야 한다.
@@ -888,11 +895,11 @@ Classroom 이전 필수 완료 항목으로 단정하지 않는다. User 가입 
 | --- | --- | --- | --- |
 | User | 이름·이메일 | 정상·정지·탈퇴 상태, global admin 여부, 가입 기간(후속) | 최근 가입·오래된 가입, 계정 상태, 가입 시각 |
 | Group | 이름·group admin | Group 종류, pending/active/inactive lifecycle·재활성화 대기·operation suspended를 합친 현재 상태, 생성 기간(후속) | 최근 생성·최근 갱신, group admin, 구성원 수와 상태 |
-| Jjaek | 본문 일부·작성자 | 개인·Group 문맥의 짹/동아리짹, 작성자 삭제·운영 숨김 상태, 향후 Classroom·작성 기간(후속) | 최신·오래된 순, 작성자, 문맥, 상태, 짧은 내용 |
-| Comment | 본문 일부·작성자·원 Jjaek | 개인·Group·향후 Classroom 문맥, 정상·숨김 상태, 작성 기간(후속) | 최신·오래된 순, 작성자, 원 Jjaek, 상태, 짧은 내용 |
+| Jjaek | 본문 일부·작성자 | 개인·Group 문맥의 짹/동아리짹, 작성자 삭제·운영 숨김 상태, 작성 기간(후속) | 최신·오래된 순, 작성자, 문맥, 상태, 짧은 내용 |
+| Comment | 본문 일부·작성자·원 Jjaek | 개인·Group 문맥, 정상·숨김 상태, 작성 기간(후속) | 최신·오래된 순, 작성자, 원 Jjaek, 상태, 짧은 내용 |
 | Moderation 이력 | 대상·처리자 | 조치 종류, 대상 종류, 유효·복구 상태, 처리 기간 | 최근 조치·복구 순, 처리자, 사유, 상태 |
 
-이 표는 현재 구현, closure와 후속 탐색 범위를 함께 적는다. 독립 Student 계정·Classroom은 아직 없으며 학생 inventory는 교실 도메인에서 설계한다.
+이 표는 일반 SNS의 현재 구현, closure와 후속 탐색 범위를 함께 적는다. 학생 명단과 교실 공개 콘텐츠 관리 목표는 [교실 명세](classrooms.md)를 따른다.
 Moderation 이력의 별도 전역 inventory 제공도 확정하지 않았다. query class, scope, gem이나 DB 구조를 확정하지 않는다.
 
 ### 기본적인 활동 관찰
@@ -989,7 +996,7 @@ Jjaek·Comment moderation의 현재 구현은 위 절에 기록했다. 신규 Us
 Group operation 전체 이력 UI, hidden Comment와 operation 상태의 inventory 표시·필터까지 이번 moderation closure에서 완료했다.
 가입·로그인·콘텐츠 작성·반복 mutation 및 Group 요청의 기본 rate limit은 구현되어 있으며
 `docs/specs/basic_rate_limiting.md`를 따른다. 고급 abuse-prevention 정책은 별도 후속 판단 범위다.
-Classroom·managed student account와 teacher moderation은 별도 단계에서 다룬다.
+교실·학생 계정의 현재 구현은 [현재 시스템 문서](../architecture/current_system.md)를 따른다. 교실 공개 콘텐츠 moderation은 CL-08C-1에서 목표 정책을 확정했으며 구현은 후속 단계다.
 신고 접수·queue와 별도 `platform_moderator` 역할은 미구현 후속 후보이며 권한·처리 흐름은
 별도 설계가 필요하다. 관리자 검색·조사 기능의 고급 기간 필터와 전역 콘텐츠 inventory는
 필요성·권한·성능을 확인한 뒤 고도화한다. 현재 완료된 숨김·복구·운영 정지와
