@@ -39,7 +39,7 @@
 - `StudentManagementEvent`
 
 CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명주기 및 계정 연동, CL-03의 독립 Student 모델 및 등록 관리, CL-04의 학생 PIN·QR 인증과 인증 정보 관리, CL-05의 교실 피드·짹·댓글·좋아요, CL-06의 비공개 짹·교실 전용 교사 및 학생 프로필·알림은 구현되어 있다.
-담당 교사 인계와 교실 콘텐츠 관리 등 후속 기능은 [교실 명세](../specs/classrooms.md)의 개발 순서를 따른다.
+담당 교사 인계와 교실 콘텐츠 조치 알림 등 후속 기능은 [교실 명세](../specs/classrooms.md)의 개발 순서를 따른다.
 교실의 확정된 목표 정책은 [교실 명세](../specs/classrooms.md)를 참고한다.
 
 역할 요약:
@@ -430,11 +430,11 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
   등록 해제 시 active 정지와 pending 취소, 계정 정지 시 active 정지, 탈퇴 시 pending 취소를 처리함. 기존 정지 시각·사유는 보존하고 복구는 별도 global admin 조치로만 수행함.
 - `/classrooms` 목록·상세·관리 화면과 `/admin/classrooms` 운영 전용 화면은 `ClassroomPolicy`의 담당·관리자별 scope와 action policy를 적용함.
   정지 중에는 담당 교사에게 기본 정보와 정지 사유, 종료 조치만 제공함. 종료된 교실은 정상 활성 등록 교사와 global admin의 운영 조사 경계에 따라 조회함.
-- 교실 관리 메뉴는 학생 관리, `/classrooms/:id/content` 준비 화면과 `/classrooms/:id/edit` 설정을 연결한다. 승인 대기·정상 운영 중인 교실의 담당 교사는 `PATCH /classrooms/:id`로 이름과 소개를 함께 저장하고 상세로 돌아간다. 적격 현재 담당 교사는 같은 설정 URL에서 종료 교실의 소개와 최신순 운영 이력을 읽는다. 교사용·관리자 이력은 조치자의 내부 사용자 ID를 표시하지 않는다. 기존 소개와 개설 목적 데이터는 `classrooms.description`에 보존되며 신청 시점 기록은 따로 관리한다. 콘텐츠 관리 기능은 CL-08C, 대표·배경 이미지는 CL-08D 범위다.
+- 교실 관리 메뉴는 학생 관리, `/classrooms/:id/content` 콘텐츠 관리와 `/classrooms/:id/edit` 설정을 연결한다. 승인 대기·정상 운영 중인 교실의 담당 교사는 `PATCH /classrooms/:id`로 이름과 소개를 함께 저장하고 상세로 돌아간다. 적격 현재 담당 교사는 같은 설정 URL에서 종료 교실의 소개와 최신순 운영 이력을 읽는다. 교사용·관리자 이력은 조치자의 내부 사용자 ID를 표시하지 않는다. 기존 소개와 개설 목적 데이터는 `classrooms.description`에 보존되며 신청 시점 기록은 따로 관리한다. 대표·배경 이미지는 CL-08D 범위다.
 - CL-08B는 교실 목록·상세·관리 헤더의 기본 이미지, 카드와 배지 배치를 동아리에 맞춘다. 목록·타이틀·짹 카드는 공통 대표 색상 띠를 사용한다. 상세 타이틀은 ‘이름 선생님’, 활성 학생 인원 및 캐릭터를 표시하고 학생 이름은 프로필 열람 범위에서 hover·초점으로 보여 준다. 소개는 교실 콘텐츠 열람 권한이 있는 경우에 표시한다. 설정의 종료 조치, 운영 이력 및 공개·비공개 짹 댓글의 표현도 대응하는 동아리 스타일을 적용한다.
 - 교실 짹 댓글은 기존 Turbo Frame으로 열고 패널 제목 오른쪽에서 닫는다. 정상 운영 중 담당 교사는 상세 타이틀이나 학생 관리에서 기존 POST로 로그인 주소와 QR을 조회하며, 조회 화면은 진입 화면으로 돌아가는 링크를 표시한다.
 - 교실 타이틀 카드는 관리 버튼 표시 여부와 관계없이 제목·배지·교사·학생 정보를 헤더에, 소개를 별도 행에 배치한다.
-- `/classrooms/:classroom_id/my_content_history`는 현재 User 교사 또는 Student의 프로필 정보와 본인이 작성한 교실 짹·댓글을 표시한다. `ClassroomContentHistoryQuery`는 교실 짹 조회 scope를 적용한 뒤 유형·본문·상태를 필터링하고 `UNION ALL` 결과를 요청한 작성 시각 순서로 페이지네이션한다. 삭제 필터는 읽을 수 있는 자기 짹의 댓글 보존용 기록을 표시한다. 삭제 기록의 본문·첨부·대상자 및 삭제 원글의 요약은 표시하지 않는다. 댓글 상태는 원글 상태와 독립적이며 숨김 옵션은 비활성화한다. 종료 교실의 적격 담당 교사는 읽기만 할 수 있다. 교실 콘텐츠의 숨김·복구는 CL-08C 범위다.
+- `/classrooms/:classroom_id/my_content_history`는 현재 User 교사 또는 Student의 프로필 정보와 본인이 작성한 교실 짹·댓글을 표시한다. `ClassroomContentHistoryQuery`는 교실 짹 조회 scope를 적용한 뒤 유형·본문·상태로 필터링하고 `UNION ALL` 결과를 작성 시각 순서로 페이지네이션한다. 숨김 필터는 읽을 수 있는 본인의 숨겨진 짹·댓글을 표시하고 삭제 필터는 댓글 보존용 삭제 기록을 표시한다. 댓글 상태는 원글과 독립적으로 판단한다. 삭제 원글과 타인의 숨겨진 원글은 요약 대신 상태를 표시한다. 종료 교실의 적격 담당 교사는 읽기만 할 수 있다.
 - `ClassroomAnnualClosureJob`은 production Solid Queue recurring 설정으로 매시간 실행함. 가장 최근 3월 1일 00:00 KST 경계보다 승인 시각이 앞선 active 교실을
   담당 User 및 Classroom 잠금 아래 재검사해 종료하며 실제 종료 시각과 시스템 event를 기록함.
 - `Notifications::ClassroomLifecycleNotifier`는 조치 시점 수신자를 선정하고 핵심 transaction commit 뒤 알림을 전달함.
@@ -458,7 +458,8 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - 교실 태그는 기존 정규화 규칙을 사용하고 이름은 교실 전용 연결에 저장한다. 도서 첨부는 기존 `Book` 선택 검증과 검색을 사용하며 서명된 외부 검색 결과의 주체 유형과 ID를 검증한다. 교실 콘텐츠는 일반 검색, 책 상세, 소셜 피드와 운영 콘텐츠 목록에 포함되지 않는다.
 - CL-08C-2에서 관리자 교실 상세에 공개 피드 진입을 연결한다. 시스템 관리자 조사 범위는 정상 운영·운영 정지·운영 종료 상태의 공개 교실 콘텐츠와 전용 프로필이며, 기존 학생 관리 권한과 별개다. 관리자 조사에서 비공개 짹·댓글을 제외한다.
 - CL-08C-2A에서 `StudentLibraryPolicy`는 같은 교실 상태에서 시스템 관리자에게 학생 서재 읽기를 허용한다. 학생 프로필은 서재 링크와 현재 배치의 추가 활동을 제공하고, 교실 책 상세의 최근 활동과 공개 학생 짹의 독서 배지는 기존 배치 조건을 적용한다. 서재는 교사용 읽기 전용 UI를 사용한다. 검색·등록, Transfer Mode와 책장·배치·독서 기록 변경은 기존 참여 권한 및 학생 본인 조건을 적용한다.
-- `Classrooms::ModerateContent`는 User → Classroom → 짹 → 필요한 댓글 순으로 잠그고, 현재 조치 권한과 이력 ID를 재검증해 숨김 상태 및 `ModerationAction`을 같은 트랜잭션에서 저장한다. 교실 조치 권한은 `classroom` 또는 `platform`으로 보존한다. 피드·상세·댓글은 [교실 숨김 표시 정책](../specs/classrooms.md#비공개-대화와-숨김-콘텐츠-표시)에 따라 대체 카드 또는 인가된 원문을 표시한다. 통합 관리 목록과 내 글 숨김 필터는 CL-08C-3 범위다.
+- `Classrooms::ModerateContent`는 User → Classroom → 짹 → 필요한 댓글 순으로 잠그고, 현재 조치 권한과 이력 ID를 재검증해 숨김 상태 및 `ModerationAction`을 같은 트랜잭션에서 저장한다. 교실 조치 권한은 `classroom` 또는 `platform`으로 보존한다. 피드·상세·댓글은 [교실 숨김 표시 정책](../specs/classrooms.md#비공개-대화와-숨김-콘텐츠-표시)에 따라 대체 카드 또는 인가된 원문을 표시한다.
+- CL-08C-3의 교사용 콘텐츠 관리와 `/admin/classrooms/:id/content` 관리자 활동은 `ClassroomContentThreadQuery`를 사용한다. 인가된 공개 짹의 ID에 댓글을 제한하고, 열람 가능한 본문 및 유형·상태 조건으로 스레드를 선택한 뒤 활동 시각으로 페이지네이션한다. 각 페이지에 포함된 원글과 댓글은 기존 조치·이력에 연결된다. `ClassroomContentReturnContext`의 허용 조건을 사용해 조치 후 진입 목록으로 돌아간다. 관리자는 User 작성자 이메일 검색과 페이지 크기 선택을 사용하며 관리자 교실 목록으로 복귀할 때 목록 필터를 복원한다.
 - Group 운영 정지·복구는 User 계정 정지 및 GroupMemberBan과 서로 자동 전파되지 않음
 - User 정지·복구는 User row lock 안에서 `suspended_at` 변경과 suspend/restore 감사 row 생성을 한 transaction으로 처리함
 - admin User 상세는 현재 허용된 계정 정지 또는 복구 action link만 표시하고, 사유 입력과 실행은 `/admin/users/:user_id/account_suspensions/new`와 `/admin/users/:user_id/account_restorations/new`의 독립 page에서 각각 기존 policy와 service로 처리함

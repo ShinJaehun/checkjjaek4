@@ -489,7 +489,7 @@ CL-03 학생 관리에 CL-04에서 global admin의 명단 및 인증 정보 관�
 - 교실은 학생 관리 scope에서, 학생은 해당 교실 association에서 조회한다. 기존 일반 Classroom scope는 유지한다. 관리자 교실 목록과 상세의 학생 명단 링크는 `ClassroomPolicy#view_students?`가 허용할 때 표시한다.
 - 학생 명단의 관리자 타이틀과 관리자 내비게이션은 명단 접근이 허용된 요청에서 `ClassroomPolicy#admin_show?`가 참일 때 표시한다. 인증 정보 도구에는 별도로 `#manage_students?`를 적용한다.
 - 타이틀 카드의 활성 학생 캐릭터·이름·프로필 링크는 `ClassroomStudentProfilePolicy::Scope`를 따른다. 타이틀과 교사용 운영 이력의 소개 표시는 `ClassroomFeedPolicy#show?`를 따른다. 시스템 관리자 개설 심사와 감사 이력은 기존 관리자 경계를 적용한다.
-- 교실 설정은 `ClassroomPolicy#edit?`를 사용하는 `/classrooms/:id/edit`에 통합한다. 승인 대기·운영 중에는 기존 담당 교사 관리 권한을, 종료 뒤에는 기존 운영 이력 열람 권한을 적용한다. `PATCH /classrooms/:id`의 이름·소개 수정은 교사 자격과 승인 대기·정상 운영 상태를 별도로 확인한다. 정지 교실의 기존 종료 권한을 유지한다. 콘텐츠 관리 준비 화면은 `ClassroomPolicy#manage_content?`로 정상 운영 교실의 현재 담당 교사에게 제한한다.
+- 교실 설정은 `ClassroomPolicy#edit?`를 사용하는 `/classrooms/:id/edit`에 통합한다. 승인 대기·운영 중에는 기존 담당 교사 관리 권한을, 종료 뒤에는 기존 운영 이력 열람 권한을 적용한다. `PATCH /classrooms/:id`의 이름·소개 수정은 교사 자격과 승인 대기·정상 운영 상태를 별도로 확인한다. 정지 교실의 기존 종료 권한을 유지한다. 교사용 콘텐츠 관리는 `ClassroomPolicy#manage_content?`와 `ClassroomFeedPolicy#create?`로 정상 운영 교실의 현재 담당 교사에게 제한한다.
 - `Classrooms::RegisterStudents`, `UpdateStudent`, `UpdateStudentRoster`, `ManageStudentCredentials`는 actor User → Classroom → 필요한 Student를 잠근 뒤 관리 권한을 다시 확인한다. 일괄 편집은 해당 교실의 최신 활성 학생과 제출 명단·수정 시각의 일치를 검증한다. PIN 조회 및 다운로드 등 인증 정보 요청도 같은 권한 경계를 사용한다. `StudentManagementEvent`는 관리자 명단 및 관리 조치와 인증 정보 관련 조치를 기록한다.
 - `StudentPortal::BaseController`와 `StudentSessionsController`가 Devise와 분리된 Student용 Rails session을 관리한다. Student 로그인 시 User와 remember-me를 제거하며 Warden User 인증 시 Student context를 제거한다. 기존 User용 controller의 인증 경계는 유지한다.
 - `StudentPolicy`는 현재 로그인한 본인의 정보 열람 및 PIN 변경을 인가한다. 학생 전용 요청은 현재 Student·Classroom 소속과 상태, 양쪽 `session_version`, 20분 미사용 TTL을 확인한다. PIN 변경·비활성화 및 교실 정지·종료와 인증 세대 변경을 같은 저장에 적용한다. QR 교체는 인증 세대를 변경하지 않는다.
@@ -515,6 +515,9 @@ CL-03 학생 관리에 CL-04에서 global admin의 명단 및 인증 정보 관�
 
 - 시스템 관리자는 정상 운영·운영 정지·운영 종료 교실에서 교실 상세, 공개 피드, 공개 짹·댓글 상세, 교실 전용 학생·교사 프로필을 조사한다. 조사 중에도 GA-01의 일반 활동 제한을 적용한다. 학생 관리와 비공개 대화에는 각 기능의 권한 정책을 적용한다.
 - 운영자 목록·검색·집계에는 교실 범위와 공개 조건을 페이지네이션과 집계 전에 적용한다. 댓글과 댓글 조치 요청은 부모 짹의 교실·공개 조건과 댓글 자체의 작성자·상태를 각각 검증한다. 비공개 부모와 그 댓글은 운영 조사와 조치에서 제외한다. 비공개 대화의 일반 권한은 CL-06을 유지한다.
+- CL-08C-3의 관리자 활동 진입은 `ClassroomFeedPolicy#investigate?`를 사용한다. 두 콘텐츠 관리 화면의 쿼리에는 먼저 인가된 교실 짹 scope를 넘긴다. 숨김·복구와 이력 링크는 각 짹·댓글에 `ClassroomContentModerationPolicy`를 적용한다.
+- `ClassroomContentModerationPolicy`는 타인의 숨김 원문을 열람하는 담당 교사에게 현재 유효한 숨김의 담당 교사 권한을 요구한다. 운영 이력 열람은 개별 조치의 저장 권한을 기준으로 판단한다. 동일 정책의 `OriginalContentScope`는 공개 목록에서 본문 검색을 허용할 대상을 페이지네이션과 집계 전에 선택한다.
+- 목록의 숨김·복구 양식은 인가된 교사용 콘텐츠 관리 또는 관리자 활동 경로와 허용된 필터만 복귀 문맥으로 사용한다. 본인 작성 이력의 숨김 필터는 기존 교실 짹 scope와 작성자 조건을 적용한 뒤 상태를 확인한다.
 - `ClassroomFeedPolicy::ReadScope`와 `read?`는 기존 참여 권한에 운영 조사 범위를 더한다. 시스템 관리자의 `ClassroomJjaekPolicy::Scope` 및 단건 조회는 공개 짹으로 제한한다. CL-08C-2A의 `StudentLibraryPolicy`는 같은 세 교실 상태에서 시스템 관리자에게 학생 서재·독서 상태·스티커·활동·배지의 읽기 권한을 적용한다.
 - 일반 학생에게는 기존 읽기 범위에서 숨김 대체 카드와 공개 사유를 제공한다. 숨김 댓글은 목록과 개수에 포함하고 숨긴 부모의 기존 댓글에는 부모의 읽기 범위를 적용한다. 태그 검색은 비숨김 짹을 조회한다. 원문과 이력에는 `ClassroomContentModerationPolicy`의 작성자·운영 권한을 적용한다.
 - Pundit의 단건 읽기, 운영 이력 조회, 숨김·복구 및 작성자 변경 권한을 적용한다. 담당 교사의 조치는 정상 운영 중인 담당 교실에 한정한다. 시스템 관리자는 위 세 상태에서 조치한다. 복구는 현재 숨김의 저장된 권한과 대상 상태를 확인하고 author-first를 적용한다. UI, HTML·Turbo 직접 요청, 알림 링크에 같은 대상별 권한을 적용한다.

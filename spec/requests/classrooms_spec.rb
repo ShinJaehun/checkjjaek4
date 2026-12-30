@@ -84,8 +84,9 @@ RSpec.describe "Classroom operations", type: :request do
     expect(row.at_css("time")["datetime"]).to eq(classroom.created_at.iso8601)
     card = inventory.at_css("#admin_inventory_card_classroom_#{classroom.id}")
     expect(card.at_css("[data-field='teacher'] a[href='#{user_path(teacher)}']").text).to eq(teacher.name)
-    expect(card.at_css("[data-field='actions'] a")["href"]).to eq(admin_classroom_path(classroom))
-    expect(row.at_css("[data-field='actions'] a")["href"]).to eq(admin_classroom_path(classroom))
+    detail_path = admin_classroom_path(classroom, inventory: { status: "pending_approval" })
+    expect(card.at_css("[data-field='actions'] a")["href"]).to eq(detail_path)
+    expect(row.at_css("[data-field='actions'] a")["href"]).to eq(detail_path)
 
     get admin_classroom_path(classroom)
     expect(response.body).to include("Introduction", "개설 승인", "개설 거절")
@@ -254,10 +255,16 @@ RSpec.describe "Classroom operations", type: :request do
         actions = entry.at_css("[data-field='actions']")
         expect(actions.at_css("a[href='#{admin_classroom_path(room)}']")).to be_present
         students_link = actions.at_css("a[href='#{classroom_students_path(room)}']")
+        activity_link = actions.at_css("a[href='#{content_admin_classroom_path(room)}']")
+        name_link = entry.at_css("[data-field='classroom-name'] a[href='#{classroom_path(room)}']")
         if [ running, suspended, closed ].include?(room)
           expect(students_link.text.strip).to eq(I18n.t("classrooms.fields.active_students"))
+          expect(activity_link).to be_present
+          expect(name_link).to be_present
         else
           expect(students_link).to be_nil
+          expect(activity_link).to be_nil
+          expect(name_link).to be_nil
         end
       end
     end
@@ -356,7 +363,10 @@ RSpec.describe "Classroom operations", type: :request do
     expect(identity.at_css("[data-field='account-status'], [data-field='teacher-qualification']")).to be_nil
     expect(identity.at_css("[data-active-student-count]").text).to eq(I18n.t("classrooms.active_student_count", count: 1))
     expect(identity.css("[data-field='title-actions'] a").map { |link| [ link.text.strip, link["href"] ] }).to eq(
-      [ [ "학생 관리", classroom_students_path(classroom) ] ]
+      [
+        [ "학생 관리", classroom_students_path(classroom) ],
+        [ "활동", content_admin_classroom_path(classroom) ]
+      ]
     )
     expect(identity.text).not_to include("신청 시각", "운영 시작 시각", classroom.description)
 
@@ -638,7 +648,8 @@ RSpec.describe "Classroom operations", type: :request do
         expect(page.at_css("a[href='#{new_classroom_student_path(classroom, status: 'active')}']")).to be_present
         expect(page.at_css("form[action='#{login_info_classroom_student_credentials_path(classroom)}']")).to be_present
       when content_path
-        expect(response.body).to include(I18n.t("classrooms.management.content_pending"))
+        expect(page.at_css("form[action='#{content_path}'] input[name='content_q']")).to be_present
+        expect(page.at_css("#classroom_content_timeline").text).to include(I18n.t("classrooms.content_inventory.empty"))
         expect(response.body).not_to include("Private application purpose")
       end
     end

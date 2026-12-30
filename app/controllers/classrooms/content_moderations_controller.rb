@@ -1,6 +1,6 @@
 module Classrooms
   class ContentModerationsController < ContentController
-    before_action :find_target
+    before_action :find_target, :prepare_return_context
 
     def new
       authorize @target, "#{@operation}?", policy_class: ClassroomContentModerationPolicy
@@ -13,9 +13,9 @@ module Classrooms
       authorize @target, :authority, policy_class: ClassroomContentModerationPolicy
       attributes = params.require(:moderation_action).permit(:public_reason, :internal_note, :expected_action_id).to_h.symbolize_keys
       ModerateContent.new(@target, actor: current_user, operation: @operation, **attributes).call!
-      redirect_to target_path, notice: t("classroom_feed.moderation.saved"), status: :see_other
+      redirect_to @return_path, notice: t("classroom_feed.moderation.saved"), status: :see_other
     rescue ModerateContent::StaleAction, ActiveRecord::RecordNotUnique
-      redirect_to target_path, alert: t("classroom_feed.moderation.stale"), status: :see_other
+      redirect_to @return_path, alert: t("classroom_feed.moderation.stale"), status: :see_other
     rescue ActiveRecord::RecordInvalid => error
       @target.reload
       authorize @target, "#{@operation}?", policy_class: ClassroomContentModerationPolicy
@@ -36,16 +36,36 @@ module Classrooms
       @target = @jjaek
       if params[:comment_id]
         @target = @jjaek.comments.find(params[:comment_id])
+        @target.association(:classroom_jjaek).target = @jjaek
       end
     end
 
     def prepare_form
-      @target_path = target_path
       return unless @operation == "restore"
 
       hide = ModerationAction.current_hide_for(@target)
       allowed_authorities = ClassroomContentModerationPolicy.new(pundit_user, @target).moderation_scope
       @current_hide_action = hide if hide && allowed_authorities&.include?(hide.moderation_authority)
+    end
+
+    def prepare_return_context
+      @return_path = target_path
+      @return_context_params = {}
+      case params[:return_to]
+      when "classroom_content"
+        return unless policy(@classroom).manage_content?
+
+        filters = ClassroomContentReturnContext.filter_params(params).except(:per_page, :inventory)
+        @return_path = content_classroom_path(@classroom, filters)
+      when "admin_classroom_content"
+        return unless ClassroomFeedPolicy.new(pundit_user, @classroom).investigate?
+
+        filters = ClassroomContentReturnContext.filter_params(params)
+        @return_path = content_admin_classroom_path(@classroom, filters)
+      else
+        return
+      end
+      @return_context_params = filters.merge(return_to: params[:return_to])
     end
 
     def target_path

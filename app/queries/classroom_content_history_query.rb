@@ -30,12 +30,16 @@ class ClassroomContentHistoryQuery
     posts = @readable_posts.where(@actor_ids)
     comments = ClassroomComment.where(@actor_ids).where(classroom_jjaek_id: @readable_posts.select(:id))
     posts = deleted_posts? ? posts.where.not(deleted_at: nil) : posts.where(deleted_at: nil)
-    if @filters[:status] == "active"
+    case @filters[:status]
+    when "active"
       posts = posts.where(hidden_at: nil)
       comments = comments.where(hidden_at: nil)
+    when "hidden"
+      posts = posts.where.not(hidden_at: nil)
+      comments = comments.where.not(hidden_at: nil)
     end
-    posts = posts.none if @filters[:content] == "comments" || @filters[:status] == "hidden"
-    comments = comments.none if @filters[:content] == "jjaeks" || deleted_posts? || @filters[:status] == "hidden"
+    posts = posts.none if @filters[:content] == "comments"
+    comments = comments.none if @filters[:content] == "jjaeks" || deleted_posts?
 
     if @filters[:q]
       pattern = SearchPattern.contains(@filters[:q])

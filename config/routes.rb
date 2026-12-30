@@ -89,6 +89,7 @@ Rails.application.routes.draw do
   end
   namespace :admin do
     resources :classrooms, only: %i[index show] do
+      get :content, on: :member
       resources :operations, only: %i[new create], controller: "classroom_operations"
       resources :operation_suspensions, only: %i[new create], controller: "classroom_operation_moderations",
                 defaults: { operation: "suspend_operation" }

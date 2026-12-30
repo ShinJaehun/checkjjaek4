@@ -22,7 +22,7 @@
     <p class="mt-1 truncate text-xs text-stone-500" data-field="source">
       <% if post.deleted? %>
         <%= t("jjaeks.labels.deleted") %>
-      <% elsif post.hidden? && !classroom_content_moderation_policy(post).view_original_content? %>
+      <% elsif post.hidden? && !post.authored_by?(@actor) %>
         <%= t("classroom_feed.moderation.hidden") %>
       <% else %>
         <%= classroom_actor_profile_link(post.author, classroom, class: "hover:underline") { post.author.name } %>

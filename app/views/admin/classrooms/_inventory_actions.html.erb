@@ -1,4 +1,8 @@
-<%= link_to t("admin.actions.show"), admin_classroom_path(classroom), class: "ui-button ui-button-secondary" %>
+<% inventory_params = @inventory_filters.present? ? { inventory: @inventory_filters.to_h } : {} %>
+<%= link_to t("admin.actions.show"), admin_classroom_path(classroom, inventory_params), class: "ui-button ui-button-secondary" %>
+<% if ClassroomFeedPolicy.new(current_user, classroom).investigate? %>
+  <%= link_to t("admin.actions.activity"), content_admin_classroom_path(classroom, inventory_params), class: "ui-button ui-button-secondary" %>
+<% end %>
 <% if policy(classroom).view_students? %>
   <%= link_to t("classrooms.fields.active_students"), classroom_students_path(classroom), class: "ui-button ui-button-secondary" %>
 <% end %>

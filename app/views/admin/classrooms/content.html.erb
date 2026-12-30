@@ -1,0 +1,8 @@
+<section class="mx-auto w-full max-w-5xl space-y-5">
+  <%= render "shared/back_link", path: admin_classrooms_path(@inventory_return_params), label: t("classrooms.admin.back") %>
+  <%= render "classrooms/identity", classroom: @classroom, active_student_count: @active_student_count,
+             section: :activity, return_params: @detail_params %>
+  <%= render "classrooms/content_inventory/filters", inventory: @content_inventory,
+             path: content_admin_classroom_path(@classroom), admin: true, return_params: @inventory_return_params %>
+  <%= render "classrooms/content_inventory/timeline", inventory: @content_inventory, admin: true %>
+</section>

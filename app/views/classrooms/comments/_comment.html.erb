@@ -1,5 +1,5 @@
 <% comment_policy = policy(comment) %>
-<% show_original = !comment.hidden? || classroom_content_moderation_policy(comment).view_original_content? %>
+<% show_original = !comment.hidden? || classroom_content_moderation_policy(comment).view_original_content? { classroom_content_hide(comment) } %>
 <% editable = comment_policy.edit? %>
 <% deletable = comment_policy.destroy? %>
 <% operation = classroom_moderation_operation(comment) %>

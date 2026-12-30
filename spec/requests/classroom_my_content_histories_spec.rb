@@ -200,7 +200,7 @@ RSpec.describe "My classroom content history", type: :request do
     expect(history_ids).to be_empty
   end
 
-  it "filters readable tombstones without restoring deleted content or offering hidden results" do
+  it "filters readable tombstones without exposing deleted content in any filter" do
     preserved = classroom.classroom_jjaeks.create!(user: teacher, target_student: student, content: "Private original before deletion")
     comment = preserved.comments.create!(user: teacher, content: "A remaining comment")
     preserved.comments.create!(user: teacher, content: "Transient comment").destroy!
@@ -224,7 +224,56 @@ RSpec.describe "My classroom content history", type: :request do
     expect(history_ids).to eq([ "history_classroom_comment_#{comment.id}" ])
     get history_path, params: { status: "hidden" }
     expect(history_ids).to be_empty
-    expect(Nokogiri::HTML(response.body).at_css("select[name='status'] option[value='hidden'][disabled]")).to be_present
+    expect(Nokogiri::HTML(response.body).at_css("select[name='status'] option[value='hidden'][selected]")).to be_present
+  end
+
+  it "lists and searches the writer's hidden posts and comments while omitting another writer's hidden parent" do
+    admin = User.create!(name: "Admin", email: "classroom-history-admin@example.com", password: "password123!", global_admin: true)
+    peer = create_student(classroom, 2)
+    own_post = classroom.classroom_jjaeks.create!(student:, content: "My hidden post")
+    parent = classroom.classroom_jjaeks.create!(student: peer, content: "Peer hidden parent")
+    own_comment = parent.comments.create!(student:, content: "My hidden reply")
+    private_post = classroom.classroom_jjaeks.create!(user: teacher, target_student: student, content: "Teacher private conversation")
+    private_reply = private_post.comments.create!(student:, content: "My readable private reply")
+    [ own_post, parent, own_comment ].each do |target|
+      Classrooms::ModerateContent.new(target, actor: admin, operation: "hide", public_reason: "other").call!
+    end
+    login_student
+
+    get history_path, params: { status: "hidden" }
+    expect(history_ids).to contain_exactly("history_classroom_jjaek_#{own_post.id}", "history_classroom_comment_#{own_comment.id}")
+    expect(response.body).to include(own_post.content, own_comment.content)
+    expect(response.body).not_to include(parent.content, private_reply.content)
+    get history_path, params: { status: "hidden", content: "comments", q: own_comment.content }
+    expect(history_ids).to eq([ "history_classroom_comment_#{own_comment.id}" ])
+    get history_path, params: { status: "hidden", q: parent.content }
+    expect(history_ids).to be_empty
+    get history_path, params: { status: "active" }
+    expect(history_ids).to eq([ "history_classroom_comment_#{private_reply.id}" ])
+    get history_path
+    expect(history_ids).to contain_exactly("history_classroom_jjaek_#{own_post.id}",
+      "history_classroom_comment_#{own_comment.id}", "history_classroom_comment_#{private_reply.id}")
+
+    get classroom_jjaek_path(classroom, parent, comments: "1")
+    expect(response.body).to include(own_comment.content)
+    expect(response.body).not_to include(parent.content)
+    expect { delete classroom_jjaek_comment_path(classroom, parent, own_comment) }.to change(ClassroomComment, :count).by(-1)
+    expect { delete classroom_jjaek_path(classroom, own_post) }.to change(ClassroomJjaek, :count).by(-1)
+  end
+
+  it "omits another writer's hidden parent from the teacher's history even when the detail allows the original" do
+    parent = classroom.classroom_jjaeks.create!(student:, content: "Classroom-hidden parent body")
+    reply = parent.comments.create!(user: teacher, content: "My intact classroom reply")
+    Classrooms::ModerateContent.new(parent, actor: teacher, operation: "hide", public_reason: "other").call!
+    sign_in teacher
+
+    get history_path, params: { status: "active" }
+    expect(history_ids).to eq([ "history_classroom_comment_#{reply.id}" ])
+    expect(response.body).to include(reply.content)
+    expect(response.body).not_to include(parent.content)
+
+    get classroom_jjaek_path(classroom, parent, comments: "1")
+    expect(response.body).to include(parent.content, reply.content)
   end
 
   it "paginates qualifying posts and comments together and retains active filters" do

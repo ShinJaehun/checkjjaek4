@@ -8,7 +8,6 @@ ko:
     classroom_private: "비공개"
     classroom_recipient: "%{name}에게"
     classroom_comment: "댓글"
-    classroom_hidden_unavailable: "숨김 (미지원)"
     classroom_deleted_filter: "삭제"
     classroom_empty: "표시할 짹이나 댓글이 없습니다."
     kind: "글 종류"

@@ -2,8 +2,13 @@
 <div class="flex min-w-0 items-center gap-3">
   <%= render "shared/profile_image_placeholder", image_class: "size-12" %>
   <div class="min-w-0">
-    <%= content_tag(heading_id ? :h2 : :div, truncate(classroom.name, length: 15), id: heading_id,
-                    class: "wrap-anywhere font-medium text-stone-900", title: classroom.name) %>
+    <%= content_tag(heading_id ? :h2 : :div, id: heading_id, class: "wrap-anywhere font-medium text-stone-900", title: classroom.name) do %>
+      <% if ClassroomFeedPolicy.new(current_user, classroom).investigate? %>
+        <%= link_to truncate(classroom.name, length: 15), classroom_path(classroom), class: "underline-offset-2 hover:underline" %>
+      <% else %>
+        <%= truncate(classroom.name, length: 15) %>
+      <% end %>
+    <% end %>
     <div class="mt-1.5 flex flex-wrap items-center gap-1.5" data-field="current-status">
       <%= classroom_status_badge(classroom, badge_class: "rounded-full px-2 py-1 text-xs font-medium whitespace-nowrap") %>
     </div>

@@ -2,6 +2,8 @@
 <% classroom_policy = policy(classroom) %>
 <% show_detail_link = section != :detail && classroom_policy.admin_show? %>
 <% show_students_link = section != :students && classroom_policy.view_students? %>
+<% show_activity_link = local_assigns.fetch(:show_activity_link, false) %>
+<% return_params = local_assigns.fetch(:return_params, {}) %>
 <section id="admin_classroom_identity" class="relative rounded-[2rem] border border-stone-200 bg-white p-6 shadow-sm">
   <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
     <%= render "shared/brand_color_stripe", color: classroom.brand_color_hex %>
@@ -27,13 +29,16 @@
         </div>
       </div>
     </div>
-    <% if show_detail_link || show_students_link %>
+    <% if show_detail_link || show_students_link || show_activity_link %>
       <div class="flex min-w-0 flex-wrap justify-end gap-2 lg:justify-start" data-field="title-actions">
         <% if show_detail_link %>
-          <%= link_to t("admin.actions.show"), admin_classroom_path(classroom), class: "ui-button ui-button-secondary" %>
+          <%= link_to t("admin.actions.show"), admin_classroom_path(classroom, return_params), class: "ui-button ui-button-secondary" %>
         <% end %>
         <% if show_students_link %>
           <%= link_to t("students.title"), classroom_students_path(classroom), class: "ui-button ui-button-secondary" %>
+        <% end %>
+        <% if show_activity_link %>
+          <%= link_to t("admin.actions.activity"), content_admin_classroom_path(classroom, return_params), class: "ui-button ui-button-secondary" %>
         <% end %>
       </div>
     <% end %>

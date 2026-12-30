@@ -1,0 +1,49 @@
+<section id="classroom_content_timeline" class="space-y-5">
+  <% if inventory.threads.any? %>
+    <ol class="min-w-0 space-y-4 lg:hidden" aria-label="<%= t('classrooms.management.content') %>" role="list">
+      <% inventory.threads.each do |thread| %>
+        <li class="rounded-3xl border border-stone-200 bg-white shadow-sm" data-mobile-thread-id="<%= thread.root.id %>">
+          <ol class="divide-y divide-stone-200" role="list">
+            <% [*thread.comments, thread.root].each do |record| %>
+              <%= render "classrooms/content_inventory/item", record:, root: thread.root, inventory:, card: true, return_params: @moderation_return_params %>
+            <% end %>
+          </ol>
+        </li>
+      <% end %>
+    </ol>
+  <% else %>
+    <p class="rounded-3xl border border-stone-200 bg-white p-6 text-center text-stone-600 shadow-sm lg:hidden"><%= t("classrooms.content_inventory.empty") %></p>
+  <% end %>
+
+  <div class="hidden overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm lg:ml-[calc(50%_-_47.5vw)] lg:block lg:w-[95vw]">
+    <table class="min-w-full text-sm">
+      <thead class="bg-stone-50/80 text-xs font-semibold text-stone-500">
+        <tr class="border-b border-stone-200 text-left whitespace-nowrap">
+          <th scope="col" class="px-4 py-3"><%= t("admin.user_content.fields.kind") %></th>
+          <th scope="col" class="min-w-36 px-4 py-3"><%= t("admin.group_content.fields.author") %></th>
+          <th scope="col" class="min-w-80 px-4 py-3"><%= t("admin.user_content.fields.body") %></th>
+          <th scope="col" class="px-4 py-3"><%= t("admin.user_content.fields.status") %></th>
+          <th scope="col" class="px-4 py-3"><%= t("admin.user_content.fields.created") %></th>
+          <th scope="col" class="px-4 py-3"><%= t("admin.user_content.fields.actions") %></th>
+        </tr>
+      </thead>
+      <% inventory.threads.each do |thread| %>
+        <tbody class="border-t-2 border-stone-300 first:border-t-0" data-thread-id="<%= thread.root.id %>">
+          <% [*thread.comments, thread.root].each do |record| %>
+            <%= render "classrooms/content_inventory/item", record:, root: thread.root, inventory:, card: false, return_params: @moderation_return_params %>
+          <% end %>
+        </tbody>
+      <% end %>
+    </table>
+    <% if inventory.threads.empty? %>
+      <p class="p-6 text-center text-stone-600"><%= t("classrooms.content_inventory.empty") %></p>
+    <% end %>
+  </div>
+
+  <% if admin %>
+    <%= render "admin/shared/pagination", page: inventory.page, page_param: :all_page %>
+  <% else %>
+    <p class="text-center text-sm text-stone-500"><%= t("groups.content_inventory.pagination.page", current: inventory.page.page, total: inventory.page.total_pages) %></p>
+    <%= render "shared/pagination", page: inventory.page, page_param: :all_page %>
+  <% end %>
+</section>

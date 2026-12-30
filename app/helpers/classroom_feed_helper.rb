@@ -52,18 +52,19 @@ module ClassroomFeedHelper
     "restore" if moderation.restore? { classroom_content_hide(record) }
   end
 
-  def classroom_moderation_form_path(record, operation:, submit: false)
+  def classroom_moderation_form_path(record, operation:, submit: false, **return_params)
+    options = return_params.merge(operation:)
     if record.is_a?(ClassroomComment)
       post = record.classroom_jjaek
       if submit
-        classroom_jjaek_comment_moderation_path(post.classroom, post, record, operation:)
+        classroom_jjaek_comment_moderation_path(post.classroom, post, record, options)
       else
-        new_classroom_jjaek_comment_moderation_path(post.classroom, post, record, operation:)
+        new_classroom_jjaek_comment_moderation_path(post.classroom, post, record, options)
       end
     elsif submit
-      classroom_jjaek_moderation_path(record.classroom, record, operation:)
+      classroom_jjaek_moderation_path(record.classroom, record, options)
     else
-      new_classroom_jjaek_moderation_path(record.classroom, record, operation:)
+      new_classroom_jjaek_moderation_path(record.classroom, record, options)
     end
   end
 

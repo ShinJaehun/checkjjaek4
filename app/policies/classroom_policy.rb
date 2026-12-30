@@ -43,7 +43,7 @@ class ClassroomPolicy < ApplicationPolicy
   end
 
   def manage_content?
-    show? && user.teacher? && record.active? && !record.operation_suspended?
+    user.is_a?(User) && ClassroomFeedPolicy.new(user, record).create?
   end
 
   def view_history?

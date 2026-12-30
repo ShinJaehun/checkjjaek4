@@ -1,0 +1,62 @@
+<% comment = record.is_a?(ClassroomComment) %>
+<% classroom = root.classroom %>
+<% badge = timeline_content_badge(record) %>
+<% deleted = !comment && root.deleted? %>
+<% status = deleted ? :deleted : (record.hidden? ? :hidden : :active) %>
+<% moderation = classroom_content_moderation_policy(record) %>
+<% author = capture do %>
+  <%= classroom_actor_avatar(record.author, alt: "", class: "size-7 shrink-0 rounded-full object-cover") %>
+  <%= classroom_actor_profile_link(record.author, classroom, class: "min-w-0 truncate font-medium text-stone-800 hover:underline") { record.author.name } %>
+<% end %>
+<% body = capture do %>
+  <% if deleted %>
+    <%= t("jjaeks.labels.deleted") %>
+  <% elsif !moderation.view_original_content? { inventory.current_hide(record) } %>
+    <%= classroom_hidden_title(record, inventory.current_hide(record)) %>
+  <% else %>
+    <%= truncate(record.content.squish, length: 140) %>
+    <% if !comment && (books = timeline_book_summary(root.attached_books.to_a)) %>
+      <p class="mt-1 truncate text-xs text-stone-500"><%= books %></p>
+    <% end %>
+  <% end %>
+<% end %>
+<% time = tag.time(l(record.created_at, format: :short), datetime: record.created_at.iso8601) %>
+<% actions = capture do %>
+  <% direct_options = comment ? { comments: "1", anchor: dom_id(record) } : {} %>
+  <%= link_to t("admin.user_content.actions.direct"), classroom_jjaek_path(classroom, root, **direct_options), class: "ui-button ui-button-secondary" %>
+  <% if inventory.history_available?(record, moderation.moderation_scope) %>
+    <%= link_to t("classrooms.content_inventory.history"), classroom_jjaek_path(classroom, root, **direct_options.merge(anchor: dom_id(record, :moderation_history))),
+                class: "ui-button ui-button-secondary" %>
+  <% end %>
+  <% operation = "hide" if moderation.hide? %>
+  <% operation ||= "restore" if moderation.restore? { inventory.current_hide(record) } %>
+  <% if operation %>
+    <%= render "classrooms/content_moderations/controls", record:, operation:, return_params: %>
+  <% end %>
+<% end %>
+
+<% if card %>
+  <li id="<%= dom_id(record, :classroom_content_card) %>" class="min-w-0 px-3 py-2.5" data-content-kind="<%= badge.fetch(:kind) %>">
+    <article class="space-y-1.5">
+      <header class="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div class="flex min-w-0 grow basis-32 items-center gap-1.5" data-field="author"><%= author %><%= render "shared/content_timeline_badge", badge: %></div>
+        <div class="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1 whitespace-nowrap text-xs text-stone-600">
+          <%= time %>
+          <span data-field="status"><%= content_status_badge(status) %></span>
+        </div>
+      </header>
+      <div class="min-w-0 break-words text-sm leading-5 text-stone-800" data-field="body"><%= body %></div>
+      <div class="flex flex-wrap justify-end gap-2" data-field="actions"><%= actions %></div>
+    </article>
+  </li>
+<% else %>
+  <tr id="<%= dom_id(record, :classroom_content) %>" class="border-b border-stone-100 align-middle hover:bg-stone-50/60 last:border-b-0"
+      data-thread-row="<%= comment ? 'comment' : 'root' %>" data-content-kind="<%= badge.fetch(:kind) %>">
+    <td class="whitespace-nowrap px-4 py-3.5"><%= render "shared/content_timeline_badge", badge: %></td>
+    <td class="px-4 py-3.5" data-field="author"><div class="flex items-center gap-2"><%= author %></div></td>
+    <td class="wrap-anywhere px-4 py-3.5 leading-6 text-stone-800" data-field="body"><%= body %></td>
+    <td class="whitespace-nowrap px-4 py-3.5" data-field="status"><%= content_status_badge(status) %></td>
+    <td class="whitespace-nowrap px-4 py-3.5"><%= time %></td>
+    <td class="whitespace-nowrap px-4 py-3.5" data-field="actions"><div class="flex w-max gap-2"><%= actions %></div></td>
+  </tr>
+<% end %>

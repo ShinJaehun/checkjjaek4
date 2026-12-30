@@ -67,6 +67,10 @@ class ClassroomsController < Classrooms::PortalController
 
   def content
     authorize @classroom, :manage_content?
+    filters = ClassroomContentReturnContext.filter_params(params).except(:per_page, :inventory)
+    @content_inventory = ClassroomContentThreadQuery.new(readable_posts: policy_scope(@classroom.classroom_jjaeks),
+      filters:, viewer: current_user).call
+    @moderation_return_params = filters.merge(return_to: "classroom_content")
   end
 
   def new

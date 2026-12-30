@@ -124,7 +124,7 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(group_name_cell.at_css("[data-group-type='public_group']").text.strip).to eq("공개 동아리")
     expect(group_name_cell.at_css("[data-field='current-status']").text.strip).to eq("승인 대기")
     expect(group_admin_cell.text).to include(group_admin.name.truncate(15), group_admin.email)
-    expect(group_admin_cell.at_css("span[title]")["title"]).to eq(group_admin.name)
+    expect(group_admin_cell.at_css("a[href='#{user_path(group_admin)}'][title]")["title"]).to eq(group_admin.name)
     expect(group_admin_cell.at_css(%(img[alt="#{group_admin.name}"]))).to be_present
     group_actions = group_row.at_css("[data-field='actions']")
     expect(group_actions.css("a").map { |link| link.text.strip }).to eq([ "상세", "활동", "회원", "승인" ])
@@ -156,7 +156,7 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(pending_card.at_css("header [data-group-type='public_group']").text.strip).to eq(I18n.t("groups.types.public_group"))
     expect(pending_card.at_css("header [data-field='current-status']").text.strip).to eq(I18n.t("groups.current_statuses.pending_approval"))
     expect(pending_card.at_css("[data-field='group-admin']").text).to include(group_admin.name.truncate(15))
-    expect(pending_card.at_css("[data-field='group-admin'] span[title]")["title"]).to eq(group_admin.name)
+    expect(pending_card.at_css("[data-field='group-admin'] a[href='#{user_path(group_admin)}'][title]")["title"]).to eq(group_admin.name)
     expect(pending_card.at_css("[data-field='group-admin'] img")["alt"]).to eq(group_admin.name)
     active_card = document.at_css("#admin_inventory_card_group_#{active_group.id}")
     expect(active_card.at_css("[data-field='active-member-count']").text).to eq(

@@ -77,7 +77,7 @@
                                       alt: group.group_admin.name,
                                       class: "h-8 w-8 shrink-0 rounded-full object-cover") %>
                 <div class="min-w-0">
-                  <span title="<%= group.group_admin.name %>"><%= truncate(group.group_admin.name, length: 15) %></span>
+                  <%= admin_user_profile_name(group.group_admin, label: truncate(group.group_admin.name, length: 15), title: group.group_admin.name) %>
                   <div class="wrap-anywhere text-xs text-stone-500"><%= group.group_admin.withdrawn? ? "-" : group.group_admin.email %></div>
                 </div>
               </div>

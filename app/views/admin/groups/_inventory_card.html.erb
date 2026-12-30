@@ -13,7 +13,8 @@
         <dt class="sr-only"><%= t("groups.group_admin_label") %></dt>
         <dd class="flex min-w-0 items-center gap-2">
           <%= user_avatar_image(group.group_admin, size: 128, alt: group.group_admin.name, class: "size-7 shrink-0 rounded-full object-cover") %>
-          <span class="min-w-0 wrap-anywhere text-sm text-stone-800" title="<%= group.group_admin.name %>"><%= truncate(group.group_admin.name, length: 15) %></span>
+          <%= admin_user_profile_name(group.group_admin, label: truncate(group.group_admin.name, length: 15), title: group.group_admin.name,
+                                      class: "min-w-0 wrap-anywhere text-sm text-stone-800") %>
         </dd>
       </div>
       <div class="ml-auto whitespace-nowrap">

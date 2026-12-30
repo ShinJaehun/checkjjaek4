@@ -1,8 +1,9 @@
 <% classroom_policy = policy(@classroom) %>
 <section class="mx-auto w-full max-w-5xl">
   <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
-    <%= render "shared/back_link", path: admin_classrooms_path, label: t("classrooms.admin.back") %>
-    <%= render "classrooms/identity", classroom: @classroom, active_student_count: @active_student_count, section: :detail %>
+    <%= render "shared/back_link", path: admin_classrooms_path(@inventory_return_params), label: t("classrooms.admin.back") %>
+    <%= render "classrooms/identity", classroom: @classroom, active_student_count: @active_student_count,
+               section: :detail, return_params: @detail_params, show_activity_link: @can_investigate_classroom %>
     <% if @can_investigate_classroom %>
       <div><%= link_to t("classroom_feed.public_feed"), classroom_path(@classroom), class: "ui-button ui-button-secondary" %></div>
     <% end %>

@@ -82,10 +82,13 @@ class ModerationAction < ApplicationRecord
   end
 
   def self.current_hides(target_type, target_ids)
-    unreversed_hides.where(target_type:, target_id: target_ids)
+    current_hide_scope(target_type).where(target_id: target_ids).index_by(&:target_id)
+  end
+
+  def self.current_hide_scope(target_type)
+    unreversed_hides.where(target_type:)
       .select("DISTINCT ON (target_id) id", :target_id, :moderation_authority, :public_reason)
       .order(:target_id, created_at: :desc, id: :desc)
-      .index_by(&:target_id)
   end
 
   def self.current_comment_hides(comment_ids)

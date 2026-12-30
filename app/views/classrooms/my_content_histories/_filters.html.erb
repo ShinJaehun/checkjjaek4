@@ -21,9 +21,9 @@
     <%= form.select :status, options_for_select([
           [t("admin.user_content.filters.all"), ""],
           [content_status_label(:active), "active"],
-          [t("my_content_history.classroom_hidden_unavailable"), "hidden"],
+          [content_status_label(:hidden), "hidden"],
           [t("my_content_history.classroom_deleted_filter"), "deleted"]
-        ], selected: filters[:status], disabled: "hidden"), {},
+        ], filters[:status]), {},
         class: "rounded-xl border border-stone-200 px-3 py-2", aria: { label: t("admin.user_content.fields.status") } %>
     <%= form.select :sort, options_for_select([
           [t("admin.user_content.sorts.recent"), "recent"],
