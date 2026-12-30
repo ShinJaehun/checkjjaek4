@@ -1,0 +1,8 @@
+<% if direct || history || moderation %>
+  <div class="ml-auto grid w-full max-w-sm grid-cols-3 items-stretch gap-1.5 lg:w-max lg:max-w-none lg:grid-cols-[6rem_8rem_7rem]"
+       data-content-action-grid>
+    <div class="flex min-w-0 [&>a]:w-full [&>a]:whitespace-normal [&>a]:px-2 [&>a]:text-center" data-action-slot="direct"><%= direct %></div>
+    <div class="flex min-w-0 [&>a]:w-full [&>a]:whitespace-normal [&>a]:px-2 [&>a]:text-center" data-action-slot="history"><%= history %></div>
+    <div class="flex min-w-0 [&>a]:w-full [&>a]:whitespace-normal [&>a]:px-2 [&>a]:text-center" data-action-slot="moderation"><%= moderation %></div>
+  </div>
+<% end %>

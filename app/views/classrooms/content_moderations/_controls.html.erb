@@ -1,4 +1,5 @@
 <% action_marker = record.is_a?(ClassroomComment) ? :comment_moderation_action : :jjaek_moderation_action %>
+<% button_style = local_assigns.fetch(:button_style, "ui-button-warning") %>
 <%= link_to t("admin.jjaeks.actions.#{operation}"), classroom_moderation_form_path(record, operation:, **local_assigns.fetch(:return_params, {})),
-            class: "ui-button ui-button-warning shrink-0 whitespace-nowrap",
+            class: "ui-button #{button_style} shrink-0 whitespace-nowrap",
             data: { turbo_frame: "_top", action_marker => true } %>

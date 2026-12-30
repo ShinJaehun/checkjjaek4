@@ -4,8 +4,8 @@
     class="border-b border-stone-100 align-middle hover:bg-stone-50/60 last:border-b-0"
     data-content-kind="<%= admin_content_kind_key(record) %>"
     data-thread-row="<%= root_row ? 'root' : 'comment' %>">
-  <td class="<%= root_row ? 'py-3.5 pr-4 pl-6' : 'px-4 py-3.5' %> align-middle whitespace-nowrap">
-    <%= render "admin/shared/content_badges", record: record %>
+  <td class="whitespace-nowrap px-4 py-3.5 align-middle">
+    <%= render "shared/content_inventory_kind", badge: admin_content_badge(record), reply: %>
   </td>
   <td class="px-4 py-3.5 align-middle" data-field="author">
     <div class="flex items-center gap-2">
@@ -27,6 +27,6 @@
   </td>
   <td class="px-4 py-3.5 align-middle whitespace-nowrap"><%= l(record.created_at, format: :short) %></td>
   <td class="px-4 py-3.5 align-middle whitespace-nowrap" data-field="actions">
-    <%= admin_content_direct_link(record, root:) %>
+    <%= render "admin/groups/content_timeline_actions", record: record, root: root if @direct_linkable_roots[root.id] %>
   </td>
 </tr>

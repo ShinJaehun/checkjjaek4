@@ -44,7 +44,7 @@ RSpec.shared_examples "group content search contract" do |search_context|
 
     threads = search_threads("ActivityNeedle")
     expect(threads.map(&:root)).to eq([ first, second ])
-    expect(threads.first.comments.map(&:id)).to eq([ latest_comment.id, matching_comment.id ])
+    expect(threads.first.comments.map(&:id)).to eq([ matching_comment.id, latest_comment.id ])
   end
 
   it "finds visible root and comment bodies" do
@@ -72,11 +72,9 @@ RSpec.shared_examples "group content search contract" do |search_context|
     expect(search_threads("comment-email-needle@example.com").map(&:root)).to eq(expected)
   end
 
-  if search_context == :group_admin
-    it "does not search a deleted root even when its old body remains in the database" do
-      @deleted_root.update_columns(content: "DeletedRootNeedle")
+  it "does not search a deleted root even when its old body remains in the database" do
+    @deleted_root.update_columns(content: "DeletedRootNeedle")
 
-      expect(search_threads("DeletedRootNeedle")).to be_empty
-    end
+    expect(search_threads("DeletedRootNeedle")).to be_empty
   end
 end

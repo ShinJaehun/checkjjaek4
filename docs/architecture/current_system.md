@@ -306,7 +306,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
   libvips 잠금을 재사용하며 원본·공개 URL은 제공하지 않음.
   교체·삭제 파일은 `PurgeGroupImageJob`, 중단된 staging은 `CleanupGroupImagesJob`이 정리함.
   상세 계약과 검증 기준은 `docs/specs/group_profile_branding_b04.md`를 따름.
-- global admin 운영 관리에는 User·Group monitoring inventory가 있으며, 고밀도 표에서 검색·기본 상태/역할/종류 필터·허용된 정렬·30/50/100건 선택 페이지네이션(기본 30건)을 조합할 수 있음. User 콘텐츠는 통합 테이블 항목, Group 콘텐츠는 전체 댓글을 포함한 root thread 단위로 같은 건수 선택을 제공함. 상세 정책은 `docs/specs/moderation_mvp.md`를 따름. Group은 lifecycle 상태, 재활성화 대기와 platform 운영 정지를 하나의 현재 상태 필터로 제공하며 운영 정지가 다른 lifecycle 표시보다 우선함. 가입·생성 기간 필터는 아직 없음
+- global admin 운영 관리에는 User·Group monitoring inventory가 있으며, 고밀도 표에서 검색·기본 상태/역할/종류 필터·허용된 정렬·30/50/100건 선택 페이지네이션(기본 30건)을 조합할 수 있음. User 콘텐츠는 통합 테이블 항목으로, Group 콘텐츠는 전체 보기에서 스레드, 유형별 보기에서 개별 짹·댓글을 단위로 조회함. 상세 정책은 `docs/specs/moderation_mvp.md`를 따름. Group은 lifecycle 상태, 재활성화 대기와 platform 운영 정지를 하나의 현재 상태 필터로 제공하며 운영 정지가 다른 lifecycle 표시보다 우선함. 가입·생성 기간 필터는 아직 없음
 - 관리자 교실 목록은 데스크톱 표와 모바일 카드에서 기본 썸네일, 교실 이름·현재 상태·담당 교사·신청 시각과 상세 링크를 표시함. 이름 검색, 상태 필터, 최근·오래된 생성순·이름순 정렬과 30·50·100건 보기를 조합함. 현재 페이지의 활성 학생 수와 최근 공개 짹·댓글의 유형 및 시각을 교실별로 집계하며 학생 명단은 기존 조회 권한이 있을 때 링크를 표시함.
 - 관리자 교실 상세와 관리자 학생 명단은 교사 프로필·활성 학생 수·상태 및 현재 화면에 맞는 링크를 공통 타이틀 카드로 표시함. 명단에는 기존 권한이 허용하는 인증 정보 도구를 별도 영역에 표시하고, 상세의 종료 시각은 운영 관리에 표시함. 동아리·교실 설정과 관리자 상세는 최신순 공통 운영 이력 카드를 사용함. 같은 시각의 동아리 이력은 제재 기록을 우선하고 같은 종류에서는 ID 내림차순으로, 교실 이력은 ID 내림차순으로 정렬함. 교실의 운영 정지·복구 카드는 발생 원인과 관계없이 노란색으로 표시하며 자동 조치의 원인은 행위 제목 아래에 표시함.
 - 관리자 교실 운영 정지·복구는 전용 확인 화면과 `Admin::ClassroomOperationModerationsController`를 사용함. 사유를 입력해 `Classrooms::ChangeLifecycle`로 처리하고, 복구 화면에서는 현재 정지 이력 항목을 재사용함. 관리자 승인·거절은 기존 `Admin::ClassroomOperationsController`에서 처리함.
@@ -459,7 +459,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - CL-08C-2에서 관리자 교실 상세에 공개 피드 진입을 연결한다. 시스템 관리자 조사 범위는 정상 운영·운영 정지·운영 종료 상태의 공개 교실 콘텐츠와 전용 프로필이며, 기존 학생 관리 권한과 별개다. 관리자 조사에서 비공개 짹·댓글을 제외한다.
 - CL-08C-2A에서 `StudentLibraryPolicy`는 같은 교실 상태에서 시스템 관리자에게 학생 서재 읽기를 허용한다. 학생 프로필은 서재 링크와 현재 배치의 추가 활동을 제공하고, 교실 책 상세의 최근 활동과 공개 학생 짹의 독서 배지는 기존 배치 조건을 적용한다. 서재는 교사용 읽기 전용 UI를 사용한다. 검색·등록, Transfer Mode와 책장·배치·독서 기록 변경은 기존 참여 권한 및 학생 본인 조건을 적용한다.
 - `Classrooms::ModerateContent`는 User → Classroom → 짹 → 필요한 댓글 순으로 잠그고, 현재 조치 권한과 이력 ID를 재검증해 숨김 상태 및 `ModerationAction`을 같은 트랜잭션에서 저장한다. 교실 조치 권한은 `classroom` 또는 `platform`으로 보존한다. 피드·상세·댓글은 [교실 숨김 표시 정책](../specs/classrooms.md#비공개-대화와-숨김-콘텐츠-표시)에 따라 대체 카드 또는 인가된 원문을 표시한다.
-- CL-08C-3의 교사용 콘텐츠 관리와 `/admin/classrooms/:id/content` 관리자 활동은 `ClassroomContentThreadQuery`를 사용한다. 인가된 공개 짹의 ID에 댓글을 제한하고, 열람 가능한 본문 및 유형·상태 조건으로 스레드를 선택한 뒤 활동 시각으로 페이지네이션한다. 각 페이지에 포함된 원글과 댓글은 기존 조치·이력에 연결된다. `ClassroomContentReturnContext`의 허용 조건을 사용해 조치 후 진입 목록으로 돌아간다. 관리자는 User 작성자 이메일 검색과 페이지 크기 선택을 사용하며 관리자 교실 목록으로 복귀할 때 목록 필터를 복원한다.
+- 교사용 콘텐츠 관리와 `/admin/classrooms/:id/content` 관리자 활동은 `ClassroomContentThreadQuery`를 사용한다. 인가된 공개 짹의 ID에 댓글을 제한하고 열람 가능한 본문을 검색한다. 전체 보기에서는 원본과 댓글을 활동 시각 기준 스레드로 페이지네이션하며, 유형별 보기에서는 검색·상태에 맞는 개별 항목을 작성 시각 기준으로 페이지네이션한다. `GroupContentThreadQuery`도 동아리의 기존 조회 범위 안에서 같은 표시 단위를 제공한다. 두 도메인은 작업 버튼의 배치를 공유한다. 조치 화면은 기존 권한을 적용하고 복귀 문맥에는 허용된 필터만 전달한다. 관리자는 User 작성자 이메일 검색과 페이지 크기 선택을 사용하며 상위 목록으로 돌아갈 때 목록 필터를 복원한다.
 - Group 운영 정지·복구는 User 계정 정지 및 GroupMemberBan과 서로 자동 전파되지 않음
 - User 정지·복구는 User row lock 안에서 `suspended_at` 변경과 suspend/restore 감사 row 생성을 한 transaction으로 처리함
 - admin User 상세는 현재 허용된 계정 정지 또는 복구 action link만 표시하고, 사유 입력과 실행은 `/admin/users/:user_id/account_suspensions/new`와 `/admin/users/:user_id/account_restorations/new`의 독립 page에서 각각 기존 policy와 service로 처리함

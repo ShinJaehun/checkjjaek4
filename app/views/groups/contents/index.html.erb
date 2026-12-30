@@ -1,14 +1,14 @@
 <section id="group_content_inventory" class="mx-auto w-full max-w-5xl space-y-5">
   <%= render "groups/management_header", group: @group, section: :content %>
 
-  <section class="mx-auto max-w-5xl space-y-5 rounded-3xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
+  <section class="mx-auto max-w-5xl space-y-4 rounded-3xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
     <header class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="text-xl font-semibold text-stone-900"><%= t("groups.content_inventory.title") %></h2>
-      <span class="whitespace-nowrap text-sm font-medium text-stone-500"><%= t("groups.content_inventory.total_count", count: @thread_page.total_count) %></span>
+      <span class="whitespace-nowrap text-sm font-medium text-stone-500" data-field="content-count"><%= content_inventory_count(@content_section, @thread_page.total_count) %></span>
     </header>
 
-    <div class="flex flex-wrap items-center gap-3">
-      <span class="w-8 shrink-0 text-sm font-semibold text-stone-600"><%= t("groups.content_inventory.navigation_label") %></span>
+    <div class="flex min-w-0 items-start gap-2 sm:items-center">
+      <span class="w-8 shrink-0 py-2 text-sm font-semibold text-stone-600"><%= t("groups.content_inventory.navigation_label") %></span>
       <nav class="inline-flex flex-wrap gap-1 rounded-xl bg-stone-100 p-1" aria-label="<%= t('groups.content_inventory.navigation_label') %>">
         <% %w[all group requote comments].each do |section| %>
           <% selected = @content_section == section %>
@@ -47,17 +47,11 @@
                       class: "rounded-xl border border-stone-200 px-3 py-2",
                       aria: { label: t("groups.content_inventory.fields.status") } %>
       <%= form.select :content_sort,
-                      options_for_select(
-                        [
-                          [t("groups.content_inventory.sorts.recent"), "recent"],
-                          [t("groups.content_inventory.sorts.oldest"), "oldest"]
-                        ],
-                        @content_sort
-                      ),
+                      options_for_select(content_inventory_sort_options(threaded: @thread_page.threaded?), @content_sort),
                       {},
                       class: "rounded-xl border border-stone-200 px-3 py-2",
                       aria: { label: t("groups.content_inventory.fields.sort") } %>
-      <%= form.submit t("groups.content_inventory.filters.apply"),
+      <%= form.submit t("groups.content_inventory.filters.apply"), name: nil,
                       class: "ui-button ui-button-primary whitespace-nowrap" %>
       <%= link_to t("groups.content_inventory.filters.reset"),
                   content_group_path(@group, content: @content_section),
@@ -70,15 +64,13 @@
       <ol class="min-w-0 space-y-4 lg:hidden" aria-label="<%= t('groups.content_inventory.title') %>" role="list">
         <% @content_threads.each do |thread| %>
           <% direct_linkable = @direct_linkable_roots[thread.root.id] %>
-          <li class="rounded-3xl border border-stone-200 bg-white shadow-sm" data-mobile-thread-id="<%= thread.root.id %>">
+          <li class="rounded-3xl border border-stone-200 bg-white shadow-sm" <%= tag.attributes(data: { mobile_thread_id: thread.root.id }) if @thread_page.threaded? %>>
             <ol class="divide-y divide-stone-200" role="list">
-              <% thread.comments.each do |comment| %>
-                <%= render "groups/contents/timeline_card", record: comment, root: thread.root,
-                           direct_linkable:, moderation_return_params: @moderation_return_params %>
+              <% thread.entries.each do |record| %>
+                <%= render "groups/contents/timeline_card", record:, root: thread.root, direct_linkable:,
+                           reply: @thread_page.threaded? && record != thread.root, source: (@requote_sources[record.quoted_jjaek_id] if record == thread.root),
+                           moderation_return_params: @moderation_return_params %>
               <% end %>
-              <%= render "groups/contents/timeline_card", record: thread.root, root: thread.root,
-                         direct_linkable:, source: @requote_sources[thread.root.quoted_jjaek_id],
-                         moderation_return_params: @moderation_return_params %>
             </ol>
           </li>
         <% end %>
@@ -103,16 +95,14 @@
         </thead>
 
         <% @content_threads.each do |thread| %>
-          <tbody class="border-t-2 border-stone-300 first:border-t-0" data-thread-id="<%= thread.root.id %>">
-            <% thread.comments.each do |comment| %>
-              <%= render "groups/contents/timeline_row", record: comment, root: thread.root,
+          <tbody class="<%= @thread_page.threaded? ? 'border-t-2 border-stone-300' : 'border-t border-stone-100' %> first:border-t-0"
+                 <%= tag.attributes(data: { thread_id: thread.root.id }) if @thread_page.threaded? %>>
+            <% thread.entries.each do |record| %>
+              <%= render "groups/contents/timeline_row", record:, root: thread.root,
                          direct_linkable: @direct_linkable_roots[thread.root.id],
+                         reply: @thread_page.threaded? && record != thread.root, source: (@requote_sources[record.quoted_jjaek_id] if record == thread.root),
                          moderation_return_params: @moderation_return_params %>
             <% end %>
-            <%= render "groups/contents/timeline_row", record: thread.root, root: thread.root,
-                       direct_linkable: @direct_linkable_roots[thread.root.id],
-                       source: @requote_sources[thread.root.quoted_jjaek_id],
-                       moderation_return_params: @moderation_return_params %>
           </tbody>
         <% end %>
       </table>
@@ -123,6 +113,6 @@
     </div>
 
     <p class="text-center text-sm text-stone-500"><%= t("groups.content_inventory.pagination.page", current: @thread_page.page, total: @thread_page.total_pages) %></p>
-    <%= render "shared/pagination", page: @thread_page, page_param: :all_page %>
+    <%= render "shared/pagination", page: @thread_page, page_param: :all_page, range_label: content_inventory_range(@content_section, @thread_page) %>
   </section>
 </section>

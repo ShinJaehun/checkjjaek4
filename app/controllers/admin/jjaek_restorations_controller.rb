@@ -33,7 +33,7 @@ module Admin
       authorize @jjaek, :restore?
       @current_hide_action = @jjaek.current_hide_action
       @moderation_action = ModerationAction.new
-      prepare_moderation_detail_return(default_path: jjaek_path(@jjaek))
+      prepare_admin_group_content_return(default_path: jjaek_path(@jjaek))
     end
 
     def moderation_action_params

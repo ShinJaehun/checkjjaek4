@@ -1,0 +1,20 @@
+<% root_row = record == root %>
+<% record_policy = policy(record) %>
+<% direct = admin_content_direct_link(record, root:) %>
+<% history = if record_policy.view_admin_inventory? && @thread_page.history_available?(record) &&
+       (root_row || !record.hidden? || record.current_hide_action)
+     anchor = root_row ? "admin_moderation_history_section" : dom_id(record, :moderation_history)
+     link_to t("admin.jjaeks.moderation.history"), jjaek_path(root, jjaek_navigation_params.merge(anchor:)), class: "ui-button ui-button-secondary"
+   end %>
+<% moderation = capture do %>
+  <% if record_policy.hide? %>
+    <%= link_to t("admin.jjaeks.actions.hide"),
+                root_row ? new_admin_jjaek_hide_path(record, @moderation_return_params) : new_admin_jjaek_comment_hide_path(root, record, @moderation_return_params),
+                class: "ui-button ui-button-warning" %>
+  <% elsif record_policy.restore? %>
+    <%= link_to t("admin.jjaeks.actions.restore"),
+                root_row ? new_admin_jjaek_restoration_path(record, @moderation_return_params) : new_admin_jjaek_comment_restoration_path(root, record, @moderation_return_params),
+                class: "ui-button ui-button-secondary" %>
+  <% end %>
+<% end %>
+<%= render "shared/content_inventory_actions", direct:, history:, moderation: %>

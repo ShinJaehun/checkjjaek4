@@ -218,6 +218,7 @@ RSpec.describe "Responsive navigation", type: :system do
     group = Group.create!(name: "ClubWithAnUnbrokenName" * 4, group_admin: reader, lifecycle_status: :active)
     activity = reader.jjaeks.create!(group:, content: "Group activity for the inventory")
     comment = activity.comments.create!(user: reader, content: "A reply in the same thread")
+    Comments::Hide.new(comment, actor: admin, public_reason: "other").call!
     login_as admin, scope: :user
 
     browser = page.driver.browser
@@ -292,12 +293,19 @@ RSpec.describe "Responsive navigation", type: :system do
       summary = find("#admin_group_identity")
       thread = find("#admin_group_content_cards [data-mobile-thread-id='#{activity.id}']")
       expect(thread.all("ol > li").map { |card_node| card_node["id"] }).to eq(
-        [ "group_timeline_card_comment_#{comment.id}", "group_timeline_card_jjaek_#{activity.id}" ]
+        [ "group_timeline_card_jjaek_#{activity.id}", "group_timeline_card_comment_#{comment.id}" ]
       )
       card = thread.find("#group_timeline_card_jjaek_#{activity.id}")
-      author_link = card.find("[data-field='author'] a")
-      expect(author_link.text).to eq(reader.name.truncate(15))
-      expect(author_link["title"]).to eq(reader.name)
+      reply_card = thread.find("#group_timeline_card_comment_#{comment.id}[data-thread-reply='true']")
+      [ card, reply_card ].each do |item|
+        author_link = item.find("[data-field='author'] a")
+        expect(author_link.text).to eq(reader.name.truncate(15))
+        expect(author_link["title"]).to eq(reader.name)
+      end
+      expect(card.all("[data-action-slot] a").map(&:text)).to eq([ I18n.t("admin.user_content.actions.direct"), I18n.t("admin.jjaeks.actions.hide") ])
+      expect(reply_card.all("[data-action-slot] a").map(&:text)).to eq(
+        [ I18n.t("admin.user_content.actions.direct"), I18n.t("admin.jjaeks.moderation.history"), I18n.t("admin.jjaeks.actions.restore") ]
+      )
 
       widths.each do |width|
         resize.call(width)
@@ -309,21 +317,45 @@ RSpec.describe "Responsive navigation", type: :system do
               Math.abs(Math.max(...actions.map(action => action.right)) - details.right) < 1
           })()
         JS
-        expect(card.evaluate_script(<<~JS)).to be(true), "Club activity card does not fit at #{width}px"
+        expect(thread.evaluate_script(<<~JS)).to be(true), "Club reply is not nested at #{width}px"
           (() => {
-            const rect = element => element.getBoundingClientRect()
-            const author = this.querySelector("[data-field='author']")
-            const name = author.querySelector("a")
-            const metadata = this.querySelector("[data-field='content-meta']")
-            const body = rect(this.querySelector("[data-field='body']"))
-            const action = rect(this.querySelector("footer a"))
-            return name.scrollWidth <= name.clientWidth &&
-              rect(author).bottom <= rect(metadata).top && rect(metadata).bottom <= body.top &&
-              getComputedStyle(metadata).flexWrap === "wrap" && metadata.scrollWidth <= metadata.clientWidth &&
-              body.bottom <= action.top && action.right === body.right &&
-              action.height >= 44 && action.width >= 44
+            const [root, reply] = this.querySelectorAll("ol > li")
+            const rootBox = root.getBoundingClientRect()
+            const replyBox = reply.getBoundingClientRect()
+            return rootBox.bottom <= replyBox.top && replyBox.left > rootBox.left &&
+              Math.abs(replyBox.right - rootBox.right) < 1 && parseFloat(getComputedStyle(reply).borderInlineStartWidth) > 0 &&
+              rootBox.left >= 0 && rootBox.right <= window.innerWidth
           })()
         JS
+        [ card, reply_card ].each do |item|
+          expect(item.evaluate_script(<<~JS)).to be(true), "Club activity card does not fit at #{width}px"
+            (() => {
+              const rect = element => element.getBoundingClientRect()
+              const near = (first, second) => Math.abs(first - second) < 1
+              const author = this.querySelector("[data-field='author']")
+              const name = author.querySelector("a")
+              const avatar = author.querySelector("img")
+              const metadata = this.querySelector("[data-field='content-meta']")
+              const body = this.querySelector("[data-field='body']")
+              const grid = this.querySelector("[data-content-action-grid]")
+              const slots = Array.from(grid.children)
+              return [this, author, metadata, body, grid].every(element => element.scrollWidth <= element.clientWidth + 1) &&
+                name.scrollWidth <= name.clientWidth + 1 && rect(avatar).right <= rect(name).left &&
+                rect(author).bottom <= rect(metadata).top && rect(metadata).bottom <= rect(body).top &&
+                getComputedStyle(metadata).flexWrap === "wrap" && rect(body).bottom <= rect(grid).top &&
+                near(rect(grid).right, rect(body).right) && slots.length === 3 && slots.every((slot, index) => {
+                  const box = rect(slot)
+                  const link = slot.querySelector("a")
+                  if (!near(box.top, rect(slots[0]).top) || !near(box.width, rect(slots[0]).width)) return false
+                  if (index > 0 && rect(slots[index - 1]).right >= box.left) return false
+                  if (!link) return true
+                  const button = rect(link)
+                  return button.height >= 44 && button.width >= 44 && near(button.left, box.left) && near(button.right, box.right) &&
+                    link.scrollWidth <= link.clientWidth + 1
+                })
+            })()
+          JS
+        end
       end
     ensure
       browser.execute_cdp("Emulation.clearDeviceMetricsOverride")

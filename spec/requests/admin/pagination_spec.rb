@@ -22,6 +22,10 @@ RSpec.describe "Admin inventory pagination", type: :request do
     document.at_css("nav[aria-label='#{I18n.t('pagination.navigation')}']")
   end
 
+  def expected_range(first:, last:, total:)
+    I18n.t("pagination.range", first:, last:, total:)
+  end
+
   def displayed_page_numbers
     pagination_navigation.css("a, strong, span").map { |item| item.text.strip }
       .select { |text| text.match?(/\A(?:\d+|…)\z/) }
@@ -117,7 +121,7 @@ RSpec.describe "Admin inventory pagination", type: :request do
         options = document.css("select[name='per_page'] option")
         expect(options.map { |option| option["value"] }).to eq(%w[30 50 100])
         expect(options.find { |option| option["selected"] }["value"]).to eq(size.to_s)
-        expect(document.text).to include(I18n.t("pagination.range", first: 1, last: size, total: 101))
+        expect(document.text).to include(expected_range(first: 1, last: size, total: 101))
         expect(pagination_link(:previous)).to be_nil
         expect(pagination_navigation.css("[aria-disabled='true']").map(&:text)).to match_array(
           [ I18n.t("pagination.first"), I18n.t("pagination.previous") ]
@@ -141,7 +145,7 @@ RSpec.describe "Admin inventory pagination", type: :request do
           [ I18n.t("pagination.next"), I18n.t("pagination.last") ]
         )
         expect(document.text).to include(
-          I18n.t("pagination.range", first: last_offset + 1, last: 101, total: 101)
+          expected_range(first: last_offset + 1, last: 101, total: 101)
         )
       end
     end
@@ -216,7 +220,7 @@ RSpec.describe "Admin inventory pagination", type: :request do
         expect(row_ids).to eq(expected_ids)
         expect(pagination_navigation.css("a, strong, [aria-disabled]")).to be_empty
         expect(pagination_navigation.text).to include(
-          I18n.t("pagination.range", first: 1, last: 21, total: 21)
+          expected_range(first: 1, last: 21, total: 21)
         )
       end
     end
@@ -271,7 +275,7 @@ RSpec.describe "Admin inventory pagination", type: :request do
       expect(pagination_link(:previous)).to be_nil
       expect(pagination_link(:next)).to be_nil
       expect(pagination_navigation.css("a, strong, [aria-disabled]")).to be_empty
-      expect(document.text).to include(I18n.t("pagination.range", first: 0, last: 0, total: 0))
+      expect(document.text).to include(expected_range(first: 0, last: 0, total: 0))
     end
 
     it "keeps authentication and global admin authorization for custom sizes" do
@@ -347,7 +351,7 @@ RSpec.describe "Admin inventory pagination", type: :request do
     let(:row_id_attribute) { "data-thread-id" }
     let(:filters) do
       {
-        content_q: "PAGE_SIZE", content: "group", content_status: "active", content_sort: "recent",
+        content_q: "PAGE_SIZE", content: "all", content_status: "active", content_sort: "recent",
         q: "club", group_type: "private_group", status: "active", sort: "oldest", page: "3"
       }
     end
@@ -366,6 +370,10 @@ RSpec.describe "Admin inventory pagination", type: :request do
       roots.reverse.map { |root| root.id.to_s }
     end
 
+    def expected_range(first:, last:, total:)
+      I18n.t("content_inventory.range", first:, last:, total: I18n.t("content_inventory.counts.all", count: total))
+    end
+
     include_examples "a configurable admin inventory"
 
     it "keeps all comments with their root across page boundaries, including hidden content" do
@@ -379,9 +387,9 @@ RSpec.describe "Admin inventory pagination", type: :request do
         expect(row_ids).to eq(expected_roots.map { |root| root.id.to_s })
         expected_roots.each do |root|
           thread = document.at_css("tbody[data-thread-id='#{root.id}']")
-          expected_comments = root.comments.order(created_at: :desc, id: :desc)
+          expected_comments = root.comments.order(:created_at, :id)
           expect(thread.css("tr").map { |row| row["id"] }).to eq(
-            expected_comments.map { |comment| "group_timeline_comment_#{comment.id}" } + [ "group_timeline_jjaek_#{root.id}" ]
+            [ "group_timeline_jjaek_#{root.id}", *expected_comments.map { |comment| "group_timeline_comment_#{comment.id}" } ]
           )
         end
 
@@ -389,6 +397,46 @@ RSpec.describe "Admin inventory pagination", type: :request do
         if page_number <= 2
           status = document.at_css("#group_timeline_#{hidden_row_id} [data-field='status']")
           expect(status.text.strip).to eq(I18n.t("content_statuses.hidden"))
+        end
+      end
+    end
+  end
+
+  context "individual Group posts" do
+    let(:row_selector) { "#admin_group_content_timeline tbody tr" }
+    let(:row_id_attribute) { "id" }
+
+    it "paginates normal club posts and requotes separately in stable creation order" do
+      group = Group.create!(name: "Club content pages", group_admin: reader, group_type: :public_group, lifecycle_status: :active)
+      posts = 31.times.map do |index|
+        reader.jjaeks.create!(group:, content: "Paged post #{index}", created_at: created_at + (index % 3).minutes)
+      end
+      requotes = posts.size.times.map do |index|
+        source = reader.jjaeks.create!(content: "Quote source #{index}", visibility: :public_jjaek)
+        reader.jjaeks.create!(group:, quoted_jjaek: source, content: "Paged requote #{index}", created_at: created_at + (index % 3).minutes)
+      end
+      hidden_post = reader.jjaeks.create!(group:, content: "Paged hidden post", created_at: created_at + 3.minutes)
+      Jjaeks::Hide.new(hidden_post, actor: admin, public_reason: "other").call!
+      posts.first.comments.create!(user: reader, content: "Paged comment")
+      sign_in admin
+
+      { "group" => posts, "requote" => requotes }.each do |section, records|
+        oldest_first = records.sort_by { |record| [ record.created_at, record.id ] }
+        count = I18n.t("content_inventory.counts.#{section}", count: 31)
+        { "oldest" => oldest_first, "recent" => oldest_first.reverse }.each do |sort, ordered|
+          filters = { content: section, content_q: "Paged", content_status: "active", content_sort: sort, per_page: 30 }
+          get content_admin_group_path(group), params: filters
+          first_page_ids = row_ids
+          expect(first_page_ids.size).to eq(30)
+          expect(document.at_css("[data-field='content-count']").text).to eq(count)
+          expect(pagination_navigation.text).to include(I18n.t("content_inventory.range", first: 1, last: 30, total: count))
+
+          get pagination_link(:next)["href"]
+          expect(row_ids.size).to eq(1)
+          expect(first_page_ids + row_ids).to eq(ordered.map { |record| "group_timeline_jjaek_#{record.id}" })
+          expect(first_page_ids + row_ids).not_to include("group_timeline_jjaek_#{hidden_post.id}")
+          expect(pagination_navigation.text).to include(I18n.t("content_inventory.range", first: 31, last: 31, total: count))
+          expect(pagination_link(:next)).to be_nil
         end
       end
     end

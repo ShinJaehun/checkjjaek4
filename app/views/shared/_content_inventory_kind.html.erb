@@ -1,0 +1,6 @@
+<div class="flex items-center gap-1.5">
+  <% if reply %>
+    <span aria-hidden="true" class="mb-1 size-3 shrink-0 rounded-bl border-b-2 border-l-2 border-stone-300" data-thread-connector></span>
+  <% end %>
+  <%= render "shared/content_timeline_badge", badge: %>
+</div>

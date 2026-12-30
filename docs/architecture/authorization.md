@@ -348,7 +348,7 @@ Library 안에서 볼 수 있는 책장:
 - 운영 종료는 동아리 관리자가 사유를 입력해 lifecycle·종료 사유·종료 시각을 함께 저장하며, 재활성화 요청은 이 정보를 보존한다
 - 동아리 관리자는 자기 동아리 관리 화면에서 `GroupLifecycleEvent`와 Group 대상 platform `ModerationAction`을 실제 event 단위의 시간순 운영 이력으로 열람한다. lifecycle detail과 platform 공개 사유는 볼 수 있지만 platform 내부 메모는 볼 수 없다
 - 현재 동아리 관리자는 `GET /groups/:id/content`의 콘텐츠 관리 화면에 접근한다. `GroupPolicy#view_content_inventory?`는 active/inactive 동아리의 현재 관리자에게만 허용하며, pending 동아리와 관리자 아닌 global admin에게는 허용하지 않는다. 운영 정지는 기존 read boundary를 없애지 않는다
-- 이 화면의 thread 조회는 자기 동아리로 제한된 `Groups::ContentThreadQuery`를 사용하고, 실제 hide/restore는 기존 `JjaekPolicy`·`CommentPolicy`의 Group authority predicate를 그대로 사용한다
+- 이 화면의 스레드 및 유형별 항목 조회는 자기 동아리로 제한된 `Groups::ContentThreadQuery`를 사용한다. 운영 이력과 숨김·복구 링크에는 기존 `JjaekPolicy`·`CommentPolicy`의 Group authority 판정을 적용한다. 시스템 관리자 활동의 링크는 기존 platform 판정을 적용한다. 진입 목록으로 돌아갈 때는 해당 동아리의 인가된 경로와 허용된 조건을 사용한다.
 - `/groups/:id/manage`는 현재 동아리 관리자만 접근할 수 있다. 공지 관리가 허용되면 그 화면으로 이동하며, 그 외에는 관리자가 조회 가능한 회원 관리로 이동한다. 동아리 관리 내비게이션은 각 링크가 제공하는 기능의 기존 policy를 적용한다.
 - `/admin`은 기존 관리자 조회 권한으로 검사한다. 각 관리 화면과 조치 URL은 기존 policy를 적용한다.
 - global admin은 전용 policy query와 admin inventory scope를 통해 전체 User와 모든 Group metadata를 검색·필터·정렬·페이지네이션하여 조회한다

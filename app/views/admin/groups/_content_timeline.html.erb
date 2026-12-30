@@ -1,17 +1,18 @@
-<% content_sources = admin_content_sources(threads.flat_map { |thread| [thread.root, *thread.comments] }) %>
-<% photo_summaries = admin_content_photo_summaries(threads.map(&:root)) %>
+<% threaded = page.threaded? %>
+<% entries = threads.flat_map(&:entries) %>
+<% content_sources = admin_content_sources(threaded ? entries : entries.grep(Jjaek)) %>
+<% photo_summaries = admin_content_photo_summaries(entries) %>
 <section id="admin_group_content_timeline" class="space-y-5">
   <% if threads.any? %>
     <ol id="admin_group_content_cards" class="min-w-0 space-y-4 lg:hidden" aria-label="<%= t("admin.group_content.title") %>" role="list">
       <% threads.each do |thread| %>
-        <li class="rounded-3xl border border-stone-200 bg-white shadow-sm" data-mobile-thread-id="<%= thread.root.id %>">
+        <li class="rounded-3xl border border-stone-200 bg-white shadow-sm" <%= tag.attributes(data: { mobile_thread_id: thread.root.id }) if threaded %>>
           <ol class="divide-y divide-stone-200" role="list">
-            <% thread.comments.each do |comment| %>
-              <%= render "admin/groups/content_timeline_card", record: comment, root: thread.root, record_type: "Comment",
+            <% thread.entries.each do |record| %>
+              <%= render "admin/groups/content_timeline_card", record:, root: thread.root, record_type: record.class.name,
+                         reply: threaded && record != thread.root,
                          content_sources:, photo_summaries: %>
             <% end %>
-            <%= render "admin/groups/content_timeline_card", record: thread.root, root: thread.root, record_type: "Jjaek",
-                       content_sources:, photo_summaries: %>
           </ol>
         </li>
       <% end %>
@@ -34,22 +35,17 @@
       </thead>
 
       <% threads.each do |thread| %>
-        <tbody class="border-t-2 border-stone-300 first:border-t-0" data-thread-id="<%= thread.root.id %>">
-          <% thread.comments.each do |comment| %>
+        <tbody class="<%= threaded ? 'border-t-2 border-stone-300' : 'border-t border-stone-100' %> first:border-t-0"
+               <%= tag.attributes(data: { thread_id: thread.root.id }) if threaded %>>
+          <% thread.entries.each do |record| %>
             <%= render "admin/groups/content_timeline_row",
-                       record: comment,
+                       record:,
                        root: thread.root,
-                       record_type: "Comment",
+                       record_type: record.class.name,
+                       reply: threaded && record != thread.root,
                        content_sources: content_sources,
                        photo_summaries: photo_summaries %>
           <% end %>
-
-          <%= render "admin/groups/content_timeline_row",
-                     record: thread.root,
-                     root: thread.root,
-                     record_type: "Jjaek",
-                     content_sources: content_sources,
-                     photo_summaries: photo_summaries %>
         </tbody>
       <% end %>
     </table>
@@ -59,5 +55,5 @@
     <% end %>
   </div>
 
-  <%= render "admin/shared/pagination", page: page, page_param: :all_page %>
+  <%= render "admin/shared/pagination", page:, page_param: :all_page, range_label: content_inventory_range(@content_section, page) %>
 </section>

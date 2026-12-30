@@ -267,6 +267,30 @@ en:
     previous: "Previous"
     next: "Next"
   content_inventory:
+    counts:
+      all:
+        one: "%{count} thread"
+        other: "%{count} threads"
+      group:
+        one: "%{count} club Jjaek"
+        other: "%{count} club Jjaeks"
+      requote:
+        one: "%{count} ReJjaek"
+        other: "%{count} ReJjaeks"
+      jjaeks:
+        one: "%{count} classroom Jjaek"
+        other: "%{count} classroom Jjaeks"
+      comments:
+        one: "%{count} comment"
+        other: "%{count} comments"
+    range: "%{first}–%{last} of %{total}"
+    sorts:
+      activity:
+        recent: "Latest activity first"
+        oldest: "Oldest activity first"
+      created:
+        recent: "Newest first"
+        oldest: "Oldest first"
     metadata:
       books:
         one: "%{count} book attached"
@@ -305,7 +329,7 @@ en:
         violet: "Violet"
     nav: "Clubs"
     content_inventory:
-      title: "Group content management"
+      title: "Club activity"
       back: "Back to group"
       total_count: "%{count} posts"
       navigation_label: "Type"
@@ -692,7 +716,7 @@ en:
         direct: "Open"
       empty: "No activity."
     group_content:
-      title: "User activity"
+      title: "Club activity"
       total_count: "%{count} posts"
       navigation_label: "Type"
       navigation:

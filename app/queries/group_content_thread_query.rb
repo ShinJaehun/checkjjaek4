@@ -2,7 +2,9 @@ class GroupContentThreadQuery
   PER_PAGE = 50
   STATUSES = %w[active hidden deleted].freeze
   SORT_DIRECTIONS = { "recent" => "DESC", "oldest" => "ASC" }.freeze
-  ContentThread = Struct.new(:root, :comments, :latest_activity_at, keyword_init: true)
+  ContentThread = Struct.new(:root, :comments, :latest_activity_at, :item, keyword_init: true) do
+    def entries = item ? [ item ] : [ root, *comments ]
+  end
 
   attr_reader :records, :page, :per_page, :total_count
 
@@ -16,13 +18,25 @@ class GroupContentThreadQuery
 
   def call
     prepare_scopes
-    apply_content_section
+    return load_individual_page unless threaded?
+
     apply_search
     apply_status
     @total_count = @thread_scope.distinct.count(:id)
     @page = normalized_page
     @records = hydrate(connection.select_all(page_query))
     self
+  end
+
+  def threaded? = @content_section == "all"
+
+  def history_available?(record, authority: nil)
+    @history_authorities ||= records.flat_map(&:entries).group_by { |entry| entry.class.name }.transform_values do |entries|
+      ModerationAction.where(target_type: entries.first.class.name, target_id: entries.map(&:id), action_type: %i[hide restore])
+        .distinct.pluck(:target_id, :moderation_authority).group_by(&:first)
+    end
+    actions = @history_authorities.fetch(record.class.name).fetch(record.id, [])
+    authority ? actions.any? { |_, origin| origin == authority } : actions.any?
   end
 
   def total_pages = @total_pages
@@ -47,32 +61,45 @@ class GroupContentThreadQuery
     @scoped_comments = @comment_scope.reorder(nil)
   end
 
-  def apply_content_section
+  def load_individual_page
+    roots, comments = status_matches(@params[:content_status])
     case @content_section
     when "group"
-      @thread_scope = @thread_scope.where.not(group_id: nil).where(quoted_jjaek_id: nil, quoted_source_deleted_at: nil)
+      roots = roots.where.not(group_id: nil).where(quoted_jjaek_id: nil, quoted_source_deleted_at: nil)
     when "requote"
-      @thread_scope = @thread_scope.where.not(quoted_jjaek_id: nil)
-        .or(@thread_scope.where.not(quoted_source_deleted_at: nil))
-    when "comments"
-      @thread_scope = @thread_scope.where(id: @scoped_comments.reselect("comments.jjaek_id"))
+      roots = roots.where.not(quoted_jjaek_id: nil).or(roots.where.not(quoted_source_deleted_at: nil))
     end
+
+    comments_selected = @content_section == "comments"
+    scope = comments_selected ? comments : roots
+    if (pattern = search_pattern)
+      scope = comments_selected ? search_comments(scope, pattern) : search_roots(scope, pattern)
+    end
+    @total_count = scope.distinct.count(:id)
+    @page = normalized_page
+    direction = sort_direction.downcase.to_sym
+    scope = scope.distinct.order(created_at: direction, id: direction).limit(per_page).offset((page - 1) * per_page)
+    @records = if comments_selected
+      scope.preload(user: { avatar_attachment: :blob }, jjaek: %i[group user]).map do |comment|
+        ContentThread.new(root: comment.jjaek, item: comment)
+      end
+    else
+      scope.preload(:group, :attached_books, user: { avatar_attachment: :blob }).map { |root| ContentThread.new(root:, item: root) }
+    end
+    self
   end
 
   def apply_search
+    pattern = search_pattern
+    return unless pattern
+
+    @thread_scope = threads_matching(search_roots(@thread_scope, pattern).reselect("jjaeks.id"),
+      search_comments(@scoped_comments, pattern).reselect("comments.jjaek_id"))
+  end
+
+  def search_pattern
     term = @params[:content_q].to_s.strip
-    return if term.blank?
-
-    pattern = SearchPattern.contains(term, name: "content_q")
-    @thread_scope = threads_matching(search_root_ids(pattern), search_comment_root_ids(pattern))
-  end
-
-  def search_root_ids(_pattern)
-    raise NotImplementedError
-  end
-
-  def search_comment_root_ids(_pattern)
-    raise NotImplementedError
+    SearchPattern.contains(term, name: "content_q") if term.present?
   end
 
   def apply_status
@@ -82,8 +109,8 @@ class GroupContentThreadQuery
       return
     end
 
-    matching_roots, matching_comment_root_ids = status_matches(@params[:content_status])
-    @thread_scope = threads_matching(matching_roots.reselect("jjaeks.id"), matching_comment_root_ids)
+    matching_roots, matching_comments = status_matches(@params[:content_status])
+    @thread_scope = threads_matching(matching_roots.reselect("jjaeks.id"), matching_comments.reselect("comments.jjaek_id"))
   end
 
   def status_matches(status)
@@ -91,13 +118,17 @@ class GroupContentThreadQuery
     when "active"
       [
         @jjaek_scope.reorder(nil).where(deleted_at: nil, hidden_at: nil),
-        @scoped_comments.where(hidden_at: nil).reselect("comments.jjaek_id")
+        @scoped_comments.where(hidden_at: nil)
       ]
     when "hidden"
       [
         @jjaek_scope.reorder(nil).where(deleted_at: nil).where.not(hidden_at: nil),
-        @scoped_comments.where.not(hidden_at: nil).reselect("comments.jjaek_id")
+        @scoped_comments.where.not(hidden_at: nil)
       ]
+    when "deleted"
+      [ @jjaek_scope.reorder(nil).where.not(deleted_at: nil), @scoped_comments.none ]
+    else
+      [ @jjaek_scope.reorder(nil), @scoped_comments ]
     end
   end
 
@@ -108,7 +139,7 @@ class GroupContentThreadQuery
 
   def page_query
     offset = (page - 1) * per_page
-    direction = SORT_DIRECTIONS.fetch(@params[:content_sort].to_s, SORT_DIRECTIONS["recent"])
+    direction = sort_direction
 
     matching_roots = @thread_scope.reselect("jjaeks.id", "jjaeks.created_at").distinct
     page_scope = Jjaek.from("matching_roots AS jjaeks")
@@ -129,6 +160,10 @@ class GroupContentThreadQuery
       Arel::Nodes::Cte.new("matching_roots", matching_roots.arel, materialized: true),
       Arel::Nodes::Cte.new("latest_comments", latest_comments.arel, materialized: true)
     )
+  end
+
+  def sort_direction
+    SORT_DIRECTIONS.fetch(@params[:content_sort].to_s, "DESC")
   end
 
   def latest_comments
@@ -154,16 +189,18 @@ class GroupContentThreadQuery
       .index_by(&:id)
     comments_by_root_id = @scoped_comments.where(jjaek_id: root_ids).reselect("comments.*").distinct
       .includes(user: { avatar_attachment: :blob })
-      .order(created_at: :desc, id: :desc)
+      .order(created_at: :asc, id: :asc)
       .group_by(&:jjaek_id)
 
     rows.filter_map do |row|
       root = roots[row.fetch("jjaek_id").to_i]
       next unless root
 
+      comments = comments_by_root_id.fetch(root.id, [])
+      comments.each { |comment| comment.association(:jjaek).target = root }
       ContentThread.new(
         root:,
-        comments: comments_by_root_id.fetch(root.id, []),
+        comments:,
         latest_activity_at: row.fetch("latest_activity_at")
       )
     end

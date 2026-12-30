@@ -11,25 +11,25 @@ module Groups
 
     private
 
-    def search_root_ids(pattern)
-      authored_roots = @thread_scope.joins(:user)
+    def search_roots(scope, pattern)
+      authored_roots = scope.joins(:user)
       matching_names = authored_roots.where("users.name ILIKE ?", pattern)
       content_scope = authored_roots.where(deleted_at: nil)
       searchable_content = content_scope.where(hidden_at: nil)
         .or(content_scope.where.not(hidden_at: nil).where(id: current_group_hidden_ids("Jjaek")))
       matching_content = searchable_content.where("jjaeks.content ILIKE ?", pattern)
 
-      matching_names.or(matching_content).reselect("jjaeks.id")
+      matching_names.or(matching_content)
     end
 
-    def search_comment_root_ids(pattern)
-      authored_comments = @scoped_comments.joins(:user)
+    def search_comments(scope, pattern)
+      authored_comments = scope.joins(:user)
       matching_names = authored_comments.where("users.name ILIKE ?", pattern)
       searchable_content = authored_comments.where(hidden_at: nil)
         .or(authored_comments.where.not(hidden_at: nil).where(id: current_group_hidden_ids("Comment")))
       matching_content = searchable_content.where("comments.content ILIKE ?", pattern)
 
-      matching_names.or(matching_content).reselect("comments.jjaek_id")
+      matching_names.or(matching_content)
     end
 
     def current_group_hidden_ids(target_type)

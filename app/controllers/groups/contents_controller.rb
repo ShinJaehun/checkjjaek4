@@ -18,9 +18,9 @@ module Groups
       ).call
       @content_threads = @thread_page.records
       @moderation_return_params = GroupContentReturnContext.filter_params(params).merge(return_to: "group_content")
-      roots = @content_threads.map(&:root)
+      roots = @content_threads.map(&:root).uniq
       @direct_linkable_roots = roots.to_h { |root| [ root.id, policy(root).show? ] }
-      @requote_sources = readable_requote_sources(roots)
+      @requote_sources = readable_requote_sources(@content_threads.flat_map(&:entries).grep(Jjaek))
     end
 
     private

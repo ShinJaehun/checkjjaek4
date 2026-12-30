@@ -7,6 +7,20 @@ module ContentPresentationHelper
     "comments" => "bg-amber-100 text-amber-900"
   }.freeze
 
+  def content_inventory_count(section, count)
+    t("content_inventory.counts.#{section}", count:)
+  end
+
+  def content_inventory_range(section, page)
+    t("content_inventory.range", first: page.first_item, last: page.last_item,
+      total: content_inventory_count(section, page.total_count))
+  end
+
+  def content_inventory_sort_options(threaded:)
+    unit = threaded ? "activity" : "created"
+    %w[recent oldest].map { |sort| [ t("content_inventory.sorts.#{unit}.#{sort}"), sort ] }
+  end
+
   def timeline_content_kind_key(kind, context: nil)
     return "comments" if kind.is_a?(Comment) || kind.is_a?(ClassroomComment)
     return "classroom_general" if kind.is_a?(ClassroomJjaek)

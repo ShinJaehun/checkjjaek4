@@ -20,9 +20,14 @@ RSpec.describe "Classroom content management", type: :request do
     page.css("[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }
   end
 
+  def row_ids
+    page.css("#classroom_content_timeline tbody tr").map { |row| row["id"] }
+  end
+
   it "keeps private and other classroom activity out of matching threads and the count for both roles" do
     root = classroom.classroom_jjaeks.create!(student:, content: "Public post")
     comment = root.comments.create!(user: teacher, content: "Public reply")
+    earlier_comment = root.comments.create!(student:, content: "Earlier public reply", created_at: 1.minute.ago)
     private_post = classroom.classroom_jjaeks.create!(student:, target_user: teacher, content: "Private question")
     private_post.comments.create!(user: teacher, content: "Secret reply")
     other_teacher = create_user("Other", teacher: true)
@@ -35,15 +40,18 @@ RSpec.describe "Classroom content management", type: :request do
       expect(response).to have_http_status(:ok)
       expect(thread_ids).to eq([ root.id ])
       expect(page.css("[data-mobile-thread-id]").map { |thread| thread["data-mobile-thread-id"] }).to eq([ root.id.to_s ])
-      expect(page.at_css("[data-field='thread-count']").text).to eq(I18n.t("classrooms.content_inventory.total_count", count: 1))
+      expect(page.at_css("[data-field='content-count']").text).to eq(I18n.t("content_inventory.counts.all", count: 1))
+      expect(row_ids).to eq([ "classroom_content_classroom_jjaek_#{root.id}", "classroom_content_classroom_comment_#{earlier_comment.id}", "classroom_content_classroom_comment_#{comment.id}" ])
+      expect(page.css("[data-mobile-thread-id] ol > li[id]").map { |card| card["id"].sub("classroom_content_card_", "classroom_content_") }).to eq(row_ids)
+      expect(page.at_css("#classroom_content_classroom_comment_#{comment.id} td:first-child [data-thread-connector]")).to be_present
       expect(page.at_css("a[href='#{classroom_student_profile_path(classroom, student)}']")).to be_present
       expect(page.css("[data-field='author'] a[href='#{classroom_teacher_profile_path(classroom)}']").size).to eq(2)
       expect(page.at_css("a[href='#{classroom_jjaek_path(classroom, root, comments: '1', anchor: "classroom_comment_#{comment.id}")}']")).to be_present
       expect(page.text).not_to include("Private question", "Secret reply", "Different classroom post")
 
       get path, params: { content: "comments", content_q: "Secret reply" }
-      expect(thread_ids).to be_empty
-      expect(page.at_css("[data-field='thread-count']").text).to eq(I18n.t("classrooms.content_inventory.total_count", count: 0))
+      expect(row_ids).to be_empty
+      expect(page.at_css("[data-field='content-count']").text).to eq(I18n.t("content_inventory.counts.comments", count: 0))
     end
   end
 
@@ -96,10 +104,14 @@ RSpec.describe "Classroom content management", type: :request do
     [ hidden_post, hidden_reply ].each do |target|
       get teacher_path, params: { content_q: target.content, content_status: "hidden" }
       expect(thread_ids).to be_empty
-      expect(page.at_css("[data-field='thread-count']").text).to eq(I18n.t("classrooms.content_inventory.total_count", count: 0))
+      expect(page.at_css("[data-field='content-count']").text).to eq(I18n.t("content_inventory.counts.all", count: 0))
+      section = target.is_a?(ClassroomComment) ? "comments" : "jjaeks"
+      get teacher_path, params: { content: section, content_q: target.content, content_status: "hidden" }
+      expect(row_ids).to be_empty
+      expect(page.at_css("[data-field='content-count']").text).to eq(I18n.t("content_inventory.counts.#{section}", count: 0))
     end
     get teacher_path, params: { content_q: teacher_reply.content, content: "comments", content_status: "active" }
-    expect(thread_ids).to eq([ hidden_post.id ])
+    expect(row_ids).to eq([ "classroom_content_classroom_comment_#{teacher_reply.id}" ])
     expect(page.text).not_to include(hidden_post.content, hidden_reply.content)
     get teacher_path, params: { content_q: own_post.content, content_status: "hidden" }
     expect(thread_ids).to eq([ own_post.id ])
@@ -107,6 +119,11 @@ RSpec.describe "Classroom content management", type: :request do
     expect(thread_ids).to eq([ classroom_post.id ])
 
     sign_in admin
+    get admin_path, params: { content_q: hidden_post.content, content_status: "active" }
+    expect(thread_ids).to be_empty
+    get admin_path, params: { content_q: teacher_reply.content, content_status: "hidden" }
+    expect(thread_ids).to be_empty
+
     [ hidden_post, hidden_reply ].each do |target|
       get admin_path, params: { content_q: target.content, content_status: "hidden" }
       expect(thread_ids).to eq([ hidden_post.id ])
@@ -122,7 +139,7 @@ RSpec.describe "Classroom content management", type: :request do
     recent_comment = old_post.comments.create!(user: teacher, content: "New public reply", created_at: 1.day.ago)
     Classrooms::ModerateContent.new(recent_post, actor: admin, operation: "hide", public_reason: "other").call!
     deleted_post = classroom.classroom_jjaeks.create!(student:, content: "Removed text", created_at: 4.days.ago)
-    deleted_post.comments.create!(user: teacher, content: "Retained reply", created_at: 4.days.ago)
+    retained_comment = deleted_post.comments.create!(user: teacher, content: "Retained reply", created_at: 4.days.ago)
     deleted_post.remove!
     sign_in teacher
 
@@ -131,10 +148,10 @@ RSpec.describe "Classroom content management", type: :request do
     get teacher_path, params: { content_status: "active", content_sort: "oldest" }
     expect(thread_ids).to eq([ deleted_post.id, old_post.id ])
     get teacher_path, params: { content: "jjaeks", content_status: "active", content_q: student.name }
-    expect(thread_ids).to eq([ old_post.id ])
+    expect(row_ids).to eq([ "classroom_content_classroom_jjaek_#{old_post.id}" ])
     get teacher_path, params: { content: "comments", content_q: "New public reply" }
-    expect(thread_ids).to eq([ old_post.id ])
-    expect(page.at_css("#classroom_content_classroom_comment_#{recent_comment.id}")).to be_present
+    expect(row_ids).to eq([ "classroom_content_classroom_comment_#{recent_comment.id}" ])
+    expect(page.css("[data-thread-id], [data-thread-connector], [data-thread-reply]")).to be_empty
     get teacher_path, params: { content_status: "hidden" }
     expect(thread_ids).to eq([ recent_post.id ])
     get teacher_path, params: { content_status: "deleted" }
@@ -148,7 +165,7 @@ RSpec.describe "Classroom content management", type: :request do
     expect(thread_ids).to be_empty
     sign_in admin
     get admin_path, params: { content: "comments", content_q: teacher.email }
-    expect(thread_ids).to eq([ old_post.id, deleted_post.id ])
+    expect(row_ids).to eq([ recent_comment, retained_comment ].map { |comment| "classroom_content_classroom_comment_#{comment.id}" })
   end
 
   it "uses the admin page size and preserves inventory filters in both directions" do
@@ -171,6 +188,30 @@ RSpec.describe "Classroom content management", type: :request do
     detail_path = page.at_css("#admin_classroom_identity [data-field='title-actions'] a[href^='#{admin_classroom_path(classroom)}?']")["href"]
     get detail_path
     expect(page.at_css("#admin_classroom_identity a[href='#{content_admin_classroom_path(classroom, per_page: '50', content_q: 'reading', inventory: inventory_filters)}']")).to be_present
+  end
+
+  it "paginates individual comments by their own timestamps and breaks timestamp ties by ID" do
+    root = classroom.classroom_jjaeks.create!(student:, content: "First parent")
+    other_root = classroom.classroom_jjaeks.create!(student:, content: "Second parent", created_at: 2.days.ago)
+    stamp = 1.day.ago.change(usec: 0)
+    comments = 31.times.map do |index|
+      parent = index.even? ? root : other_root
+      parent.comments.create!(student:, content: "Comment page match #{index}", created_at: stamp)
+    end
+    root.comments.create!(student:, content: "Unmatched newer reply")
+    private_post = classroom.classroom_jjaeks.create!(student:, target_user: teacher, content: "Private parent")
+    private_post.comments.create!(user: teacher, content: "Comment page match private")
+    sign_in admin
+
+    { "recent" => comments.reverse, "oldest" => comments }.each do |sort, ordered|
+      get admin_path, params: { content: "comments", content_q: "page match", content_sort: sort }
+      first_page = row_ids
+      expect(first_page.size).to eq(30)
+      expect(page.at_css("[data-field='content-count']").text).to eq("댓글 31건")
+      expect(page.at_css("#classroom_content_timeline nav").text).to include("댓글 31건 중 1–30")
+      get page.at_css("#classroom_content_timeline a[href*='all_page=2']")["href"]
+      expect(first_page + row_ids).to eq(ordered.map { |comment| "classroom_content_classroom_comment_#{comment.id}" })
+    end
   end
 
   it "returns hide, restore and cancel to the authorized list with its filters" do

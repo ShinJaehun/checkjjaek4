@@ -4,7 +4,9 @@ class ClassroomContentThreadQuery
   STATUSES = %w[active hidden deleted].freeze
   SORT_DIRECTIONS = { "recent" => "DESC", "oldest" => "ASC" }.freeze
   FILTER_KEYS = %i[content content_q content_status content_sort all_page per_page].freeze
-  ContentThread = Struct.new(:root, :comments, keyword_init: true)
+  ContentThread = Struct.new(:root, :comments, :item, keyword_init: true) do
+    def entries = item ? [ item ] : [ root, *comments ]
+  end
 
   attr_reader :page, :threads, :filters
 
@@ -22,20 +24,19 @@ class ClassroomContentThreadQuery
   end
 
   def call
-    matching = matching_threads
+    posts, comments = matching_content
+    matching = case @filters[:content]
+    when "jjaeks" then posts
+    when "comments" then comments
+    else matching_threads(posts, comments)
+    end
     @page = Admin::InventoryPage.new(matching, page: @filters[:all_page], per_page: @filters[:per_page],
       fixed_per_page: (PER_PAGE unless @admin))
-    roots = ordered_roots(@page.records).includes(:classroom, :attached_books, :student, user: { avatar_attachment: :blob }).to_a
-    comments_by_root = @comments.where(classroom_jjaek_id: roots.map(&:id))
-      .includes(:student, user: { avatar_attachment: :blob }).order(created_at: :desc, id: :desc).group_by(&:classroom_jjaek_id)
-
-    @threads = roots.map do |root|
-      comments = comments_by_root.fetch(root.id, [])
-      comments.each { |comment| comment.association(:classroom_jjaek).target = root }
-      ContentThread.new(root:, comments:)
-    end
+    @threads = threaded? ? load_threads : load_individual_items
     self
   end
+
+  def threaded? = @filters[:content] == "all"
 
   def current_hide(record)
     @current_hides ||= records_by_type.transform_values do |records|
@@ -56,13 +57,42 @@ class ClassroomContentThreadQuery
 
   private
 
-  def records_by_type
-    @records_by_type ||= threads.flat_map { |thread| [ thread.root, *thread.comments ] }.group_by { |record| record.class.name }
+  def load_threads
+    roots = ordered_roots(@page.records).preload(:classroom, :attached_books, student: :classroom, user: { avatar_attachment: :blob }).to_a
+    comments_by_root = @comments.where(classroom_jjaek_id: roots.map(&:id))
+      .preload(student: :classroom, user: { avatar_attachment: :blob }).order(:created_at, :id).group_by(&:classroom_jjaek_id)
+
+    roots.map do |root|
+      comments = comments_by_root.fetch(root.id, [])
+      comments.each { |comment| comment.association(:classroom_jjaek).target = root }
+      ContentThread.new(root:, comments:)
+    end
   end
 
-  def matching_threads
-    return @posts if @filters[:content] == "all" && @filters.values_at(:content_status, :content_q).all?(&:blank?)
+  def load_individual_items
+    direction = sort_direction.downcase.to_sym
+    scope = @page.records.order(created_at: direction, id: direction)
+    if @filters[:content] == "comments"
+      scope.preload(student: :classroom, user: { avatar_attachment: :blob }, classroom_jjaek: :classroom).map do |comment|
+        ContentThread.new(root: comment.classroom_jjaek, item: comment)
+      end
+    else
+      scope.preload(:classroom, :attached_books, student: :classroom, user: { avatar_attachment: :blob })
+        .map { |root| ContentThread.new(root:, item: root) }
+    end
+  end
 
+  def records_by_type
+    @records_by_type ||= threads.flat_map(&:entries).group_by { |record| record.class.name }
+  end
+
+  def matching_threads(posts, comments)
+    return @posts if @filters.values_at(:content_status, :content_q).all?(&:blank?)
+
+    @posts.where(id: posts.reselect(:id)).or(@posts.where(id: comments.reselect(:classroom_jjaek_id)))
+  end
+
+  def matching_content
     posts = @posts
     comments = @comments
     case @filters[:content_status]
@@ -83,12 +113,7 @@ class ClassroomContentThreadQuery
       comments = search(comments, pattern)
     end
 
-    case @filters[:content]
-    when "jjaeks" then @posts.where(id: posts.reselect(:id))
-    when "comments" then @posts.where(id: comments.reselect(:classroom_jjaek_id))
-    else
-      @posts.where(id: posts.reselect(:id)).or(@posts.where(id: comments.reselect(:classroom_jjaek_id)))
-    end
+    [ posts, comments ]
   end
 
   def search(scope, pattern)
@@ -102,10 +127,15 @@ class ClassroomContentThreadQuery
   end
 
   def ordered_roots(scope)
-    direction = SORT_DIRECTIONS.fetch(@filters[:content_sort], "DESC")
+    direction = sort_direction
     latest_comments = @comments.group(:classroom_jjaek_id)
       .select(:classroom_jjaek_id, "MAX(classroom_comments.created_at) AS latest_comment_at")
     scope.with(latest_comments:).joins("LEFT JOIN latest_comments ON latest_comments.classroom_jjaek_id = classroom_jjaeks.id")
-      .order(Arel.sql("GREATEST(classroom_jjaeks.created_at, latest_comments.latest_comment_at) #{direction}, classroom_jjaeks.id #{direction}"))
+      .order(
+        Arel.sql("GREATEST(classroom_jjaeks.created_at, latest_comments.latest_comment_at)").public_send(sort_direction.downcase),
+        ClassroomJjaek.arel_table[:id].public_send(sort_direction.downcase)
+      )
   end
+
+  def sort_direction = SORT_DIRECTIONS.fetch(@filters[:content_sort], "DESC")
 end

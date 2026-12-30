@@ -925,9 +925,9 @@ RSpec.describe "Admin group approvals", type: :request do
       [ [ "상세", admin_group_path(active_group) ], [ "회원 관리", group_members_path(active_group, context: "admin") ] ]
     )
     expect(document.at_css("main a[data-back-link='true'][href='#{admin_groups_path}']").text.strip).to eq("동아리 관리로")
-    expect(controls.at_css("h2").text.strip).to eq("사용자 활동")
+    expect(controls.at_css("h2").text.strip).to eq("동아리 활동")
     expect(controls.text).not_to include("이 동아리의 게시물별로 댓글 문맥을 함께 확인합니다.")
-    expect(controls.text).to include("게시물 4건")
+    expect(controls.text).to include("스레드 4건")
     expect(controls.css("span").map { |label| label.text.strip }).to include("유형")
     expect(controls.at_css("form")).to be_present
     expect(controls.at_css("input[type='submit']")["value"]).to eq("검색")
@@ -945,9 +945,9 @@ RSpec.describe "Admin group approvals", type: :request do
     expect([ general_thread, book_thread, deleted_thread, hidden_thread ]).to all(be_present)
     expect(general_thread.css("tr").map { |row| row["id"] }).to eq(
       [
-        "group_timeline_comment_#{hidden_comment.id}",
+        "group_timeline_jjaek_#{general.id}",
         "group_timeline_comment_#{comment.id}",
-        "group_timeline_jjaek_#{general.id}"
+        "group_timeline_comment_#{hidden_comment.id}"
       ]
     )
     expect(book_thread.css("tr").map { |row| row["id"] }).to eq([ "group_timeline_jjaek_#{book_jjaek.id}" ])
@@ -966,7 +966,7 @@ RSpec.describe "Admin group approvals", type: :request do
     end
     expect(general_row.at_css("[data-field='reference']")).to be_nil
     expect(general_row["data-thread-row"]).to eq("root")
-    expect(general_row.at_css("td")["class"]).to include("pl-6")
+    expect(general_row.at_css("td [data-thread-connector]")).to be_nil
     expect(general_row.at_css("[data-activity-kind='group_general']").text.strip).to eq("동아리짹")
     expect(general_row.at_css("[data-activity-kind='group_general']")["class"]).to include("bg-emerald-100")
     expect(general_row.at_css("td").text.strip).to eq("동아리짹")
@@ -983,7 +983,7 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(comment_row.at_css("[data-field='metadata']").text).to include("#{group_admin.name} : #{general.content}")
     expect(comment_row["data-thread-row"]).to eq("comment")
     expect(comment_row.at_css("td")["class"]).to include("px-4")
-    expect(comment_row.at_css("td")["class"]).not_to include("pl-6")
+    expect(comment_row.at_css("td:first-child [data-thread-connector]")).to be_present
     expect(comment_row.at_css("[data-activity-kind='comments']").text.strip).to eq("댓글")
     expect(comment_row.at_css("[data-activity-kind='comments']")["class"]).to include("bg-amber-100")
     expect(comment_row.at_css("a[href='#{admin_user_path(member)}']")).to be_present
@@ -1000,6 +1000,13 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(timeline.at_css("#group_timeline_comment_#{hidden_comment.id} [data-field='status']").text.strip).to eq("숨김")
     expect(timeline.at_css("#group_timeline_comment_#{hidden_comment.id} [data-field='status'] span")["class"]).to include("bg-red-100")
     expect(deleted_comment_row.at_css("[data-field='reference']")).to be_nil
+    expect(deleted_row.at_css("[data-action-slot='moderation'] a")).to be_nil
+    expect(general_row.css("[data-content-action-grid] > [data-action-slot]").map { |slot| slot["data-action-slot"] }).to eq(%w[direct history moderation])
+    expect(general_row.at_css("[data-action-slot='history'] a")).to be_nil
+    expect(general_row.at_css("[data-action-slot='moderation'] a[href='#{new_admin_jjaek_hide_path(general, return_to: 'admin_group_content')}']")).to be_present
+    hidden_row = timeline.at_css("#group_timeline_jjaek_#{hidden.id}")
+    expect(hidden_row.at_css("[data-action-slot='history'] a[href$='#admin_moderation_history_section']")).to be_present
+    expect(hidden_row.at_css("[data-action-slot='moderation'] a[href='#{new_admin_jjaek_restoration_path(hidden, return_to: 'admin_group_content')}']")).to be_present
     expect(timeline.text).not_to include(other_jjaek.content)
     expect(response.body).not_to include("GROUP_DELETED_BODY_RESIDUE", "GROUP_INTERNAL_HIDE_NOTE")
     expect(book_row.at_css("a[href='#{jjaek_path(book_jjaek, return_to: content_admin_group_path(active_group))}']")).to be_present
@@ -1026,6 +1033,7 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(comment_card.at_css("[data-field='author'] a")["href"]).to eq(admin_user_path(member))
     expect(comment_card.at_css("[data-field='author'] a").text.strip).to eq(member.name.truncate(15))
     expect(comment_card.at_css("[data-field='author'] a")["title"]).to eq(member.name)
+    expect(comment_card["data-thread-reply"]).to eq("true")
 
     navigation = controls.at_css("nav[aria-label='유형']")
     expect(navigation.css("a").map { |link| link.text.strip }).to eq([ "전체", "동아리짹", "다시짹", "댓글" ])
@@ -1047,11 +1055,50 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(response).to have_http_status(:ok)
     thread = Nokogiri::HTML(response.body).at_css("#admin_group_content_timeline tbody[data-thread-id='#{root.id}']")
     expect(thread.css("tr").map { |row| row["id"] }).to eq(
-      [ "group_timeline_comment_#{comment.id}", "group_timeline_jjaek_#{root.id}" ]
+      [ "group_timeline_jjaek_#{root.id}", "group_timeline_comment_#{comment.id}" ]
     )
   end
 
-  it "orders threads by latest activity and keeps comments newest-first above the root" do
+  it "returns admin hide, restore and cancel to the original activity filters and inventory context" do
+    active_group = Group.create!(lifecycle_status: :active, group_admin:, name: "Moderated club")
+    root = group_admin.jjaeks.create!(group: active_group, content: "Review target post")
+    comment = root.comments.create!(user: group_admin, content: "Review target comment")
+    own_comment = root.comments.create!(user: admin, content: "Review own comment")
+    filters = { content_q: "Review", content_status: "active", content_sort: "oldest", all_page: "2", per_page: "50",
+      inventory: { q: "Moderated", status: "active", sort: "name", page: "3", per_page: "100" } }
+    sign_in admin
+
+    { "group" => root, "comments" => comment }.each do |section, record|
+      selection = filters.merge(content: section)
+      list_path = content_admin_group_path(active_group, selection)
+      get content_admin_group_path(active_group, selection.merge(redirect_url: "https://example.invalid/elsewhere"))
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("#group_timeline_comment_#{own_comment.id} [data-action-slot='moderation'] a")).to be_nil if section == "comments"
+      row = "#group_timeline_#{record.class.name.downcase}_#{record.id}"
+      get page.at_css("#{row} [data-action-slot='moderation'] a")["href"]
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("a[data-back-link]")["href"]).to eq(list_path)
+      expect(page.css("a[href='#{list_path}']").size).to be >= 2
+      post page.at_css("form[action*='/hides']")["action"], params: { moderation_action: { public_reason: "other" } }
+      expect(response).to redirect_to(list_path)
+      expect(record.reload).to be_hidden
+
+      restore_path = content_admin_group_path(active_group, selection.merge(content_status: "hidden"))
+      get restore_path
+      get Nokogiri::HTML(response.body).at_css("#{row} [data-action-slot='moderation'] a")["href"]
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("a[data-back-link]")["href"]).to eq(restore_path)
+      post page.at_css("form[action*='/restorations']")["action"], params: { expected_action_id: record.current_hide_action.id,
+        moderation_action: { public_reason: "Reviewed" } }
+      expect(response).to redirect_to(restore_path)
+      expect(record.reload).not_to be_hidden
+    end
+
+    get new_admin_jjaek_hide_path(root), params: { return_to: "https://example.invalid/elsewhere" }
+    expect(Nokogiri::HTML(response.body).at_css("a[data-back-link]")["href"]).to eq(jjaek_path(root))
+  end
+
+  it "orders threads by latest activity and comments oldest-first below the root" do
     active_group = Group.create!(lifecycle_status: :active, group_admin:, name: "Ordered threads", group_type: :public_group)
     base_time = 1.day.ago
     thread_a = group_admin.jjaeks.create!(group: active_group, content: "THREAD_A_ROOT", created_at: base_time)
@@ -1070,9 +1117,9 @@ RSpec.describe "Admin group approvals", type: :request do
     )
     expect(timeline.at_css("tbody[data-thread-id='#{thread_a.id}']").css("tr").map { |row| row["id"] }).to eq(
       [
-        "group_timeline_comment_#{thread_a_comment_2.id}",
+        "group_timeline_jjaek_#{thread_a.id}",
         "group_timeline_comment_#{thread_a_comment_1.id}",
-        "group_timeline_jjaek_#{thread_a.id}"
+        "group_timeline_comment_#{thread_a_comment_2.id}"
       ]
     )
     expect(timeline.at_css("tbody[data-thread-id='#{thread_c.id}']").css("tr").map { |row| row["id"] }).to eq(
@@ -1112,9 +1159,9 @@ RSpec.describe "Admin group approvals", type: :request do
 
     get content_admin_group_path(group), params: { content: "requote" }
     requote_document = Nokogiri::HTML(response.body)
-    expect(requote_document.css("tbody[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }).to match_array(posts.map(&:id))
+    expect(requote_document.css("tbody tr").map { |row| row["id"] }).to match_array(posts.map { |post| "group_timeline_jjaek_#{post.id}" })
     get content_admin_group_path(group), params: { content: "group" }
-    expect(Nokogiri::HTML(response.body).css("tbody[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }).to eq([ sources.last.id ])
+    expect(Nokogiri::HTML(response.body).css("tbody tr").map { |row| row["id"] }).to eq([ "group_timeline_jjaek_#{sources.last.id}" ])
 
     get admin_group_path(group)
     identity = Nokogiri::HTML(response.body).at_css("#admin_group_identity")
@@ -1182,16 +1229,12 @@ RSpec.describe "Admin group approvals", type: :request do
 
     {
       { content_q: "filter-member@example.com" } => [ general, book_jjaek, hidden_jjaek, deleted ],
-      { content: "group" } => [ general, book_jjaek, hidden_jjaek, deleted ],
-      { content: "group", content_q: "FILTER_GROUP_BOOK" } => [ book_jjaek ],
-      { content: "comments" } => [ general, deleted ],
       { content_status: "active" } => [ general, book_jjaek, deleted ],
       { content_status: "hidden" } => [ general, hidden_jjaek ],
       { content_status: "deleted" } => [ deleted ],
       { content_q: "FILTER_GROUP_HIDDEN_COMMENT", content_status: "active" } => [ general ],
       { content_q: "FILTER_GROUP_GENERAL", content_status: "hidden" } => [ general ],
-      { content_q: "PRESERVE_FILTER_GROUP_DELETED", content_status: "deleted" } => [ deleted ],
-      { content_q: "group_book", content: "group", content_status: "active" } => [ book_jjaek ]
+      { content_q: "PRESERVE_FILTER_GROUP_DELETED", content_status: "deleted" } => [ deleted ]
     }.each do |filters, expected_roots|
       get content_admin_group_path(active_group), params: filters
       document = Nokogiri::HTML(response.body)
@@ -1204,37 +1247,33 @@ RSpec.describe "Admin group approvals", type: :request do
       expect(document.at_css("#admin_group_activity_controls nav a[aria-current='page']")["href"]).to include("content=#{active_content}")
     end
 
-    get content_admin_group_path(active_group), params: { content: "group" }
-    general_document = Nokogiri::HTML(response.body)
-    expect(general_document.at_css("tbody[data-thread-id='#{general.id}']").css("tr").map { |row| row["id"] }).to eq(
-      [
-        "group_timeline_comment_#{hidden_comment.id}",
-        "group_timeline_comment_#{comment.id}",
-        "group_timeline_jjaek_#{general.id}"
-      ]
-    )
-
-    get content_admin_group_path(active_group), params: { content: "comments" }
-    comments_document = Nokogiri::HTML(response.body)
-    expect(comments_document.at_css("tbody[data-thread-id='#{general.id}']").css("tr").map { |row| row["id"] }).to eq(
-      [
-        "group_timeline_comment_#{hidden_comment.id}",
-        "group_timeline_comment_#{comment.id}",
-        "group_timeline_jjaek_#{general.id}"
-      ]
-    )
-    expect(comments_document.at_css("tbody[data-thread-id='#{deleted.id}']").css("tr").map { |row| row["id"] }).to eq(
-      [ "group_timeline_comment_#{preservation_comment.id}", "group_timeline_jjaek_#{deleted.id}" ]
-    )
+    {
+      { content: "group" } => [ general, book_jjaek, hidden_jjaek, deleted ],
+      { content: "group", content_q: "FILTER_GROUP_BOOK" } => [ book_jjaek ],
+      { content: "group", content_q: "group_book", content_status: "active" } => [ book_jjaek ],
+      { content: "group", content_q: "FILTER_GROUP_COMMENT" } => [],
+      { content: "comments" } => [ comment, hidden_comment, preservation_comment ],
+      { content: "comments", content_q: "FILTER_GROUP", content_status: "active" } => [ comment, preservation_comment ],
+      { content: "comments", content_q: "FILTER_GROUP", content_status: "hidden" } => [ hidden_comment ],
+      { content: "comments", content_q: "FILTER_GROUP_GENERAL" } => [],
+      { content: "comments", content_status: "deleted" } => []
+    }.each do |filters, expected_items|
+      get content_admin_group_path(active_group), params: filters
+      document = Nokogiri::HTML(response.body)
+      rows = document.css("#admin_group_content_timeline tbody tr")
+      expect(rows.map { |row| row["id"] }).to match_array(expected_items.map { |item| "group_timeline_#{item.class.name.downcase}_#{item.id}" })
+      expect(document.css("[data-thread-id], [data-thread-connector], [data-thread-reply]")).to be_empty
+      expect(document.at_css("[data-field='content-count']").text).to eq(I18n.t("content_inventory.counts.#{filters[:content]}", count: expected_items.size))
+    end
 
     get content_admin_group_path(active_group), params: { content_q: "FILTER_GROUP_COMMENT" }
     search_document = Nokogiri::HTML(response.body)
     expect(search_document.css("tbody[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }).to eq([ general.id ])
     expect(search_document.at_css("tbody[data-thread-id='#{general.id}']").css("tr").map { |row| row["id"] }).to eq(
       [
-        "group_timeline_comment_#{hidden_comment.id}",
+        "group_timeline_jjaek_#{general.id}",
         "group_timeline_comment_#{comment.id}",
-        "group_timeline_jjaek_#{general.id}"
+        "group_timeline_comment_#{hidden_comment.id}"
       ]
     )
 
@@ -1245,9 +1284,9 @@ RSpec.describe "Admin group approvals", type: :request do
     )
     expect(hidden_document.at_css("tbody[data-thread-id='#{general.id}']").css("tr").map { |row| row["id"] }).to eq(
       [
-        "group_timeline_comment_#{hidden_comment.id}",
+        "group_timeline_jjaek_#{general.id}",
         "group_timeline_comment_#{comment.id}",
-        "group_timeline_jjaek_#{general.id}"
+        "group_timeline_comment_#{hidden_comment.id}"
       ]
     )
 
@@ -1373,9 +1412,9 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(first_page_threads.first["data-thread-id"].to_i).to eq(source.id)
     expect(first_page.at_css("tbody[data-thread-id='#{source.id}']").css("tr").map { |row| row["id"] }).to eq(
       [
-        "group_timeline_comment_#{newer_comment.id}",
+        "group_timeline_jjaek_#{source.id}",
         "group_timeline_comment_#{older_comment.id}",
-        "group_timeline_jjaek_#{source.id}"
+        "group_timeline_comment_#{newer_comment.id}"
       ]
     )
     expect(first_page.css("#admin_group_content_timeline tbody tr").size).to eq(32)

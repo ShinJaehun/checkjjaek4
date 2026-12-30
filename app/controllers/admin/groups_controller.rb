@@ -50,6 +50,8 @@ module Admin
         per_page: InventoryPage.normalize_per_page(params[:per_page])
       ).call
       @content_threads = @thread_page.records
+      @moderation_return_params = @detail_return_params.to_h.merge(return_to: "admin_group_content")
+      @direct_linkable_roots = @content_threads.map(&:root).uniq.to_h { |root| [ root.id, policy(root).show? ] }
     end
 
     private
@@ -59,9 +61,7 @@ module Admin
     end
 
     def group_detail_return_params
-      inventory_keys = %i[q group_type status operation_status sort page per_page]
-      keys = inventory_keys + GroupContentReturnContext::FILTER_KEYS
-      params.slice(*keys, :inventory).permit(*keys, inventory: inventory_keys)
+      GroupContentReturnContext.admin_filter_params(params)
     end
 
     def permitted_content_section

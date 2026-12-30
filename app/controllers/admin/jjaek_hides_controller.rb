@@ -29,7 +29,7 @@ module Admin
 
       authorize @jjaek, :hide?
       @moderation_action = ModerationAction.new
-      prepare_moderation_detail_return(default_path: jjaek_path(@jjaek))
+      prepare_admin_group_content_return(default_path: jjaek_path(@jjaek))
     end
 
     def moderation_action_params

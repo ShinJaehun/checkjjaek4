@@ -36,7 +36,7 @@ module Admin
       authorize @comment, :restore?
       @current_hide_action = @comment.current_hide_action
       @moderation_action = ModerationAction.new
-      prepare_moderation_detail_return(default_path: jjaek_path(@jjaek, anchor: ActionView::RecordIdentifier.dom_id(@comment)))
+      prepare_admin_group_content_return(default_path: jjaek_path(@jjaek, anchor: ActionView::RecordIdentifier.dom_id(@comment)))
     end
 
     def moderation_action_params

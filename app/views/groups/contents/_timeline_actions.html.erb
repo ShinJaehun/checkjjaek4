@@ -1,9 +1,13 @@
 <% root_row = record == root %>
 <% record_policy = policy(record) %>
-<div class="flex flex-wrap items-center gap-2 max-lg:justify-end lg:w-max lg:flex-nowrap">
-  <%= link_to t("groups.content_inventory.actions.direct"),
-              root_row ? jjaek_path(root, jjaek_navigation_params) : jjaek_path(root, jjaek_navigation_params.merge(anchor: dom_id(record))),
-              class: "ui-button ui-button-secondary" %>
+<% navigation = root_row ? jjaek_navigation_params : jjaek_navigation_params.merge(anchor: dom_id(record)) %>
+<% direct = link_to t("groups.content_inventory.actions.direct"), jjaek_path(root, navigation), class: "ui-button ui-button-secondary" %>
+<% history = if record_policy.view_group_moderation_history? && @thread_page.history_available?(record, authority: "group") &&
+       (root_row || !record.hidden? || record.current_hide_action)
+     anchor = root_row ? "group_moderation_history" : dom_id(record, :moderation_history)
+     link_to t("admin.jjaeks.moderation.history"), jjaek_path(root, navigation.merge(anchor:)), class: "ui-button ui-button-secondary"
+   end %>
+<% moderation = capture do %>
   <% if record_policy.hide_as_group_admin? %>
     <%= link_to t(root_row ? "jjaeks.moderation.group_admin.actions.hide" : "comments.moderation.group_admin.actions.hide"),
                 root_row ? new_jjaek_group_hide_path(record, moderation_return_params) : new_jjaek_comment_group_hide_path(root, record, moderation_return_params),
@@ -13,4 +17,5 @@
                 root_row ? new_jjaek_group_restoration_path(record, moderation_return_params) : new_jjaek_comment_group_restoration_path(root, record, moderation_return_params),
                 class: "ui-button ui-button-secondary" %>
   <% end %>
-</div>
+<% end %>
+<%= render "shared/content_inventory_actions", direct:, history:, moderation: %>

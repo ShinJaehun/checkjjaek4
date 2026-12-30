@@ -203,8 +203,9 @@ RSpec.describe "Group content inventory", type: :request do
     expect(document.css("[data-field='reference']")).to be_empty
     expect(response.body).not_to include(book.title)
     row_ids = thread.css("tr").map { |row| row["id"] }
-    expect(row_ids.index("group_content_comment_#{newer_comment.id}")).to be < row_ids.index("group_content_comment_#{older_comment.id}")
-    expect(row_ids.last).to eq("group_content_jjaek_#{root.id}")
+    expect(row_ids.first(3)).to eq([ "group_content_jjaek_#{root.id}", "group_content_comment_#{older_comment.id}", "group_content_comment_#{newer_comment.id}" ])
+    expect(thread.at_css("#group_content_comment_#{older_comment.id} td:first-child [data-thread-connector]")).to be_present
+    expect(document.at_css("#group_content_card_comment_#{older_comment.id}[data-thread-reply]")).to be_present
     expect(
       thread.at_css("#group_content_jjaek_#{root.id} [data-field='author'] img")["alt"]
     ).to eq(author.name)
@@ -219,13 +220,16 @@ RSpec.describe "Group content inventory", type: :request do
       document.css("##{row_id} [data-field='actions'] a").map { |link| [ link.text.strip, link["href"] ] }
     end
     direct = I18n.t("groups.content_inventory.actions.direct")
+    history = I18n.t("admin.jjaeks.moderation.history")
     hide = I18n.t("jjaeks.moderation.group_admin.actions.hide")
     restore = I18n.t("jjaeks.moderation.group_admin.actions.restore")
     expect(actions_for.call("group_content_jjaek_#{root.id}")).to eq([
       [ direct, jjaek_path(root, return_to: content_group_path(group)) ], [ hide, new_jjaek_group_hide_path(root, return_to: "group_content") ]
     ])
     expect(actions_for.call("group_content_jjaek_#{group_hidden_root.id}")).to eq([
-      [ direct, jjaek_path(group_hidden_root, return_to: content_group_path(group)) ], [ restore, new_jjaek_group_restoration_path(group_hidden_root, return_to: "group_content") ]
+      [ direct, jjaek_path(group_hidden_root, return_to: content_group_path(group)) ],
+      [ history, jjaek_path(group_hidden_root, return_to: content_group_path(group), anchor: "group_moderation_history") ],
+      [ restore, new_jjaek_group_restoration_path(group_hidden_root, return_to: "group_content") ]
     ])
     expect(actions_for.call("group_content_jjaek_#{platform_hidden_root.id}")).to eq([
       [ direct, jjaek_path(platform_hidden_root, return_to: content_group_path(group)) ]
@@ -240,6 +244,7 @@ RSpec.describe "Group content inventory", type: :request do
     ])
     expect(actions_for.call("group_content_comment_#{group_hidden_comment.id}")).to eq([
       [ direct, jjaek_path(root, return_to: content_group_path(group), anchor: ActionView::RecordIdentifier.dom_id(group_hidden_comment)) ],
+      [ history, jjaek_path(root, return_to: content_group_path(group), anchor: "moderation_history_comment_#{group_hidden_comment.id}") ],
       [ I18n.t("comments.moderation.group_admin.actions.restore"), new_jjaek_comment_group_restoration_path(root, group_hidden_comment, return_to: "group_content") ]
     ])
     expect(actions_for.call("group_content_comment_#{platform_hidden_comment.id}").map(&:last)).to eq([
@@ -286,6 +291,13 @@ RSpec.describe "Group content inventory", type: :request do
         expect(card.at_css("[data-field='status']").text.strip).to eq(row.at_css("[data-field='status']").text.strip)
         expect(actions_for.call(card["id"])).to eq(actions_for.call(row["id"]))
       end
+    end
+
+    { "group" => platform_hidden_root, "comments" => platform_hidden_comment }.each do |section, hidden_record|
+      get content_group_path(group), params: { content: section, content_status: "hidden", content_q: hidden_record.content }
+      results = Nokogiri::HTML(response.body)
+      expect(results.css("#group_content_timeline tbody tr")).to be_empty
+      expect(results.at_css("[data-field='content-count']").text).to eq(I18n.t("content_inventory.counts.#{section}", count: 0))
     end
   end
 
@@ -368,7 +380,7 @@ RSpec.describe "Group content inventory", type: :request do
     book = Book.create!(title: "Filter book", authors_text: "Author")
     base_time = 3.hours.ago
     general = author.jjaeks.create!(group:, content: "SORT_SCOPE_GENERAL", created_at: base_time)
-    general.comments.create!(user: author, content: "GENERAL_COMMENT", created_at: base_time + 2.hours)
+    comment = general.comments.create!(user: author, content: "GENERAL_COMMENT", created_at: base_time + 2.hours)
     book_root = create_jjaek_with_books(legacy_source_kind: "book", books: [ book ], user: author, group:, content: "SORT_SCOPE_BOOK", created_at: base_time + 1.hour)
     hidden = author.jjaeks.create!(group:, content: "HIDDEN_FILTER_BODY")
     Jjaeks::Hide.new(hidden, actor: group_admin, public_reason: "other").call!
@@ -381,7 +393,9 @@ RSpec.describe "Group content inventory", type: :request do
       content: "group", content_q: "SORT_SCOPE", content_status: "active", content_sort: "oldest"
     }
     book_document = Nokogiri::HTML(response.body)
-    expect(book_document.css("tbody[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }).to eq([ book_root.id, general.id ])
+    expect(book_document.css("tbody tr").map { |row| row["id"] }).to eq([ "group_content_jjaek_#{general.id}", "group_content_jjaek_#{book_root.id}" ])
+    expect(book_document.at_css("[data-field='content-count']").text).to eq("동아리짹 2건")
+    expect(book_document.at_css("select[name='content_sort'] option[selected]").text).to eq("오래된 작성순")
     expect(book_document.at_css("nav[aria-label='#{I18n.t("groups.content_inventory.navigation_label")}'] a[aria-current='page']").text).to include(I18n.t("groups.content_inventory.navigation.group"))
     expect(book_document.at_css("input[name='content_q']")["value"]).to eq("SORT_SCOPE")
     expect(book_document.at_css("select[name='content_status'] option[selected]")["value"]).to eq("active")
@@ -391,8 +405,11 @@ RSpec.describe "Group content inventory", type: :request do
     expect(book_document.css("[data-field='reference']")).to be_empty
 
     get content_group_path(group), params: { content: "comments", content_q: "GENERAL_COMMENT" }
-    expect(Nokogiri::HTML(response.body).css("tbody[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }).to eq([ general.id ])
-    expect(response.body).to include("SORT_SCOPE_GENERAL")
+    comments = Nokogiri::HTML(response.body)
+    expect(comments.css("tbody tr").map { |row| row["id"] }).to eq([ "group_content_comment_#{comment.id}" ])
+    expect(comments.at_css("[data-field='content-count']").text).to eq("댓글 1건")
+    expect(comments.css("[data-thread-connector], [data-thread-reply]")).to be_empty
+    expect(response.body).not_to include("SORT_SCOPE_GENERAL")
 
     get content_group_path(group), params: { content_status: "hidden" }
     expect(Nokogiri::HTML(response.body).css("tbody[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }).to eq([ hidden.id ])
@@ -405,8 +422,8 @@ RSpec.describe "Group content inventory", type: :request do
     expect(response.body).to include(I18n.t("groups.content_inventory.empty"))
 
     get content_group_path(group), params: { content_q: "Unique Writer", content: "group" }
-    expect(Nokogiri::HTML(response.body).css("tbody[data-thread-id]").map { |thread| thread["data-thread-id"].to_i })
-      .to match_array([ general.id, book_root.id, hidden.id, deleted.id ])
+    expect(Nokogiri::HTML(response.body).css("tbody tr").map { |row| row["id"] })
+      .to match_array([ general, book_root, hidden, deleted ].map { |post| "group_content_jjaek_#{post.id}" })
 
     get content_group_path(group), params: { content_q: "SORT_SCOPE", content_sort: "recent" }
     expect(Nokogiri::HTML(response.body).css("tbody[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }).to eq([ general.id, book_root.id ])
@@ -415,7 +432,7 @@ RSpec.describe "Group content inventory", type: :request do
     expect(Nokogiri::HTML(response.body).css("tbody[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }).to eq([ book_root.id, general.id ])
   end
 
-  it "classifies club requotes and selects their complete threads within the current club" do
+  it "classifies club requotes and searches their own content in the requote view" do
     source_author = User.create!(name: "Readable original author", email: "group-content-source@example.com", password: "password123!")
     source = source_author.jjaeks.create!(content: "READABLE_ORIGINAL #{"x" * 145} TRUNCATED_SUFFIX")
     post = group_admin.jjaeks.create!(group:, content: "THREAD_MATCH ordinary post")
@@ -443,14 +460,16 @@ RSpec.describe "Group content inventory", type: :request do
 
     filters = { content: "requote", content_q: "THREAD_MATCH", content_status: "active", content_sort: "oldest" }
     get content_group_path(group), params: filters
+    expect(Nokogiri::HTML(response.body).css("tbody tr")).to be_empty
+    filters[:content_q] = "Club requote"
+    get content_group_path(group), params: filters
     page = Nokogiri::HTML(response.body)
-    expect(page.css("[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }).to eq([ requote.id ])
-    expect(page.css("tbody tr").map { |row| row["id"] }).to eq([ "group_content_comment_#{comment.id}", "group_content_jjaek_#{requote.id}" ])
+    expect(page.css("tbody tr").map { |row| row["id"] }).to eq([ "group_content_jjaek_#{requote.id}" ])
     selected_type = page.at_css("nav[aria-label='유형'] a[aria-current='page']")
     expect_path_and_query(selected_type["href"], path: content_group_path(group), query: filters)
 
     get content_group_path(group), params: { content: "group" }
-    expect(Nokogiri::HTML(response.body).css("[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }).to eq([ post.id ])
+    expect(Nokogiri::HTML(response.body).css("tbody tr").map { |row| row["id"] }).to eq([ "group_content_jjaek_#{post.id}" ])
   end
 
   it "withholds unreadable, hidden and deleted sources from the club inventory" do
@@ -475,7 +494,7 @@ RSpec.describe "Group content inventory", type: :request do
     get content_group_path(group), params: { content: "requote" }
 
     page = Nokogiri::HTML(response.body)
-    expect(page.css("[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }).to match_array(requotes.map(&:id))
+    expect(page.css("tbody tr").map { |row| row["id"] }).to match_array(requotes.map { |post| "group_content_jjaek_#{post.id}" })
     expect(page.at_css("#group_content_jjaek_#{requotes[2].id} [data-activity-kind='requote']").text.strip).to eq("다시짹")
     expect(page.css("[data-field='source-summary']")).to be_empty
     expect(response.body).not_to include("PRIVATE_ORIGINAL", "HIDDEN_ORIGINAL", "DELETED_ORIGINAL", "PRIVATE_CLUB_ORIGINAL", source_author.name)

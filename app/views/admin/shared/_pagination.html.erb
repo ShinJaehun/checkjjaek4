@@ -1,7 +1,7 @@
 <% page_param = local_assigns.fetch(:page_param, :page) %>
 
 <nav class="flex flex-wrap items-center justify-between gap-3 text-sm" aria-label="<%= t('pagination.navigation') %>">
-  <span><%= t("pagination.range", first: page.first_item, last: page.last_item, total: page.total_count) %></span>
+  <span><%= local_assigns.fetch(:range_label) { t("pagination.range", first: page.first_item, last: page.last_item, total: page.total_count) } %></span>
   <% if page.total_pages > 1 %>
     <div class="flex flex-wrap items-center gap-1">
       <%= admin_pagination_link t("pagination.first"), (1 if page.previous_page), page_param: page_param %>

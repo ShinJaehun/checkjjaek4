@@ -1,6 +1,7 @@
 <% card_id = dom_id(record, :group_content_card) %>
 <% badge = timeline_content_badge(record) %>
-<li id="<%= card_id %>" class="min-w-0 px-3 py-2.5" data-content-kind="<%= badge.fetch(:kind) %>">
+<li id="<%= card_id %>" class="min-w-0 px-3 py-2.5 <%= 'ms-3 border-s-2 border-s-stone-300' if reply %>"
+    data-content-kind="<%= badge.fetch(:kind) %>" <%= tag.attributes(data: { thread_reply: true }) if reply %>>
   <article aria-labelledby="<%= card_id %>_author <%= card_id %>_kind <%= card_id %>_time" class="space-y-1.5">
     <header class="flex flex-wrap items-center gap-x-2 gap-y-1">
       <div class="flex min-w-0 grow basis-32 items-center gap-1.5" data-field="author">

@@ -5,8 +5,8 @@
 
   <section id="admin_group_activity_controls" class="mx-auto max-w-5xl space-y-4 rounded-3xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
     <header class="flex flex-wrap items-center justify-between gap-2">
-      <h2 class="text-2xl font-semibold text-stone-900"><%= t("admin.group_content.title") %></h2>
-      <span class="whitespace-nowrap text-sm font-medium text-stone-500"><%= t("admin.group_content.total_count", count: @thread_page.total_count) %></span>
+      <h2 class="text-xl font-semibold text-stone-900"><%= t("admin.group_content.title") %></h2>
+      <span class="whitespace-nowrap text-sm font-medium text-stone-500" data-field="content-count"><%= content_inventory_count(@content_section, @thread_page.total_count) %></span>
     </header>
 
     <div class="flex min-w-0 items-start gap-2 sm:items-center">
@@ -60,17 +60,11 @@
                    class: "rounded-xl border border-stone-200 px-3 py-2",
                    aria: { label: t("admin.user_content.fields.status") } %>
       <%= f.select :content_sort,
-                   options_for_select(
-                     [
-                       [t("admin.group_content.sorts.recent"), "recent"],
-                       [t("admin.group_content.sorts.oldest"), "oldest"]
-                     ],
-                     params[:content_sort]
-                   ),
+                   options_for_select(content_inventory_sort_options(threaded: @thread_page.threaded?), params[:content_sort]),
                    {},
-                   class: "rounded-xl border border-stone-200 px-3 py-2" %>
+                   class: "rounded-xl border border-stone-200 px-3 py-2", aria: { label: t("my_content_history.sort") } %>
       <%= render "admin/shared/page_size", form: f, page: @thread_page %>
-      <%= f.submit t("admin.group_content.filters.apply"),
+      <%= f.submit t("admin.group_content.filters.apply"), name: nil,
                    class: "ui-button ui-button-primary whitespace-nowrap" %>
       <%= link_to t("admin.group_content.filters.reset"),
                   content_admin_group_path(@group, @return_params.merge(content: @content_section)),

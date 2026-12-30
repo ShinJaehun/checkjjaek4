@@ -297,6 +297,20 @@ ko:
     previous: "이전"
     next: "다음"
   content_inventory:
+    counts:
+      all: "스레드 %{count}건"
+      group: "동아리짹 %{count}건"
+      requote: "다시짹 %{count}건"
+      jjaeks: "교실짹 %{count}건"
+      comments: "댓글 %{count}건"
+    range: "%{total} 중 %{first}–%{last}"
+    sorts:
+      activity:
+        recent: "최근 활동순"
+        oldest: "오래된 활동순"
+      created:
+        recent: "최근 작성순"
+        oldest: "오래된 작성순"
     metadata:
       books: "책 %{count}권 첨부"
       requote: "다시짹"
@@ -333,7 +347,7 @@ ko:
         violet: "보라"
     nav: "동아리"
     content_inventory:
-      title: "동아리 콘텐츠 관리"
+      title: "동아리 활동"
       back: "동아리로 돌아가기"
       total_count: "게시물 %{count}건"
       navigation_label: "유형"
@@ -714,7 +728,7 @@ ko:
         direct: "바로가기"
       empty: "활동이 없습니다."
     group_content:
-      title: "사용자 활동"
+      title: "동아리 활동"
       total_count: "게시물 %{count}건"
       navigation_label: "유형"
       navigation:

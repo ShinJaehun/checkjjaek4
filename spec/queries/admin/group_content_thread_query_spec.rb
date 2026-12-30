@@ -12,6 +12,36 @@ RSpec.describe Admin::GroupContentThreadQuery do
 
   it_behaves_like "group content search contract", :admin
 
+  it "pages only individual matching comments by creation time, with a stable ID order on tied timestamps" do
+    actor = User.create!(name: "Page author", email: "group-item-page@example.com", password: "password123!")
+    room = Group.create!(name: "Comment pages", group_admin: actor, lifecycle_status: :active)
+    first_root = actor.jjaeks.create!(group: room, content: "First root")
+    other_root = actor.jjaeks.create!(group: room, content: "Second root", created_at: 1.day.ago)
+    stamp = 2.hours.ago.change(usec: 0)
+    comments = 5.times.map do |index|
+      root = index.even? ? first_root : other_root
+      root.comments.create!(user: actor, content: "Matching reply #{index}", created_at: stamp + (index % 2).minutes)
+    end
+    first_root.comments.create!(user: actor, content: "Unrelated reply")
+    first_root.comments.create!(user: actor, content: "Matching reply hidden", hidden_at: Time.current)
+
+    oldest_first = comments.sort_by { |comment| [ comment.created_at, comment.id ] }
+    { "recent" => oldest_first.reverse, "oldest" => oldest_first }.each do |sort, expected|
+      results = [ 1, 2, 3 ].flat_map do |number|
+        result = described_class.new(jjaek_scope: room.jjaeks, comment_scope: Comment.joins(:jjaek).where(jjaeks: { group_id: room.id }),
+          content_section: "comments", per_page: 2,
+          params: { content_q: "Matching reply", content_status: "active", content_sort: sort, all_page: number }).call
+        expect(result.total_count).to eq(5)
+        expect(result.page).to eq(number)
+        expect(result.total_pages).to eq(3)
+        entries = result.records.flat_map(&:entries)
+        expect(entries.size).to eq(number == 3 ? 1 : 2)
+        entries
+      end
+      expect(results).to eq(expected)
+    end
+  end
+
   it "counts and paginates searched active threads using all comments for latest activity" do
     other_author = User.create!(
       name: "Other author",
@@ -62,7 +92,7 @@ RSpec.describe Admin::GroupContentThreadQuery do
             result = described_class.new(
               jjaek_scope: group.jjaeks,
               comment_scope: Comment.joins(:jjaek).where(jjaeks: { group_id: group.id }),
-              content_section: "group", per_page: size,
+              content_section: "all", per_page: size,
               params: { content_q: "PAGE_SIZE", content_status: "active", content_sort: sort, all_page: page_number }
             ).call
             expected_page = page_number == 1 ? 1 : (101.to_f / size).ceil
@@ -71,7 +101,7 @@ RSpec.describe Admin::GroupContentThreadQuery do
             expect(result.records.map { |thread| thread.root.id }).to eq(ordered_ids.slice((expected_page - 1) * size, size))
             result.records.each do |thread|
               index = root_ids.index(thread.root.id)
-              expect(thread.comments.map(&:id)).to eq([ comment_ids[index * 2 + 1], comment_ids[index * 2] ])
+              expect(thread.comments.map(&:id)).to eq([ comment_ids[index * 2], comment_ids[index * 2 + 1] ])
             end
           end
         end
