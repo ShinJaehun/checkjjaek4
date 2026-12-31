@@ -1,9 +1,29 @@
-<% body_visible = group_content_body_visible?(record) %>
+<% deleted = group_content_status(record) == :deleted %>
 <% card = local_assigns.fetch(:card, false) %>
-<%= tag.div group_content_body(record, visible: body_visible), class: ("truncate" if card), data: { field: "excerpt" } %>
-<% if body_visible %>
+<% if record.hidden? && !deleted %>
+  <% hide = @thread_page.current_hide(record) %>
+  <p class="text-xs text-red-800" data-field="hidden-notice">
+    <%= group_content_hidden_title(record, hide) %>
+    <% if hide %>
+      <%= t("jjaeks.moderation.reason") %>: <%= jjaek_hide_reason_label(hide.public_reason) %>
+    <% end %>
+  </p>
+<% end %>
+<% if deleted || original_visible %>
+  <%= tag.div group_content_excerpt(record), class: ("truncate" if card), data: { field: "excerpt" } %>
+<% end %>
+<% if original_visible && !deleted %>
   <%= render "shared/content_inventory_metadata", record:, card: %>
   <% if source %>
+    <% if source.hidden? %>
+      <% source_hide = @requote_source_hides[source.id] %>
+      <p class="mt-1 text-xs text-red-800" data-field="source-hidden-notice">
+        <%= jjaek_hidden_title(source_hide) %>
+        <% if source_hide %>
+          <%= t("jjaeks.moderation.reason") %>: <%= jjaek_hide_reason_label(source_hide.public_reason) %>
+        <% end %>
+      </p>
+    <% end %>
     <p class="<%= class_names("mt-1 text-xs text-stone-500", card ? "truncate leading-4" : "leading-5 [overflow-wrap:anywhere]") %>" data-field="source-summary">
       <%= timeline_source_summary(author: source.user.name, content: source.content) %>
     </p>

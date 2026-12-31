@@ -8,8 +8,8 @@
     </header>
 
     <div class="flex min-w-0 items-start gap-2 sm:items-center">
-      <span class="w-8 shrink-0 py-2 text-sm font-semibold text-stone-600"><%= t("groups.content_inventory.navigation_label") %></span>
-      <nav class="inline-flex flex-wrap gap-1 rounded-xl bg-stone-100 p-1" aria-label="<%= t('groups.content_inventory.navigation_label') %>">
+      <span class="w-8 shrink-0 py-2 text-sm font-semibold text-stone-600"><%= t("content_inventory.fields.kind") %></span>
+      <nav class="inline-flex flex-wrap gap-1 rounded-xl bg-stone-100 p-1" aria-label="<%= t('content_inventory.fields.kind') %>">
         <% %w[all group requote comments].each do |section| %>
           <% selected = @content_section == section %>
           <%
@@ -30,13 +30,13 @@
     <%= form_with url: content_group_path(@group), method: :get,
                   class: "flex flex-col gap-3 border-t border-stone-200 pt-4 lg:flex-row lg:items-center" do |form| %>
       <%= form.hidden_field :content, value: @content_section %>
-      <%= form.search_field :content_q, value: params[:content_q],
-                            placeholder: t("groups.content_inventory.filters.search"),
+      <% search_label = t("content_inventory.filters.search") %>
+      <%= form.search_field :content_q, value: params[:content_q], placeholder: search_label, aria: { label: search_label },
                             class: "min-w-0 rounded-xl border border-stone-200 px-3 py-2 lg:flex-1" %>
       <%= form.select :content_status,
                       options_for_select(
                         [
-                          [t("groups.content_inventory.navigation.all"), ""],
+                          [t("content_inventory.filters.all"), ""],
                           [content_status_label(:active), "active"],
                           [content_status_label(:hidden), "hidden"],
                           [content_status_label(:deleted), "deleted"]
@@ -45,74 +45,31 @@
                       ),
                       {},
                       class: "rounded-xl border border-stone-200 px-3 py-2",
-                      aria: { label: t("groups.content_inventory.fields.status") } %>
+                      aria: { label: t("content_inventory.fields.status") } %>
       <%= form.select :content_sort,
                       options_for_select(content_inventory_sort_options(threaded: @thread_page.threaded?), @content_sort),
                       {},
                       class: "rounded-xl border border-stone-200 px-3 py-2",
-                      aria: { label: t("groups.content_inventory.fields.sort") } %>
-      <%= form.submit t("groups.content_inventory.filters.apply"), name: nil,
+                      aria: { label: t("content_inventory.fields.sort") } %>
+      <%= form.submit t("content_inventory.filters.apply"), name: nil,
                       class: "ui-button ui-button-primary whitespace-nowrap" %>
-      <%= link_to t("groups.content_inventory.filters.reset"),
+      <%= link_to t("content_inventory.filters.reset"),
                   content_group_path(@group, content: @content_section),
                   class: "whitespace-nowrap px-2 py-2 text-sm font-medium text-stone-600 hover:text-stone-900 hover:underline" %>
     <% end %>
   </section>
 
   <section id="group_content_timeline" class="space-y-5">
-    <% if @content_threads.any? %>
-      <ol class="min-w-0 space-y-4 lg:hidden" aria-label="<%= t('groups.content_inventory.title') %>" role="list">
-        <% @content_threads.each do |thread| %>
-          <% direct_linkable = @direct_linkable_roots[thread.root.id] %>
-          <li class="rounded-3xl border border-stone-200 bg-white shadow-sm" <%= tag.attributes(data: { mobile_thread_id: thread.root.id }) if @thread_page.threaded? %>>
-            <ol class="divide-y divide-stone-200" role="list">
-              <% thread.entries.each do |record| %>
-                <%= render "groups/contents/timeline_card", record:, root: thread.root, direct_linkable:,
-                           reply: @thread_page.threaded? && record != thread.root, source: (@requote_sources[record.quoted_jjaek_id] if record == thread.root),
-                           moderation_return_params: @moderation_return_params %>
-              <% end %>
-            </ol>
-          </li>
-        <% end %>
-      </ol>
-    <% else %>
-      <p class="rounded-3xl border border-stone-200 bg-white p-6 text-center text-stone-600 shadow-sm lg:hidden">
-        <%= t("groups.content_inventory.empty") %>
-      </p>
+    <%= render layout: "shared/content_inventory_list",
+               locals: { threads: @content_threads, threaded: @thread_page.threaded?, title: t("groups.content_inventory.title") } do |root, record, card, reply| %>
+      <% partial = card ? "groups/contents/timeline_card" : "groups/contents/timeline_row" %>
+      <%= render partial, record:, root:, reply:, direct_linkable: @direct_linkable_roots[root.id],
+                 original_visible: @content_original_visibility.fetch(record),
+                 source: (@requote_sources[root.quoted_jjaek_id] if record == root),
+                 moderation_return_params: @moderation_return_params %>
     <% end %>
 
-    <div class="hidden overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm lg:ml-[calc(50%_-_47.5vw)] lg:block lg:w-[95vw]">
-      <table class="min-w-full text-sm">
-        <thead class="bg-stone-50/80 text-xs font-semibold text-stone-500">
-          <tr class="border-b border-stone-200 text-left whitespace-nowrap">
-            <th class="px-4 py-3"><%= t("groups.content_inventory.fields.kind") %></th>
-            <th class="min-w-36 px-4 py-3"><%= t("groups.content_inventory.fields.author") %></th>
-            <th class="min-w-80 px-4 py-3"><%= t("groups.content_inventory.fields.body") %></th>
-            <th class="px-4 py-3"><%= t("groups.content_inventory.fields.status") %></th>
-            <th class="px-4 py-3"><%= t("groups.content_inventory.fields.created") %></th>
-            <th class="px-4 py-3"><%= t("groups.content_inventory.fields.actions") %></th>
-          </tr>
-        </thead>
-
-        <% @content_threads.each do |thread| %>
-          <tbody class="<%= @thread_page.threaded? ? 'border-t-2 border-stone-300' : 'border-t border-stone-100' %> first:border-t-0"
-                 <%= tag.attributes(data: { thread_id: thread.root.id }) if @thread_page.threaded? %>>
-            <% thread.entries.each do |record| %>
-              <%= render "groups/contents/timeline_row", record:, root: thread.root,
-                         direct_linkable: @direct_linkable_roots[thread.root.id],
-                         reply: @thread_page.threaded? && record != thread.root, source: (@requote_sources[record.quoted_jjaek_id] if record == thread.root),
-                         moderation_return_params: @moderation_return_params %>
-            <% end %>
-          </tbody>
-        <% end %>
-      </table>
-
-      <% if @content_threads.empty? %>
-        <p class="p-6 text-center text-stone-600"><%= t("groups.content_inventory.empty") %></p>
-      <% end %>
-    </div>
-
-    <p class="text-center text-sm text-stone-500"><%= t("groups.content_inventory.pagination.page", current: @thread_page.page, total: @thread_page.total_pages) %></p>
+    <p class="text-center text-sm text-stone-500"><%= t("content_inventory.pagination.page", current: @thread_page.page, total: @thread_page.total_pages) %></p>
     <%= render "shared/pagination", page: @thread_page, page_param: :all_page, range_label: content_inventory_range(@content_section, @thread_page) %>
   </section>
 </section>

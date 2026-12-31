@@ -1,6 +1,14 @@
 <% card = local_assigns.fetch(:card, false) %>
-<div class="<%= card ? "min-w-0 space-y-0.5" : "w-72 max-w-full space-y-1 sm:w-96 xl:w-[32rem]" %>">
-  <div class="truncate" data-field="excerpt"><%= admin_content_body(record, record_type: record_type) %></div>
+<% group_inventory = local_assigns.fetch(:group_inventory, false) %>
+<div class="<%= class_names("min-w-0 space-y-0.5" => card, "min-w-0 space-y-1" => !card && group_inventory,
+                           "w-72 max-w-full space-y-1 sm:w-96 xl:w-[32rem]" => !card && !group_inventory) %>">
+  <div class="truncate" data-field="excerpt">
+    <% if group_inventory && record.is_a?(Jjaek) && record.deleted? %>
+      <%= t("content_inventory.deleted") %>
+    <% else %>
+      <%= admin_content_body(record, record_type: record_type) %>
+    <% end %>
+  </div>
   <% metadata = admin_content_metadata(record, sources: sources, photo_summaries: photo_summaries) %>
   <% if metadata.any? %>
     <div class="<%= class_names("text-xs text-stone-500", card ? "leading-4" : "space-y-1 leading-5") %>" data-field="metadata">

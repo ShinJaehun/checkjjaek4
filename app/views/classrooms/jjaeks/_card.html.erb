@@ -1,7 +1,7 @@
 <% detail = local_assigns.fetch(:detail, false) %>
 <% jjaek_policy = policy(jjaek) %>
 <% show_comments = detail && !@comments.nil? %>
-<% show_original = !jjaek.hidden? || classroom_content_moderation_policy(jjaek).view_original_content? { classroom_content_hide(jjaek) } %>
+<% show_original = !jjaek.hidden? || classroom_content_moderation_policy(jjaek).view_original_content? %>
 <% card_colors = jjaek.hidden? ? "border-red-200 bg-red-50/60 text-red-900" : "border-stone-200 bg-white" %>
 <article id="<%= dom_id(jjaek) %>" class="rounded-3xl border p-5 shadow-sm <%= card_colors %> <%= 'relative' unless detail %>">
   <% unless detail %>

@@ -279,6 +279,22 @@ RSpec.describe "My content history", type: :request do
     expect(document.at_css("##{history_id(club_quote)} [data-field='metadata']")).to be_nil
   end
 
+  it "does not include a platform-hidden group parent's excerpt in the administrator's own comment history" do
+    group.group_memberships.create!(user: reader, status: :active)
+    parent = reader.jjaeks.create!(group:, content: "PLATFORM HIDDEN HISTORY PARENT")
+    reply = parent.comments.create!(user: other, content: "Administrator's own reply")
+    Jjaeks::Hide.new(parent, actor: admin, public_reason: "other").call!
+    Comments::Hide.new(reply, actor: admin, public_reason: "other").call!
+    sign_in other
+
+    get group_my_content_history_path(group), params: { status: "hidden", q: reply.content }
+    expect(history_ids).to eq([ history_id(reply) ])
+    row = document.at_css("##{history_id(reply)}")
+    expect(row.text).to include(reply.content)
+    expect(row.text).not_to include(parent.content, reader.name)
+    expect(row.at_css("[data-field='metadata']")).to be_nil
+  end
+
   it "summarizes attached books in posting order and shows the photo count and total size" do
     second = Book.create!(title: "Second attached book")
     first = Book.create!(title: "First attached book")

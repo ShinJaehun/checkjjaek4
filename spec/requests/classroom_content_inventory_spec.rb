@@ -46,12 +46,19 @@ RSpec.describe "Classroom content management", type: :request do
       expect(page.at_css("#classroom_content_classroom_comment_#{comment.id} td:first-child [data-thread-connector]")).to be_present
       expect(page.at_css("a[href='#{classroom_student_profile_path(classroom, student)}']")).to be_present
       expect(page.css("[data-field='author'] a[href='#{classroom_teacher_profile_path(classroom)}']").size).to eq(2)
+      search_label = I18n.t(actor == admin ? "content_inventory.filters.admin_search" : "content_inventory.filters.search")
+      expect(page.at_css("input[name='content_q'][aria-label='#{search_label}'][placeholder='#{search_label}']")).to be_present
+      comment_card = page.at_css("#classroom_content_card_classroom_comment_#{comment.id}")
+      expect(comment_card.at_css("[data-field='author'] .truncate[title='#{teacher.name}']").text.strip).to eq(teacher.name)
+      meta_row = actor == admin ? "content-meta" : "author"
+      expect(comment_card.at_css("[data-field='#{meta_row}'] [data-activity-kind='comments']")).to be_present
       expect(page.at_css("a[href='#{classroom_jjaek_path(classroom, root, comments: '1', anchor: "classroom_comment_#{comment.id}")}']")).to be_present
       expect(page.text).not_to include("Private question", "Secret reply", "Different classroom post")
 
       get path, params: { content: "comments", content_q: "Secret reply" }
       expect(row_ids).to be_empty
       expect(page.at_css("[data-field='content-count']").text).to eq(I18n.t("content_inventory.counts.comments", count: 0))
+      expect(page.at_css("#classroom_content_timeline").text).to include(I18n.t("content_inventory.no_matches"))
     end
   end
 
@@ -99,16 +106,21 @@ RSpec.describe "Classroom content management", type: :request do
 
     sign_in teacher
     get teacher_path
-    expect(page.text).to include(own_post.content, teacher_reply.content, classroom_post.content)
-    expect(response.body).not_to include(hidden_post.content, hidden_reply.content, "Platform audit note")
+    expect(page.text).to include(own_post.content, teacher_reply.content, classroom_post.content, hidden_post.content, hidden_reply.content)
+    expect(page.text).to include(I18n.t("classroom_feed.moderation.hidden_jjaek_by_platform"), I18n.t("classroom_feed.moderation.hidden_comment_by_platform"))
+    expect(response.body).not_to include("Platform audit note")
     [ hidden_post, hidden_reply ].each do |target|
       get teacher_path, params: { content_q: target.content, content_status: "hidden" }
-      expect(thread_ids).to be_empty
-      expect(page.at_css("[data-field='content-count']").text).to eq(I18n.t("content_inventory.counts.all", count: 0))
+      expect(thread_ids).to eq([ hidden_post.id ])
+      expect(page.at_css("[data-field='content-count']").text).to eq(I18n.t("content_inventory.counts.all", count: 1))
       section = target.is_a?(ClassroomComment) ? "comments" : "jjaeks"
-      get teacher_path, params: { content: section, content_q: target.content, content_status: "hidden" }
-      expect(row_ids).to be_empty
-      expect(page.at_css("[data-field='content-count']").text).to eq(I18n.t("content_inventory.counts.#{section}", count: 0))
+      [ target.content, student.name ].each do |term|
+        get teacher_path, params: { content: section, content_q: term, content_status: "hidden" }
+        row = page.at_css("#classroom_content_#{target.model_name.singular}_#{target.id}")
+        expect(row.at_css("[data-field='excerpt']").text).to eq(target.content)
+        expect(row.at_css("[data-field='author']").text.strip).to eq(student.name)
+        expect(row.css("[data-action-slot='history'] a, [data-action-slot='moderation'] a")).to be_empty
+      end
     end
     get teacher_path, params: { content_q: teacher_reply.content, content: "comments", content_status: "active" }
     expect(row_ids).to eq([ "classroom_content_classroom_comment_#{teacher_reply.id}" ])
@@ -131,6 +143,33 @@ RSpec.describe "Classroom content management", type: :request do
     end
     get classroom_jjaek_path(classroom, hidden_post, comments: "1")
     expect(response.body).to include(hidden_post.content, hidden_reply.content, "Platform audit note")
+  end
+
+  it "limits platform-hidden originals and management search to the replacement teacher after reassignment" do
+    replacing_teacher = create_user("Replacement", teacher: true)
+    hidden_post = classroom.classroom_jjaeks.create!(student:, content: "Hidden original after reassignment")
+    hidden_reply = hidden_post.comments.create!(student:, content: "Hidden reply after reassignment")
+    [ hidden_post, hidden_reply ].each do |target|
+      Classrooms::ModerateContent.new(target, actor: admin, operation: "hide", public_reason: "other").call!
+    end
+    classroom.update_columns(teacher_id: replacing_teacher.id)
+
+    sign_in teacher
+    get teacher_path, params: { content_q: hidden_post.content }
+    expect(response).to have_http_status(:not_found)
+
+    sign_in teacher
+    get classroom_jjaek_path(classroom, hidden_post, comments: "1")
+    expect(response).to have_http_status(:not_found)
+    expect(response.body).not_to include(hidden_post.content, hidden_reply.content)
+
+    sign_in replacing_teacher
+    get teacher_path, params: { content_q: hidden_reply.content, content_status: "hidden" }
+    expect(thread_ids).to eq([ hidden_post.id ])
+    expect(page.text).to include(hidden_post.content, hidden_reply.content)
+    get classroom_jjaek_path(classroom, hidden_post, comments: "1")
+    expect(response).to have_http_status(:ok)
+    expect(page.text).to include(hidden_post.content, hidden_reply.content)
   end
 
   it "filters by target type and status, searches names or text, and orders by the latest activity in each thread" do
@@ -156,7 +195,7 @@ RSpec.describe "Classroom content management", type: :request do
     expect(thread_ids).to eq([ recent_post.id ])
     get teacher_path, params: { content_status: "deleted" }
     expect(thread_ids).to eq([ deleted_post.id ])
-    expect(page.text).to include("Retained reply", I18n.t("jjaeks.labels.deleted"))
+    expect(page.text).to include("Retained reply", I18n.t("content_inventory.deleted"))
     expect(page.text).not_to include("Removed text")
     get teacher_path, params: { content_status: "deleted", content_q: "Removed text" }
     expect(thread_ids).to be_empty
@@ -178,16 +217,26 @@ RSpec.describe "Classroom content management", type: :request do
 
     get expected_activity_path
     expect(thread_ids.size).to eq(30)
+    expect(page.at_css("#admin_classroom_identity h1 a[href='#{classroom_path(classroom)}']").text).to eq(classroom.name)
     next_path = page.at_css("a[href*='all_page=2']")["href"]
     get next_path
     expect(thread_ids.size).to eq(1)
     expect(page.at_css("a[data-back-link][href='#{admin_classrooms_path(inventory_filters)}']")).to be_present
 
-    get admin_path, params: { per_page: "50", content_q: "reading", inventory: inventory_filters }
-    expect(thread_ids.size).to eq(31)
+    activity_filters = { content: "jjaeks", per_page: "100", content_q: "reading", content_status: "active", content_sort: "oldest", all_page: "2", inventory: inventory_filters }
+    get admin_path, params: activity_filters
+    expect(row_ids.size).to eq(31)
     detail_path = page.at_css("#admin_classroom_identity [data-field='title-actions'] a[href^='#{admin_classroom_path(classroom)}?']")["href"]
+    reset_link = page.css("#classroom_content_controls a").find { |link| link.text.strip == I18n.t("content_inventory.filters.reset") }
+    expect(reset_link["href"]).to eq(content_admin_classroom_path(classroom, content: "jjaeks", per_page: "100", inventory: inventory_filters))
+    get reset_link["href"]
+    expect(row_ids.size).to eq(31)
+    expect(page.at_css("select[name='per_page'] option[selected]")["value"]).to eq("100")
+    expect(page.at_css("input[name='content_q']")["value"]).to be_blank
+    expect(page.at_css("a[data-back-link]")["href"]).to eq(admin_classrooms_path(inventory_filters))
+
     get detail_path
-    expect(page.at_css("#admin_classroom_identity a[href='#{content_admin_classroom_path(classroom, per_page: '50', content_q: 'reading', inventory: inventory_filters)}']")).to be_present
+    expect(page.at_css("#admin_classroom_identity a[href='#{content_admin_classroom_path(classroom, activity_filters)}']")).to be_present
   end
 
   it "paginates individual comments by their own timestamps and breaks timestamp ties by ID" do
@@ -229,19 +278,24 @@ RSpec.describe "Classroom content management", type: :request do
       target_row = "#classroom_content_#{target.model_name.singular}_#{target.id}"
       get page.at_css("#{target_row} #{selector}")["href"]
       expect(page.css("a[href='#{list_path}']").map(&:text)).to include(I18n.t("jjaeks.moderation.group_admin.cancel"))
+      back_label = actor == admin ? "content_inventory.actions.back_to_activity" : "content_inventory.actions.back_to_management"
+      expect(page.at_css("a[data-back-link]").text.strip).to eq(I18n.t(back_label))
       form_path = page.at_css("form[action*='/moderation?']")["action"]
       expect(Rack::Utils.parse_nested_query(URI.parse(form_path).query)).to include("return_to" => return_to)
       post form_path, params: { moderation_action: { public_reason: "other" } }
       expect(response).to redirect_to(list_path)
+      expect(flash[:notice]).to eq(I18n.t("content_inventory.notices.hidden"))
       expect(target.reload).to be_hidden
 
       restore_list = "#{path}?#{filters.merge(content_status: 'hidden').to_query}"
       get restore_list
       get page.at_css("#{target_row} #{selector}")["href"]
+      expect(page.css("a[href='#{restore_list}']").map(&:text)).to include(I18n.t("jjaeks.moderation.group_admin.cancel"))
       form = page.at_css("form[action*='/moderation?']")
       post form["action"], params: { moderation_action: { public_reason: "Reviewed",
         expected_action_id: form.at_css("input[name='moderation_action[expected_action_id]']")["value"] } }
       expect(response).to redirect_to(restore_list)
+      expect(flash[:notice]).to eq(I18n.t("content_inventory.notices.restored"))
       expect(target.reload).not_to be_hidden
     end
   end
@@ -280,6 +334,7 @@ RSpec.describe "Classroom content management", type: :request do
       sign_in admin
       get admin_path
       expect(response).to have_http_status(:ok)
+      expect(page.at_css("#admin_classroom_identity h1 a[href='#{classroom_path(classroom)}']").text).to eq(classroom.name)
     end
 
     %i[pending_approval rejected cancelled].each do |status|

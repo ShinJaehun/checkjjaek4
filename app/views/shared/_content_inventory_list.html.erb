@@ -1,0 +1,43 @@
+<% if threads.any? %>
+  <ol class="min-w-0 space-y-4 lg:hidden" aria-label="<%= title %>" role="list" <%= tag.attributes(id: local_assigns[:mobile_id]) %>>
+    <% threads.each do |thread| %>
+      <li class="rounded-3xl border border-stone-200 bg-white shadow-sm" <%= tag.attributes(data: { mobile_thread_id: thread.root.id }) if threaded %>>
+        <ol class="divide-y divide-stone-200" role="list">
+          <% thread.entries.each do |record| %>
+            <%= yield thread.root, record, true, threaded && record != thread.root %>
+          <% end %>
+        </ol>
+      </li>
+    <% end %>
+  </ol>
+<% else %>
+  <% filtered = !threaded || params[:content_q].to_s.strip.present? || params[:content_status].present? %>
+  <% empty_text = t(filtered ? "content_inventory.no_matches" : "content_inventory.empty") %>
+  <p class="rounded-3xl border border-stone-200 bg-white p-6 text-center text-stone-600 shadow-sm lg:hidden"><%= empty_text %></p>
+<% end %>
+
+<div class="hidden overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm lg:ml-[calc(50%_-_47.5vw)] lg:block lg:w-[95vw]">
+  <table class="w-full table-fixed text-sm">
+    <thead class="bg-stone-50/80 text-xs font-semibold text-stone-500">
+      <tr class="border-b border-stone-200 text-left">
+        <th scope="col" class="w-28 px-4 py-3"><%= t("content_inventory.fields.kind") %></th>
+        <th scope="col" class="w-36 px-4 py-3 xl:w-44"><%= t("content_inventory.fields.author") %></th>
+        <th scope="col" class="px-4 py-3"><%= t("content_inventory.fields.body") %></th>
+        <th scope="col" class="w-20 px-4 py-3"><%= t("content_inventory.fields.status") %></th>
+        <th scope="col" class="w-32 px-4 py-3"><%= t("content_inventory.fields.created") %></th>
+        <th scope="col" class="w-96 px-4 py-3"><%= t("content_inventory.fields.actions") %></th>
+      </tr>
+    </thead>
+    <% threads.each do |thread| %>
+      <tbody class="<%= threaded ? 'border-t-2 border-stone-300' : 'border-t border-stone-100' %> first:border-t-0"
+             <%= tag.attributes(data: { thread_id: thread.root.id }) if threaded %>>
+        <% thread.entries.each do |record| %>
+          <%= yield thread.root, record, false, threaded && record != thread.root %>
+        <% end %>
+      </tbody>
+    <% end %>
+  </table>
+  <% if empty_text %>
+    <p class="p-6 text-center text-stone-600"><%= empty_text %></p>
+  <% end %>
+</div>

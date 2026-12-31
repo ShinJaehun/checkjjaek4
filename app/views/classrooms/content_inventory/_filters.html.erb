@@ -1,7 +1,9 @@
 <% filters = inventory.filters %>
 <% inventory_params = return_params.present? ? { inventory: return_params } : {} %>
 <% page_params = filters.except(:all_page).merge(inventory_params) %>
-<% section_labels = { "all" => t("admin.filters.all"), "jjaeks" => t("admin.user_content.kinds.classroom_general"), "comments" => t("admin.user_content.kinds.comments") } %>
+<% section_labels = { "all" => t("content_inventory.filters.all"), "jjaeks" => t("classrooms.content_inventory.jjaeks"), "comments" => t("admin.user_content.kinds.comments") } %>
+<% reset_params = { content: filters[:content] }.merge(inventory_params) %>
+<% reset_params[:per_page] = inventory.page.per_page if admin %>
 <section id="classroom_content_controls" class="mx-auto max-w-5xl space-y-4 rounded-3xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
   <header class="flex flex-wrap items-center justify-between gap-2">
     <h2 class="text-xl font-semibold text-stone-900"><%= t("classrooms.content_inventory.activity") %></h2>
@@ -9,8 +11,8 @@
   </header>
 
   <div class="flex min-w-0 items-start gap-2 sm:items-center">
-    <span class="w-8 shrink-0 py-2 text-sm font-semibold text-stone-600"><%= t("admin.user_content.fields.kind") %></span>
-    <nav class="inline-flex flex-wrap gap-1 rounded-xl bg-stone-100 p-1" aria-label="<%= t('admin.user_content.fields.kind') %>">
+    <span class="w-8 shrink-0 py-2 text-sm font-semibold text-stone-600"><%= t("content_inventory.fields.kind") %></span>
+    <nav class="inline-flex flex-wrap gap-1 rounded-xl bg-stone-100 p-1" aria-label="<%= t('content_inventory.fields.kind') %>">
       <% section_labels.each do |section, label| %>
         <% selected = filters[:content] == section %>
         <% classes = selected ? "bg-white text-stone-900 shadow-sm" : "text-stone-600 hover:bg-white/70" %>
@@ -25,17 +27,17 @@
     <% return_params.each do |key, value| %>
       <%= hidden_field_tag "inventory[#{key}]", value %>
     <% end %>
-    <% search_label = t(admin ? "classrooms.content_inventory.admin_search" : "classrooms.content_inventory.search") %>
+    <% search_label = t(admin ? "content_inventory.filters.admin_search" : "content_inventory.filters.search") %>
     <%= form.search_field :content_q, value: filters[:content_q], placeholder: search_label, aria: { label: search_label },
                           class: "min-w-0 rounded-xl border border-stone-200 px-3 py-2 lg:flex-1" %>
-    <%= form.select :content_status, options_for_select([[t("admin.filters.all"), ""]] +
+    <%= form.select :content_status, options_for_select([[t("content_inventory.filters.all"), ""]] +
                      ClassroomContentThreadQuery::STATUSES.map { |status| [content_status_label(status), status] }, filters[:content_status]),
-                    {}, class: "rounded-xl border border-stone-200 px-3 py-2", aria: { label: t("admin.user_content.fields.status") } %>
+                    {}, class: "rounded-xl border border-stone-200 px-3 py-2", aria: { label: t("content_inventory.fields.status") } %>
     <%= form.select :content_sort, options_for_select(content_inventory_sort_options(threaded: inventory.threaded?), filters[:content_sort]),
-                    {}, class: "rounded-xl border border-stone-200 px-3 py-2", aria: { label: t("my_content_history.sort") } %>
+                    {}, class: "rounded-xl border border-stone-200 px-3 py-2", aria: { label: t("content_inventory.fields.sort") } %>
     <%= render "admin/shared/page_size", form:, page: inventory.page if admin %>
-    <%= form.submit t("admin.user_content.filters.apply"), name: nil, class: "ui-button ui-button-primary whitespace-nowrap" %>
-    <%= link_to t("admin.user_content.filters.reset"), url_for(inventory_params.merge(only_path: true, content: filters[:content])),
+    <%= form.submit t("content_inventory.filters.apply"), name: nil, class: "ui-button ui-button-primary whitespace-nowrap" %>
+    <%= link_to t("content_inventory.filters.reset"), url_for(reset_params.merge(only_path: true)),
                 class: "whitespace-nowrap px-2 py-2 text-sm font-medium text-stone-600 hover:text-stone-900 hover:underline" %>
   <% end %>
 </section>

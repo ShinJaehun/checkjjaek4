@@ -11,7 +11,7 @@ module Admin
       @moderation_action.assign_attributes(action_params)
       Jjaeks::Hide.new(@jjaek, actor: current_user, **action_params).call!
 
-      redirect_to @return_path, notice: t("admin.jjaeks.notices.hidden")
+      redirect_to @return_path, notice: moderation_notice(:hidden, detail_key: "admin.jjaeks.notices.hidden")
     rescue Jjaeks::Hide::Error, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
       @jjaek.reload
       @error_message = t("admin.jjaeks.alerts.hide_failed")

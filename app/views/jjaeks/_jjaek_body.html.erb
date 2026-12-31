@@ -1,8 +1,14 @@
 <% show_quoted_source = local_assigns.fetch(:show_quoted_source, true) %>
+<% jjaek_policy = policy(jjaek) %>
+<% quoted_source_visible = show_quoted_source && (jjaek_policy.view_quoted_source? || jjaek_policy.view_managed_hidden_quoted_source?) %>
 <% books = jjaek.attached_books.to_a %>
 <% if jjaek.deleted? %>
-  <% visible_ids = jjaek.jjaek_book_attachments.select(&:visible_on_tombstone?).map(&:book_id) %>
-  <% books = jjaek.requote? ? [] : books.select { |book| visible_ids.include?(book.id) } %>
+  <% visible_ids = if !jjaek.requote? && policy(jjaek).view_tombstone_book_attachments?
+       jjaek.jjaek_book_attachments.select(&:visible_on_tombstone?).map(&:book_id)
+     else
+       []
+     end %>
+  <% books = books.select { |book| visible_ids.include?(book.id) } %>
 <% end %>
 <% attached_book = books.first if books.one? %>
 <% if books.many? %>
@@ -30,7 +36,7 @@
       <% if jjaek.deleted? %>
         <div class="mt-3 whitespace-pre-wrap text-sm leading-6 text-stone-800"><%= t("jjaeks.labels.deleted") %></div>
       <% else %>
-        <% if show_quoted_source && policy(jjaek).view_quoted_source? %>
+        <% if quoted_source_visible %>
           <div class="mt-3">
             <%= render "jjaeks/quoted_jjaek", quoted_jjaek: jjaek.quoted_jjaek %>
           </div>
@@ -52,7 +58,7 @@
   <% if jjaek.deleted? %>
     <div class="mt-4 whitespace-pre-wrap text-sm leading-6 text-stone-800"><%= t("jjaeks.labels.deleted") %></div>
   <% else %>
-    <% if show_quoted_source && policy(jjaek).view_quoted_source? %>
+    <% if quoted_source_visible %>
       <div class="mt-4">
         <%= render "jjaeks/quoted_jjaek", quoted_jjaek: jjaek.quoted_jjaek,
                    hide_book_details: local_assigns.fetch(:hide_book_details, false) && books.one? && jjaek.quoted_jjaek.attached_books.map(&:id) == books.map(&:id) %>

@@ -23,10 +23,8 @@ en:
     limit_hint: "You can apply for or operate up to %{maximum} classrooms, including pending and active classrooms."
     content_inventory:
       activity: "Classroom activity"
+      jjaeks: "Classroom Jjaeks"
       total_count: "%{count} threads"
-      search: "Search by text or author name"
-      admin_search: "Search by text, author name, or email"
-      empty: "No classroom content matches these filters."
       history: "Moderation history"
       sorts:
         recent: "Latest activity first"

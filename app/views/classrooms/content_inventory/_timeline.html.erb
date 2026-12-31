@@ -1,54 +1,15 @@
-<% threaded = inventory.threaded? %>
 <% range_label = content_inventory_range(inventory.filters[:content], inventory.page) %>
 <section id="classroom_content_timeline" class="space-y-5">
-  <% if inventory.threads.any? %>
-    <ol class="min-w-0 space-y-4 lg:hidden" aria-label="<%= t('classrooms.content_inventory.activity') %>" role="list">
-      <% inventory.threads.each do |thread| %>
-        <li class="rounded-3xl border border-stone-200 bg-white shadow-sm" <%= tag.attributes(data: { mobile_thread_id: thread.root.id }) if threaded %>>
-          <ol class="divide-y divide-stone-200" role="list">
-            <% thread.entries.each do |record| %>
-              <%= render "classrooms/content_inventory/item", record:, root: thread.root, inventory:, card: true,
-                         reply: threaded && record != thread.root, return_params: @moderation_return_params %>
-            <% end %>
-          </ol>
-        </li>
-      <% end %>
-    </ol>
-  <% else %>
-    <p class="rounded-3xl border border-stone-200 bg-white p-6 text-center text-stone-600 shadow-sm lg:hidden"><%= t("classrooms.content_inventory.empty") %></p>
+  <%= render layout: "shared/content_inventory_list",
+             locals: { threads: inventory.threads, threaded: inventory.threaded?, title: t("classrooms.content_inventory.activity") } do |root, record, card, reply| %>
+    <%= render "classrooms/content_inventory/item", record:, root:, inventory:, card:, reply:, admin:,
+               return_params: @moderation_return_params %>
   <% end %>
-
-  <div class="hidden overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm lg:ml-[calc(50%_-_47.5vw)] lg:block lg:w-[95vw]">
-    <table class="min-w-full text-sm">
-      <thead class="bg-stone-50/80 text-xs font-semibold text-stone-500">
-        <tr class="border-b border-stone-200 text-left whitespace-nowrap">
-          <th scope="col" class="px-4 py-3"><%= t("admin.user_content.fields.kind") %></th>
-          <th scope="col" class="min-w-36 px-4 py-3"><%= t("admin.group_content.fields.author") %></th>
-          <th scope="col" class="min-w-80 px-4 py-3"><%= t("admin.user_content.fields.body") %></th>
-          <th scope="col" class="px-4 py-3"><%= t("admin.user_content.fields.status") %></th>
-          <th scope="col" class="px-4 py-3"><%= t("admin.user_content.fields.created") %></th>
-          <th scope="col" class="px-4 py-3"><%= t("admin.user_content.fields.actions") %></th>
-        </tr>
-      </thead>
-      <% inventory.threads.each do |thread| %>
-        <tbody class="<%= threaded ? 'border-t-2 border-stone-300' : 'border-t border-stone-100' %> first:border-t-0"
-               <%= tag.attributes(data: { thread_id: thread.root.id }) if threaded %>>
-          <% thread.entries.each do |record| %>
-            <%= render "classrooms/content_inventory/item", record:, root: thread.root, inventory:, card: false,
-                       reply: threaded && record != thread.root, return_params: @moderation_return_params %>
-          <% end %>
-        </tbody>
-      <% end %>
-    </table>
-    <% if inventory.threads.empty? %>
-      <p class="p-6 text-center text-stone-600"><%= t("classrooms.content_inventory.empty") %></p>
-    <% end %>
-  </div>
 
   <% if admin %>
     <%= render "admin/shared/pagination", page: inventory.page, page_param: :all_page, range_label: %>
   <% else %>
-    <p class="text-center text-sm text-stone-500"><%= t("groups.content_inventory.pagination.page", current: inventory.page.page, total: inventory.page.total_pages) %></p>
+    <p class="text-center text-sm text-stone-500"><%= t("content_inventory.pagination.page", current: inventory.page.page, total: inventory.page.total_pages) %></p>
     <%= render "shared/pagination", page: inventory.page, page_param: :all_page, range_label: %>
   <% end %>
 </section>

@@ -225,7 +225,7 @@ RSpec.describe "Group Jjaek moderation", type: :request do
     outsider = User.create!(name: "Outsider", email: "hidden-group-outsider@example.com", password: "password123!")
     global_admin = User.create!(name: "Platform admin", email: "hidden-group-platform@example.com", password: "password123!", global_admin: true)
     group_hidden = author.jjaeks.create!(group:, content: "GROUP HIDDEN BODY")
-    platform_hidden = author.jjaeks.create!(group:, content: "PLATFORM HIDDEN BODY")
+    platform_hidden = create_jjaek_with_books(legacy_source_kind: "book", books: [ book ], user: author, group:, content: "PLATFORM HIDDEN BODY")
     Jjaeks::Hide.new(group_hidden, actor: group_admin, public_reason: "other").call!
     Jjaeks::Hide.new(platform_hidden, actor: global_admin, public_reason: "other").call!
 
@@ -249,6 +249,95 @@ RSpec.describe "Group Jjaek moderation", type: :request do
     expect(response).to have_http_status(:ok)
     expect(response.body).to include("시스템 관리자에 의해 숨겨진 짹입니다.")
     expect(response.body).not_to include("PLATFORM HIDDEN BODY")
+    card = Nokogiri::HTML(response.body).at_css("#jjaek_#{platform_hidden.id}")
+    expect(card.to_html).not_to include(book.title, %(href="#{user_path(author)}"), %(alt="#{author.name}"))
+  end
+
+  it "shows platform-hidden book originals to the current manager without exposing platform audit details" do
+    platform_admin = User.create!(name: "Platform admin", email: "hidden-book-platform@example.com", password: "password123!", global_admin: true)
+    target = create_jjaek_with_books(legacy_source_kind: "book", books: [ book ], user: author, group:, content: "PLATFORM HIDDEN BOOK BODY")
+    reply = target.comments.create!(user: group_admin, content: "Existing public reply")
+    target.likes.create!(user: group_admin)
+    group_hide = Jjaeks::Hide.new(target, actor: group_admin, public_reason: "other", internal_note: "Previous group note").call!.current_hide_action
+    Jjaeks::Restore.new(target, actor: group_admin, expected_action_id: group_hide.id, public_reason: "Resolved").call!
+    Jjaeks::Hide.new(target, actor: platform_admin, public_reason: "other", internal_note: "Platform private note").call!
+
+    [ group_path(group), groups_path, user_path(author), book_path(book, group_id: group.id), jjaek_path(target) ].each do |path|
+      get path
+      expect(response).to have_http_status(:ok)
+      card = Nokogiri::HTML(response.body).at_css("#jjaek_#{target.id}")
+      expect(card.text).to include(I18n.t("jjaeks.moderation.hidden_by_system_admin"), I18n.t("jjaeks.moderation.reasons.other"),
+        I18n.t("jjaeks.meta.likes", count: 1), I18n.t("jjaeks.meta.comments", count: 1))
+      expect(card.text).to include(target.content, author.name)
+      expect(card.at_css("img[alt='#{author.name}']")).to be_present
+      expect(card.at_css("a[href='#{user_path(author)}']")).to be_present
+      expect(card.text).to include(book.title) unless path == book_path(book, group_id: group.id)
+      expect(card.text).not_to include("Platform private note")
+      expect(card.at_css("a[href^='#{new_jjaek_group_restoration_path(target)}']")).to be_nil
+    end
+
+    expect(response.body).to include(reply.content, "Previous group note")
+    expect(response.body).not_to include("Platform private note")
+
+    cursor = FeedPage.verifier.generate([ 1.minute.from_now.iso8601, 1, target.id ])
+    get group_path(group), params: { cursor: }, headers: { "Accept" => "text/vnd.turbo-stream.html", "X-Feed-Pagination" => "true" }
+    expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+    expect(response.body).to include(%(id="jjaek_#{target.id}"), I18n.t("jjaeks.moderation.hidden_by_system_admin"), target.content, book.title)
+    expect(response.body).not_to include("Platform private note")
+
+    get search_path, params: { q: target.content, type: "jjaeks" }
+    expect(Nokogiri::HTML(response.body).at_css("a[href^='#{jjaek_path(target)}']")).to be_nil
+
+    sign_in author
+    get jjaek_path(target)
+    expect(response.body).to include(target.content, book.title)
+    expect(response.body).not_to include("Previous group note", "Platform private note")
+
+    sign_in platform_admin
+    get jjaek_path(target)
+    expect(response.body).to include(target.content, book.title, "Previous group note", "Platform private note")
+
+    original_content = target.content
+    target.destroy_or_tombstone!
+    sign_in group_admin
+    get jjaek_path(target)
+    page = Nokogiri::HTML(response.body)
+    card = page.at_css("#jjaek_#{target.id}")
+    expect(card.text).to include(I18n.t("jjaeks.labels.deleted"))
+    expect(card.to_html).not_to include(original_content, "Platform private note")
+    expect(page.text).to include(reply.content, "Previous group note")
+  end
+
+  it "lets the manager read a hidden requote and its hidden source through authorized previews" do
+    platform_admin = User.create!(name: "Platform admin", email: "hidden-requote-platform@example.com", password: "password123!", global_admin: true)
+    source = group_admin.jjaeks.create!(group:, content: "PRIVATE SOURCE EXCERPT")
+    hidden_quote = author.jjaeks.create!(group:, quoted_jjaek: source, content: "HIDDEN QUOTE OPINION")
+    surviving_quote = group_admin.jjaeks.create!(group:, quoted_jjaek: source, content: "VISIBLE QUOTE OPINION")
+    Jjaeks::Hide.new(hidden_quote, actor: platform_admin, public_reason: "other").call!
+
+    get jjaek_path(hidden_quote)
+    card = Nokogiri::HTML(response.body).at_css("#jjaek_#{hidden_quote.id}")
+    expect(card.text).to include(I18n.t("jjaeks.moderation.hidden_by_system_admin"))
+    expect(card.text).to include(hidden_quote.content, source.content)
+    expect(card.at_css("img")).to be_present
+
+    Jjaeks::Hide.new(source, actor: platform_admin, public_reason: "other").call!
+    get content_group_path(group), params: { content: "requote" }
+    page = Nokogiri::HTML(response.body)
+    expect(page.at_css("#group_content_jjaek_#{surviving_quote.id}").text).to include(surviving_quote.content)
+    expect(page.at_css("#group_content_jjaek_#{surviving_quote.id} [data-field='source-summary']").text).to include(source.content)
+    expect(page.at_css("#group_content_jjaek_#{surviving_quote.id} [data-field='source-hidden-notice']").text)
+      .to include(I18n.t("jjaeks.moderation.hidden_by_system_admin"))
+    expect(response.body).to include(hidden_quote.content)
+
+    get jjaek_path(hidden_quote)
+    expect(response.body).to include(hidden_quote.content, source.content)
+    expect(JjaekPolicy.new(group_admin, surviving_quote)).not_to be_visible_for_interaction
+
+    sign_in author
+    get jjaek_path(hidden_quote)
+    expect(response.body).to include(hidden_quote.content)
+    expect(response.body).not_to include(source.content)
   end
 
   it "blocks both new hides and restorations in an inactive group" do
@@ -301,6 +390,9 @@ RSpec.describe "Group Jjaek moderation", type: :request do
     target = author.jjaeks.create!(group:, content: "Transferred moderation")
     Jjaeks::Hide.new(target, actor: group_admin, public_reason: "other", internal_note: "Previous admin note").call!
     hide = target.current_hide_action
+    platform_admin = User.create!(name: "Platform admin", email: "transfer-platform@example.com", password: "password123!", global_admin: true)
+    platform_target = author.jjaeks.create!(group:, content: "Platform hidden after transfer")
+    Jjaeks::Hide.new(platform_target, actor: platform_admin, public_reason: "other", internal_note: "Platform transfer note").call!
     group.transfer_admin_to!(current_admin, by: group_admin)
 
     sign_in group_admin
@@ -311,11 +403,18 @@ RSpec.describe "Group Jjaek moderation", type: :request do
     expect(response.body).not_to include("Previous admin note")
     expect(response.body).not_to include(%(id="group_moderation_history"))
     expect(response.body).not_to include(%(href="#{new_jjaek_group_restoration_path(target)}"))
+    get jjaek_path(platform_target)
+    expect(response.body).to include(I18n.t("jjaeks.moderation.hidden_by_system_admin"))
+    expect(response.body).not_to include(platform_target.content, "Platform transfer note")
 
     sign_in current_admin
 
+    get jjaek_path(platform_target)
+    expect(response.body).to include(platform_target.content)
+    expect(response.body).not_to include("Platform transfer note", new_jjaek_group_restoration_path(platform_target))
+
     get jjaek_path(target)
-    expect(response.body).to include("동아리 관리자에 의해 숨겨진 짹입니다.", "Previous admin note", %(href="#{new_jjaek_group_restoration_path(target)}"))
+    expect(response.body).to include("동아리 관리자에 의해 숨겨진 짹입니다.", target.content, "Previous admin note", %(href="#{new_jjaek_group_restoration_path(target)}"))
     expect(hide.reload).to be_group_authority
 
     post jjaek_group_restorations_path(target), params: {

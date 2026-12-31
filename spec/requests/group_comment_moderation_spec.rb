@@ -33,6 +33,41 @@ RSpec.describe "Group Comment moderation", type: :request do
     )
   end
 
+  it "keeps comment originals and actions independent from a platform-hidden parent in HTML and Turbo" do
+    group.group_memberships.create!(user: author, status: :active)
+    reply_author = User.create!(name: "Hidden reply writer", email: "hidden-group-reply@example.com", password: "password123!")
+    group.group_memberships.create!(user: reply_author, status: :active)
+    platform_reply = jjaek.comments.create!(user: reply_author, content: "PLATFORM ONLY REPLY")
+    visible_reply = jjaek.comments.create!(user: author, content: "VISIBLE REPLY")
+    Comments::Hide.new(comment, actor: group_admin, public_reason: "other", internal_note: "Group reply note").call!
+    Comments::Hide.new(platform_reply, actor: global_admin, public_reason: "other", internal_note: "Platform reply note").call!
+    Jjaeks::Hide.new(jjaek, actor: global_admin, public_reason: "other").call!
+
+    get jjaek_path(jjaek)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(jjaek.content, platform_reply.content)
+    get jjaek_comments_path(jjaek, comments_context: :group), headers: { "Accept" => "text/vnd.turbo-stream.html" }
+    expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+    expect(response.body).to include(comment.content, visible_reply.content, platform_reply.content, reply_author.name, "Group reply note", I18n.t("comments.moderation.hidden_by_platform"))
+    expect(response.body).not_to include(jjaek.content, "Platform reply note", new_jjaek_comment_group_restoration_path(jjaek, platform_reply))
+
+    get new_jjaek_comment_group_restoration_path(jjaek, comment)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(comment.content, "Group reply note", I18n.t("jjaeks.moderation.hidden_by_system_admin"))
+    expect(response.body).to include(jjaek.content)
+    expect(response.body).not_to include("Platform reply note")
+    expect(Nokogiri::HTML(response.body).at_css("[data-comment-moderation-jjaek] img")).to be_present
+
+    sign_in reply_author
+    get jjaek_path(jjaek)
+    expect(response.body).to include(platform_reply.content)
+    expect(response.body).not_to include(jjaek.content, comment.content, "Platform reply note", "Group reply note")
+
+    sign_in global_admin
+    get jjaek_path(jjaek)
+    expect(response.body).to include(jjaek.content, platform_reply.content, comment.content, "Platform reply note", "Group reply note")
+  end
+
   it "rejects a comment edit that reaches the write lock after the comment was hidden" do
     group.group_memberships.create!(user: author, status: :active)
     sign_in author

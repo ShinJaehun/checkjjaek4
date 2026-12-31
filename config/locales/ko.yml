@@ -314,6 +314,32 @@ ko:
     metadata:
       books: "책 %{count}권 첨부"
       requote: "다시짹"
+    fields:
+      kind: "유형"
+      author: "작성자"
+      body: "본문"
+      status: "상태"
+      created: "작성 시각"
+      actions: "작업"
+      sort: "정렬"
+    filters:
+      all: "전체"
+      search: "본문 또는 작성자 이름 검색"
+      admin_search: "본문, 작성자 이름 또는 이메일 검색"
+      apply: "검색"
+      reset: "조건 초기화"
+    actions:
+      direct: "바로가기"
+      back_to_activity: "활동으로 돌아가기"
+      back_to_management: "콘텐츠 관리로 돌아가기"
+    notices:
+      hidden: "콘텐츠를 숨겼습니다."
+      restored: "콘텐츠의 숨김을 해제했습니다."
+    pagination:
+      page: "전체 %{total}페이지 중 %{current}페이지"
+    empty: "아직 표시할 콘텐츠가 없습니다."
+    no_matches: "조건에 맞는 콘텐츠가 없습니다."
+    deleted: "삭제된 콘텐츠"
   content_statuses:
     active: "정상"
     hidden: "숨김"
@@ -350,7 +376,6 @@ ko:
       title: "동아리 활동"
       back: "동아리로 돌아가기"
       total_count: "게시물 %{count}건"
-      navigation_label: "유형"
       navigation:
         all: "전체"
         group: "동아리짹"
@@ -363,33 +388,11 @@ ko:
         general: "동아리짹"
         book: "동아리짹"
         comments: "댓글"
-      fields:
-        kind: "유형"
-        author: "작성자"
-        body: "본문"
-        reference: "참고"
-        status: "상태"
-        created: "작성 시각"
-        actions: "작업"
-        sort: "정렬"
-      actions:
-        direct: "바로가기"
-        back_from_moderation: "콘텐츠 관리로 돌아가기"
       references:
         book: "책"
       sorts:
         recent: "최근 활동순"
         oldest: "오래된 활동순"
-      filters:
-        search: "작성자 이름 또는 내용 검색"
-        apply: "검색"
-        reset: "조건 초기화"
-      tombstones:
-        platform_hidden: "시스템에 의해 숨겨진 콘텐츠"
-        deleted: "삭제된 콘텐츠"
-      pagination:
-        page: "전체 %{total}페이지 중 %{current}페이지"
-      empty: "조건에 맞는 동아리 콘텐츠가 없습니다."
     group_admin: "동아리 관리자: %{name}"
     group_admin_label: "동아리 관리자"
     group_members_label: "동아리 회원"
@@ -730,7 +733,6 @@ ko:
     group_content:
       title: "동아리 활동"
       total_count: "게시물 %{count}건"
-      navigation_label: "유형"
       navigation:
         all: "전체"
         requote: "다시짹"
@@ -738,16 +740,6 @@ ko:
         general: "동아리짹"
         book: "동아리짹"
         comments: "댓글"
-      fields:
-        author: "작성자"
-      filters:
-        search: "본문 또는 작성자 검색"
-        apply: "검색"
-        reset: "조건 초기화"
-      sorts:
-        recent: "최근 활동순"
-        oldest: "오래된 활동순"
-      empty: "조건에 맞는 동아리 콘텐츠가 없습니다."
     filters:
       all: "전체"
       apply: "필터 적용"

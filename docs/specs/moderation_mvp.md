@@ -160,9 +160,8 @@ button 노출, action page GET, 실행 POST는 같은 `GroupPolicy#suspend_opera
 - 원문을 보존한 별도의 가역적 moderation 상태로 처리한다.
 - Jjaek hide는 글의 존재를 삭제하지 않고 본문을 가리는 조치다. platform-origin과 group-origin 모두
   기존 read boundary 안에서는 원문 대신 authority별 placeholder와 기존 읽기 맥락을 보존하되 새 mutation 권한은 추가하지 않는다.
-- 숨겨진 짹과 댓글의 작성자 이름·썸네일·프로필 링크 등 식별 정보는 기존 원문 열람 범위에 있는 시스템 관리자, 해당 동아리의 현재 관리자, 작성자 본인에게만 표시한다.
-  다른 열람자의 HTML과 Turbo 응답에는 작성자 식별 정보를 포함하지 않는다. 숨김 조치 주체와 첨부 여부에 관계없이 같은 기준을 적용한다.
-  숨김 상태에서 댓글 보존용 tombstone이 된 짹에도 이 기준을 적용하며 삭제 표시와 기존 댓글 열람 범위는 유지한다.
+- 현재 동아리 관리자는 기존 읽기 범위에서 숨김 권한에 관계없이 타인의 숨김 원문, 작성자, 첨부 및 열람 가능한 인용 정보를 본다. 담당 교사는 [교실 공개 콘텐츠](classrooms.md#비공개-대화와-숨김-콘텐츠-표시)에 같은 원칙을 적용한다. 작성자와 시스템 관리자는 기존 원문 열람 범위를 유지한다.
+- 원문 열람 권한이 없는 조회자에게는 숨김 대체 카드와 현재 공개 사유를 표시한다. 작성자 정보, 원문, 첨부 및 인용 요약을 가리고 HTML·Turbo와 검색에 같은 경계를 적용한다. 삭제된 원문과 기존 댓글 보존은 삭제 정책을 따른다.
 - global admin은 조사와 복구를 위해 확인할 수 있다.
 - 작성자는 자신의 콘텐츠가 제한됐다는 사실과 공개 가능한 조치 사유를 확인할 수 있다.
 - deleted/tombstoned Jjaek은 콘텐츠 lifecycle의 terminal state이므로 새 hide와 기존 hide의 restore를 모두 허용하지 않는다.
@@ -206,10 +205,8 @@ button 노출, action page GET, 실행 POST는 같은 `GroupPolicy#suspend_opera
   원문 대신 시스템 관리자 placeholder와 공개 사유를 표시한다.
 - 작성자는 자신이 작성한 숨겨진 Jjaek의 원문, 숨김 상태, 숨김 주체와 현재 hide의 공개 사유를 볼 수 있다.
   내부 운영 메모는 볼 수 없으며 수정과 새 Comment·Like·ReJjaek은 금지하고 기존 작성자 삭제만 허용한다.
-- 해당 Group의 group admin은 기존 Group read 권한과 lifecycle 경계 안에서 자기 Group의 숨겨진
-  Jjaek 원문, 숨김 주체와 현재 hide의 공개 사유를 볼 수 있다. 자기 Group의
-  group-origin 내부 운영 메모도 볼 수 있지만 platform-origin 내부 운영 메모는 볼 수 없고,
-  global admin의 hide를 복구할 수 없다. Group 밖 콘텐츠와 다른 Group 콘텐츠에는 이 조회 권한이 적용되지 않는다.
+- 해당 Group의 현재 관리자는 기존 읽기 범위에서 타인의 숨김 원문, 숨김 주체와 현재 공개 사유를 확인한다.
+  내부 메모와 이력은 개별 조치의 group authority에 한정한다. 복구에는 정상 운영과 현재 hide의 group authority를 포함한 기존 조치 조건을 적용한다.
 - Group admin Jjaek moderation은 global admin이 작성한 Group Jjaek을
   Group admin의 신규 hide 대상에서 제외한다. direct request도 차단하되, 과거에 적법하게 발생한 group hide 복구는 아래 예외를 따른다.
 - global admin 자신의 Group Jjaek에는 author-first 정보 경계와 GA-01 일반 활동 제한을 적용한다. 자기 글의 hide/restore는 차단한다.
@@ -284,9 +281,8 @@ button 노출, action page GET, 실행 POST는 같은 `GroupPolicy#suspend_opera
     group-origin hide는 기존 Group read boundary 안의 목록·상세에서 placeholder와 기존 읽기 맥락만 제공하는 아래 정책을 따른다.
 14. 작성자는 자기 hidden Jjaek의 원문, 숨김 주체와 현재 hide의 공개 사유를 볼 수 있지만
     내부 운영 메모는 볼 수 없고 수정과 새 Comment·Like·ReJjaek은 불가하며 삭제는 가능하다.
-15. 해당 Group의 group admin은 기존 Group read 권한과 lifecycle 경계 안에서 자기 Group의
-    hidden Jjaek 원문, 숨김 주체와 현재 hide의 공개 사유를 볼 수 있다. 자기 Group의 group-origin
-    내부 운영 메모만 볼 수 있으며 platform-origin 내부 운영 메모는 볼 수 없고 global admin hide를 restore할 수 없다.
+15. 해당 Group의 현재 관리자는 기존 읽기 범위에서 두 권한으로 숨긴 타인의 원문과 공개 사유를 확인한다.
+    과거 Group 이력·메모와 현재 hide의 복구 권한은 각각 기존 경계를 적용한다.
 16. 대상 Jjaek의 작성자가 아닌 global admin은 숨겨진 원문과 전체 감사 이력을 조사하고, 작성자가 현재 global admin이 아닐 때 restore할 수 있으며,
     hide와 restore 각각의 공개 사유, 내부 운영 메모, 조치자와 시각을 확인할 수 있다.
     이 권한은 작성자 대신 수정하거나 삭제하는 권한을 부여하지 않는다.
@@ -357,8 +353,7 @@ button 노출, action page GET, 실행 POST는 같은 `GroupPolicy#suspend_opera
   private Group 비회원 등 기존 비권한 사용자에게는 hidden post의 존재를 노출하지 않는다.
 - platform-origin hidden Jjaek의 일반 사용자 목록·상세 정책은 아래 global admin history/visibility 구현 단위를 따른다.
 - 작성자는 자기 hidden 원문, 현재 hidden 상태, 숨김 authority와 현재 hide의 공개 사유를 확인하고 자기 삭제만 수행할 수 있다.
-- 현재 Group admin은 기존 Group read 권한과 lifecycle 경계 안에서 자기 Group의 hidden 원문,
-  현재 hidden 상태, 숨김 authority와 현재 hide의 공개 사유를 조사할 수 있다.
+- 현재 Group admin은 기존 Group read 권한과 lifecycle 경계 안에서 타인의 숨김 원문, 상태·권한·공개 사유를 확인한다.
 - 사용자-facing 숨김 authority는 실제 actor 이름이 아니라 `시스템 관리자` 또는 `동아리 관리자`로 구분한다.
   실제 actor와 전체 hide/restore 이력은 내부 감사에 보존한다.
 - 목표 정책에서 현재 Group admin은 자기 Group의 group-origin internal moderation note만 열람할 수 있다.
@@ -392,7 +387,7 @@ button 노출, action page GET, 실행 POST는 같은 `GroupPolicy#suspend_opera
 11. group-origin hidden 카드와 상세에는 placeholder와 공개 사유가 표시되고, 카드에는 좋아요 관련 요약·댓글 수·댓글 보기·글 보기를 유지한다.
 12. 일반 사용자는 group-origin hidden 상세에 진입해 기존 댓글을 현재 읽기 범위 안에서 볼 수 있지만 원문 body, 내부 메모와 운영 이력은 볼 수 없다.
 13. hidden 상태의 새 interaction 권한은 추가하지 않고, Group read boundary 밖 사용자에게 post 존재를 노출하지 않는다.
-14. 현재 Group admin, global admin과 작성자의 기존 특별 권한 및 platform-origin hide 동작은 변경하지 않는다.
+14. 현재 Group admin의 타인 원문 열람은 기존 Group 읽기 범위를 적용한다. 시스템 관리자와 작성자는 기존 권한을 적용한다.
 
 #### Group moderation history UI 구현 단위
 
@@ -576,7 +571,7 @@ Comment moderation의 상태·표시·Action page와 기존 Comment CRUD/Turbo �
   과거 hide의 `moderation_authority = group` snapshot은 그대로 보존하고 작성자 자신의 self-restore는 author-first에 따라 금지한다.
 - 정상 운영 중인 Group의 현재 관리자는 같은 Group의 group-origin 현재 hide를 복구할 수 있다. 이전 관리자가 만든 hide도 포함한다.
   관리자 이전 뒤 이전 관리자는 조치·내부 메모·운영 이력 권한을 잃고 새 관리자가 승계한다. 자기 Comment의 author-first는 계속 우선한다.
-- group admin은 platform-origin hide를 복구할 수 없다. 원문을 조사할 수 있어도 복구 권한이 생기지 않는다.
+- group admin의 복구는 정상 운영 중의 현재 group-origin hide에 한정한다. 원문 열람과 복구는 독립적으로 판단한다.
 - 해당 Comment 작성자가 현재 global admin이 아닌 경우 global admin은 group-origin hide도 조사·복구한다. 이때 restore authority는 platform이며
   원 hide의 group snapshot은 유지한다. Group 운영 정지는 이 global admin 운영 권한을 차단하지 않는다.
 - direct URL·부모 ID와 Comment ID 바꿔치기도 동일하게 검증한다. controller는 authorize/대상 범위 조회를 담당하고
@@ -592,7 +587,7 @@ global admin의 운영 조사는 기존 별도 권한을 사용하되 자기 Com
 | --- | --- | --- | --- | --- | --- |
 | 부모를 읽을 수 있는 일반 사용자 | 불가, placeholder | 비노출 | 표시 | 불가 | 불가 |
 | Comment 작성자 | 기존 author-first 경계 적용 | 기존 읽기 범위 안에서 표시 | 표시 | 불가 | 불가. 일반 작성자의 기존 자기 삭제는 별도 적용 |
-| 해당 Group의 현재 admin(댓글 작성자 아님) | 기존 Group read 경계 안에서 가능 | 기존 조사 범위 안에서 표시 | 표시 | 자기 Group의 group-origin만 | 위 Group lifecycle/origin 경계 적용 |
+| 해당 Group의 현재 admin(댓글 작성자 아님) | 기존 Group read 범위에서 두 숨김 권한 모두 가능 | 원문 열람 가능 시 표시 | 표시 | 자기 Group의 group-origin만 | 위 Group lifecycle/origin 경계 적용 |
 | global admin(댓글 작성자 아님) | 운영 조사로 가능 | 기존 조사 범위 안에서 표시 | 표시 | platform/group-origin 전체 | 작성자가 현재 global admin이 아닐 때 두 origin 모두 hide/restore |
 
 - 일반 사용자에게 `시스템 관리자에 의해 숨겨진 댓글입니다.` 또는 `동아리 관리자에 의해 숨겨진 댓글입니다.`와
@@ -605,8 +600,8 @@ global admin의 운영 조사는 기존 별도 권한을 사용하되 자기 Com
   표시할 정보가 없는 영역은 렌더링하지 않는다. 복구된 댓글은 기본 댓글 스타일과 작성자 정보를 다시 표시한다.
 - 원문 열람이 금지된 응답에는 본문을 넣지 않는다. CSS로만 감추거나 edit form, data 속성, Turbo 응답, 목록 excerpt로
   원문을 우회 제공하지 않는다. 내부 메모·이력도 권한 없는 HTML에 포함하지 않는다.
-- 현재 Group admin은 platform-origin hidden 원문·현재 공개 사유는 조사할 수 있지만 해당 platform 이력·내부 메모는 볼 수 없다.
-  global admin이 group hide를 복구한 경우에도 Group 이력에는 group hide만 남고 platform restore 상세는 포함하지 않는다.
+- 부모 짹과 댓글의 원문 열람은 기존 부모 읽기 범위에서 대상별로 판단한다. 현재 Group admin은 두 숨김 권한의 원문과 공개 사유를 본다.
+  시스템 관리자가 Group 숨김을 복구한 경우 Group 이력에는 Group 숨김만 남는다.
 - 운영 이력은 hidden/visible 여부와 무관하게 `created_at DESC, id DESC`로 누적 표시한다.
   authority, 숨김/복구, 실제 actor, 공개 사유, 선택적 내부 메모, 시각을 기존 Jjaek 문법으로 표시하고 `reversal_of` ID는 UI에 노출하지 않는다.
 - 일반 admin inventory 발견 권한이 자기 Comment의 내부 메모·전체 감사를 열람하는 우회 경로가 되어서는 안 된다.
@@ -815,26 +810,27 @@ Jjaek·Comment 숨김/복구는 이 감사 기반에 연결되어 있다. 각 �
 - pagination 없이 전체 레코드를 한 번에 렌더링하지 않는다.
 - User·Group 활동 화면의 필터 카드는 설명 문구 없이 제목·건수와 기존 필터를 표시하며,
   필터 축은 `영역`·`유형`으로 간결하게 표시한다. Group에는 기존 유형 필터만 제공한다. 모바일 사용자 활동 필터의 터치 영역은 최소 44px을 확보한다.
-- Tailwind `lg`(1024px) 이상에서는 사용자·동아리·교실 관리 목록과 사용자·동아리 활동 표를 뷰포트 너비의 약 95%로 중앙 정렬한다. 사용자·동아리 관리 목록의 최근 활동에는 유형, 해당하는 동아리 이름, 시각을 배치할 공간을 확보하고 작업 링크는 한 줄로 배열한다. 관리 내비게이션과 필터는 공통 본문 폭을 사용한다.
-- `lg` 미만에서는 `/admin`, `/admin/users`, `/admin/groups`, `/admin/classrooms`, `/admin/users/:id/content`, `/admin/groups/:id/content`의 동일한 조회 결과를 같은 순서로 모바일 카드에 표시한다. 카드에서 관리 대상을 확인하고 작업할 때 가로 스크롤이 필요 없어야 한다. 카드와 표의 HTML ID는 구분하며 필터, 페이지네이션, 기존 작업의 권한·경로와 복귀 조건을 공유한다.
-- 관리 표의 긴 이름은 말줄임을 포함해 15자까지 표시하고 `title`로 전체 이름을 제공한다. 사용자 활동의 영역 이름과 동아리 활동의 작성자 이름을 줄여 본문 열의 공간을 확보한다.
+- Tailwind `lg`(1024px) 이상에서는 사용자·동아리·교실 관리 목록과 활동 표를 뷰포트 너비의 약 95%로 중앙 정렬한다. 사용자·동아리 관리 목록의 최근 활동에는 유형, 해당하는 동아리 이름, 시각을 배치할 공간을 확보하고 작업 링크는 한 줄로 배열한다. 관리 내비게이션과 필터는 공통 본문 폭을 사용한다.
+- `lg` 미만에서는 관리자 관리 목록과 활동의 동일한 조회 결과를 같은 순서로 모바일 카드에 표시한다. 카드에서 관리 대상을 확인하고 작업할 때 가로 스크롤이 필요 없어야 한다. 카드와 표의 HTML ID는 구분하며 필터, 페이지네이션, 기존 작업의 권한·경로와 복귀 조건을 공유한다.
+- 상위 관리 표의 긴 이름과 사용자 활동의 영역 이름은 말줄임을 포함해 15자까지 표시한다. 동아리·교실 활동의 작성자 이름은 가용 너비에서 CSS로 말줄임한다. 두 방식 모두 `title`에 전체 이름을 제공한다.
 - 관리자 동아리 상세·활동 및 `context=admin` 회원 관리는 공통 타이틀 카드에서 대표 썸네일·이름·대표 색상 띠·유형 및 상태 배지·관리자 프로필과 활성 회원 수를 표시한다. 회원 미리보기 대신 관리자 썸네일과 이름을 기존 프로필로 연결한다. 현재 화면을 제외한 ‘상세’, ‘회원 관리’, ‘활동’ 버튼을 권한에 따라 표시하며 개설 승인은 상세의 운영 관리 영역에서 제공한다. 회원 관리의 관리자 내비게이션과 목록 복귀는 시스템 관리자에게만 적용한다. 콘텐츠 행과 카드에는 각 콘텐츠의 작성자 정보를 표시한다.
 - 사용자 목록 카드는 식별 정보와 역할 배지를 왼쪽에, 기존 상태 배지를 오른쪽 상단에 표시한다. 사용자 카드의 긴 이름과 이메일은 줄바꿈하고, 가입 시각은 최근 활동 아래 오른쪽에 독립 행으로 표시한다. 동아리·교실은 목록 표와 모바일 카드 모두 대표 썸네일 또는 기본 아이콘 옆에 이름과 배지를 표시한다. 동아리 카드는 관리자 이름·아바타와 활성 회원 수를 같은 줄에 배치하고, 개설 시각은 이름·유형·상태 배지 아래 오른쪽에 표시한다.
 - 두 카드의 최근 활동은 한 줄로 표시하고 넘치는 요약에는 말줄임을 적용한다. 상세·활동·회원·조건부 승인 등 기존 작업 링크는 카드 하단 오른쪽 독립 행에 두고 최소 44px 터치 영역을 확보한다. 동아리 목록의 상세·활동·회원은 320px에서도 한 줄에 표시한다.
 - 관리자 사용자 상세와 활동은 썸네일, 이름, 이메일, 계정 상태·역할 배지, 가입 시각과 해당하는 정지·탈퇴 시각을 하나의 공통 타이틀 카드에 표시한다. 이름은 가용 너비에서 말줄임하고 `title`에 전체 이름을 유지한다. ‘활동’과 ‘상세’ 버튼은 넓은 화면에서 카드 오른쪽 상단에, 모바일에서는 동아리·교실 카드처럼 정보 아래 오른쪽에 배치한다. 콘텐츠 건수와 유형 필터는 활동 화면의 필터 카드에서 확인한다.
-- 모바일 사용자 활동 카드는 기존 영역 표시를 사용한다. 동아리 활동 카드에는 썸네일과 작성자 이름을 첫 행에 표시하고, 유형 배지·작성 시각·상태 배지를 보조 정보 행에 둔다. 두 카드의 영역·작성자 이름은 표와 같은 15자 말줄임을 적용한다. 본문과 허용된 첨부·원문 요약은 각 항목을 한 줄로 표시하고 넘치는 내용에 말줄임을 적용한다. 동아리·교실의 전체 보기, 유형별 보기와 작업 버튼은 각 도메인의 [동아리 명세](group_content_management.md#thread와-필터), [교실 명세](classrooms.md#콘텐츠-관리-화면과-알림)를 따른다.
+- 모바일 사용자 활동 카드는 기존 영역 표시를 사용한다. 관리자 동아리·교실 활동 카드에는 작성자 아바타와 이름을 첫 행에 표시하고, 유형 배지·작성 시각·상태 배지를 보조 정보 행에 둔다. 동아리·교실 활동 카드의 작성자 이름은 표와 같이 CSS로 말줄임한다. 본문과 허용된 첨부·원문 요약은 각 항목을 한 줄로 표시하고 넘치는 내용에 말줄임을 적용한다. 동아리·교실의 전체 보기, 유형별 보기와 작업 버튼은 각 도메인의 [동아리 명세](group_content_management.md#thread와-필터), [교실 명세](classrooms.md#콘텐츠-관리-화면과-알림)를 따른다.
 - 시스템 관리자 조회 문맥의 모바일 동아리 회원 목록은 현재·초대 회원의 이름 줄바꿈을 허용하고 역할·활동·초대 상태 배지를 이름 아래에 표시한다. 허용된 조작은 하단 오른쪽에 둔다. 일반 동아리 관리자 문맥의 배치와 기존 권한·조작 노출 조건을 유지한다.
 - `/admin/users`, `/admin/groups`, `/admin/groups/:id`의 활동 화면 이동 버튼은 `활동`으로 표시한다.
   다른 화면의 활동 버튼과 콘텐츠 moderation의 `콘텐츠 관리` 명칭은 유지한다.
 
 ### 관리자 목록·콘텐츠 페이지 크기
 
-- `/admin/users`, `/admin/users/:id/content`, `/admin/groups`, `/admin/groups/:id/content`는
+- 관리자 사용자·동아리·교실 관리 목록과 활동 화면은
   `30건 보기 / 50건 보기 / 100건 보기`를 제공한다. 기본값은 30건이며 `per_page`는 30, 50, 100만
   허용한다. 누락되거나 잘못된 값은 30건으로 처리한다.
 - 건수 변경은 기존 검색·필터·정렬 조건을 유지한 GET 요청으로 첫 페이지부터 조회한다.
   페이지 이동은 `per_page`와 현재 조건을 보존한다.
-- 위 네 관리자 화면은 처음·이전·숫자·다음·마지막 탐색을 제공한다. 현재 번호는 링크 없이 진하게
+- 동아리·교실 활동에 처음 진입하면 상위 목록의 페이지와 페이지 크기는 복귀 문맥으로 보관하고, 활동은 첫 페이지에서 기본 30건으로 조회한다. 활동의 조건 초기화는 유형과 페이지 크기를 유지하면서 검색어·상태·정렬을 기본값으로 되돌리고 첫 페이지를 조회한다. 제공된 활동 조건은 조치 완료·취소 후 복원한다.
+- 위 관리자 화면은 처음·이전·숫자·다음·마지막 탐색을 제공한다. 현재 번호는 링크 없이 진하게
   강조하고, 현재 페이지 전후 2개와 첫·마지막 번호를 항상 표시하며 생략 구간은 `…`으로 표시한다.
   첫 페이지에서는 처음·이전을, 마지막 페이지에서는 다음·마지막을 비활성화한다.
   페이지가 하나뿐이면 탐색 UI를 숨기되 전체 건수·현재 표시 범위는 유지한다. 모바일에서는 링크를 줄바꿈한다.
@@ -867,13 +863,12 @@ Jjaek·Comment 숨김/복구는 이 감사 기반에 연결되어 있다. 각 �
 사용자 활동의 동아리 이름은 영역과 함께 표시한다. 본문 아래에는 한 권이면 첫 번째 첨부 책 제목, 여러 권이면 `첫 번째 책 제목 외 N권`,
 다시짹·댓글이면 `원문 작성자 : 원문 일부`를 각 한 줄 말줄임으로 표시한다. 배지를 중복 표시하지 않는다.
 책이 없으면 책 보조 정보를 생략한다. 첨부 순서를 따르며 현재 짹 자신의 책만 같은 관리자 helper로 요약한다.
-삭제된 짹과 동아리 관리자의 platform-hidden 콘텐츠에는 보조 정보를 표시하지 않는다.
+삭제된 짹과 조회자에게 원문 열람이 금지된 콘텐츠에는 보조 정보를 표시하지 않는다.
 최근 활동 선택·집계·페이지 단위·바로가기 및 기존 moderation 권한·조치에는 변경이 없다.
 
 현재 global admin은 User·Group top-level inventory, User 작성자 기준 flat content timeline,
-Group 문맥 기준 post thread inventory를 사용한다. Group inventory는 root Jjaek과 Comment를 묶어
-최근 Comment부터 root 순으로 표시하고, thread의 최근 활동 시각을 기준으로 DB에서 정렬·페이지네이션한다.
-검색·유형·상태 조건은 Group thread 포함 여부를 결정하며 포함된 thread의 전체 문맥을 표시한다.
+Group 문맥 기준 post thread inventory를 사용한다. Group 전체 보기에서는 원본을 먼저, 댓글을 작성 시각과 ID 오름차순으로 표시한다.
+검색·상태에 일치하는 개별 항목이 있는 스레드를 선택한 뒤 전체 활동 시각으로 정렬·페이지네이션한다. 유형별 보기는 일치하는 개별 항목을 표시한다.
 두 content inventory는 공통으로
 `전체 / 정상 / 숨김 / 삭제` 상태 필터를 제공한다. Jjaek의 정상은 `deleted_at`과 `hidden_at`이 모두 없는 상태,
 숨김은 삭제되지 않고 `hidden_at`이 있는 상태, 삭제는 `deleted_at`이 있는 상태다. Comment는 `hidden_at`에 따라

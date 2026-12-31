@@ -6,13 +6,14 @@ RSpec.describe Groups::ContentThreadQuery do
   let(:author) { User.create!(name: "Author", email: "group-query-author@example.com", password: "password123!") }
   let(:group) { Group.create!(lifecycle_status: :active, group_admin:, name: "Query group", group_type: :private_group) }
 
-  def search_threads(term)
+  def search_threads(term, status: nil)
     described_class.new(
       group:,
+      viewer: group_admin,
       jjaek_scope: Jjaek.all,
       comment_scope: Comment.all,
       content_section: "all",
-      params: { content_q: term }
+      params: { content_q: term, content_status: status }
     ).call.records
   end
 
@@ -27,7 +28,7 @@ RSpec.describe Groups::ContentThreadQuery do
     expect(search_threads("OtherGroupComment")).to be_empty
   end
 
-  it "excludes a platform hide after a restored group hide for both roots and comments" do
+  it "finds roots and comments after a platform hide follows a restored group hide" do
     root = author.jjaeks.create!(group:, content: "PlatformAfterGroupRoot")
     comment = root.comments.create!(user: author, content: "PlatformAfterGroupComment")
 
@@ -40,8 +41,8 @@ RSpec.describe Groups::ContentThreadQuery do
 
     expect(root.current_hide_action).to be_platform_authority
     expect(comment.current_hide_action).to be_platform_authority
-    expect(search_threads("PlatformAfterGroupRoot")).to be_empty
-    expect(search_threads("PlatformAfterGroupComment")).to be_empty
+    expect(search_threads("PlatformAfterGroupRoot", status: "hidden").map(&:root)).to eq([ root ])
+    expect(search_threads("PlatformAfterGroupComment", status: "hidden").map(&:root)).to eq([ root ])
   end
 
   it "includes a group hide after a restored platform hide for both roots and comments" do

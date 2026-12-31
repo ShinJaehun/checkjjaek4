@@ -39,9 +39,9 @@ class CommentPolicy < ApplicationPolicy
     return true unless record.hidden?
     return false unless user.present?
     return true if record.user_id == user.id || view_admin_inventory?
-    return false unless record.jjaek.group.present? && record.jjaek.group.group_admin?(user)
 
-    GroupPolicy.new(user, record.jjaek.group).read_jjaeks?
+    group = record.jjaek.group
+    group.present? && GroupPolicy.new(user, group).read_content_as_group_admin?
   end
 
   def create?

@@ -299,7 +299,7 @@ RSpec.describe "Responsive navigation", type: :system do
       reply_card = thread.find("#group_timeline_card_comment_#{comment.id}[data-thread-reply='true']")
       [ card, reply_card ].each do |item|
         author_link = item.find("[data-field='author'] a")
-        expect(author_link.text).to eq(reader.name.truncate(15))
+        expect(author_link.text).to eq(reader.name)
         expect(author_link["title"]).to eq(reader.name)
       end
       expect(card.all("[data-action-slot] a").map(&:text)).to eq([ I18n.t("admin.user_content.actions.direct"), I18n.t("admin.jjaeks.actions.hide") ])
@@ -334,13 +334,19 @@ RSpec.describe "Responsive navigation", type: :system do
               const near = (first, second) => Math.abs(first - second) < 1
               const author = this.querySelector("[data-field='author']")
               const name = author.querySelector("a")
+              const nameStyle = getComputedStyle(name)
               const avatar = author.querySelector("img")
               const metadata = this.querySelector("[data-field='content-meta']")
               const body = this.querySelector("[data-field='body']")
               const grid = this.querySelector("[data-content-action-grid]")
               const slots = Array.from(grid.children)
               return [this, author, metadata, body, grid].every(element => element.scrollWidth <= element.clientWidth + 1) &&
-                name.scrollWidth <= name.clientWidth + 1 && rect(avatar).right <= rect(name).left &&
+                nameStyle.textOverflow === "ellipsis" &&
+                nameStyle.overflowX === "hidden" &&
+                nameStyle.whiteSpace === "nowrap" &&
+                name.scrollWidth > name.clientWidth &&
+                rect(name).right <= rect(author).right + 1 &&
+                rect(avatar).right <= rect(name).left &&
                 rect(author).bottom <= rect(metadata).top && rect(metadata).bottom <= rect(body).top &&
                 getComputedStyle(metadata).flexWrap === "wrap" && rect(body).bottom <= rect(grid).top &&
                 near(rect(grid).right, rect(body).right) && slots.length === 3 && slots.every((slot, index) => {

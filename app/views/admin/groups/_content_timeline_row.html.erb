@@ -4,29 +4,29 @@
     class="border-b border-stone-100 align-middle hover:bg-stone-50/60 last:border-b-0"
     data-content-kind="<%= admin_content_kind_key(record) %>"
     data-thread-row="<%= root_row ? 'root' : 'comment' %>">
-  <td class="whitespace-nowrap px-4 py-3.5 align-middle">
+  <td class="px-4 py-3.5">
     <%= render "shared/content_inventory_kind", badge: admin_content_badge(record), reply: %>
   </td>
-  <td class="px-4 py-3.5 align-middle" data-field="author">
+  <td class="px-4 py-3.5" data-field="author">
     <div class="flex items-center gap-2">
       <%= user_avatar_image(record.user,
                             size: 128,
                             alt: record.user.name,
-                            class: "h-8 w-8 shrink-0 rounded-full object-cover") %>
-      <%= link_to truncate(record.user.name, length: 15),
+                            class: "size-8 shrink-0 rounded-full object-cover") %>
+      <%= link_to record.user.name,
                   admin_user_path(record.user),
                   title: record.user.name,
-                  class: "whitespace-nowrap text-sm font-medium text-stone-800 hover:underline" %>
+                  class: "min-w-0 truncate text-sm font-medium text-stone-800 underline-offset-2 hover:underline focus-visible:underline" %>
     </div>
   </td>
-  <td class="px-4 py-3.5 align-middle leading-6 text-stone-800" data-field="body">
-    <%= render "admin/shared/content_body", record: record, record_type: record_type, sources: content_sources, photo_summaries: photo_summaries %>
+  <td class="px-4 py-3.5 leading-6 text-stone-800" data-field="body">
+    <%= render "admin/shared/content_body", record:, record_type:, sources: content_sources, photo_summaries:, group_inventory: true %>
   </td>
-  <td class="px-4 py-3.5 align-middle whitespace-nowrap" data-field="status">
+  <td class="whitespace-nowrap px-4 py-3.5" data-field="status">
     <%= content_status_badge(admin_content_status(record, record_type: record_type)) %>
   </td>
-  <td class="px-4 py-3.5 align-middle whitespace-nowrap"><%= l(record.created_at, format: :short) %></td>
-  <td class="px-4 py-3.5 align-middle whitespace-nowrap" data-field="actions">
+  <td class="whitespace-nowrap px-4 py-3.5 text-xs"><time datetime="<%= record.created_at.iso8601 %>"><%= l(record.created_at, format: :short) %></time></td>
+  <td class="whitespace-nowrap px-4 py-3.5" data-field="actions">
     <%= render "admin/groups/content_timeline_actions", record: record, root: root if @direct_linkable_roots[root.id] %>
   </td>
 </tr>

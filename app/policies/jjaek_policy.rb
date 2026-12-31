@@ -23,7 +23,7 @@ class JjaekPolicy < ApplicationPolicy
     return true if record.user_id == user.id && context_visible_to_user?
     return true if view_admin_inventory?
 
-    group_admin_can_read_hidden_content?
+    record.group.present? && GroupPolicy.new(user, record.group).read_content_as_group_admin?
   end
 
   def view_original_content?
@@ -34,6 +34,12 @@ class JjaekPolicy < ApplicationPolicy
     return false unless user.present? && record.hidden? && record.deleted? && context_visible_to_user?
 
     view_hidden_content? || quoted_jjaek_visible_to_user?
+  end
+
+  def view_tombstone_book_attachments?
+    return true unless record.group_id.present? && record.hidden?
+
+    view_original_content?
   end
 
   def view_group_hidden_placeholder?
@@ -92,6 +98,13 @@ class JjaekPolicy < ApplicationPolicy
   def view_quoted_source?
     source = record.quoted_jjaek
     source.present? && !source.deleted? && self.class.new(user, source).visible_content?
+  end
+
+  # This preview does not grant access to, or interaction with, the requote itself.
+  def view_managed_hidden_quoted_source?
+    source = record.quoted_jjaek
+    record.group_id.present? && source.present? && source.group_id == record.group_id &&
+      source.hidden? && !source.deleted? && GroupPolicy.new(user, record.group).read_content_as_group_admin?
   end
 
   def view_photos?
@@ -435,10 +448,6 @@ class JjaekPolicy < ApplicationPolicy
     return false unless record.group.present? && record.group.group_admin?(user)
 
     record.group.active? && record.group.operation_active? && record.user_id != user.id
-  end
-
-  def group_admin_can_read_hidden_content?
-    view_group_moderation_history?
   end
 
   def requote_source_context_allowed?

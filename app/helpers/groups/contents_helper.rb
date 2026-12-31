@@ -9,18 +9,17 @@ module Groups
       :active
     end
 
-    def group_content_body_visible?(record)
-      return false if group_content_status(record) == :deleted
-      return true unless record.hidden?
+    def group_content_excerpt(record)
+      return t("content_inventory.deleted") if group_content_status(record) == :deleted
 
-      record.current_hide_action&.group_authority? || false
+      truncate(record.content.to_s, length: 140, omission: " [...]").presence || "-"
     end
 
-    def group_content_body(record, visible:)
-      return truncate(record.content.to_s, length: 140, omission: " [...]").presence || "-" if visible
-      return t("groups.content_inventory.tombstones.deleted") if group_content_status(record) == :deleted
+    def group_content_hidden_title(record, hide)
+      return jjaek_hidden_title(hide) unless record.is_a?(Comment)
+      return t("content_statuses.hidden") unless hide
 
-      t("groups.content_inventory.tombstones.platform_hidden")
+      t("comments.moderation.hidden_by_#{hide.moderation_authority}")
     end
   end
 end

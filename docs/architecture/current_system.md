@@ -375,7 +375,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - 동아리 hard delete, 이메일·링크 초대, 신고 queue와 별도 platform moderator 역할·dashboard는 구현되지 않음
 - 현재 동아리 관리자는 `/groups/:id/content`에서 자기 동아리의 Jjaek·Comment thread를 검색·필터·정렬·페이지네이션하는 콘텐츠 관리 화면을 사용함. `Groups::ContentsController#index`는 `GroupPolicy#view_content_inventory?`로 active/inactive 동아리의 현재 관리자만 허용하고, 운영 정지 중에도 기존 read boundary 안의 조회는 유지하며 pending 동아리는 거부함
 - 동아리 콘텐츠 관리와 시스템 조사 화면은 동아리짹·다시짹·댓글을 구분한다. 동아리 콘텐츠 관리의 다시짹 원문 요약은 현재 페이지의 참조를 일괄 조회하여 일반 Jjaek 열람 범위 안의 표시 가능한 원문만 사용한다.
-- Group 화면은 `Groups::ContentThreadQuery`로 자기 동아리만 조회하고 author email, platform-origin hidden 원문과 삭제 본문을 검색 대상으로 노출하지 않음. global admin용 `Admin::GroupContentThreadQuery`와 권한 경계를 분리하며, 실제 hide/restore 링크와 실행은 기존 Jjaek·Comment Group authority policy를 재사용함
+- Group 화면은 `Groups::ContentThreadQuery`로 자기 동아리만 조회한다. 현재 관리자의 읽기 범위에서 두 숨김 권한의 본문과 작성자 이름을 검색한다. 작성자 이메일과 삭제 본문은 검색에서 제외한다. 시스템 관리자 조사 쿼리와 조치 경계는 독립적으로 적용한다.
 - 두 동아리 콘텐츠 관리 화면은 `content_q`를 이름 있는 SQL 바인딩으로 전달한다. 건수 조회와 CTE 페이지 조회 모두 요청 및 SQL 로그에서 검색어를 필터링한다.
 - global admin은 User 운영 상세의 필터 가능한 chronological content inventory에서 해당 사용자의 개인·동아리 Jjaek·다시짹·Comment를 직접 조사할 수 있음
 - Group 운영 상세는 root Jjaek과 그 Comment를 하나의 thread로 묶고, 최신 Comment부터 root 순으로 표시하며 thread의 최근 활동 시각 기준으로 정렬·페이지네이션함
@@ -385,8 +385,8 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - 일반 Jjaek·홈 feed scope와 Group membership 권한은 변경하지 않고, global admin도 타인의 Jjaek·Comment를 작성자 대신 수정·삭제할 수 없음
 - global admin은 현재 global admin이 아닌 작성자의 모든 현재 Jjaek 유형을 정의된 숨김 사유와 선택적 내부 메모로 숨기고, 별도 공개 복구 사유와 선택적 내부 메모로 복구할 수 있으며 상태와 append-only hide/restore 감사를 원자적으로 남김. 기존 감사 이력을 보존하며 관리자 자신의 짹에는 운영자 숨김·복구를 적용하지 않음
 - Jjaek 상세의 콘텐츠 관리 card는 authority별 policy가 허용한 숨김 또는 복구 Action link만 표시함. platform 입력·실행은 `/admin/jjaeks/:jjaek_id/hides/new`와 `/admin/jjaeks/:jjaek_id/restorations/new`, Group authority 입력·실행은 `/jjaeks/:jjaek_id/group_hides/new`와 `/jjaeks/:jjaek_id/group_restorations/new`의 독립 page에서 기존 policy와 service로 처리함
-- platform-origin 숨겨진 Jjaek은 기존 feed/profile/Book/Group read boundary 안의 목록·단건 상세에서 원문 body 대신 시스템 관리자 placeholder와 공개 사유를 표시하고 좋아요 요약·댓글 수·댓글 보기·글 보기 및 기존 댓글 읽기를 유지하되 새 interaction은 차단함. 이를 원문으로 참조하는 ReJjaek row와 관계는 보존하되 일반 조회에서 제외하며, source restore 뒤에는 현재 접근 권한을 다시 적용함
-- group-origin 숨겨진 Jjaek은 기존 Group read 경계 안의 Group 목록·단건 상세에서 원문 body 대신 placeholder와 공개 사유를 표시하고 좋아요 요약·댓글 수·댓글 보기·글 보기 및 기존 댓글 읽기 맥락을 유지하되 새 interaction은 차단함. 작성자는 자기 원문·숨김 주체·공개 사유를 확인하고 자기 삭제만 수행하며, group admin은 자기 Group의 숨겨진 원문·공개 사유를 조사함
+- 숨긴 Jjaek은 기존 피드·프로필·도서·동아리 읽기 범위 안에서 숨김 표시·공개 사유와 기존 댓글·좋아요 집계를 유지한다. 숨긴 원문을 참조하는 다시짹의 일반 조회 범위는 유지하며, 원문 복구 뒤에는 현재 접근 권한을 다시 적용한다.
+- 현재 동아리 관리자는 기존 읽기 범위에서 짹·댓글의 두 숨김 권한 원문을 열람한다. 피드·프로필·도서·상세·댓글, 목록·검색과 조치 화면은 대상별 원문 policy를 적용한다. 열람할 수 있는 다시짹과 관리 목록에서는 같은 동아리의 숨긴 인용 원문도 별도 판단 후 표시한다. 이력·복구에는 각 조치의 권한을 따로 적용한다.
 - 대상 Jjaek의 작성자인 global admin에게는 작성자 권한이 우선하여 내부 메모·전체 감사·hide/restore 권한을 제공하지 않고, 작성자가 아닌 global admin은 원문과 전체 hide/restore 감사를 조사함
 - group admin의 타인 짹 숨김과 기존 group-origin hide 복구는 운영 정지되지 않은 active 자기 동아리에서만 허용함. 운영 정지·종료·재운영 승인 대기에는 두 조치를 모두 차단함
   같은 Group authority의 hide는 현재 관리자가 복구하고 global admin hide와 현재 global admin 작성 글의 신규 hide는 대상에서 제외함. 관리자 계정의 과거 적법한 group-origin hide는 현재 Group admin이 복구할 수 있음
@@ -458,8 +458,9 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - 교실 태그는 기존 정규화 규칙을 사용하고 이름은 교실 전용 연결에 저장한다. 도서 첨부는 기존 `Book` 선택 검증과 검색을 사용하며 서명된 외부 검색 결과의 주체 유형과 ID를 검증한다. 교실 콘텐츠는 일반 검색, 책 상세, 소셜 피드와 운영 콘텐츠 목록에 포함되지 않는다.
 - CL-08C-2에서 관리자 교실 상세에 공개 피드 진입을 연결한다. 시스템 관리자 조사 범위는 정상 운영·운영 정지·운영 종료 상태의 공개 교실 콘텐츠와 전용 프로필이며, 기존 학생 관리 권한과 별개다. 관리자 조사에서 비공개 짹·댓글을 제외한다.
 - CL-08C-2A에서 `StudentLibraryPolicy`는 같은 교실 상태에서 시스템 관리자에게 학생 서재 읽기를 허용한다. 학생 프로필은 서재 링크와 현재 배치의 추가 활동을 제공하고, 교실 책 상세의 최근 활동과 공개 학생 짹의 독서 배지는 기존 배치 조건을 적용한다. 서재는 교사용 읽기 전용 UI를 사용한다. 검색·등록, Transfer Mode와 책장·배치·독서 기록 변경은 기존 참여 권한 및 학생 본인 조건을 적용한다.
-- `Classrooms::ModerateContent`는 User → Classroom → 짹 → 필요한 댓글 순으로 잠그고, 현재 조치 권한과 이력 ID를 재검증해 숨김 상태 및 `ModerationAction`을 같은 트랜잭션에서 저장한다. 교실 조치 권한은 `classroom` 또는 `platform`으로 보존한다. 피드·상세·댓글은 [교실 숨김 표시 정책](../specs/classrooms.md#비공개-대화와-숨김-콘텐츠-표시)에 따라 대체 카드 또는 인가된 원문을 표시한다.
-- 교사용 콘텐츠 관리와 `/admin/classrooms/:id/content` 관리자 활동은 `ClassroomContentThreadQuery`를 사용한다. 인가된 공개 짹의 ID에 댓글을 제한하고 열람 가능한 본문을 검색한다. 전체 보기에서는 원본과 댓글을 활동 시각 기준 스레드로 페이지네이션하며, 유형별 보기에서는 검색·상태에 맞는 개별 항목을 작성 시각 기준으로 페이지네이션한다. `GroupContentThreadQuery`도 동아리의 기존 조회 범위 안에서 같은 표시 단위를 제공한다. 두 도메인은 작업 버튼의 배치를 공유한다. 조치 화면은 기존 권한을 적용하고 복귀 문맥에는 허용된 필터만 전달한다. 관리자는 User 작성자 이메일 검색과 페이지 크기 선택을 사용하며 상위 목록으로 돌아갈 때 목록 필터를 복원한다.
+- `Classrooms::ModerateContent`는 User → Classroom → 짹 → 필요한 댓글 순으로 잠그고, 현재 조치 권한과 이력 ID를 재검증해 숨김 상태 및 `ModerationAction`을 함께 저장한다. 교실 조치 권한은 `classroom` 또는 `platform`으로 보존한다. 현재 담당 교사는 [교실 숨김 표시 정책](../specs/classrooms.md#비공개-대화와-숨김-콘텐츠-표시)에 따라 공개 숨김 원문을 두 권한 모두 열람·검색하며 이력과 복구는 기존 조치 권한을 적용한다.
+- 교사용 콘텐츠 관리와 `/admin/classrooms/:id/content` 관리자 활동은 `ClassroomContentThreadQuery`를 사용한다. 인가된 공개 짹에 댓글을 제한하고 열람 가능한 본문을 검색한다. 동아리는 기존 조회 범위의 `GroupContentThreadQuery`를 사용한다. 두 쿼리는 검색·상태를 개별 짹·댓글에 먼저 적용한다. 전체 보기는 일치 항목이 있는 스레드를 집계·페이지네이션하고, 유형별 보기는 일치 항목을 개별로 집계·페이지네이션한다.
+- 네 콘텐츠 목록은 `shared/content_inventory_list`의 표·카드 외곽, 열 헤더, 스레드 구분선과 빈 상태를 사용한다. 각 도메인이 작성자·본문·첨부 표시와 인가된 링크를 결정한다. 관리자 활동은 `all_page`와 상위 목록의 `inventory[page]`를 따로 사용하며, 두 페이지 크기도 각각 보존한다. 활동의 초기화는 현재 유형과 페이지 크기로 첫 페이지를 조회한다. 조치 화면은 기존 권한을 적용해 허용된 복귀 조건만 전달한다.
 - Group 운영 정지·복구는 User 계정 정지 및 GroupMemberBan과 서로 자동 전파되지 않음
 - User 정지·복구는 User row lock 안에서 `suspended_at` 변경과 suspend/restore 감사 row 생성을 한 transaction으로 처리함
 - admin User 상세는 현재 허용된 계정 정지 또는 복구 action link만 표시하고, 사유 입력과 실행은 `/admin/users/:user_id/account_suspensions/new`와 `/admin/users/:user_id/account_restorations/new`의 독립 page에서 각각 기존 policy와 service로 처리함

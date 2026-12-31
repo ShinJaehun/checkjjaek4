@@ -4,7 +4,7 @@
 <% show_parent_original = classroom_content_moderation_policy(@jjaek).view_original_content? %>
 <% current_hide_matches_form = @current_hide_action && @current_hide_action.id.to_s == @expected_action_id.to_s %>
 <div class="mx-auto mb-4 w-full max-w-3xl">
-  <%= render "shared/back_link", path: @return_path, label: t(@return_context_params.present? ? "groups.content_inventory.actions.back_from_moderation" : "jjaeks.actions.back") %>
+  <%= render "shared/back_link", path: @return_path, label: t(@inventory_back_label || "jjaeks.actions.back") %>
 </div>
 <section class="mx-auto w-full max-w-3xl rounded-3xl border border-amber-200 bg-white p-6 shadow-sm">
   <h1 class="text-2xl font-semibold text-stone-900"><%= t("classroom_feed.moderation.#{@operation}_title") %></h1>
@@ -18,6 +18,11 @@
           <%= t("comments.moderation.statuses.#{@jjaek.hidden? ? :hidden : :visible}") %>
         </span>
       </div>
+      <% if @jjaek.hidden? %>
+        <div class="mt-4">
+          <%= render "classrooms/content_moderations/notice", record: @jjaek, hide: ModerationAction.current_hide_for(@jjaek) %>
+        </div>
+      <% end %>
     <% end %>
     <% if show_parent_original %>
       <div class="<%= 'mt-4' if comment %>">

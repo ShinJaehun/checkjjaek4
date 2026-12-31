@@ -13,7 +13,7 @@ module Classrooms
       authorize @target, :authority, policy_class: ClassroomContentModerationPolicy
       attributes = params.require(:moderation_action).permit(:public_reason, :internal_note, :expected_action_id).to_h.symbolize_keys
       ModerateContent.new(@target, actor: current_user, operation: @operation, **attributes).call!
-      redirect_to @return_path, notice: t("classroom_feed.moderation.saved"), status: :see_other
+      redirect_to @return_path, notice: moderation_notice, status: :see_other
     rescue ModerateContent::StaleAction, ActiveRecord::RecordNotUnique
       redirect_to @return_path, alert: t("classroom_feed.moderation.stale"), status: :see_other
     rescue ActiveRecord::RecordInvalid => error
@@ -27,6 +27,12 @@ module Classrooms
     end
 
     private
+
+    def moderation_notice
+      return t("classroom_feed.moderation.saved") unless @inventory_back_label
+
+      t(@operation == "hide" ? "content_inventory.notices.hidden" : "content_inventory.notices.restored")
+    end
 
     def find_target
       @operation = params[:operation].presence_in(%w[hide restore])
@@ -57,11 +63,13 @@ module Classrooms
 
         filters = ClassroomContentReturnContext.filter_params(params).except(:per_page, :inventory)
         @return_path = content_classroom_path(@classroom, filters)
+        @inventory_back_label = "content_inventory.actions.back_to_management"
       when "admin_classroom_content"
         return unless ClassroomFeedPolicy.new(pundit_user, @classroom).investigate?
 
         filters = ClassroomContentReturnContext.filter_params(params)
         @return_path = content_admin_classroom_path(@classroom, filters)
+        @inventory_back_label = "content_inventory.actions.back_to_activity"
       else
         return
       end

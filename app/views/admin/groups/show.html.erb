@@ -1,8 +1,8 @@
 <section class="mx-auto w-full max-w-5xl">
   <div class="mx-auto flex w-full max-w-5xl flex-col gap-6">
-    <%= render "shared/back_link", path: admin_groups_path(@return_params[:inventory] || @return_params.except(:content, :content_q, :content_status, :content_sort, :all_page)), label: t("admin.groups.actions.back") %>
+    <%= render "shared/back_link", path: admin_groups_path(@inventory_return_params), label: t("admin.groups.actions.back") %>
     <%= render "admin/groups/title_card", group: @group, active_member_count: @active_member_count,
-               section: :detail, return_params: @return_params %>
+               section: :detail, return_params: @activity_params %>
     <% if @group.description.present? %>
       <p class="whitespace-pre-wrap wrap-anywhere px-6 text-sm leading-6 text-stone-700" data-field="group-description"><%= @group.description %></p>
     <% end %>
@@ -16,16 +16,16 @@
 
       <% if @can_suspend_operation %>
         <%= link_to t("admin.groups.actions.suspend_operation"),
-                    new_admin_group_operation_suspension_path(@group, @return_params),
+                    new_admin_group_operation_suspension_path(@group, @inventory_return_params),
                     class: "ui-button ui-button-warning mt-4" %>
       <% elsif @can_restore_operation %>
         <%= link_to t("admin.groups.actions.restore_operation"),
-                    new_admin_group_operation_restoration_path(@group, @return_params),
+                    new_admin_group_operation_restoration_path(@group, @inventory_return_params),
                     class: "ui-button ui-button-warning mt-4" %>
       <% end %>
       <% if policy(@group).approve? %>
         <%= link_to t("admin.groups.actions.approve"),
-                    new_admin_group_approval_path(@group, @return_params),
+                    new_admin_group_approval_path(@group, @inventory_return_params),
                     class: "ui-button ui-button-primary mt-4" %>
       <% end %>
     </section>

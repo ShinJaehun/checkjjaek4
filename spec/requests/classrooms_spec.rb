@@ -275,6 +275,9 @@ RSpec.describe "Classroom operations", type: :request do
     roster = Nokogiri::HTML(response.body)
     expect(roster.at_css("#admin_classroom_identity [data-field='current-status']").text.strip).to eq("운영 정지")
     expect(roster.at_css("#admin_classroom_identity a[href='#{admin_classroom_path(suspended)}']")).to be_present
+    feed_link = roster.at_css("#classroom_student_roster #admin_classroom_identity h1 a[href='#{classroom_path(suspended)}']")
+    expect(feed_link.text).to eq(suspended.name)
+    expect(feed_link["data-turbo-frame"]).to eq("_top")
     expect(roster.at_css("[data-field='student-tools']")).to be_nil
     get classroom_students_path(pending)
     expect(response).to redirect_to(root_path)
@@ -354,6 +357,8 @@ RSpec.describe "Classroom operations", type: :request do
     expect(page.at_css("a[data-back-link][href='#{admin_classrooms_path}']").text.strip).to eq("교실 관리로")
     identity = page.at_css("#admin_classroom_identity")
     expect(identity.at_css("h1").text).to eq(classroom.name)
+    expect(identity.at_css("h1 a[href='#{classroom_path(classroom)}']").text).to eq(classroom.name)
+    expect(page.css("a[href='#{classroom_path(classroom)}']").size).to eq(1)
     expect(identity.at_css("[data-field='current-status']").text.strip).to eq("운영 중")
     expect(identity.at_css("span[aria-hidden='true'][style]")["style"]).to include(classroom.brand_color_hex)
     profile = identity.at_css("a[href='#{user_path(teacher)}']")
@@ -649,7 +654,7 @@ RSpec.describe "Classroom operations", type: :request do
         expect(page.at_css("form[action='#{login_info_classroom_student_credentials_path(classroom)}']")).to be_present
       when content_path
         expect(page.at_css("form[action='#{content_path}'] input[name='content_q']")).to be_present
-        expect(page.at_css("#classroom_content_timeline").text).to include(I18n.t("classrooms.content_inventory.empty"))
+        expect(page.at_css("#classroom_content_timeline").text).to include(I18n.t("content_inventory.empty"))
         expect(response.body).not_to include("Private application purpose")
       end
     end

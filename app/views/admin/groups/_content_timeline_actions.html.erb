@@ -1,6 +1,6 @@
 <% root_row = record == root %>
 <% record_policy = policy(record) %>
-<% direct = admin_content_direct_link(record, root:) %>
+<% direct = admin_content_direct_link(record, root:, label: t("content_inventory.actions.direct")) %>
 <% history = if record_policy.view_admin_inventory? && @thread_page.history_available?(record) &&
        (root_row || !record.hidden? || record.current_hide_action)
      anchor = root_row ? "admin_moderation_history_section" : dom_id(record, :moderation_history)

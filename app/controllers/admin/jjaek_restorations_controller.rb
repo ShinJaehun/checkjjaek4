@@ -12,7 +12,7 @@ module Admin
       @moderation_action.assign_attributes(action_params)
       Jjaeks::Restore.new(@jjaek, actor: current_user, expected_action_id: params[:expected_action_id], **action_params).call!
 
-      redirect_to @return_path, notice: t("admin.jjaeks.notices.restored")
+      redirect_to @return_path, notice: moderation_notice(:restored, detail_key: "admin.jjaeks.notices.restored")
     rescue Jjaeks::Restore::Error, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => error
       @jjaek.reload
       @current_hide_action = @jjaek.current_hide_action

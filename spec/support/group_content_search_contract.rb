@@ -57,12 +57,22 @@ RSpec.shared_examples "group content search contract" do |search_context|
     expect(search_threads("GroupHiddenCommentNeedle").map(&:root)).to eq([ @visible_root ])
   end
 
-  it "applies the context's platform-hidden body search boundary to roots and comments" do
-    expected_root = search_context == :admin ? [ @platform_hidden_root ] : []
-    expected_comment_thread = search_context == :admin ? [ @visible_root ] : []
+  it "applies search and status to the same content before including the whole thread" do
+    expect(search_threads("VisibleRootNeedle", status: "hidden")).to be_empty
+    expect(search_threads("GroupHiddenCommentNeedle", status: "active")).to be_empty
+    expect(search_threads("GroupHiddenRootNeedle", status: "hidden").map(&:root)).to eq([ @group_hidden_root ])
+    expect(search_threads("GroupHiddenCommentNeedle", status: "hidden").sole.entries).to eq(
+      [ @visible_root, @visible_comment, @group_hidden_comment, @platform_hidden_comment ]
+    )
+    expect(search_threads("Preserved comment", status: "deleted")).to be_empty
+    expect(search_threads("Other writer", status: "deleted").map(&:root)).to eq([ @deleted_root ])
+  end
 
-    expect(search_threads("PlatformHiddenRootNeedle").map(&:root)).to eq(expected_root)
-    expect(search_threads("PlatformHiddenCommentNeedle").map(&:root)).to eq(expected_comment_thread)
+  it "finds platform-hidden root and comment bodies in authorized inventories" do
+    expect(search_threads("PlatformHiddenRootNeedle").map(&:root)).to eq([ @platform_hidden_root ])
+    expect(search_threads("PlatformHiddenCommentNeedle").map(&:root)).to eq([ @visible_root ])
+    expect(search_threads("PlatformHiddenRootNeedle", status: "hidden").map(&:root)).to eq([ @platform_hidden_root ])
+    expect(search_threads("PlatformHiddenCommentNeedle", status: "hidden").map(&:root)).to eq([ @visible_root ])
   end
 
   it "applies the context's author email search boundary to roots and comments" do

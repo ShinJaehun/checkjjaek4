@@ -8,23 +8,25 @@
     class="border-b border-stone-100 align-middle hover:bg-stone-50/60 last:border-b-0"
     data-thread-row="<%= root_row ? 'root' : 'comment' %>"
     data-content-kind="<%= badge.fetch(:kind) %>">
-  <td class="whitespace-nowrap px-4 py-3.5">
+  <td class="px-4 py-3.5">
     <%= render "shared/content_inventory_kind", badge:, reply: %>
   </td>
   <td class="px-4 py-3.5" data-field="author">
-    <div class="flex items-center gap-2">
-      <%= user_avatar_image(record.user, size: 128, alt: record.user.name,
-                            class: "h-8 w-8 shrink-0 rounded-full object-cover") %>
-      <span class="text-sm font-medium text-stone-800"><%= record.user.name %></span>
-    </div>
+    <% if original_visible %>
+      <div class="flex items-center gap-2">
+        <%= user_avatar_image(record.user, size: 128, alt: record.user.name,
+                              class: "size-8 shrink-0 rounded-full object-cover") %>
+        <span class="min-w-0 truncate text-sm font-medium text-stone-800" title="<%= record.user.name %>"><%= record.user.name %></span>
+      </div>
+    <% end %>
   </td>
-  <td class="px-4 py-3.5 leading-6 text-stone-800" data-field="body">
-    <%= render "groups/contents/timeline_body", record:, source: local_assigns[:source] %>
+  <td class="wrap-anywhere px-4 py-3.5 leading-6 text-stone-800" data-field="body">
+    <%= render "groups/contents/timeline_body", record:, source: local_assigns[:source], original_visible: %>
   </td>
   <td class="px-4 py-3.5 whitespace-nowrap" data-field="status">
     <%= content_status_badge(status) %>
   </td>
-  <td class="px-4 py-3.5 whitespace-nowrap"><%= l(record.created_at, format: :short) %></td>
+  <td class="whitespace-nowrap px-4 py-3.5 text-xs"><time datetime="<%= record.created_at.iso8601 %>"><%= l(record.created_at, format: :short) %></time></td>
   <td class="px-4 py-3.5 whitespace-nowrap" data-field="actions">
     <% if direct_linkable %>
       <%= render "groups/contents/timeline_actions", record:, root:, moderation_return_params: %>

@@ -20,8 +20,7 @@ class GroupContentThreadQuery
     prepare_scopes
     return load_individual_page unless threaded?
 
-    apply_search
-    apply_status
+    filter_threads
     @total_count = @thread_scope.distinct.count(:id)
     @page = normalized_page
     @records = hydrate(connection.select_all(page_query))
@@ -89,28 +88,23 @@ class GroupContentThreadQuery
     self
   end
 
-  def apply_search
-    pattern = search_pattern
-    return unless pattern
-
-    @thread_scope = threads_matching(search_roots(@thread_scope, pattern).reselect("jjaeks.id"),
-      search_comments(@scoped_comments, pattern).reselect("comments.jjaek_id"))
-  end
-
   def search_pattern
     term = @params[:content_q].to_s.strip
     SearchPattern.contains(term, name: "content_q") if term.present?
   end
 
-  def apply_status
-    return unless STATUSES.include?(@params[:content_status])
-    if @params[:content_status] == "deleted"
-      @thread_scope = @thread_scope.where.not(deleted_at: nil)
-      return
+  def filter_threads
+    status = @params[:content_status]
+    pattern = search_pattern
+    return unless pattern || STATUSES.include?(status)
+
+    roots, comments = status_matches(status)
+    if pattern
+      roots = search_roots(roots, pattern)
+      comments = search_comments(comments, pattern)
     end
 
-    matching_roots, matching_comments = status_matches(@params[:content_status])
-    @thread_scope = threads_matching(matching_roots.reselect("jjaeks.id"), matching_comments.reselect("comments.jjaek_id"))
+    @thread_scope = threads_matching(roots.reselect("jjaeks.id"), comments.reselect("comments.jjaek_id"))
   end
 
   def status_matches(status)

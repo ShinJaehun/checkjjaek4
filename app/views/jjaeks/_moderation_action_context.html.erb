@@ -1,4 +1,8 @@
 <section class="mt-5 rounded-2xl border border-stone-200 bg-stone-50/70 p-5" data-jjaek-moderation-context>
-  <%= render "jjaeks/jjaek_header", jjaek: jjaek %>
-  <%= render "jjaeks/jjaek_body", jjaek: jjaek %>
+  <% if policy(jjaek).view_original_content? %>
+    <%= render "jjaeks/jjaek_header", jjaek: jjaek %>
+    <%= render "jjaeks/jjaek_body", jjaek: jjaek %>
+  <% else %>
+    <%= render "jjaeks/hidden_placeholder", jjaek: jjaek %>
+  <% end %>
 </section>

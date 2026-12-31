@@ -23,7 +23,8 @@ module Admin
       @can_suspend_operation = policy(@group).suspend_operation?
       @can_restore_operation = policy(@group).restore_operation?
       @active_member_count = active_member_count
-      @return_params = group_detail_return_params
+      @activity_params = GroupContentReturnContext.admin_detail_params(params)
+      @inventory_return_params = @activity_params.fetch(:inventory, {})
     end
 
     def content
@@ -31,9 +32,13 @@ module Admin
       authorize @group, :view_admin_details?
       @active_member_count = active_member_count
       @content_section = permitted_content_section
-      @detail_return_params = group_detail_return_params
-      @content_filter_params = @detail_return_params.slice(:content_q, :content_status, :content_sort, :per_page)
-      @return_params = @detail_return_params.except(*GroupContentReturnContext::FILTER_KEYS)
+      @activity_params = GroupContentReturnContext.admin_activity_params(params)
+      @inventory_return_params = @activity_params.fetch(:inventory, {})
+      # Mark an activity-only page size when returning through the detail page.
+      @detail_return_params = @activity_params
+      if @activity_params[:per_page] && @activity_params.slice(*GroupContentReturnContext::FILTER_KEYS).empty?
+        @detail_return_params = @activity_params.merge(content: @content_section)
+      end
 
       jjaeks = policy_scope(Jjaek, policy_scope_class: JjaekPolicy::AdminInventoryScope)
         .where(group: @group)
@@ -46,11 +51,11 @@ module Admin
         jjaek_scope: jjaeks,
         comment_scope: comments,
         content_section: @content_section,
-        params:,
-        per_page: InventoryPage.normalize_per_page(params[:per_page])
+        params: @activity_params,
+        per_page: InventoryPage.normalize_per_page(@activity_params[:per_page])
       ).call
       @content_threads = @thread_page.records
-      @moderation_return_params = @detail_return_params.to_h.merge(return_to: "admin_group_content")
+      @moderation_return_params = @activity_params.merge(return_to: "admin_group_content")
       @direct_linkable_roots = @content_threads.map(&:root).uniq.to_h { |root| [ root.id, policy(root).show? ] }
     end
 
@@ -58,10 +63,6 @@ module Admin
 
     def active_member_count
       @group.active_group_memberships.where.not(user_id: @group.group_admin_id).count
-    end
-
-    def group_detail_return_params
-      GroupContentReturnContext.admin_filter_params(params)
     end
 
     def permitted_content_section

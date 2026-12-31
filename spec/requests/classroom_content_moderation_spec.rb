@@ -157,7 +157,7 @@ RSpec.describe "Classroom public content moderation", type: :request do
     expect(response).to have_http_status(:ok)
     card = page.at_css("#classroom_jjaek_#{jjaek.id}")
     expect(card.text).to include(I18n.t("classroom_feed.moderation.hidden_jjaek_by_platform"))
-    expect(card.text).not_to include(jjaek.content)
+    expect(card.text).to include(jjaek.content)
     expect(response.body).to include("Internal audit memo")
     expect(response.body).not_to include("Platform-only memo", "Platform hide memo")
     expect { moderate(jjaek, operation: "restore", expected_action_id: platform_hide.id) }.not_to change(ModerationAction, :count)
@@ -172,6 +172,43 @@ RSpec.describe "Classroom public content moderation", type: :request do
     expect(response).to have_http_status(:ok)
     expect { moderate(jjaek, operation: "restore", expected_action_id: platform_hide.id) }.not_to change(ModerationAction, :count)
     expect(response).to have_http_status(:forbidden)
+  end
+
+  it "lets the teacher read platform-hidden originals in feeds and comment panels without applying platform actions" do
+    jjaek.save_with_books!([ public_book ])
+    platform_reply = jjaek.comments.create!(student: author, content: "Platform-moderated reply")
+    classroom_reply = jjaek.comments.create!(student: reader, content: "Classroom-moderated reply")
+    Classrooms::ModerateContent.new(classroom_reply, actor: teacher, operation: "hide", public_reason: "other", internal_note: "Classroom reply memo").call!
+    [ jjaek, platform_reply ].each do |target|
+      Classrooms::ModerateContent.new(target, actor: admin, operation: "hide", public_reason: "other", internal_note: "Platform-only reply or parent").call!
+    end
+    sign_in teacher
+
+    [ classroom_path(classroom), classroom_student_profile_path(classroom, author), classroom_book_path(classroom, public_book) ].each do |path|
+      get path
+      expect(response).to have_http_status(:ok)
+      card = page.at_css("#classroom_jjaek_#{jjaek.id}")
+      expect(card.text).to include(jjaek.content.split(" #").first, author.name, public_book.title, I18n.t("classroom_feed.moderation.hidden_jjaek_by_platform"))
+      expect(card.to_html).not_to include("Platform-only reply or parent")
+    end
+
+    get classroom_jjaek_comments_path(classroom, jjaek), headers: { "Turbo-Frame" => "comments_classroom_jjaek_#{jjaek.id}" }
+    expect(page.text).to include(platform_reply.content, classroom_reply.content, "Classroom reply memo")
+    expect(response.body).not_to include("Platform-only reply or parent",
+      new_classroom_jjaek_comment_moderation_path(classroom, jjaek, platform_reply, operation: "restore"))
+    expect(response.body).to include(new_classroom_jjaek_comment_moderation_path(classroom, jjaek, classroom_reply, operation: "restore"))
+    expect { moderate(platform_reply, operation: "restore", expected_action_id: ModerationAction.current_hide_for(platform_reply).id) }
+      .not_to change(ModerationAction, :count)
+    expect(response).to have_http_status(:forbidden)
+
+    sign_in_student(reader)
+    get classroom_jjaek_path(classroom, jjaek, comments: "1")
+    parent_card = page.at_css("#classroom_jjaek_#{jjaek.id}")
+    expect(parent_card.text).to include(I18n.t("classroom_feed.moderation.hidden_jjaek_by_platform"))
+    expect(parent_card.to_html).not_to include(jjaek.content.split(" #").first, public_book.title)
+    expect(page.at_css("#classroom_comment_#{platform_reply.id}").to_html).not_to include(platform_reply.content, author.name)
+    expect(response.body).to include(classroom_reply.content)
+    expect(response.body).not_to include("Platform-only reply or parent", "Classroom reply memo")
   end
 
   %w[jjaek comment].each do |kind|

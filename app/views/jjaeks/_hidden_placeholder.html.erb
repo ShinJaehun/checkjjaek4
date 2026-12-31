@@ -1,7 +1,10 @@
+<% current_hide = jjaek.current_hide_action %>
 <div>
-  <h2 class="font-semibold"><%= jjaek_hidden_title(jjaek) %></h2>
-  <p class="mt-2 text-sm">
-    <%= t("jjaeks.moderation.reason") %>:
-    <%= jjaek_hide_reason_label(jjaek.current_hide_action.public_reason) %>
-  </p>
+  <h2 class="font-semibold"><%= jjaek_hidden_title(current_hide) %></h2>
+  <% if current_hide %>
+    <p class="mt-2 text-sm">
+      <%= t("jjaeks.moderation.reason") %>:
+      <%= jjaek_hide_reason_label(current_hide.public_reason) %>
+    </p>
+  <% end %>
 </div>

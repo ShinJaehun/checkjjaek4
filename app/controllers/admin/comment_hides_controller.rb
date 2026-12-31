@@ -11,7 +11,7 @@ module Admin
       @moderation_action.assign_attributes(action_params)
       Comments::Hide.new(@comment, actor: current_user, **action_params).call!
 
-      redirect_to @return_path, notice: t("comments.moderation.notices.hidden")
+      redirect_to @return_path, notice: moderation_notice(:hidden, detail_key: "comments.moderation.notices.hidden")
     rescue Comments::Hide::Error, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
       @comment.reload
       @error_message = t("comments.moderation.alerts.hide_failed")

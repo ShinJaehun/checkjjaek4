@@ -1,7 +1,7 @@
 <% root_row = record == root %>
 <% record_policy = policy(record) %>
 <% navigation = root_row ? jjaek_navigation_params : jjaek_navigation_params.merge(anchor: dom_id(record)) %>
-<% direct = link_to t("groups.content_inventory.actions.direct"), jjaek_path(root, navigation), class: "ui-button ui-button-secondary" %>
+<% direct = link_to t("content_inventory.actions.direct"), jjaek_path(root, navigation), class: "ui-button ui-button-secondary" %>
 <% history = if record_policy.view_group_moderation_history? && @thread_page.history_available?(record, authority: "group") &&
        (root_row || !record.hidden? || record.current_hide_action)
      anchor = root_row ? "group_moderation_history" : dom_id(record, :moderation_history)

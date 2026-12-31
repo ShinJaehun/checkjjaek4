@@ -243,13 +243,20 @@ RSpec.describe JjaekPolicy do
     author_membership = group.group_memberships.create!(user: viewer, status: :active)
     other_member = User.create!(name: "Other member", email: "hidden-group-other@example.com", password: "password123!")
     group.group_memberships.create!(user: other_member, status: :active)
-    hidden_jjaek = viewer.jjaeks.create!(group:, content: "HIDDEN_GROUP_SCOPE", hidden_at: Time.current)
+    hidden_jjaek = viewer.jjaeks.create!(group:, content: "HIDDEN_GROUP_SCOPE")
+    Jjaeks::Hide.new(hidden_jjaek, actor: original_author, public_reason: "other").call!
 
     expect(described_class::GroupContentScope.new(viewer, group.jjaeks).resolve).to include(hidden_jjaek)
     expect(described_class::GroupContentScope.new(original_author, group.jjaeks).resolve).to include(hidden_jjaek)
     expect(described_class.new(original_author, hidden_jjaek)).to be_show
+    expect(described_class.new(original_author, hidden_jjaek)).to be_view_original_content
     expect(described_class.new(original_author, hidden_jjaek)).not_to be_restore
-    expect(described_class::GroupContentScope.new(other_member, group.jjaeks).resolve).not_to include(hidden_jjaek)
+    expect(described_class::GroupContentScope.new(other_member, group.jjaeks).resolve).to include(hidden_jjaek)
+    expect(described_class.new(other_member, hidden_jjaek)).not_to be_view_original_content
+
+    legacy_hide = viewer.jjaeks.create!(group:, content: "Missing hide snapshot", hidden_at: Time.current)
+    expect(described_class::GroupContentScope.new(other_member, group.jjaeks).resolve).not_to include(legacy_hide)
+    expect(described_class.new(original_author, legacy_hide)).to be_view_original_content
 
     author_membership.destroy!
     expect(described_class::GroupContentScope.new(viewer, group.jjaeks).resolve).not_to include(hidden_jjaek)

@@ -12,7 +12,7 @@ module Comments
       @moderation_action.assign_attributes(action_params)
       Comments::Restore.new(@comment, actor: current_user, expected_action_id: params[:expected_action_id], **action_params).call!
 
-      redirect_to @return_path, notice: t("comments.moderation.notices.restored")
+      redirect_to @return_path, notice: moderation_notice(:restored, detail_key: "comments.moderation.notices.restored")
     rescue Comments::Restore::Error, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => error
       @comment.reload
       @current_hide_action = @comment.current_hide_action

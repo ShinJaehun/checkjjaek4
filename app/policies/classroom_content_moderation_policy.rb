@@ -1,12 +1,8 @@
 class ClassroomContentModerationPolicy < ApplicationPolicy
-  # The caller supplies the public inventory scope for an authorized classroom manager.
+  # The authorized inventory has already limited these relations to public content in the readable classroom.
   class OriginalContentScope < ApplicationPolicy::Scope
     def resolve
-      return scope if user.global_admin?
-
-      classroom_hides = ModerationAction.from(ModerationAction.current_hide_scope(scope.klass.name), :current_hides)
-        .where(current_hides: { moderation_authority: "classroom" }).select("current_hides.target_id")
-      scope.where(hidden_at: nil).or(scope.where(user_id: user.id)).or(scope.where(id: classroom_hides))
+      scope.klass == ClassroomJjaek ? scope.where(deleted_at: nil) : scope
     end
   end
 
@@ -14,12 +10,7 @@ class ClassroomContentModerationPolicy < ApplicationPolicy
     return false unless ClassroomJjaekPolicy.new(user, post).show?
     return true if !record.hidden? || record.authored_by?(user)
 
-    authorities = moderation_scope
-    return false unless authorities
-    return true if authorities.include?("platform")
-
-    hide = block_given? ? yield : ModerationAction.current_hide_for(record)
-    hide&.classroom_authority? || false
+    !post.private_post? && (classroom_access.investigate? || (user.is_a?(User) && classroom_access.show?))
   end
 
   def view_history?

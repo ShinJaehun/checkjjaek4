@@ -358,15 +358,16 @@ Library 안에서 볼 수 있는 책장:
 - User admin 상세는 작성자 기준의, Group 운영 상세는 Group 문맥 기준의 필터 가능한 chronological content inventory를 제공한다
 - 일반 User와 group admin은 admin User·Group 상세 URL에 접근할 수 없으며, 이 운영 조회 권한은 일반 홈 feed scope를 넓히지 않는다
 - `JjaekPolicy#show?`는 global admin이 admin 상세에서 발견한 특정 private·Group Jjaek을 직접 조사할 수 있게 하지만 타인의 update/destroy 권한은 부여하지 않으며 Comment의 author mutation 원칙도 유지한다
-- global admin은 현재 global admin이 아닌 작성자의 Jjaek만 정의된 사유로 숨기고 별도 공개 복구 사유로 복구할 수 있다. 숨겨진 원문을 참조하는 ReJjaek row와 관계는 보존하되 일반 scope에서 제외하고, source restore 뒤에는 현재 read 권한을 다시 적용한다. platform-origin hidden Jjaek 자체는 기존 read boundary 안에서 placeholder로 유지한다. 작성자는 숨겨진 원문·숨김 주체·공개 사유만 확인하고 수정과 새 interaction 없이 자기 삭제만 할 수 있다. 기존 Group read 경계 안의 해당 group admin은 숨겨진 원문·숨김 주체·공개 사유를 확인한다. 대상 작성자인 global admin에게도 작성자 권한이 우선한다
+- global admin은 현재 global admin이 아닌 작성자의 Jjaek만 정의된 사유로 숨기고 별도 공개 복구 사유로 복구할 수 있다. 숨겨진 원문을 참조하는 ReJjaek 관계는 보존하고 일반 scope에서는 제외한다. 원문 복구 뒤에는 현재 읽기 권한을 다시 적용한다. 작성자는 숨겨진 자기 원문·숨김 주체·공개 사유를 확인하고 기존 자기 삭제 권한을 유지한다. 대상 작성자인 global admin에게도 작성자 권한이 우선한다.
+- `JjaekPolicy`와 `CommentPolicy`는 `GroupPolicy#read_content_as_group_admin?`으로 현재 운영 책임자의 읽기 범위를 확인한다. 두 숨김 권한의 원문과 작성자를 같은 기준으로 열람·검색하며, 부모 짹과 댓글은 각 대상별로 판단한다. 조치 권한의 저장값은 숨김 안내와 복구 판정에 사용한다.
 - Jjaek 상세의 platform hide/restore Action link와 각 Action page GET/POST는 각각 같은 `JjaekPolicy#hide?`/`#restore?`를 사용한다. Group authority의 Action link와 GET/POST도 각각 같은 `#hide_as_group_admin?`/`#restore_as_group_admin?`를 사용한다
 - Comment 카드의 platform hide/restore Action link와 각 Action page GET/POST는 각각 같은 `CommentPolicy#hide?`/`#restore?`를 사용한다. Group authority의 Action link와 GET/POST도 각각 같은 `#hide_as_group_admin?`/`#restore_as_group_admin?`를 사용하며, 기존 Comment CRUD/Turbo 권한과 흐름은 분리해 유지한다
 - global admin과 Group admin은 모두 hide/restore 시 선택적 내부 메모를 입력한다. global admin은 platform/group-origin 메모를 모두 열람하고, 현재 Group admin은 자기 Group의 group-origin 메모만 관리자 변경과 관계없이 열람한다. 작성자·일반 회원, 권한을 잃은 이전 Group admin에게는 노출하지 않으며 platform-origin과 다른 Group 메모도 Group admin에게 노출하지 않는다
 - Group moderation history UI도 현재 Group admin 권한에 귀속한다. 현재 관리자는 자기 Group Jjaek 상세에서 이전 관리자의 조치를 포함한 group-origin hide/restore 이력만 누적 열람하고, 작성자·일반 회원·이전 관리자·다른 Group 관리자·비회원은 열람하지 못한다. platform-origin 이력은 이 영역에 포함하지 않는다
 - group-origin hide는 기존 Group read boundary 안의 일반 사용자에게 Group 목록의 hidden 카드와 단건 상세 접근을 허용하되 원문 body 대신 authority별 placeholder와 공개 사유만 제공한다. 좋아요 관련 요약·댓글 수·댓글 보기·글 보기와 기존 댓글 읽기 맥락은 유지하지만 새 interaction 권한은 추가하지 않으며, 내부 메모와 Group moderation history는 노출하지 않는다. Group boundary 밖 사용자에게는 post 존재를 새로 노출하지 않는다
 - 대상 작성자가 아닌 global admin은 Jjaek 단건 상세의 platform-origin과 group-origin hide/restore 전체 이력을 `created_at`, `id` 내림차순으로 조사한다. 표시용 역할 배지는 기존 열람과 내부 메모 권한에 영향을 주지 않는다. 각 action은 immutable `moderation_authority` snapshot에 따라 `시스템 관리자` 또는 `동아리 관리자`로 source를 구분하며 실제 actor, 공개 사유, 선택적 내부 메모와 시각을 표시한다. 대상 작성자인 global admin에게는 author-first 경계가 우선한다
-- platform-origin hidden Jjaek도 기존 feed/profile/Book/Group read boundary 안에서는 placeholder 카드와 단건 상세 접근을 제공한다. 원문 body 대신 시스템 관리자 placeholder와 공개 사유를 표시하고 좋아요 요약·댓글 수·댓글 보기·글 보기와 기존 댓글 읽기는 유지하되 새 Like·Comment·ReJjaek 등 mutation은 계속 차단한다. 일반 사용자에게 internal note/history/admin control을 노출하지 않고 기존 visibility와 Group boundary를 확대하지 않는다
-- 이 구현은 current Group admin의 자기 Group group-origin history/internal note 범위, platform-origin restore 금지와 숨겨진 원문 조사 정책을 변경하지 않는다
+- platform-origin hidden Jjaek은 기존 피드·프로필·도서·동아리 읽기 범위 안에서 숨김 안내·공개 사유와 단건 상세를 제공한다. 원문 권한이 없는 조회자는 대체 카드만 읽는다. 기존 좋아요 요약·댓글 수와 읽기 맥락을 유지하며 새 Like·Comment·ReJjaek에는 기존 권한을 적용한다.
+- 현재 Group admin의 이력과 내부 메모는 각 Group 권한 조치에 한정한다. 복구는 정상 운영과 현재 Group 권한 숨김을 요구하고, 원문 열람과 별도로 판단한다.
 - global admin은 운영상 필요한 경우 active/inactive 동아리의 관리자를 다른 active member에게 이전할 수 있다
 - global admin의 `GroupPolicy::Scope`는 public/approval/private 및 pending/active/inactive 상태와 관계없이 모든 동아리를 포함한다
 - global admin의 `show?`와 `read_jjaeks?`는 이 전체 Group을 운영 목적으로 조사하기 위한 권한이다
@@ -440,9 +441,9 @@ group admin은 운영 정지되지 않은 active 자기 Group에서 타인 짹·
 Comment의 author-first는 해당 Comment 작성자를 기준으로 한다. 관리자 계정에 남아 있는 적법한 group-origin hide는 정상 운영 중인 Group의 현재 관리자가 복구할 수 있으며 작성자 self-restore는 차단한다.
 시스템 관리자는 일반 회원의 personal·Group Comment를 platform 권한으로 숨김·복구하고 group-origin hide도 복구할 수 있다. 관리자 자신의 Comment에는 이 권한을 적용하지 않으며 과거 감사 이력과 Group authority 복구 예외를 보존한다.
 hide/restore authority는 `ModerationAction`에 조치 당시 `platform`/`group` snapshot으로 보존하며 actor의 현재 역할로 추론하지 않는다.
-`CommentPolicy#view_original_content?`, `#view_admin_inventory?`, `#view_group_moderation_history?`는 원문·이력의 author-first 및 Group read 경계를
-유지한다. global admin은 타인 Comment의 platform/group-origin 전체 이력·메모를 보고, 현재 Group admin은 자기 Group의
-group-origin 이력·메모만 본다. 작성자와 일반 사용자에게는 전체 이력·메모를 표시하지 않는다.
+`CommentPolicy#view_original_content?`는 현재 Group 관리자 읽기 범위를 검사한다.
+`#view_admin_inventory?`와 `#view_group_moderation_history?`는 원문 열람과 별도로 이력·메모를 판단한다.
+global admin은 타인 댓글의 두 권한 이력을, 현재 Group admin은 Group 권한 이력만 본다. 작성자와 일반 사용자에게는 전체 이력·메모를 표시하지 않는다.
 숨겨진 짹과 댓글의 작성자 표시는 각각 기존 `view_original_content?`를 따른다. 짹의 숨김과 삭제가 겹친 경우에도 `view_deleted_tombstone?`만으로 작성자 정보가 표시되지는 않는다.
 상세 경계는 `docs/specs/moderation_mvp.md`를 따른다.
 
@@ -516,7 +517,7 @@ CL-03 학생 관리에 CL-04에서 global admin의 명단 및 인증 정보 관�
 - 시스템 관리자는 정상 운영·운영 정지·운영 종료 교실에서 교실 상세, 공개 피드, 공개 짹·댓글 상세, 교실 전용 학생·교사 프로필을 조사한다. 조사 중에도 GA-01의 일반 활동 제한을 적용한다. 학생 관리와 비공개 대화에는 각 기능의 권한 정책을 적용한다.
 - 운영자 목록·검색·집계에는 교실 범위와 공개 조건을 페이지네이션과 집계 전에 적용한다. 댓글과 댓글 조치 요청은 부모 짹의 교실·공개 조건과 댓글 자체의 작성자·상태를 각각 검증한다. 비공개 부모와 그 댓글은 운영 조사와 조치에서 제외한다. 비공개 대화의 일반 권한은 CL-06을 유지한다.
 - CL-08C-3의 관리자 활동 진입은 `ClassroomFeedPolicy#investigate?`를 사용한다. 두 콘텐츠 관리 화면의 쿼리에는 먼저 인가된 교실 짹 scope를 넘긴다. 숨김·복구와 이력 링크는 각 짹·댓글에 `ClassroomContentModerationPolicy`를 적용한다.
-- `ClassroomContentModerationPolicy`는 타인의 숨김 원문을 열람하는 담당 교사에게 현재 유효한 숨김의 담당 교사 권한을 요구한다. 운영 이력 열람은 개별 조치의 저장 권한을 기준으로 판단한다. 동일 정책의 `OriginalContentScope`는 공개 목록에서 본문 검색을 허용할 대상을 페이지네이션과 집계 전에 선택한다.
+- `ClassroomContentModerationPolicy`는 현재 담당 교사의 기존 읽기 범위에서 두 권한의 공개 숨김 원문을 허용한다. 운영 이력은 개별 조치의 저장 권한, 복구는 현재 유효한 숨김의 저장 권한을 적용한다. `OriginalContentScope`는 인가된 공개 목록에서 삭제 전 본문을 제외한 검색 범위를 집계·페이지네이션 전에 적용한다.
 - 목록의 숨김·복구 양식은 인가된 교사용 콘텐츠 관리 또는 관리자 활동 경로와 허용된 필터만 복귀 문맥으로 사용한다. 본인 작성 이력의 숨김 필터는 기존 교실 짹 scope와 작성자 조건을 적용한 뒤 상태를 확인한다.
 - `ClassroomFeedPolicy::ReadScope`와 `read?`는 기존 참여 권한에 운영 조사 범위를 더한다. 시스템 관리자의 `ClassroomJjaekPolicy::Scope` 및 단건 조회는 공개 짹으로 제한한다. CL-08C-2A의 `StudentLibraryPolicy`는 같은 세 교실 상태에서 시스템 관리자에게 학생 서재·독서 상태·스티커·활동·배지의 읽기 권한을 적용한다.
 - 일반 학생에게는 기존 읽기 범위에서 숨김 대체 카드와 공개 사유를 제공한다. 숨김 댓글은 목록과 개수에 포함하고 숨긴 부모의 기존 댓글에는 부모의 읽기 범위를 적용한다. 태그 검색은 비숨김 짹을 조회한다. 원문과 이력에는 `ClassroomContentModerationPolicy`의 작성자·운영 권한을 적용한다.

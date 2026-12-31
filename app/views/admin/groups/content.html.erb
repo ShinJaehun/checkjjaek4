@@ -1,5 +1,5 @@
 <section id="admin_group_content" class="mx-auto w-full max-w-5xl space-y-5">
-  <div class="mx-auto max-w-5xl"><%= render "shared/back_link", path: admin_groups_path(@return_params[:inventory] || @return_params), label: t("admin.groups.actions.back") %></div>
+  <%= render "shared/back_link", path: admin_groups_path(@inventory_return_params), label: t("admin.groups.actions.back") %>
   <%= render "admin/groups/title_card", group: @group, active_member_count: @active_member_count,
              section: :activity, return_params: @detail_return_params %>
 
@@ -10,8 +10,8 @@
     </header>
 
     <div class="flex min-w-0 items-start gap-2 sm:items-center">
-      <span class="w-8 shrink-0 py-2 text-sm font-semibold text-stone-600"><%= t("admin.group_content.navigation_label") %></span>
-      <nav class="inline-flex flex-wrap gap-1 rounded-xl bg-stone-100 p-1" aria-label="<%= t('admin.group_content.navigation_label') %>">
+      <span class="w-8 shrink-0 py-2 text-sm font-semibold text-stone-600"><%= t("content_inventory.fields.kind") %></span>
+      <nav class="inline-flex flex-wrap gap-1 rounded-xl bg-stone-100 p-1" aria-label="<%= t('content_inventory.fields.kind') %>">
         <% %w[all group requote comments].each do |section| %>
           <% selected = @content_section == section %>
           <%
@@ -24,7 +24,7 @@
           <%= link_to t("admin.group_content.navigation.#{section}"),
                       content_admin_group_path(
                         @group,
-                        @return_params.merge(@content_filter_params).merge(content: section)
+                        @activity_params.except(:all_page).merge(content: section)
                       ),
                       class: classes,
                       aria: { current: ("page" if selected) } %>
@@ -36,20 +36,18 @@
                   method: :get,
                   class: "flex flex-col gap-3 border-t border-stone-200 pt-4 lg:flex-row lg:items-center" do |f| %>
       <%= f.hidden_field :content, value: @content_section %>
-      <% @return_params.except(:per_page, :inventory).each do |key, value| %>
-        <%= hidden_field_tag key, value %>
-      <% end %>
-      <% @return_params.fetch(:inventory, {}).each do |key, value| %>
+      <% @inventory_return_params.each do |key, value| %>
         <%= hidden_field_tag "inventory[#{key}]", value %>
       <% end %>
+      <% search_label = t("content_inventory.filters.admin_search") %>
       <%= f.search_field :content_q,
                          value: params[:content_q],
-                         placeholder: t("admin.group_content.filters.search"),
+                         placeholder: search_label, aria: { label: search_label },
                          class: "min-w-0 rounded-xl border border-stone-200 px-3 py-2 lg:flex-1" %>
       <%= f.select :content_status,
                    options_for_select(
                      [
-                       [t("admin.user_content.filters.all"), ""],
+                       [t("content_inventory.filters.all"), ""],
                        [content_status_label(:active), "active"],
                        [content_status_label(:hidden), "hidden"],
                        [content_status_label(:deleted), "deleted"]
@@ -58,16 +56,16 @@
                    ),
                    {},
                    class: "rounded-xl border border-stone-200 px-3 py-2",
-                   aria: { label: t("admin.user_content.fields.status") } %>
+                   aria: { label: t("content_inventory.fields.status") } %>
       <%= f.select :content_sort,
                    options_for_select(content_inventory_sort_options(threaded: @thread_page.threaded?), params[:content_sort]),
                    {},
-                   class: "rounded-xl border border-stone-200 px-3 py-2", aria: { label: t("my_content_history.sort") } %>
+                   class: "rounded-xl border border-stone-200 px-3 py-2", aria: { label: t("content_inventory.fields.sort") } %>
       <%= render "admin/shared/page_size", form: f, page: @thread_page %>
-      <%= f.submit t("admin.group_content.filters.apply"), name: nil,
+      <%= f.submit t("content_inventory.filters.apply"), name: nil,
                    class: "ui-button ui-button-primary whitespace-nowrap" %>
-      <%= link_to t("admin.group_content.filters.reset"),
-                  content_admin_group_path(@group, @return_params.merge(content: @content_section)),
+      <%= link_to t("content_inventory.filters.reset"),
+                  content_admin_group_path(@group, @activity_params.slice(:inventory).merge(content: @content_section, per_page: @thread_page.per_page)),
                   class: "whitespace-nowrap px-2 py-2 text-sm font-medium text-stone-600 hover:text-stone-900 hover:underline" %>
     <% end %>
   </section>

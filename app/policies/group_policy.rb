@@ -147,6 +147,10 @@ class GroupPolicy < ApplicationPolicy
     operational_investigator? || read_public_or_member_jjaeks?
   end
 
+  def read_content_as_group_admin?
+    record.group_admin?(user) && read_jjaeks?
+  end
+
   def read_public_or_member_jjaeks?
     record.persisted? && PublicOrMemberContentScope.new(user, Group).resolve.exists?(record.id)
   end

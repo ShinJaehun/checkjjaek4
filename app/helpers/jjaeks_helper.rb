@@ -96,15 +96,10 @@ module JjaeksHelper
     t("jjaeks.moderation.reasons.#{reason}")
   end
 
-  def jjaek_hidden_title(jjaek)
-    action = jjaek.current_hide_action
-    if action&.group_authority?
-      key = "hidden_by_group_admin"
-      return t("jjaeks.moderation.#{key}")
-    end
+  def jjaek_hidden_title(action)
+    return t("content_statuses.hidden") unless action
 
-    key = "hidden_by_system_admin"
-    t("jjaeks.moderation.#{key}")
+    t(action.group_authority? ? "jjaeks.moderation.hidden_by_group_admin" : "jjaeks.moderation.hidden_by_system_admin")
   end
 
   def moderation_action_reason_label(action)
@@ -420,7 +415,7 @@ module JjaeksHelper
     if jjaek.profile_conversation?
       "jjaeks.contexts.profile_html"
     elsif jjaek.group_id.present? && jjaek.requote?
-      return "jjaeks.contexts.group_requote_unavailable_html" unless policy(jjaek).view_quoted_source?
+      return "jjaeks.contexts.group_requote_unavailable_html" unless policy(jjaek).view_quoted_source? || policy(jjaek).view_managed_hidden_quoted_source?
 
       jjaek.quoted_jjaek.group_id.blank? ? "jjaeks.contexts.group_share_html" : "jjaeks.contexts.group_quote_html"
     elsif jjaek.group_id.present?
@@ -445,7 +440,7 @@ module JjaeksHelper
       options[:target_user_name] = jjaek_context_user_link(jjaek.target_user, avatar: true)
     elsif jjaek.group_id.present?
       options[:group_name] = jjaek_context_group_link(jjaek.group)
-      if jjaek.quoted_jjaek.present? && policy(jjaek).view_quoted_source?
+      if policy(jjaek).view_quoted_source? || policy(jjaek).view_managed_hidden_quoted_source?
         options[:quoted_user_name] = jjaek_context_user_link(jjaek.quoted_jjaek.user, avatar: true)
       end
     elsif jjaek.quoted_jjaek.present? && policy(jjaek).view_quoted_source?

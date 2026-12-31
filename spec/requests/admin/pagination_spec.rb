@@ -258,6 +258,7 @@ RSpec.describe "Admin inventory pagination", type: :request do
         [ field["name"], value ]
       end
       submitted_params["per_page"] = "100"
+      submitted_params = Rack::Utils.parse_nested_query(URI.encode_www_form(submitted_params))
       expect(submitted_params).to include(filters.stringify_keys)
 
       get form["action"], params: submitted_params
@@ -352,7 +353,7 @@ RSpec.describe "Admin inventory pagination", type: :request do
     let(:filters) do
       {
         content_q: "PAGE_SIZE", content: "all", content_status: "active", content_sort: "recent",
-        q: "club", group_type: "private_group", status: "active", sort: "oldest", page: "3"
+        inventory: { "q" => "club", "group_type" => "private_group", "status" => "active", "sort" => "oldest", "page" => "3", "per_page" => "50" }
       }
     end
     let(:roots) do

@@ -1,4 +1,4 @@
-<% hide = classroom_content_hide(record) %>
+<% hide = local_assigns.fetch(:hide) { classroom_content_hide(record) } %>
 <% comment = record.is_a?(ClassroomComment) %>
 <div class="<%= 'min-w-0 flex-1 basis-36 text-sm leading-6' if comment %>" data-hidden-content>
   <%= content_tag(comment ? :p : :h2, classroom_hidden_title(record, hide), class: "font-semibold") %>

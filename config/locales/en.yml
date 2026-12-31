@@ -296,6 +296,32 @@ en:
         one: "%{count} book attached"
         other: "%{count} books attached"
       requote: "ReJjaek"
+    fields:
+      kind: "Type"
+      author: "Author"
+      body: "Body"
+      status: "Status"
+      created: "Created"
+      actions: "Actions"
+      sort: "Sort"
+    filters:
+      all: "All"
+      search: "Search by text or author name"
+      admin_search: "Search by text, author name, or email"
+      apply: "Search"
+      reset: "Clear filters"
+    actions:
+      direct: "Open"
+      back_to_activity: "Back to activity"
+      back_to_management: "Back to content management"
+    notices:
+      hidden: "The content was hidden."
+      restored: "The content was restored."
+    pagination:
+      page: "Page %{current} of %{total}"
+    empty: "No content yet."
+    no_matches: "No content matches these filters."
+    deleted: "Deleted content"
   content_statuses:
     active: "Normal"
     hidden: "Hidden"
@@ -330,9 +356,8 @@ en:
     nav: "Clubs"
     content_inventory:
       title: "Club activity"
-      back: "Back to group"
+      back: "Back to club"
       total_count: "%{count} posts"
-      navigation_label: "Type"
       navigation:
         all: "All"
         group: "Club Jjaeks"
@@ -345,33 +370,11 @@ en:
         general: "Club Jjaeks"
         book: "Club Jjaeks"
         comments: "Comment"
-      fields:
-        kind: "Type"
-        author: "Author"
-        body: "Body"
-        reference: "Reference"
-        status: "Status"
-        created: "Created"
-        actions: "Actions"
-        sort: "Sort"
-      actions:
-        direct: "Open"
-        back_from_moderation: "Back to content management"
       references:
         book: "Book"
       sorts:
         recent: "Most recent activity"
         oldest: "Oldest activity"
-      filters:
-        search: "Search author name or content"
-        apply: "Search"
-        reset: "Clear filters"
-      tombstones:
-        platform_hidden: "Content hidden by the platform"
-        deleted: "Deleted content"
-      pagination:
-        page: "Page %{current} of %{total}"
-      empty: "No matching group content."
     group_admin: "Club admin: %{name}"
     group_admin_label: "Club admin"
     group_members_label: "Club members"
@@ -718,7 +721,6 @@ en:
     group_content:
       title: "Club activity"
       total_count: "%{count} posts"
-      navigation_label: "Type"
       navigation:
         all: "All"
         requote: "ReJjaeks"
@@ -726,16 +728,6 @@ en:
         general: "Club Jjaeks"
         book: "Club Jjaeks"
         comments: "Comments"
-      fields:
-        author: "Author"
-      filters:
-        search: "Search body or author"
-        apply: "Search"
-        reset: "Clear filters"
-      sorts:
-        recent: "Most recent activity"
-        oldest: "Oldest activity"
-      empty: "No matching club content."
     filters:
       all: "All"
       apply: "Apply"
@@ -1069,9 +1061,9 @@ en:
       internal_note: "Internal note"
       internal_note_hint: "Optional · Not shown to the author or ordinary users."
       group_admin:
-        hide_title: "Hide group comment"
-        hide_description: "Hide the group comment content and record the moderation action."
-        restore_title: "Restore group comment"
+        hide_title: "Hide club comment"
+        hide_description: "Hide the club comment and record the moderation action."
+        restore_title: "Restore club comment"
         restore_description: "Lift the current hide and record a separate restoration reason."
         internal_note_hint: "Optional · Shown only to club operators."
         actions:
@@ -1554,9 +1546,9 @@ en:
       reason: "Hide reason"
       group_admin:
         title: "Group content moderation"
-        hide_title: "Hide group content"
-        hide_description: "Hide the group Jjaek content and record the moderation action."
-        restore_title: "Restore group content"
+        hide_title: "Hide club content"
+        hide_description: "Hide the club Jjaek and record the moderation action."
+        restore_title: "Restore club content"
         restore_description: "Lift the current hide and record a separate restoration reason."
         current_hide: "Current hide action"
         cancel: "Back to Jjaek details"
@@ -1575,8 +1567,8 @@ en:
           hide: "%{actor} hid this at %{time}"
           restore: "%{actor} restored this at %{time}"
       notices:
-        hidden: "The post was hidden from the group."
-        restored: "The post was restored to the group."
+        hidden: "The post was hidden from the club."
+        restored: "The post was restored to the club."
       alerts:
         hide_failed: "The post could not be hidden."
         restore_failed: "The post could not be restored."

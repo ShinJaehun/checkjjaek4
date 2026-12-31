@@ -12,7 +12,7 @@ RSpec.describe "Group content inventory", type: :request do
 
   def inventory_moderation_form_action(path:, filters:)
     page = Nokogiri::HTML(response.body)
-    cancel = page.css("a").find { |link| link.text.strip == I18n.t("groups.content_inventory.actions.back_from_moderation") }
+    cancel = page.css("a").find { |link| link.text.strip == I18n.t("content_inventory.actions.back_to_management") }
     expect(cancel).to be_present
     expect_path_and_query(cancel["href"], path: content_group_path(group), query: filters)
 
@@ -157,24 +157,25 @@ RSpec.describe "Group content inventory", type: :request do
     expect(response).to have_http_status(:ok)
   end
 
-  it "shows complete threads while redacting platform-hidden and deleted bodies" do
+  it "shows complete threads and hidden originals while redacting deleted bodies and platform audit details" do
     author = User.create!(name: "Thread author", email: "group-content-thread-author@example.com", password: "password123!")
+    hidden_author = User.create!(name: "Hidden writer", email: "group-content-hidden-author@example.com", password: "password123!")
     platform_admin = User.create!(name: "Platform admin", email: "group-content-thread-platform@example.com", password: "password123!", global_admin: true)
     base_time = 2.hours.ago
     root = author.jjaeks.create!(group:, content: "VISIBLE_ROOT_BODY", created_at: base_time)
     older_comment = root.comments.create!(user: author, content: "OLDER_COMMENT_BODY", created_at: base_time + 10.minutes)
     newer_comment = root.comments.create!(user: author, content: "NEWER_COMMENT_BODY", created_at: base_time + 20.minutes)
     group_hidden_comment = root.comments.create!(user: author, content: "GROUP_HIDDEN_COMMENT_BODY")
-    platform_hidden_comment = root.comments.create!(user: author, content: "PLATFORM_HIDDEN_COMMENT_BODY")
+    platform_hidden_comment = root.comments.create!(user: hidden_author, content: "PLATFORM_HIDDEN_COMMENT_BODY")
     own_comment = root.comments.create!(user: group_admin, content: "OWN_COMMENT_BODY")
     global_admin_comment = root.comments.create!(user: platform_admin, content: "GLOBAL_ADMIN_COMMENT_BODY")
     Comments::Hide.new(group_hidden_comment, actor: group_admin, public_reason: "other").call!
-    Comments::Hide.new(platform_hidden_comment, actor: platform_admin, public_reason: "other").call!
+    Comments::Hide.new(platform_hidden_comment, actor: platform_admin, public_reason: "other", internal_note: "Platform comment note").call!
 
     group_hidden_root = author.jjaeks.create!(group:, content: "GROUP_HIDDEN_ROOT_BODY")
     Jjaeks::Hide.new(group_hidden_root, actor: group_admin, public_reason: "other").call!
-    platform_hidden_root = author.jjaeks.create!(group:, content: "PLATFORM_HIDDEN_ROOT_BODY")
-    Jjaeks::Hide.new(platform_hidden_root, actor: platform_admin, public_reason: "other").call!
+    platform_hidden_root = hidden_author.jjaeks.create!(group:, content: "PLATFORM_HIDDEN_ROOT_BODY")
+    Jjaeks::Hide.new(platform_hidden_root, actor: platform_admin, public_reason: "other", internal_note: "Platform post note").call!
     deleted_root = author.jjaeks.create!(group:, content: "DELETED_ROOT_BODY")
     deleted_root.comments.create!(user: author, content: "COMMENT_ON_DELETED_ROOT")
     deleted_root.destroy_or_tombstone!
@@ -197,9 +198,8 @@ RSpec.describe "Group content inventory", type: :request do
     thread = document.at_css("tbody[data-thread-id='#{root.id}']")
     expect(document.at_css("#group_content_jjaek_#{root.id} [data-field='metadata']").text).to include("책 1권 첨부", group.name)
     expect(document.at_css("#group_content_jjaek_#{group_hidden_root.id} [data-field='metadata']").text).to include("책 1권 첨부")
-    [ platform_hidden_root, deleted_root ].each do |post|
-      expect(document.at_css("#group_content_jjaek_#{post.id} [data-field='metadata']")).to be_nil
-    end
+    expect(document.at_css("#group_content_jjaek_#{platform_hidden_root.id} [data-field='metadata']").text).to include("책 1권 첨부")
+    expect(document.at_css("#group_content_jjaek_#{deleted_root.id} [data-field='metadata']")).to be_nil
     expect(document.css("[data-field='reference']")).to be_empty
     expect(response.body).not_to include(book.title)
     row_ids = thread.css("tr").map { |row| row["id"] }
@@ -209,17 +209,17 @@ RSpec.describe "Group content inventory", type: :request do
     expect(
       thread.at_css("#group_content_jjaek_#{root.id} [data-field='author'] img")["alt"]
     ).to eq(author.name)
-    expect(document.css("thead th").last.text).to eq(I18n.t("groups.content_inventory.fields.actions"))
+    expect(document.css("thead th").last.text).to eq(I18n.t("content_inventory.fields.actions"))
     root_link = document.at_css("#group_content_jjaek_#{root.id} [data-field='actions'] a")
     comment_link = document.at_css("#group_content_comment_#{newer_comment.id} [data-field='actions'] a")
-    expect(root_link.text).to include(I18n.t("groups.content_inventory.actions.direct"))
+    expect(root_link.text).to include(I18n.t("content_inventory.actions.direct"))
     expect(root_link["href"]).to eq(jjaek_path(root, return_to: content_group_path(group)))
-    expect(comment_link.text).to include(I18n.t("groups.content_inventory.actions.direct"))
+    expect(comment_link.text).to include(I18n.t("content_inventory.actions.direct"))
     expect(comment_link["href"]).to eq(jjaek_path(root, return_to: content_group_path(group), anchor: ActionView::RecordIdentifier.dom_id(newer_comment)))
     actions_for = lambda do |row_id|
       document.css("##{row_id} [data-field='actions'] a").map { |link| [ link.text.strip, link["href"] ] }
     end
-    direct = I18n.t("groups.content_inventory.actions.direct")
+    direct = I18n.t("content_inventory.actions.direct")
     history = I18n.t("admin.jjaeks.moderation.history")
     hide = I18n.t("jjaeks.moderation.group_admin.actions.hide")
     restore = I18n.t("jjaeks.moderation.group_admin.actions.restore")
@@ -261,10 +261,17 @@ RSpec.describe "Group content inventory", type: :request do
     expect(document.css("[data-field='actions'] a[href^='/admin/']")).to be_empty
     expect(response.body).to include("VISIBLE_ROOT_BODY", "OLDER_COMMENT_BODY", "GROUP_HIDDEN_ROOT_BODY", "GROUP_HIDDEN_COMMENT_BODY")
     expect(response.body).to include("COMMENT_ON_DELETED_ROOT")
-    expect(response.body).not_to include("PLATFORM_HIDDEN_ROOT_BODY", "PLATFORM_HIDDEN_COMMENT_BODY", "DELETED_ROOT_BODY", "OTHER_GROUP_BODY")
-    expect(document.at_css("#group_content_jjaek_#{platform_hidden_root.id} [data-field='body']").text).to include(I18n.t("groups.content_inventory.tombstones.platform_hidden"))
-    expect(document.at_css("#group_content_comment_#{platform_hidden_comment.id} [data-field='body']").text).to include(I18n.t("groups.content_inventory.tombstones.platform_hidden"))
-    expect(document.at_css("#group_content_jjaek_#{deleted_root.id} [data-field='body']").text).to include(I18n.t("groups.content_inventory.tombstones.deleted"))
+    expect(response.body).to include(platform_hidden_root.content, platform_hidden_comment.content)
+    expect(response.body).not_to include("DELETED_ROOT_BODY", "OTHER_GROUP_BODY", "Platform comment note", "Platform post note")
+    [ "#group_content_jjaek_#{platform_hidden_root.id}", "#group_content_comment_#{platform_hidden_comment.id}",
+      "#group_content_card_jjaek_#{platform_hidden_root.id}", "#group_content_card_comment_#{platform_hidden_comment.id}" ].each do |selector|
+      item = document.at_css(selector)
+      expect(item.at_css("[data-field='author'] img")["alt"]).to eq(hidden_author.name)
+      expect(item.at_css("[data-field='hidden-notice']").text).to include(I18n.t("jjaeks.moderation.reasons.other"))
+    end
+    expect(document.at_css("#group_content_jjaek_#{platform_hidden_root.id} [data-field='hidden-notice']").text).to include(I18n.t("jjaeks.moderation.hidden_by_system_admin"))
+    expect(document.at_css("#group_content_comment_#{platform_hidden_comment.id} [data-field='hidden-notice']").text).to include(I18n.t("comments.moderation.hidden_by_platform"))
+    expect(document.at_css("#group_content_jjaek_#{deleted_root.id} [data-field='body']").text).to include(I18n.t("content_inventory.deleted"))
     active_status = document.at_css("#group_content_jjaek_#{root.id} [data-field='status'] span")
     hidden_status = document.at_css("#group_content_jjaek_#{group_hidden_root.id} [data-field='status'] span")
     deleted_status = document.at_css("#group_content_jjaek_#{deleted_root.id} [data-field='status'] span")
@@ -294,10 +301,30 @@ RSpec.describe "Group content inventory", type: :request do
     end
 
     { "group" => platform_hidden_root, "comments" => platform_hidden_comment }.each do |section, hidden_record|
-      get content_group_path(group), params: { content: section, content_status: "hidden", content_q: hidden_record.content }
-      results = Nokogiri::HTML(response.body)
-      expect(results.css("#group_content_timeline tbody tr")).to be_empty
-      expect(results.at_css("[data-field='content-count']").text).to eq(I18n.t("content_inventory.counts.#{section}", count: 0))
+      [ hidden_record.content, hidden_author.name ].each do |term|
+        get content_group_path(group), params: { content: section, content_status: "hidden", content_q: term }
+        results = Nokogiri::HTML(response.body)
+        expect(results.css("#group_content_timeline tbody tr").map { |row| row.at_css("[data-field='excerpt']").text }).to eq([ hidden_record.content ])
+        expect(results.at_css("[data-field='content-count']").text).to eq(I18n.t("content_inventory.counts.#{section}", count: 1))
+      end
+    end
+  end
+
+  it "keeps the administrator's own platform-hidden originals readable without granting moderation actions" do
+    platform_admin = User.create!(name: "Platform admin", email: "own-hidden-inventory@example.com", password: "password123!", global_admin: true)
+    root = group_admin.jjaeks.create!(group:, content: "MY HIDDEN INVENTORY POST")
+    comment = root.comments.create!(user: group_admin, content: "MY HIDDEN INVENTORY REPLY")
+    Jjaeks::Hide.new(root, actor: platform_admin, public_reason: "other", internal_note: "Private platform note").call!
+    Comments::Hide.new(comment, actor: platform_admin, public_reason: "other").call!
+    sign_in group_admin
+
+    [ root, comment ].each do |target|
+      get content_group_path(group), params: { content_status: "hidden", content_q: target.content }
+      page = Nokogiri::HTML(response.body)
+      thread = page.at_css("tbody[data-thread-id='#{root.id}']")
+      expect(thread.text).to include(root.content, comment.content)
+      expect(thread.css("[data-action-slot='history'] a, [data-action-slot='moderation'] a")).to be_empty
+      expect(response.body).not_to include("Private platform note")
     end
   end
 
@@ -321,6 +348,7 @@ RSpec.describe "Group content inventory", type: :request do
 
     post hide_action, params: { moderation_action: { public_reason: "other" } }
     expect(root.reload).to be_hidden
+    expect(flash[:notice]).to eq(I18n.t("content_inventory.notices.hidden"))
     expect_path_and_query(response.location, path: content_group_path(group), query: filters)
 
     filters[:content_status] = "hidden"
@@ -333,6 +361,7 @@ RSpec.describe "Group content inventory", type: :request do
     restore_action = inventory_moderation_form_action(path: jjaek_group_restorations_path(root), filters:)
     post restore_action, params: { expected_action_id: root.current_hide_action.id, moderation_action: { public_reason: "Reviewed" } }
     expect(root.reload).not_to be_hidden
+    expect(flash[:notice]).to eq(I18n.t("content_inventory.notices.restored"))
     expect_path_and_query(response.location, path: content_group_path(group), query: filters)
 
     get new_jjaek_group_hide_path(root)
@@ -396,7 +425,9 @@ RSpec.describe "Group content inventory", type: :request do
     expect(book_document.css("tbody tr").map { |row| row["id"] }).to eq([ "group_content_jjaek_#{general.id}", "group_content_jjaek_#{book_root.id}" ])
     expect(book_document.at_css("[data-field='content-count']").text).to eq("동아리짹 2건")
     expect(book_document.at_css("select[name='content_sort'] option[selected]").text).to eq("오래된 작성순")
-    expect(book_document.at_css("nav[aria-label='#{I18n.t("groups.content_inventory.navigation_label")}'] a[aria-current='page']").text).to include(I18n.t("groups.content_inventory.navigation.group"))
+    expect(book_document.at_css("nav[aria-label='#{I18n.t("content_inventory.fields.kind")}'] a[aria-current='page']").text).to include(I18n.t("groups.content_inventory.navigation.group"))
+    search_label = I18n.t("content_inventory.filters.search")
+    expect(book_document.at_css("input[name='content_q'][aria-label='#{search_label}'][placeholder='#{search_label}']")).to be_present
     expect(book_document.at_css("input[name='content_q']")["value"]).to eq("SORT_SCOPE")
     expect(book_document.at_css("select[name='content_status'] option[selected]")["value"]).to eq("active")
     expect(book_document.at_css("select[name='content_sort'] option[selected]")["value"]).to eq("oldest")
@@ -419,7 +450,7 @@ RSpec.describe "Group content inventory", type: :request do
 
     get content_group_path(group), params: { content_q: author.email }
     expect(Nokogiri::HTML(response.body).css("tbody[data-thread-id]")).to be_empty
-    expect(response.body).to include(I18n.t("groups.content_inventory.empty"))
+    expect(response.body).to include(I18n.t("content_inventory.no_matches"))
 
     get content_group_path(group), params: { content_q: "Unique Writer", content: "group" }
     expect(Nokogiri::HTML(response.body).css("tbody tr").map { |row| row["id"] })

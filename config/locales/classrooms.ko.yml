@@ -21,10 +21,8 @@ ko:
     limit_hint: "승인 대기와 운영 중인 교실을 합해 최대 %{maximum}개까지 신청·운영할 수 있습니다."
     content_inventory:
       activity: "교실 활동"
+      jjaeks: "교실짹"
       total_count: "스레드 %{count}건"
-      search: "본문 또는 작성자 이름 검색"
-      admin_search: "본문, 작성자 이름 또는 이메일 검색"
-      empty: "조건에 맞는 교실 콘텐츠가 없습니다."
       history: "운영 이력"
       sorts:
         recent: "최근 활동순"

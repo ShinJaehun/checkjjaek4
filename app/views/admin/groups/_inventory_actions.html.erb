@@ -1,4 +1,5 @@
-<% inventory_params = request.query_parameters.merge(inventory: request.query_parameters) %>
+<% filters = GroupContentReturnContext.admin_inventory_params(params) %>
+<% inventory_params = filters.present? ? { inventory: filters } : {} %>
 <%= link_to t("admin.groups.index.actions.show"),
             admin_group_path(group, inventory_params),
             class: "ui-button ui-button-secondary" %>

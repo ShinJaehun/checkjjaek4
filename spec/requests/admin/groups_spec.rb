@@ -390,6 +390,7 @@ RSpec.describe "Admin group approvals", type: :request do
       "비공개 동아리",
       "운영 중"
     )
+    expect(identity.at_css("h1 a[href='#{group_path(active_group)}']").text).to eq(active_group.name)
     type_badge = identity.at_css("[data-group-type='private_group']")
     status_badge = identity.at_css("[data-field='current-status']")
     expect(type_badge.text.strip).to eq(I18n.t("groups.types.private_group"))
@@ -777,13 +778,14 @@ RSpec.describe "Admin group approvals", type: :request do
       group_type: "public_group",
       status: "active",
       sort: "name",
-      page: 1
+      page: 1,
+      per_page: 50
     }
     sign_in admin
 
     get admin_groups_path, params: inventory_params
 
-    detail_path = admin_group_path(active_group, inventory_params)
+    detail_path = admin_group_path(active_group, inventory: inventory_params)
     document = Nokogiri::HTML(response.body)
     detail_link = document.at_css("#group_#{active_group.id} a[href^='#{admin_group_path(active_group)}?']")
     content_link = document.at_css("#group_#{active_group.id} a[href^='#{content_admin_group_path(active_group)}?']")
@@ -792,9 +794,13 @@ RSpec.describe "Admin group approvals", type: :request do
       expect(link).to be_present
       query = Rack::Utils.parse_nested_query(URI.parse(link["href"]).query)
       expected_params = inventory_params.stringify_keys.transform_values(&:to_s)
-      expect(query).to include(expected_params)
-      expect(query["inventory"]).to eq(expected_params)
+      expect(query).to eq("inventory" => expected_params)
     end
+
+    get content_link["href"]
+    activity_document = Nokogiri::HTML(response.body)
+    expect(activity_document.at_css("select[name='per_page'] option[selected]")["value"]).to eq("30")
+    expect(activity_document.at_css("a[data-back-link]")["href"]).to eq(admin_groups_path(inventory_params))
 
     get detail_path
 
@@ -802,7 +808,7 @@ RSpec.describe "Admin group approvals", type: :request do
     back_link = detail_document.at_css("a[href='#{admin_groups_path(inventory_params)}']")
     expect(back_link["href"]).to eq(admin_groups_path(inventory_params))
     expect(detail_document.css("a[href='#{admin_groups_path(inventory_params)}']").one?).to be(true)
-    expect(detail_document.at_css("a[href='#{content_admin_group_path(active_group, inventory_params)}']")).to be_present
+    expect(detail_document.at_css("a[href='#{content_admin_group_path(active_group, inventory: inventory_params)}']")).to be_present
 
     context = { inventory: inventory_params.merge(per_page: 50), content: "comments", content_q: "Search", all_page: 2, per_page: 100 }
     get content_admin_group_path(active_group), params: context
@@ -811,6 +817,14 @@ RSpec.describe "Admin group approvals", type: :request do
     content_document = Nokogiri::HTML(response.body)
     expect(content_document.at_css("a[data-back-link]")["href"]).to eq(admin_groups_path(context[:inventory]))
     expect(content_document.at_css(%(a[href="#{admin_group_path(active_group, context)}"]))).to be_present
+
+    get content_admin_group_path(active_group, per_page: 100)
+    activity_document = Nokogiri::HTML(response.body)
+    expect(activity_document.at_css("a[data-back-link]")["href"]).to eq(admin_groups_path)
+    get activity_document.at_css("#admin_group_identity a[href^='#{admin_group_path(active_group)}?']")["href"]
+    detail_document = Nokogiri::HTML(response.body)
+    expect(detail_document.at_css("a[data-back-link]")["href"]).to eq(admin_groups_path)
+    expect(detail_document.at_css("a[href='#{content_admin_group_path(active_group, content: 'all', per_page: 100)}']")).to be_present
   end
 
   it "applies whitelisted sorts and ignores invalid values" do
@@ -911,7 +925,7 @@ RSpec.describe "Admin group approvals", type: :request do
     controls = document.at_css("#admin_group_activity_controls")
     expect(identity).to be_present
     expect(controls).to be_present
-    expect(identity.at_css("h1").text.strip).to eq(active_group.name)
+    expect(identity.at_css("h1 a[href='#{group_path(active_group)}']").text).to eq(active_group.name)
     expect(identity.at_css("[data-group-type='private_group']").text.strip).to eq("비공개 동아리")
     expect(identity.at_css("[data-field='current-status']").text.strip).to eq("운영 중")
     expect(identity.text).not_to include(I18n.t("admin.groups.fields.created"))
@@ -961,7 +975,8 @@ RSpec.describe "Admin group approvals", type: :request do
       author_cell = row.at_css("[data-field='author']")
       expect(author_cell.at_css("img")['alt']).to eq(author.name)
       author_link = author_cell.at_css("a[href='#{admin_user_path(author)}']")
-      expect(author_link.text.strip).to eq(author.name.truncate(15))
+      expect(author_link.text.strip).to eq(author.name)
+      expect(author_link["class"]).to include("truncate")
       expect(author_link["title"]).to eq(author.name)
     end
     expect(general_row.at_css("[data-field='reference']")).to be_nil
@@ -991,7 +1006,7 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(comment_row.at_css("[data-field='status'] span")["class"]).to include("bg-emerald-100")
     expect(general_row.at_css("[data-field='status']").text.strip).to eq("정상")
     expect(general_row.at_css("[data-field='status'] span")["class"]).to include("bg-emerald-100")
-    expect(deleted_row.at_css("[data-field='body']").text.strip).to eq("-")
+    expect(deleted_row.at_css("[data-field='body']").text.strip).to eq(I18n.t("content_inventory.deleted"))
     expect(deleted_row.at_css("[data-field='metadata']")).to be_nil
     expect(deleted_row.at_css("[data-field='status']").text.strip).to eq("삭제됨")
     expect(deleted_row.at_css("[data-field='status'] span")["class"]).to include("bg-stone-200")
@@ -1031,7 +1046,7 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(comment_card.at_css("header time + [data-field='status']").text.strip).to eq(I18n.t("content_statuses.active"))
     expect(comment_card.at_css("[data-field='author'] img")["alt"]).to eq(member.name)
     expect(comment_card.at_css("[data-field='author'] a")["href"]).to eq(admin_user_path(member))
-    expect(comment_card.at_css("[data-field='author'] a").text.strip).to eq(member.name.truncate(15))
+    expect(comment_card.at_css("[data-field='author'] a.truncate").text.strip).to eq(member.name)
     expect(comment_card.at_css("[data-field='author'] a")["title"]).to eq(member.name)
     expect(comment_card["data-thread-reply"]).to eq("true")
 
@@ -1053,7 +1068,9 @@ RSpec.describe "Admin group approvals", type: :request do
     get content_admin_group_path(inactive_group)
 
     expect(response).to have_http_status(:ok)
-    thread = Nokogiri::HTML(response.body).at_css("#admin_group_content_timeline tbody[data-thread-id='#{root.id}']")
+    document = Nokogiri::HTML(response.body)
+    expect(document.at_css("#admin_group_identity h1 a[href='#{group_path(inactive_group)}']").text).to eq(inactive_group.name)
+    thread = document.at_css("#admin_group_content_timeline tbody[data-thread-id='#{root.id}']")
     expect(thread.css("tr").map { |row| row["id"] }).to eq(
       [ "group_timeline_jjaek_#{root.id}", "group_timeline_comment_#{comment.id}" ]
     )
@@ -1078,9 +1095,11 @@ RSpec.describe "Admin group approvals", type: :request do
       get page.at_css("#{row} [data-action-slot='moderation'] a")["href"]
       page = Nokogiri::HTML(response.body)
       expect(page.at_css("a[data-back-link]")["href"]).to eq(list_path)
+      expect(page.at_css("a[data-back-link]").text.strip).to eq(I18n.t("content_inventory.actions.back_to_activity"))
       expect(page.css("a[href='#{list_path}']").size).to be >= 2
       post page.at_css("form[action*='/hides']")["action"], params: { moderation_action: { public_reason: "other" } }
       expect(response).to redirect_to(list_path)
+      expect(flash[:notice]).to eq(I18n.t("content_inventory.notices.hidden"))
       expect(record.reload).to be_hidden
 
       restore_path = content_admin_group_path(active_group, selection.merge(content_status: "hidden"))
@@ -1091,6 +1110,7 @@ RSpec.describe "Admin group approvals", type: :request do
       post page.at_css("form[action*='/restorations']")["action"], params: { expected_action_id: record.current_hide_action.id,
         moderation_action: { public_reason: "Reviewed" } }
       expect(response).to redirect_to(restore_path)
+      expect(flash[:notice]).to eq(I18n.t("content_inventory.notices.restored"))
       expect(record.reload).not_to be_hidden
     end
 
@@ -1219,7 +1239,8 @@ RSpec.describe "Admin group approvals", type: :request do
 
     get content_admin_group_path(active_group)
     filter_document = Nokogiri::HTML(response.body)
-    expect(filter_document.at_css("input[name='content_q']")).to be_present
+    admin_search = I18n.t("content_inventory.filters.admin_search")
+    expect(filter_document.at_css("input[name='content_q'][aria-label='#{admin_search}'][placeholder='#{admin_search}']")).to be_present
     expect(filter_document.at_css("select[name='content_status']")).to be_present
     expect(filter_document.css("select[name='content_status'] option").map { |option| option.text.strip }).to eq(
       [ "전체", "정상", "숨김", "삭제됨" ]
@@ -1232,14 +1253,17 @@ RSpec.describe "Admin group approvals", type: :request do
       { content_status: "active" } => [ general, book_jjaek, deleted ],
       { content_status: "hidden" } => [ general, hidden_jjaek ],
       { content_status: "deleted" } => [ deleted ],
-      { content_q: "FILTER_GROUP_HIDDEN_COMMENT", content_status: "active" } => [ general ],
-      { content_q: "FILTER_GROUP_GENERAL", content_status: "hidden" } => [ general ],
-      { content_q: "PRESERVE_FILTER_GROUP_DELETED", content_status: "deleted" } => [ deleted ]
+      { content_q: "FILTER_GROUP_HIDDEN_COMMENT", content_status: "active" } => [],
+      { content_q: "FILTER_GROUP_GENERAL", content_status: "hidden" } => [],
+      { content_q: "PRESERVE_FILTER_GROUP_DELETED", content_status: "deleted" } => [],
+      { content_q: "FILTER_GROUP_HIDDEN_COMMENT", content_status: "hidden" } => [ general ],
+      { content_q: "FILTER_GROUP_HIDDEN_JJAEK", content_status: "hidden" } => [ hidden_jjaek ]
     }.each do |filters, expected_roots|
       get content_admin_group_path(active_group), params: filters
       document = Nokogiri::HTML(response.body)
       threads = document.css("#admin_group_content_timeline tbody[data-thread-id]")
       expect(threads.map { |thread| thread["data-thread-id"].to_i }).to match_array(expected_roots.map(&:id))
+      expect(document.at_css("[data-field='content-count']").text).to eq(I18n.t("content_inventory.counts.all", count: expected_roots.size))
       expect(document.css("#admin_group_content_timeline th").map { |header| header.text.strip }).to eq(
         [ "유형", "작성자", "본문", "상태", "작성 시각", "작업" ]
       )
@@ -1266,7 +1290,7 @@ RSpec.describe "Admin group approvals", type: :request do
       expect(document.at_css("[data-field='content-count']").text).to eq(I18n.t("content_inventory.counts.#{filters[:content]}", count: expected_items.size))
     end
 
-    get content_admin_group_path(active_group), params: { content_q: "FILTER_GROUP_COMMENT" }
+    get content_admin_group_path(active_group), params: { content_q: "FILTER_GROUP_COMMENT", content_status: "active" }
     search_document = Nokogiri::HTML(response.body)
     expect(search_document.css("tbody[data-thread-id]").map { |thread| thread["data-thread-id"].to_i }).to eq([ general.id ])
     expect(search_document.at_css("tbody[data-thread-id='#{general.id}']").css("tr").map { |row| row["id"] }).to eq(
@@ -1306,16 +1330,14 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(invalid_document.at_css("#admin_group_activity_controls nav a[aria-current='page']").text.strip).to eq("전체")
     expect(invalid_document.at_css("input[name='content_q']")["value"]).to be_blank
 
+    inventory = { q: "Filtered content group", group_type: "public_group", status: "active", sort: "name", page: 2, per_page: 100 }
     get content_admin_group_path(active_group), params: {
       content: "comments",
       content_q: "FILTER",
       content_status: "active",
       content_sort: "oldest",
-      q: "Filtered content group",
-      group_type: "public_group",
-      status: "active",
-      sort: "name",
-      page: 2,
+      inventory:,
+      per_page: 50,
       all_page: 2
     }
     filtered_document = Nokogiri::HTML(response.body)
@@ -1323,15 +1345,7 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(filtered_document.at_css("nav[aria-label='유형'] a[aria-current='page']").text.strip).to eq("댓글")
     reset_link = filtered_document.css("a").find { |link| link.text.strip == "조건 초기화" }
     expect(reset_link["href"]).to eq(
-      content_admin_group_path(
-        active_group,
-        q: "Filtered content group",
-        group_type: "public_group",
-        status: "active",
-        sort: "name",
-        page: 2,
-        content: "comments"
-      )
+      content_admin_group_path(active_group, inventory:, content: "comments", per_page: 50)
     )
     book_link = filtered_document.css("nav a").find { |link| link.text.strip == "동아리짹" }
     expect(book_link["href"]).to include(
@@ -1344,13 +1358,7 @@ RSpec.describe "Admin group approvals", type: :request do
 
     back_link = filtered_document.at_css(%(main a[data-back-link="true"]))
     expect(back_link["href"]).to eq(
-      admin_groups_path(
-        q: "Filtered content group",
-        group_type: "public_group",
-        status: "active",
-        sort: "name",
-        page: 2
-      )
+      admin_groups_path(inventory)
     )
     expect(back_link["href"]).not_to include("content=", "content_", "all_page")
 
@@ -1358,11 +1366,8 @@ RSpec.describe "Admin group approvals", type: :request do
     expect(details_link["href"]).to eq(
       admin_group_path(
         active_group,
-        q: "Filtered content group",
-        group_type: "public_group",
-        status: "active",
-        sort: "name",
-        page: 2,
+        inventory:,
+        per_page: 50,
         all_page: 2,
         content: "comments",
         content_q: "FILTER",
@@ -1370,6 +1375,15 @@ RSpec.describe "Admin group approvals", type: :request do
         content_sort: "oldest"
       )
     )
+
+    get reset_link["href"]
+    reset_document = Nokogiri::HTML(response.body)
+    expect(reset_document.at_css("input[name='content_q']")["value"]).to be_blank
+    status_select = reset_document.at_css("select[name='content_status']")
+    expect((status_select.at_css("option[selected]") || status_select.at_css("option"))["value"]).to eq("")
+    sort_select = reset_document.at_css("select[name='content_sort']")
+    expect((sort_select.at_css("option[selected]") || sort_select.at_css("option"))["value"]).to eq("recent")
+    expect(reset_document.at_css("select[name='per_page'] option[selected]")["value"]).to eq("50")
   end
 
   it "paginates complete Group threads by latest activity at the database boundary" do
