@@ -121,7 +121,12 @@ RSpec.describe "Private classroom notification inboxes", type: :request do
     expect(response).to have_http_status(:not_found)
   end
 
-  it "shows the classroom then the teacher avatar on both kinds of student notifications" do
+  it "shows the classroom and the teacher's default avatar to students even when the teacher has uploaded an avatar" do
+    File.open(Rails.root.join("app/assets/images/avatars/user_profile_01_128.png")) do |file|
+      teacher.avatar.attach(io: file, filename: "teacher-avatar.png", content_type: "image/png")
+    end
+    expect(teacher.reload.avatar).to be_attached
+
     post_notification = notify_post_from(teacher, "For the student")
     jjaek = post_notification.notifiable
     comment = jjaek.comments.create!(user: teacher, content: "Additional detail")
@@ -138,6 +143,15 @@ RSpec.describe "Private classroom notification inboxes", type: :request do
       expect_classroom_message(card, message: "#{classroom.name}에서 #{teacher.name}님이 내게 #{sentence}", sender: teacher, avatar:)
     end
     expect([ post_notification, reply ].map { |notification| notification.reload.read_at }).to all(be_present)
+
+    get classroom_teacher_profile_path(classroom)
+    expect(response).to have_http_status(:ok)
+    expect(html.at_css("#profile-header img")["src"]).to include(format("user_profile_%02d_512", teacher.default_avatar_index))
+
+    get user_avatar_image_path(teacher, size: 128)
+    expect(response).to redirect_to(new_user_session_path)
+    get user_path(teacher)
+    expect(response).to redirect_to(new_user_session_path)
   end
 
   it "removes the notification for a deleted Jjaek while preserving a surviving comment on its tombstone" do

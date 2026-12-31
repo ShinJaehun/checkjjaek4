@@ -267,10 +267,10 @@ inbox record다. 두 관리자 이전 event를 새 generic transfer event로 합
 | `admin_role_revoked` | 해당 `GroupMembershipEvent` | 이전 Group admin, actor 제외 | Group 이름과 자신의 관리자 권한 해제 사실 |
 | `admin_role_granted` | 해당 `GroupMembershipEvent` | 새 Group admin, actor 제외 | Group 이름과 자신의 관리자 권한 부여 사실 |
 
-`opening_requested`는 일반 사용자의 개설 신청에서 생긴다. global admin이
-자기 Group을 직접 만들면 `opening_approved`가 생성되지만 actor와 Group admin이
-같으므로 self Notification은 없다. 개설·재운영 신청을 받는 global admin은 각
-신청 사건 시점의 계정·권한 상태를 기준으로 선정한다. `reactivation_approved`에서는
+`opening_requested`는 일반 사용자의 개설 신청에서, `opening_approved`는 시스템 관리자의
+신청 승인에서 생긴다. [시스템 관리자 전용 계정](global_admin_role_management.md)은 동아리를 직접 개설할 수 없다.
+개설·재운영 신청을 받는 global admin은 각 신청 사건 시점의 계정·권한 상태를 기준으로 선정한다.
+`reactivation_approved`에서는
 Group admin도 active membership을 통해 포함한다. 운영 종료와 재운영 승인의
 recipient ID는 중복 제거하고 pending·invited membership을 제외하며, 상태 변경
 transaction 안에서 사건 시점에 snapshot한다.

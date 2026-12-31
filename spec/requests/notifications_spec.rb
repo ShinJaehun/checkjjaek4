@@ -1030,6 +1030,9 @@ RSpec.describe "Notifications", type: :request do
     expect(article.to_html).not_to include(actor.name, "PRIVATE_INTERNAL_NOTE")
     expect(article.at_css("img")).to be_nil
     expect(article.at_css("a")["href"]).to eq(jjaek_path(jjaek, return_to: notifications_path))
+
+    I18n.with_locale(:en) { get notifications_path }
+    expect(notification_text(parse_html.at_css("article a > p"))).to eq("#{group.name} hid my Jjaek.")
   end
 
   { jjaek: "짹", comment: "댓글" }.each do |content_type, label|
@@ -1067,6 +1070,13 @@ RSpec.describe "Notifications", type: :request do
         expect(card.css("a").map { |link| link["href"] }).to eq([ destination ])
       end
       expect(cards.to_html).not_to include(actor.name, "PRIVATE_HIDE_NOTE", "PRIVATE_RESTORE_NOTE", "PRIVATE_POST_CONTENT", "PRIVATE_COMMENT_CONTENT")
+
+      I18n.with_locale(:en) { get notifications_path }
+      subject_name = content_type == :jjaek ? "Jjaek" : "comment"
+      expect(parse_html.css("article").map { |card| notification_text(card.at_css("a > p")) }).to contain_exactly(
+        "In #{group.name}, System admin hid my #{subject_name}.",
+        "In #{group.name}, System admin restored my #{subject_name}."
+      )
 
       membership.destroy!
       get notifications_path
@@ -1130,6 +1140,9 @@ RSpec.describe "Notifications", type: :request do
     article = parse_html.at_css("article")
     expect(article.at_css("a")["href"]).to eq(jjaek_path(jjaek, return_to: notifications_path, anchor: "comment_#{comment.id}"))
     expect(notification_text(article.at_css("a > p"))).to eq("시스템 관리자가 내 댓글을 숨겼습니다.")
+
+    I18n.with_locale(:en) { get notifications_path }
+    expect(notification_text(parse_html.at_css("article a > p"))).to eq("System admin hid my comment.")
   end
 
   it "does not link to a moderated jjaek that the recipient can no longer read" do
