@@ -605,6 +605,57 @@ RSpec.describe "Notifications", type: :request do
     expect(notification.reload.read_at).to be_present
   end
 
+  context "when an unread notification is present" do
+    let(:notification) do
+      post = actor.jjaeks.create!(target_user: recipient, content: "Unread notification")
+      Notification.notify_profile_jjaek_created(post)
+    end
+
+    before do
+      notification
+      sign_in recipient
+    end
+
+    it "leaves the notification unread on HEAD" do
+      head notifications_path
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to be_empty
+      expect(notification.reload.read_at).to be_nil
+    end
+
+    { "X-Sec-Purpose" => "prefetch", "Sec-Purpose" => "prefetch;prerender", "Purpose" => "prefetch" }.each do |header, value|
+      it "leaves the notification unread on prefetch with #{header}" do
+        get notifications_path, headers: { header => value }
+
+        expect(response).to have_http_status(:ok)
+        expect(notification.reload.read_at).to be_nil
+      end
+    end
+
+    it "rejects a JSON URL without marking the notification as read" do
+      get notifications_path(format: :json)
+
+      expect(response).to have_http_status(:not_acceptable)
+      expect(notification.reload.read_at).to be_nil
+    end
+
+    it "rejects a JSON-only Accept header without marking the notification as read" do
+      get notifications_path, headers: { "Accept" => "application/json" }
+
+      expect(response).to have_http_status(:not_acceptable)
+      expect(notification.reload.read_at).to be_nil
+    end
+
+    it "renders HTML and marks the notification as read when Turbo also accepts HTML" do
+      get notifications_path, headers: { "Accept" => "text/vnd.turbo-stream.html, text/html, application/xhtml+xml" }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("text/html")
+      expect(notification.reload.read_at).to be_present
+    end
+  end
+
   it "displays twenty notifications and marks all notifications present on entry as read" do
     received_at = Time.current.change(usec: 0)
     posts = Array.new(23) do |index|

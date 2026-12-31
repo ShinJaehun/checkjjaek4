@@ -1,6 +1,8 @@
 class NotificationsController < Classrooms::PortalController
   def index
     authorize Notification
+    return head :not_acceptable unless request.negotiate_mime([ Mime[:html] ])
+
     inbox = policy_scope(Notification)
     unread = inbox.unread
     # Capture unread IDs across the inbox before loading any page associations.
@@ -8,14 +10,21 @@ class NotificationsController < Classrooms::PortalController
     @unread_notification_ids = unread_ids.to_set
     @notification_page = Admin::InventoryPage.new(inbox.recent, page: params[:page], fixed_per_page: 20)
     @notifications = @notification_page.records.includes(:notifiable, :actor_student, actor: { avatar_attachment: :blob }).to_a
-    mark_notifications_as_read(unread, unread_ids)
     prepare_notification_display_data
+    mark_notifications_as_read(unread, unread_ids) if request.get? && !prefetch_request?
+    render :index, formats: :html
   end
 
   private
 
+  def prefetch_request?
+    %w[X-Sec-Purpose Sec-Purpose Purpose].any? do |header|
+      request.headers[header].to_s.split(/[;,\s]+/).any? { |purpose| purpose.casecmp?("prefetch") }
+    end
+  end
+
   def prepare_notification_display_data
-    # Only the read-only display phase reuses policy results; read-state mutations are already complete.
+    # Policy results are shared by the card message and destination during rendering.
     @notification_policy_results = {}
     notifiables = @notifications.filter_map(&:notifiable)
     events = notifiables.grep(GroupLifecycleEvent) + notifiables.grep(GroupMembershipEvent)

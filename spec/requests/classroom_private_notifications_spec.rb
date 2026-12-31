@@ -58,6 +58,13 @@ RSpec.describe "Private classroom notification inboxes", type: :request do
     login_student(student)
     get classroom_path(classroom)
     expect(html.at_css("#notification-badge").text.strip).to eq("21")
+
+    get notifications_path, headers: { "X-Sec-Purpose" => "prefetch" }
+    expect(response).to have_http_status(:ok)
+    expect(html.css("article").size).to eq(20)
+    expect(html.at_css("#notification-badge").text.strip).to eq("21")
+    expect(visible.map { |notification| notification.reload.read_at }).to all(be_nil)
+
     get notifications_path
     expect(html.css("article").size).to eq(20)
     expect(html.at_css("a[href='#{announcements_path}']")).to be_nil
