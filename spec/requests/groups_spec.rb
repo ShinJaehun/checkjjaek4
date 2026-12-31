@@ -1151,7 +1151,7 @@ RSpec.describe "Groups", type: :request do
 
       page = Nokogiri::HTML(response.body)
       expect(page.at_css(%(main a[data-back-link="true"][href="#{admin_groups_path}"])).text.strip).to eq("동아리 관리로")
-      expect(page.at_css(%(a[href="#{group_path(group)}"]))).to be_nil
+      expect(page.at_css(%(#admin_group_identity a[href="#{group_path(group)}"])).text.strip).to eq(group.name)
       expect(page.at_css("nav[aria-label='운영 관리'] a[href='#{admin_groups_path}'][aria-current='page']")).to be_present
       identity = page.at_css("#admin_group_identity")
       expect(identity.at_css("h1").text).to eq(group.name)
