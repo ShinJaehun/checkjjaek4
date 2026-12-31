@@ -12,6 +12,71 @@ RSpec.describe Classrooms::ModerateContent do
     described_class.new(target, actor:, operation:, expected_action_id:, public_reason:, internal_note: "Audit memo").call!
   end
 
+  it "delivers each public action to its student or User author with the exact linked audit" do
+    teacher_post = classroom.classroom_jjaeks.create!(user: teacher, content: "Teacher post")
+    teacher_reply = post.comments.create!(user: teacher, content: "Teacher reply")
+    [ [ post, teacher, "jjaek" ], [ reply, teacher, "comment" ],
+      [ teacher_post, admin, "jjaek" ], [ teacher_reply, admin, "comment" ],
+      [ post, admin, "jjaek" ], [ reply, admin, "comment" ] ].each do |target, actor, kind|
+      hide = moderate(target, actor:, expected_action_id: target.moderation_actions.maximum(:id))
+      restore = moderate(target, actor:, operation: "restore", expected_action_id: hide.id, public_reason: "Resolved")
+
+      { hide => "hidden", restore => "restored" }.each do |action, operation|
+        notice = Notification.where(notifiable: action).sole
+        expect(notice).to have_attributes(action: "classroom_#{kind}_#{operation}", actor:,
+                                         recipient: target.user, recipient_student: target.student)
+      end
+    end
+  end
+
+  it "waits for the outer transaction and sends no notification for a rolled-back action" do
+    post
+    expect do
+      ClassroomJjaek.transaction(requires_new: true) do
+        moderate
+        expect(Notification.where(recipient_student: student)).to be_empty
+        raise ActiveRecord::Rollback
+      end
+    end.not_to change(Notification, :count)
+    expect(post.reload).not_to be_hidden
+    expect(post.moderation_actions).to be_empty
+
+    action = nil
+    ClassroomJjaek.transaction(requires_new: true) do
+      action = moderate
+      expect(Notification.where(notifiable: action)).to be_empty
+    end
+    expect(Notification.where(notifiable: action).sole.recipient_student).to eq(student)
+  end
+
+  it "keeps the committed state and audit if delivery fails" do
+    allow(Notification).to receive(:notify_once).and_raise(ActiveRecord::RecordInvalid.new(Notification.new))
+    expect(Rails.logger).to receive(:error).with(/Moderation notification delivery failed.*classroom_jjaek_hidden.*RecordInvalid/)
+
+    action = moderate
+
+    expect(Notification.where(notifiable: action)).to be_empty
+    expect(post.reload).to be_hidden
+    expect(post.moderation_actions.sole).to eq(action)
+  end
+
+  it "does not notify for self moderation, private content, stale requests, or author deletion" do
+    own_post = classroom.classroom_jjaeks.create!(user: teacher, content: "Own post")
+    private_post = classroom.classroom_jjaeks.create!(student:, target_user: teacher, content: "Private post")
+    private_reply = private_post.comments.create!(student:, content: "Private reply")
+    hide = moderate
+
+    expect do
+      expect { moderate(own_post) }.to raise_error(Pundit::NotAuthorizedError)
+      [ private_post, private_reply ].each do |target|
+        expect { moderate(target, actor: admin) }.to raise_error(Pundit::NotAuthorizedError)
+      end
+      expect { moderate }.to raise_error(described_class::StaleAction)
+      post.remove!
+    end.not_to change(Notification, :count)
+    expect(Notification.where(notifiable: hide).size).to eq(1)
+  end
+
   it "rolls back a hide or restore when its audit reason is invalid" do
     expect { moderate(public_reason: "bad reason") }.to raise_error(ActiveRecord::RecordInvalid)
     expect(post.reload).not_to be_hidden

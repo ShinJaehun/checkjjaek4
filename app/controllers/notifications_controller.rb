@@ -22,15 +22,15 @@ class NotificationsController < Classrooms::PortalController
     group_notifiables = events + notifiables.grep(Announcement)
     preload_notification_associations(group_notifiables, :group)
     preload_notification_associations(notifiables.grep(ClassroomLifecycleEvent), :classroom)
-    classroom_comments = notifiables.grep(ClassroomComment)
-    preload_notification_associations(classroom_comments, :classroom_jjaek)
-    classroom_posts = notifiables.grep(ClassroomJjaek) + classroom_comments.filter_map(&:classroom_jjaek)
-    preload_notification_associations(classroom_posts, [ :student, :target_student, { classroom: :teacher } ])
-
     actions = notifiables.grep(ModerationAction)
-    targeted_actions = actions.select { |action| action.target_type.in?(%w[Group Jjaek Comment]) }
+    targeted_actions = actions.select { |action| action.target_type.in?(%w[Group Jjaek Comment ClassroomJjaek ClassroomComment]) }
     preload_notification_associations(targeted_actions, :target)
     targets = targeted_actions.filter_map(&:target)
+
+    classroom_comments = notifiables.grep(ClassroomComment) + targets.grep(ClassroomComment)
+    preload_notification_associations(classroom_comments, :classroom_jjaek)
+    classroom_posts = notifiables.grep(ClassroomJjaek) + targets.grep(ClassroomJjaek) + classroom_comments.filter_map(&:classroom_jjaek)
+    preload_notification_associations(classroom_posts, [ :student, :target_student, { classroom: :teacher } ])
 
     comments = notifiables.grep(Comment) + targets.grep(Comment)
     preload_notification_associations(comments, :jjaek)

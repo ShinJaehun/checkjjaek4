@@ -61,8 +61,12 @@ module Classrooms
       # Persist the locked state explicitly so stale column metadata cannot omit it from the update.
       raise StaleAction unless target.update_columns(hidden_at:, touch: true)
 
-      ModerationAction.create!(target:, actor:, action_type: operation, moderation_authority: authority,
-                               public_reason:, internal_note:, reversal_of: hide)
+      action = ModerationAction.create!(target:, actor:, action_type: operation, moderation_authority: authority,
+                                        public_reason:, internal_note:, reversal_of: hide)
+      recipient = target.author
+      Notifications::ModerationNotifier.schedule(moderation_action: action, recipient_ids: [ recipient.id ],
+                                                 recipient_class: recipient.class)
+      action
     end
   end
 end

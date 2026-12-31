@@ -1,7 +1,7 @@
 module Notifications
   module EventDelivery
-    def self.deliver_to(notifiable:, notification_action:, recipient_id:, active_accounts_only: false)
-      recipient = User.find_by(id: recipient_id)
+    def self.deliver_to(notifiable:, notification_action:, recipient_id:, recipient_class: User, active_accounts_only: false)
+      recipient = recipient_class.find_by(id: recipient_id)
       return unless recipient
 
       attributes = { recipient:, actor: notifiable.actor, action: notification_action, notifiable: }
@@ -11,8 +11,8 @@ module Notifications
         Notification.notify_once(**attributes)
       end
     rescue ActiveRecord::RecordNotUnique
-      raise unless Notification.exists?(
-        recipient_id:,
+      recipient_key = recipient_class == Student ? :recipient_student_id : :recipient_id
+      raise unless Notification.where(recipient_key => recipient_id).exists?(
         actor_id: notifiable.actor_id,
         action: notification_action,
         notifiable:

@@ -124,6 +124,23 @@ RSpec.describe Notifications::ModerationNotifier do
     expect(Notification.where(notifiable: action, recipient:).count).to eq(1)
   end
 
+  it "deduplicates student delivery even when the Student and actor have the same ID" do
+    recipient.update!(teacher: true)
+    classroom = Classroom.create!(teacher: recipient, name: "Reading club", lifecycle_status: :active, approved_at: Time.current)
+    student = classroom.students.create!(id: actor.id, name: "Reader", student_number: 1, avatar_key: Student::AVATAR_KEYS.first)
+    post = classroom.classroom_jjaeks.create!(student:, content: "Question")
+    action = ModerationAction.create!(target: post, actor:, action_type: :hide, moderation_authority: "platform", public_reason: "other")
+    2.times { described_class.schedule(moderation_action: action, recipient_ids: [ student.id ], recipient_class: Student) }
+    @commit_callbacks.each(&:call)
+
+    allow(Notification).to receive(:notify_once).and_raise(ActiveRecord::RecordNotUnique.new("duplicate"))
+    expect(Rails.logger).not_to receive(:error)
+    described_class.schedule(moderation_action: action, recipient_ids: [ student.id ], recipient_class: Student)
+    @commit_callbacks.last.call
+
+    expect(Notification.where(notifiable: action).sole).to have_attributes(recipient_student: student, recipient: nil, actor:)
+  end
+
   it "does not write the audit internal note into a failure log" do
     action = ModerationAction.create!(target: recipient, actor:, action_type: :suspend,
                                       public_reason: "other", internal_note: "PRIVATE_CASE_NOTE")

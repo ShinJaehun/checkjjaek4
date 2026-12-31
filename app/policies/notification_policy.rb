@@ -12,7 +12,9 @@ class NotificationPolicy < ApplicationPolicy
       end
 
       classroom_content = readable_classroom_content(inbox)
-      return classroom_content if user.is_a?(Student)
+      if user.is_a?(Student)
+        return classroom_content.or(inbox.where(action: Notification::CLASSROOM_MODERATION_ACTIONS))
+      end
 
       inbox.where.not(action: Notification::CLASSROOM_PRIVATE_ACTIONS).or(classroom_content)
     end

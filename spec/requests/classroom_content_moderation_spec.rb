@@ -138,9 +138,12 @@ RSpec.describe "Classroom public content moderation", type: :request do
     expect(response).to have_http_status(:forbidden)
     get new_classroom_jjaek_moderation_path(classroom, jjaek, operation: "hide")
     expect(page.at_css("form[action='#{classroom_jjaek_moderation_path(classroom, jjaek, operation: "hide")}']")).to be_present
-    expect { moderate(jjaek) }.to change(ModerationAction, :count).by(1).and change(Notification, :count).by(0)
+    expect { moderate(jjaek) }.to change(ModerationAction, :count).by(1).and change(Notification, :count).by(1)
     hide = jjaek.moderation_actions.sole
     expect(hide).to have_attributes(actor: teacher, moderation_authority: "classroom")
+    expect(Notification.where(notifiable: hide).sole).to have_attributes(
+      action: "classroom_jjaek_hidden", actor: teacher, recipient_student: author, recipient: nil
+    )
     expect(jjaek.reload).to be_hidden
 
     sign_in admin

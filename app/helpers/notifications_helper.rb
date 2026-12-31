@@ -8,6 +8,7 @@ module NotificationsHelper
       return classroom_jjaek_path(jjaek.classroom_id, jjaek, comments: "1", anchor: dom_id(notification.notifiable))
     end
 
+    return classroom_moderation_notification_target_path(notification) if notification.classroom_moderation?
     return moderation_notification_target_path(notification) if notification.moderation?
     return group_lifecycle_notification_target_path(notification) if notification.group_lifecycle?
     return classroom_lifecycle_notification_target_path(notification) if notification.classroom_lifecycle?
@@ -59,12 +60,13 @@ module NotificationsHelper
     policy(Classroom).index? ? classrooms_path : root_path
   end
 
-  def notification_policy_allows?(record, query)
-    return policy(record).public_send(query) unless @notification_policy_results
+  def notification_policy_allows?(record, query, &check)
+    check ||= -> { policy(record).public_send(query) }
+    return check.call unless @notification_policy_results
 
     key = [ record.class.name, record.id, query ]
     @notification_policy_results.fetch(key) do
-      @notification_policy_results[key] = policy(record).public_send(query)
+      @notification_policy_results[key] = check.call
     end
   end
 
@@ -135,6 +137,43 @@ module NotificationsHelper
     else
       readable_group_path_or_fallback(group)
     end
+  end
+
+  def classroom_moderation_notification_content(notification)
+    action = notification.notifiable
+    return unless action.is_a?(ModerationAction)
+
+    case target = action.target
+    when ClassroomJjaek then [ target, target ]
+    when ClassroomComment then [ target, target.classroom_jjaek ]
+    end
+  end
+
+  def readable_classroom_moderation_notification_content?(target, post)
+    return false unless post&.classroom && !post.private_post? && !post.deleted?
+
+    notification_policy_allows?(target, :view_original_content?) do
+      classroom_content_moderation_policy(target).view_original_content?
+    end
+  end
+
+  def classroom_moderation_notification_target_path(notification)
+    target, post = classroom_moderation_notification_content(notification)
+    if readable_classroom_moderation_notification_content?(target, post)
+      if target.is_a?(ClassroomComment)
+        return classroom_jjaek_path(post.classroom_id, post, comments: "1", anchor: dom_id(target))
+      end
+
+      return classroom_jjaek_path(post.classroom_id, post)
+    end
+
+    return notifications_path unless post&.classroom && !post.private_post?
+
+    classroom = post.classroom
+    readable_classroom = notification_policy_allows?(classroom, :read?) do
+      ClassroomFeedPolicy.new(current_student || current_user, classroom).read?
+    end
+    readable_classroom ? classroom_path(classroom) : notifications_path
   end
 
   def moderation_notification_target_path(notification)

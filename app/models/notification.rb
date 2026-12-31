@@ -47,10 +47,17 @@ class Notification < ApplicationRecord
     classroom_operations_closed: 44,
     classroom_automatically_closed: 45,
     classroom_private_jjaek_created: 46,
-    classroom_private_comment_created: 47
+    classroom_private_comment_created: 47,
+    classroom_jjaek_hidden: 48,
+    classroom_jjaek_restored: 49,
+    classroom_comment_hidden: 50,
+    classroom_comment_restored: 51
   }, validate: true
 
   CLASSROOM_PRIVATE_ACTIONS = %i[classroom_private_jjaek_created classroom_private_comment_created].freeze
+  CLASSROOM_MODERATION_ACTIONS = %w[
+    classroom_jjaek_hidden classroom_jjaek_restored classroom_comment_hidden classroom_comment_restored
+  ].freeze
 
   belongs_to :recipient, class_name: "User", inverse_of: :received_notifications, optional: true
   belongs_to :actor, class_name: "User", inverse_of: :sent_notifications, optional: true
@@ -205,6 +212,10 @@ class Notification < ApplicationRecord
 
   def classroom_private_content?
     classroom_private_jjaek_created? || classroom_private_comment_created?
+  end
+
+  def classroom_moderation?
+    CLASSROOM_MODERATION_ACTIONS.include?(action)
   end
 
   def sender

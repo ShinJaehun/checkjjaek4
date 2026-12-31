@@ -9,6 +9,7 @@ module NotificationPresentationHelper
     end
 
     return announcement_notification_message(notification) if notification.announcement_published?
+    return classroom_moderation_notification_message(notification) if notification.classroom_moderation?
     return moderation_notification_message(notification) if notification.moderation?
     return group_lifecycle_notification_message(notification) if notification.group_lifecycle?
     return classroom_lifecycle_notification_message(notification) if notification.classroom_lifecycle?
@@ -48,6 +49,8 @@ module NotificationPresentationHelper
       action.public_reason
     when "Jjaek", "Comment"
       action.action_type_hide? ? jjaek_hide_reason_label(action.public_reason) : action.public_reason
+    when "ClassroomJjaek", "ClassroomComment"
+      moderation_action_reason_label(action)
     end
   end
 
@@ -162,6 +165,28 @@ module NotificationPresentationHelper
     when "opening_cancelled"
       event.detail_label if event.cause.present?
     end
+  end
+
+  def classroom_moderation_notification_message(notification)
+    action = notification.notifiable
+    return t("notifications.moderation.unavailable") unless action.is_a?(ModerationAction)
+
+    target, post = classroom_moderation_notification_content(notification)
+    if readable_classroom_moderation_notification_content?(target, post)
+      classroom_name = notification_classroom_identity(post.classroom)
+    end
+
+    key = "notifications.messages.#{notification.action}"
+    if action.classroom_authority?
+      classroom_name ||= t("notifications.moderation.classroom_fallback")
+      return t("#{key}_html", classroom_name:)
+    end
+    return t("notifications.moderation.unavailable") unless action.platform_authority?
+
+    message = t("#{key}_by_platform_html", authority: notification_platform_subject)
+    return message unless classroom_name
+
+    t("notifications.moderation.classroom_context_html", classroom_name:, message:)
   end
 
   def moderation_notification_message(notification)

@@ -54,7 +54,11 @@ RSpec.describe Notification, type: :model do
       "classroom_operations_closed" => 44,
       "classroom_automatically_closed" => 45,
       "classroom_private_jjaek_created" => 46,
-      "classroom_private_comment_created" => 47
+      "classroom_private_comment_created" => 47,
+      "classroom_jjaek_hidden" => 48,
+      "classroom_jjaek_restored" => 49,
+      "classroom_comment_hidden" => 50,
+      "classroom_comment_restored" => 51
     )
   end
 
