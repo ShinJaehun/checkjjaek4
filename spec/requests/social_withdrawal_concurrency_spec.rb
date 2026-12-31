@@ -132,7 +132,8 @@ RSpec.describe "Concurrent social creation and account withdrawal", type: :reque
       delivery_pid = Queue.new
       resume_delivery = Queue.new
       delivered_id = Queue.new
-      allow(Notification).to receive(:notify_once).and_wrap_original do |original, **kwargs|
+      # Both delivery paths reach persistence after locking and reloading the User rows.
+      allow(Notification).to receive(:find_or_create_by!).and_wrap_original do |original, **kwargs|
         delivery_pid << backend_pid
         resume_delivery.pop
         original.call(**kwargs).tap { |notification| delivered_id << notification.id }
