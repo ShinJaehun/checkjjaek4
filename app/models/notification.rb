@@ -54,6 +54,9 @@ class Notification < ApplicationRecord
     classroom_comment_restored: 51
   }, validate: true
 
+  PERSONAL_INTERACTION_ACTIONS = %w[
+    book_friendship_requested book_friendship_accepted profile_jjaek_created comment_created requote_created
+  ].freeze
   CLASSROOM_PRIVATE_ACTIONS = %i[classroom_private_jjaek_created classroom_private_comment_created].freeze
   CLASSROOM_MODERATION_ACTIONS = %w[
     classroom_jjaek_hidden classroom_jjaek_restored classroom_comment_hidden classroom_comment_restored
@@ -85,9 +88,11 @@ class Notification < ApplicationRecord
   end
 
   def self.notify_once_for_active_accounts(recipient:, actor:, action:, notifiable:)
+    return if recipient == actor
+
     User.with_relationship_locks(actor, recipient) do
       if actor.active_account? && recipient.active_account?
-        notify_once(recipient:, actor:, action:, notifiable:)
+        persist_once(recipient:, actor:, action:, notifiable:)
       end
     end
   end
@@ -144,6 +149,22 @@ class Notification < ApplicationRecord
   def self.notify_once(recipient:, actor:, action:, notifiable:)
     return if recipient == actor
 
+    if PERSONAL_INTERACTION_ACTIONS.include?(action.to_s)
+      # Withdrawal also removes these notifications from the sender's outbox.
+      return notify_once_for_active_accounts(recipient:, actor:, action:, notifiable:)
+    end
+
+    if recipient.is_a?(User)
+      # Serialize delivery with withdrawal and its inbox cleanup.
+      recipient.with_lock("FOR NO KEY UPDATE") do
+        persist_once(recipient:, actor:, action:, notifiable:) if recipient.active_account?
+      end
+    else
+      persist_once(recipient:, actor:, action:, notifiable:)
+    end
+  end
+
+  def self.persist_once(recipient:, actor:, action:, notifiable:)
     find_or_create_by!(
       recipient: (recipient unless recipient.is_a?(Student)),
       recipient_student: (recipient if recipient.is_a?(Student)),
@@ -153,6 +174,7 @@ class Notification < ApplicationRecord
       notifiable:
     )
   end
+  private_class_method :persist_once
 
   def self.schedule_classroom_private_content(content)
     jjaek = content.is_a?(ClassroomComment) ? content.classroom_jjaek : content

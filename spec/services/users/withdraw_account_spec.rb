@@ -126,6 +126,59 @@ RSpec.describe Users::WithdrawAccount do
     expect(Book.exists?(retained_book.id)).to be(true)
   end
 
+  it "keeps official notices for other recipients and applies the existing inbox cleanup exceptions" do
+    user.update!(teacher: true)
+    classroom = Classroom.create!(teacher: user, name: "Past classroom", lifecycle_status: :active, approved_at: Time.current)
+    student = classroom.students.create!(name: "Student", student_number: 1, avatar_key: Student::AVATAR_KEYS.first)
+    private_post = classroom.classroom_jjaeks.create!(user:, target_student: student, content: "Private discussion")
+    private_reply = private_post.comments.create!(student:, content: "Private reply")
+    incoming_private = Notification.notify_once(recipient: user, actor: student, action: :classroom_private_comment_created,
+                                                notifiable: private_reply)
+    outgoing_private = Notification.notify_once(recipient: student, actor: user, action: :classroom_private_jjaek_created,
+                                                notifiable: private_post)
+    public_post = classroom.classroom_jjaeks.create!(student:, content: "Public classroom post")
+    classroom_action = Classrooms::ModerateContent.new(public_post, actor: user, operation: "hide",
+                                                      public_reason: "other").call!
+    classroom_notice = Notification.find_by!(recipient_student: student, notifiable: classroom_action)
+    classroom.close_operation!(actor: user, reason: "Term finished")
+
+    group = Group.create!(group_admin: user, name: "Past club", lifecycle_status: :active, group_type: :public_group)
+    group.group_memberships.create!(user: other, status: :active)
+    post = other.jjaeks.create!(group:, content: "Club post")
+    Jjaeks::Hide.new(post, actor: user, public_reason: "other").call!
+    moderation_notice = Notification.find_by!(recipient: other, notifiable: post.current_hide_action)
+    group.update!(lifecycle_status: :inactive, closure_reason: "Club finished", closed_at: Time.current)
+    event = group.lifecycle_events.create!(actor: user, event_type: :operations_closed)
+    lifecycle_notice = Notification.notify_once(recipient: other, actor: user, action: :group_operations_closed, notifiable: event)
+    announcement = Announcement.create!(author: user, group:, title: "Club notice", body: "Details")
+    announcement_notice = Notification.create!(recipient: other, actor: user, action: :announcement_published, notifiable: announcement)
+    own_notice = Notification.create!(recipient: user, actor: user, action: :announcement_published, notifiable: announcement)
+
+    described_class.new(user, current_password: password).call!
+
+    expect(user.reload).to be_withdrawn
+    expect(user.sent_notifications).to contain_exactly(
+      classroom_notice, moderation_notice, lifecycle_notice, announcement_notice, outgoing_private
+    )
+    expect(user.received_notifications).to contain_exactly(incoming_private)
+    expect(Notification.exists?(own_notice.id)).to be(false)
+    expect(user.group_memberships).to be_empty
+    expect(lifecycle_notice.reload.notifiable).to eq(event)
+    expect(moderation_notice.reload.notifiable).to eq(post.current_hide_action)
+    expect(classroom_notice.reload.notifiable).to eq(classroom_action)
+  end
+
+  it "keeps a submitted opening notice when withdrawal removes the pending club and its event" do
+    group = Group.create!(group_admin: user, name: "Pending club", application_purpose: "Read")
+    event = group.lifecycle_events.create!(actor: user, event_type: :opening_requested, detail: "Read")
+    notice = Notification.notify_once(recipient: other, actor: user, action: :group_opening_requested, notifiable: event)
+
+    described_class.new(user, current_password: password).call!
+
+    expect(Group.exists?(group.id)).to be(false)
+    expect(notice.reload).to have_attributes(recipient: other, notifiable: nil)
+  end
+
   it "clears the original email and user link from past invitations without changing their status or other members' invitations" do
     original_email = "leaving@example.com"
     canceled = RegistrationInvitation.new(email: original_email, invited_by: other)

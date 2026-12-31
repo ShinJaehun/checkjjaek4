@@ -37,11 +37,12 @@
 - Like 등 탈퇴 사용자의 개인 반응 관계를 제거한다.
 - GroupMembership에서 탈퇴 사용자가 더 이상 active member로 남지 않게 정리한다.
 - active Group의 동아리 관리자는 아래 관리자 lifecycle을 먼저 해결하지 않으면 탈퇴할 수 없다.
-- Notification과 개인 Bookshelf, BookshelfEntry, UserBook 및 스티커·[독서 노트](book_notes.md), BookActivity도 정리한다.
+- 본인의 수신 알림과 다른 수신자에게 보낸 개인 상호작용 알림을 정리한다. 공식 운영·공지 알림과 교실 비공개 알림의 보존 범위는 [알림 명세](notifications_mvp.md#계정-탈퇴와-알림-보존-nt-fix-01)를 따른다. 탈퇴한 User에게 새 알림을 전달하지 않는다.
+- 개인 Bookshelf, BookshelfEntry, UserBook 및 스티커·[독서 노트](book_notes.md), BookActivity도 정리한다.
 
 탈퇴한 사용자를 대상으로 새 Follow, BookFriendship, Group 초대와 profile-context Jjaek을 만들 수 없다.
 
-현재 구현은 Notification, Bookshelf, BookshelfEntry, UserBook 및 스티커·독서 노트와 BookActivity를 삭제하고,
+현재 구현은 위 정책에 따라 Notification을 정리하고 Bookshelf, BookshelfEntry, UserBook 및 스티커·독서 노트와 BookActivity를 삭제하며,
 공용 Book과 익명화된 User에 연결된 Jjaek·Comment는 보존한다.
 
 global admin의 self-withdrawal과 다른 사용자를 강제 탈퇴시키는 기능은 제공하지 않는다.

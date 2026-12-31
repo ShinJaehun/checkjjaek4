@@ -77,6 +77,27 @@ RSpec.describe "Classroom moderation notifications", type: :request do
     expect(card_with("In #{classroom.name}, System admin restored my comment.")).to be_present
   end
 
+  it "keeps the classroom closure in the admin inbox and conceals the withdrawn teacher's identity" do
+    admin
+    teacher.update!(handle: "private_teacher_handle")
+    original_name = teacher.name
+    event = classroom.close_operation!(actor: teacher, reason: "Term ended")
+    notice = Notification.find_by!(recipient: admin, notifiable: event)
+    sign_in admin
+    get notifications_path
+    expect(card_with("#{original_name}님이 #{classroom.name}의 운영을 종료했습니다.")).to be_present
+
+    Users::WithdrawAccount.new(teacher, current_password: "password123!").call!
+
+    get notifications_path
+    card = card_with("#{classroom.name}의 운영이 종료되었습니다.")
+    expect(card.at_css("a")["href"]).to eq(admin_classroom_path(classroom))
+    expect(card.at_css("[data-notification-public-reason]").text).to include("Term ended")
+    expect(card.to_html).not_to include(original_name, "private_teacher_handle")
+    expect(card.css("img")).to be_empty
+    expect(notice.reload.actor).to be_withdrawn
+  end
+
   it "keeps moderation notices in the student badge, pages, and read scope" do
     notices = Array.new(21) do |index|
       reply = jjaek.comments.create!(student:, content: "Public comment #{index}")

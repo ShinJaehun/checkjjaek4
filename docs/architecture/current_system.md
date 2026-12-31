@@ -491,7 +491,7 @@ GR-01B에서 [GR-01A 접근 정책](../specs/account_group_lifecycle.md#gr-01a-�
 - 업로드한 아바타는 탈퇴 transaction commit 뒤 정리하며, rollback이면 보존함. 탈퇴 사용자 이미지는 기존 placeholder로 표시함
 - User row는 삭제하지 않고 `withdrawn_at`, 익명 이름과 비전송 placeholder 이메일로 갱신해 Jjaek·Comment 작성자 연결을 보존함
 - 관련 `RegistrationInvitation`의 원래 이메일과 User 연결을 같은 transaction에서 정리하며, 탈퇴 실패 시 함께 rollback함
-- Follow, BookFriendship, Like, Notification, 일반 GroupMembership과 개인 서재·UserBook·BookActivity를 정리함
+- Follow, BookFriendship, Like, 일반 GroupMembership과 개인 서재·UserBook·BookActivity를 정리함. 알림은 [탈퇴 시 보존·정리 정책](../specs/notifications_mvp.md#계정-탈퇴와-알림-보존-nt-fix-01)을 따름.
 - active Group 관리자는 이전 또는 운영 종료 전 탈퇴할 수 없음
 - active Classroom 담당자는 등록 자격과 운영 정지 여부와 관계없이 모든 담당 active 교실을 종료하기 전 탈퇴할 수 없음. 탈퇴 시 pending 교실을 취소하고 이력과 담당자 참조를 보존함
 - 최초 개설 pending 신청은 관리자 외 membership·콘텐츠·예상 밖 event가 없을 때만 정리하며 아니면 탈퇴를 rollback함
@@ -531,6 +531,7 @@ GR-01B에서 [GR-01A 접근 정책](../specs/account_group_lifecycle.md#gr-01a-�
 - 시스템·동아리 관리 내비게이션의 공지 관리 목록에서 작성·게시·철회한다. 작성 폼은 별도 작성·수정 화면과 공유하고 검증 오류는 목록에서 표시한다. 사용자용 동아리 공지 목록은 현재 동아리 브랜딩을 사용한다.
 - 공지 수정 화면은 `content-edit`로 공지 ID별 Web Lock을 획득한다. `ManagedAnnouncementsController`는 기존 사용자·동아리 관리 잠금과 재인가를 거쳐 공지 행 잠금 안에서 `edit_version`을 비교한다. 검증 실패는 수정 폼을 다시 렌더링하고 충돌은 관리 상세로 303 이동한다.
 - 최초 게시 트랜잭션에서 `AnnouncementDelivery`에 대상 ID를 저장한다. `AnnouncementNotificationJob`은 게시 commit 후와 운영 정기 실행에서 이를 배치 처리하고 `announcement_published` 알림과 배지를 갱신한다. 세부 정책은 [공지사항 명세](../specs/announcements.md)를 따름.
+- `Users::WithdrawAccount`는 교실 비공개 알림을 제외한 본인 수신함과 다른 수신자에게 보낸 개인 상호작용 알림 5종을 정리한다. 공식 운영·공지 및 교실 비공개 발신 알림은 보존한다. 개별 알림 전달과 공지 배치는 User 행을 잠근 상태에서 탈퇴 여부를 확인한 뒤 저장한다. 보존된 알림은 기존 표시·이동 권한을 적용한다. [탈퇴와 알림 보존 정책](../specs/notifications_mvp.md#계정-탈퇴와-알림-보존-nt-fix-01)
 - 책친구 요청 알림은 `/account/relationships?tab=received_book_friend_requests#received-book-friend-requests`로 연결
 - 책친구 신청 수락 알림은 원래 신청자에게 전달하고, 수락한 사용자의 이름·avatar와 프로필 링크를 표시함
 - profile-context Jjaek 알림은 관련 Jjaek 상세로 연결함. 댓글·ReJjaek 알림은 현재 해당 글을 읽을 수 있을 때 상세로 연결하고, 권한이 사라지면 원문·동아리 정보를 표시하지 않는 안내와 안전한 경로를 사용함

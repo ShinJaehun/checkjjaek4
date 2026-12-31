@@ -41,6 +41,18 @@ RSpec.describe "Comments", type: :request do
     expect(response).to redirect_to(jjaek_path(jjaek))
   end
 
+  it "keeps a new comment on a withdrawn user's public jjaek without notifying the former author" do
+    Users::WithdrawAccount.new(author, current_password: "password123!").call!
+    sign_in user
+
+    expect {
+      post jjaek_comments_path(jjaek), params: { comment: { content: "Comment after withdrawal" } }
+    }.to change(jjaek.comments, :count).by(1)
+
+    expect(response).to redirect_to(jjaek_path(jjaek))
+    expect(Notification.where(recipient: author)).to be_empty
+  end
+
   it "does not create a comment or its notification when a personal jjaek is hidden during the request" do
     moderator = User.create!(name: "Moderator", email: "comment-race-admin@example.com", password: "password123!", global_admin: true)
     sign_in user

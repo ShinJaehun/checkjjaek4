@@ -98,6 +98,23 @@ RSpec.describe Notification, type: :model do
     expect(described_class.recent).to eq([ newer, older ])
   end
 
+  it "classifies only the five social actions for deletion from other inboxes on withdrawal" do
+    expect(described_class::PERSONAL_INTERACTION_ACTIONS.map { |action| described_class.actions.fetch(action) })
+      .to contain_exactly(0, 1, 2, 3, 32)
+  end
+
+  it "rechecks the recipient after locking even when the caller loaded them before withdrawal" do
+    stale_recipient = User.find(recipient.id)
+    group = Group.create!(group_admin: actor, name: "Notification club", lifecycle_status: :active)
+    event = group.group_membership_events.create!(user: recipient, actor:, event_type: :invitation_revoked)
+    Users::WithdrawAccount.new(recipient, current_password: "password123!").call!
+
+    expect(stale_recipient).not_to be_withdrawn
+    expect(described_class.notify_once(recipient: stale_recipient, actor:, action: :group_membership_invitation_revoked,
+                                      notifiable: event)).to be_nil
+    expect(described_class.where(notifiable: event)).to be_empty
+  end
+
   it "stores a notification only once for the same recipient, actor, action and source" do
     2.times { described_class.notify_once(recipient:, actor:, action: :profile_jjaek_created, notifiable: jjaek) }
 

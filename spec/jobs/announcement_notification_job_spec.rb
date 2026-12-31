@@ -64,6 +64,18 @@ RSpec.describe AnnouncementNotificationJob, type: :job do
     expect(notifications_for(club_announcement).pluck(:recipient_id)).to contain_exactly(author.id, recipient.id, suspended.id)
   end
 
+  it "skips a snapshotted recipient who withdraws before the batch runs" do
+    recipient
+    announcement.publish!
+    expect(announcement.announcement_deliveries.pluck(:recipient_id)).to include(recipient.id)
+
+    Users::WithdrawAccount.new(recipient, current_password: "password123!").call!
+    described_class.perform_now(announcement.id)
+
+    expect(notifications_for(announcement).pluck(:recipient_id)).to eq([ author.id ])
+    expect(announcement.announcement_deliveries).to be_empty
+  end
+
   it "prevents a stale draft from replacing the first publication time" do
     stale_draft = Announcement.find(announcement.id)
     announcement.publish!

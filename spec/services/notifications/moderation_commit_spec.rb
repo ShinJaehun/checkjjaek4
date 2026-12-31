@@ -12,6 +12,7 @@ RSpec.describe "Moderation notification commit delivery" do
   after do
     Notification.where(recipient_id: @recipient.id).delete_all
     ModerationAction.where(target_type: "User", target_id: @recipient.id).delete_all
+    ModerationAction.where(target_type: "Jjaek", target_id: @recipient.jjaeks.select(:id)).delete_all
     @recipient.destroy!
     @actor.update_column(:global_admin, false)
     @actor.destroy!
@@ -37,6 +38,17 @@ RSpec.describe "Moderation notification commit delivery" do
     expect(@recipient.reload).not_to be_suspended
     expect(ModerationAction.where(target: @recipient)).to be_empty
     expect(Notification.where(recipient: @recipient)).to be_empty
+  end
+
+  it "keeps a hide and its audit without delivering to the withdrawn author" do
+    post = @recipient.jjaeks.create!(content: "Preserved post")
+    Users::WithdrawAccount.new(@recipient, current_password: "password123!").call!
+
+    Jjaeks::Hide.new(post, actor: @actor, public_reason: "other").call!
+
+    expect(post.reload).to be_hidden
+    action = ModerationAction.find_by!(target: post, action_type: :hide)
+    expect(Notification.where(notifiable: action)).to be_empty
   end
 
   it "keeps the moderation state and audit when notification persistence fails" do
