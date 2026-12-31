@@ -18,9 +18,12 @@ module NotificationsHelper
     when "announcement_published"
       readable_announcement_notification?(notification) ? announcement_path(notification.notifiable) : announcements_path
     when "book_friendship_requested"
+      return root_path unless current_user && notification_policy_allows?(current_user, :manage_relationships?)
+
       account_relationships_path(tab: "received_book_friend_requests", anchor: "received-book-friend-requests")
     when "book_friendship_accepted"
-      user_path(notification.actor)
+      actor = notification.actor
+      actor && notification_policy_allows?(actor, :show?) ? user_path(actor) : root_path
     when "profile_jjaek_created"
       notification.notifiable && notification_policy_allows?(notification.notifiable, :show?) ? jjaek_path(notification.notifiable, return_to: notifications_path) : root_path
     when "requote_created"

@@ -89,6 +89,25 @@ RSpec.describe "BookFriendships", type: :request do
     expect(notification.notifiable).to eq(BookFriendship.last)
   end
 
+  it "keeps the pending request and success redirect when inserting its notification fails" do
+    sign_in user
+    allow(Notification).to receive(:find_or_create_by!).with(hash_including(action: :book_friendship_requested))
+      .and_raise(ActiveRecord::RecordNotUnique, "Private database detail")
+    allow(Rails.logger).to receive(:error).and_call_original
+
+    expect {
+      post user_book_friendship_path(other_user)
+    }.not_to change(Notification, :count)
+
+    friendship = BookFriendship.find_by!(requester: user, addressee: other_user)
+    expect(friendship).to be_pending
+    expect(response).to redirect_to(user_path(other_user))
+    expect(flash[:notice]).to eq(I18n.t("book_friendships.notices.created"))
+    expect(flash[:alert]).to be_nil
+    expect(Rails.logger).to have_received(:error)
+      .with("Book friendship notification persistence failed action=book_friendship_requested notifiable_id=#{friendship.id} error=ActiveRecord::RecordNotUnique").once
+  end
+
   it "lets the addressee accept the request" do
     friendship = BookFriendship.create!(requester: user, addressee: other_user)
     sign_in other_user
@@ -225,6 +244,27 @@ RSpec.describe "BookFriendships", type: :request do
     expect(Notification.find_by!(action: :book_friendship_accepted)).to have_attributes(
       recipient: user, actor: other_user
     )
+  end
+
+  it "keeps the accepted relationship and Turbo success response when saving its notification fails" do
+    friendship = BookFriendship.create!(requester: user, addressee: other_user)
+    sign_in other_user
+    allow(Notification).to receive(:find_or_create_by!).with(hash_including(action: :book_friendship_accepted))
+      .and_raise(ActiveRecord::RecordInvalid.new(Notification.new))
+    allow(Rails.logger).to receive(:error).and_call_original
+
+    expect {
+      patch user_book_friendship_path(user),
+            params: friendship_params(friendship, return_to: "relationships", tab: "received_book_friend_requests"),
+            headers: { "Accept" => "text/vnd.turbo-stream.html" }
+    }.not_to change(Notification, :count)
+
+    expect(friendship.reload).to be_accepted
+    expect(response).to have_http_status(:ok)
+    expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+    expect(response.body).to include(%(action="replace" target="relationships-panel"), I18n.t("book_friendships.notices.accepted"))
+    expect(Rails.logger).to have_received(:error)
+      .with("Book friendship notification persistence failed action=book_friendship_accepted notifiable_id=#{friendship.id} error=ActiveRecord::RecordInvalid").once
   end
 
   it "updates the selected received tab and all counts when accepting from the relationship hub with Turbo" do

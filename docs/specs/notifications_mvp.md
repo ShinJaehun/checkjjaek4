@@ -120,7 +120,7 @@ avatar를 표시하고, 클릭하면 수락한 사용자의 프로필로 이동�
 책친구 요청 거절, 보낸 요청 취소, 책친구 관계 해제,
 소식받기 해제도 알림 action으로 만들지 않는다.
 
-### 콘텐츠 저장 후 알림 실패 처리
+### 콘텐츠 저장과 책친구 처리 이후의 알림 실패
 
 프로필 짹·다시짹·댓글을 저장한 뒤 기존 권한과 수신자 조건을 충족하면 알림 저장을
 시도한다. 알림 저장 호출에서 `ActiveRecord::RecordInvalid`,
@@ -129,6 +129,9 @@ avatar를 표시하고, 클릭하면 수락한 사용자의 프로필로 이동�
 해당 알림은 누락될 수 있으며, 작성자에게는 기존 콘텐츠 저장 성공 응답을 반환한다.
 사용자 경고, 자동 재시도, 백그라운드 작업은 추가하지 않는다.
 콘텐츠 저장과 알림 권한 판단에는 기존 오류 처리를 적용한다.
+
+책친구 신청·수락 알림도 관계 변경을 commit한 뒤 전달하며 같은 저장 예외와 오류 로그 기준을 적용한다.
+알림 저장에 실패해도 확정된 관계 상태와 기존 성공 응답을 유지한다. 관계 변경 자체의 오류는 기존 흐름에서 처리한다.
 
 ### 교실 비공개 콘텐츠
 
@@ -537,9 +540,9 @@ MVP에서는 자동 만료, 자동 삭제, pruning, archive,
 알림 항목 클릭 시 이동 경로는 아래처럼 둔다.
 
 - `book_friendship_requested`
-  - `/account/relationships?tab=received_book_friend_requests#received-book-friend-requests` (받은 신청 탭)
+  - 현재 수신자에게 관계 관리 권한이 있으면 `/account/relationships?tab=received_book_friend_requests#received-book-friend-requests` (받은 신청 탭)
 - `book_friendship_accepted`
-  - 수락한 사용자(`Notification.actor`)의 프로필
+  - 현재 수신자가 열람할 수 있으면 수락한 사용자(`Notification.actor`)의 프로필
 - `profile_jjaek_created`
   - 생성된 Jjaek 상세
 - `comment_created`
@@ -548,6 +551,7 @@ MVP에서는 자동 만료, 자동 삭제, pruning, archive,
   - 생성된 ReJjaek 상세
 
 알림 목록은 처리 화면이 아니라 진입점이다.
+책친구 알림의 목적지에 접근할 수 없으면 현재 계정의 홈 진입 경로로 이동한다.
 관계 요청 처리는 `/account/relationships`,
 Jjaek / Comment / ReJjaek 확인은 관련 Jjaek 상세에서 한다.
 
@@ -586,7 +590,7 @@ Notification을 생성하지 않는다. 조치 실행자 본인에게 같은 사
 - `book_friendship_accepted`
   - pending 요청이 수락되면 원래 신청자에게 생성한다.
   - 수락한 사용자를 actor로 보존하며, 관계가 나중에 삭제되어도
-    메시지와 목적지는 `Notification.actor`로 결정한다.
+    메시지와 프로필 대상은 `Notification.actor`로 결정한다. 이동 시 현재 열람 권한을 적용한다.
 - `profile_jjaek_created`
   - `target_user`가 있고, 작성자와 `target_user`가 다를 때 생성한다.
 - `comment_created`

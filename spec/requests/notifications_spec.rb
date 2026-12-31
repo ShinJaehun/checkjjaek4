@@ -705,6 +705,22 @@ RSpec.describe "Notifications", type: :request do
     expect(card.at_css("[data-notification-identity]").text).to eq(actor.name)
     expect(card.at_css("a")["href"]).to eq(account_relationships_path(tab: "received_book_friend_requests", anchor: "received-book-friend-requests"))
     expect(card.at_css("a")["data-turbo-prefetch"]).to eq("false")
+
+    get card.at_css("a")["href"].split("#", 2).first
+    expect(response).to have_http_status(:ok)
+  end
+
+  it "links a legacy request to the home entry point when the recipient is now a system administrator" do
+    friendship = actor.requested_book_friendships.create!(addressee: recipient)
+    notification = Notification.notify_book_friendship_requested(friendship)
+    recipient.update_column(:global_admin, true)
+    sign_in recipient
+
+    get notifications_path
+
+    expect(response).to have_http_status(:ok)
+    expect(parse_html.at_css("article a")["href"]).to eq(root_path)
+    expect(notification.reload).to be_book_friendship_requested
   end
 
   it "shows an accepted request with the actor avatar and profile link after the friendship is deleted" do
@@ -720,6 +736,22 @@ RSpec.describe "Notifications", type: :request do
     expect(article.text).to include(I18n.t("notifications.messages.book_friendship_accepted_html", actor_name: actor.name))
     expect(article.at_css("img")["alt"]).to eq(actor.name)
     expect(article.at_css("a")["href"]).to eq(user_path(actor))
+
+    get article.at_css("a")["href"]
+    expect(response).to have_http_status(:ok)
+  end
+
+  it "links a legacy acceptance to home when the accepting user is now a system administrator" do
+    friendship = recipient.requested_book_friendships.create!(addressee: actor, status: :accepted)
+    notification = Notification.notify_book_friendship_accepted(friendship)
+    actor.update_column(:global_admin, true)
+    sign_in recipient
+
+    get notifications_path
+
+    expect(response).to have_http_status(:ok)
+    expect(parse_html.at_css("article a")["href"]).to eq(root_path)
+    expect(notification.reload).to be_book_friendship_accepted
   end
 
   it "links a comment notification to the commented jjaek" do

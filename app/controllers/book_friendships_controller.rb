@@ -35,7 +35,7 @@ class BookFriendshipsController < ApplicationController
       received
     end
 
-    Notification.notify_book_friendship_accepted(friendship)
+    ActiveRecord.after_all_transactions_commit { Notification.notify_book_friendship_accepted(friendship) }
 
     if params[:return_to] == "relationships"
       render_relationships_change(notice: t("book_friendships.notices.accepted"))

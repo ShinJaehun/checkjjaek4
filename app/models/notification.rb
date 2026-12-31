@@ -79,11 +79,12 @@ class Notification < ApplicationRecord
   scope :recent, -> { order(created_at: :desc, id: :desc) }
 
   def self.notify_book_friendship_requested(book_friendship)
-    notify_once_for_active_accounts(
+    notify_once_best_effort(
       recipient: book_friendship.addressee,
       actor: book_friendship.requester,
       action: :book_friendship_requested,
-      notifiable: book_friendship
+      notifiable: book_friendship,
+      log_context: "Book friendship"
     )
   end
 
@@ -98,11 +99,12 @@ class Notification < ApplicationRecord
   end
 
   def self.notify_book_friendship_accepted(book_friendship)
-    notify_once_for_active_accounts(
+    notify_once_best_effort(
       recipient: book_friendship.requester,
       actor: book_friendship.addressee,
       action: :book_friendship_accepted,
-      notifiable: book_friendship
+      notifiable: book_friendship,
+      log_context: "Book friendship"
     )
   end
 
@@ -110,7 +112,7 @@ class Notification < ApplicationRecord
     return unless jjaek.target_user.present?
     return unless JjaekPolicy.new(jjaek.target_user, jjaek).show?
 
-    notify_content_once(
+    notify_once_best_effort(
       recipient: jjaek.target_user,
       actor: jjaek.user,
       action: :profile_jjaek_created,
@@ -128,7 +130,7 @@ class Notification < ApplicationRecord
     end
     return unless JjaekPolicy.new(recipient, jjaek).show?
 
-    notify_content_once(recipient:, actor: comment.user, action: :comment_created, notifiable: comment)
+    notify_once_best_effort(recipient:, actor: comment.user, action: :comment_created, notifiable: comment)
   end
 
   def self.notify_requote_created(requote)
@@ -138,7 +140,7 @@ class Notification < ApplicationRecord
     return unless JjaekPolicy.new(recipient, requote.quoted_jjaek).visible_content?
     return unless JjaekPolicy.new(recipient, requote).visible_content?
 
-    notify_content_once(
+    notify_once_best_effort(
       recipient:,
       actor: requote.user,
       action: :requote_created,
@@ -188,17 +190,17 @@ class Notification < ApplicationRecord
 
     action = content.is_a?(ClassroomComment) ? :classroom_private_comment_created : :classroom_private_jjaek_created
     ActiveRecord.after_all_transactions_commit do
-      notify_content_once(recipient:, actor:, action:, notifiable: content)
+      notify_once_best_effort(recipient:, actor:, action:, notifiable: content)
     end
   end
 
-  def self.notify_content_once(recipient:, actor:, action:, notifiable:)
+  def self.notify_once_best_effort(recipient:, actor:, action:, notifiable:, log_context: "Content")
     transaction(requires_new: true) { notify_once(recipient:, actor:, action:, notifiable:) }
   rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved, ActiveRecord::StatementInvalid => error
-    Rails.logger.error("Content notification persistence failed action=#{action} notifiable_id=#{notifiable.id} error=#{error.class}")
+    Rails.logger.error("#{log_context} notification persistence failed action=#{action} notifiable_id=#{notifiable.id} error=#{error.class}")
     nil
   end
-  private_class_method :notify_content_once
+  private_class_method :notify_once_best_effort
 
   def unread?
     read_at.nil?
