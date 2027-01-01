@@ -114,23 +114,48 @@ class ClassroomPolicy < ApplicationPolicy
     admin_show? && record.operation_suspended? && eligible_teacher?
   end
 
+  def request_operation_restoration?
+    record.operation_suspended? && user&.eligible_teacher? && owner? &&
+      record.transfer_requests.accepted.authority_platform.exists?(
+        target_teacher_id: user.id, teacher_assignment_version: record.teacher_assignment_version - 1,
+        restore_on_acceptance: false, processed_at: record.operation_suspended_at..
+      )
+  end
+
   def close?
     show? && record.active?
   end
 
   def transfer?
     return false unless user.is_a?(User)
-    return admin_show? if record.operation_suspended?
+    return platform_transfer? if record.operation_suspended?
 
     record.active? && user.eligible_teacher? && owner?
   end
 
   def transfer_to?(target_teacher)
-    transfer? && target_teacher.is_a?(User) && target_teacher.id != record.teacher_id && target_teacher.id != user.id &&
+    eligible_transfer_target?(target_teacher) &&
       ClassroomPolicy.new(target_teacher, record).create?
   end
 
+  def eligible_transfer_target?(target_teacher)
+    transfer? && target_teacher.is_a?(User) && target_teacher.eligible_teacher? &&
+      target_teacher.id != record.teacher_id && target_teacher.id != user.id
+  end
+
   private
+
+  def platform_transfer?
+    return false unless admin_show? && (suspension = record.current_suspension_event)
+
+    transfer = record.lifecycle_events.teacher_transferred.order(:id).last
+    # An assignment without its matching audit event cannot establish eligibility.
+    return false unless record.teacher_assignment_version == (transfer&.teacher_assignment_version || 1) &&
+      record.teacher_id == (transfer&.teacher_id || suspension.teacher_id)
+    return suspension.teacher_id == record.teacher_id unless transfer && transfer.id > suspension.id
+
+    transfer.transfer_authority == "platform" && !eligible_teacher?
+  end
 
   def active_user?
     user&.moderation_status == :active

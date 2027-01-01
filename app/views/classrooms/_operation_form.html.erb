@@ -23,7 +23,9 @@
         <% end %>
       </ul>
     <% end %>
-    <%= form_with url: action_path, scope: :classroom_operation, class: "mt-5 space-y-4" do |form| %>
+    <% closing = @operation == "close" %>
+    <%= form_with url: action_path, scope: :classroom_operation, class: "mt-5 space-y-4",
+                  data: { turbo_confirm: (t("classrooms.confirmations.close") if closing) } do |form| %>
       <%= hidden_field_tag :operation, @operation %>
       <%= hidden_field_tag :expected_event_id, @expected_event_id %>
       <% if @operation.in?(%w[reject close]) %>
@@ -33,7 +35,7 @@
                             rows: 4, class: "mt-2 w-full rounded-xl border border-stone-300 px-3 py-2" %>
         </div>
       <% end %>
-      <%= form.submit t("classrooms.actions.#{@operation}"), class: "ui-button ui-button-warning" %>
+      <%= form.submit t("classrooms.actions.#{@operation}"), class: "ui-button #{closing ? 'ui-button-danger' : 'ui-button-warning'}" %>
     <% end %>
   </div>
 </section>

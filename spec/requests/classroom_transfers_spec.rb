@@ -21,21 +21,32 @@ RSpec.describe "Classroom transfers", type: :request do
   def confirmation_fields(path)
     form = page.at_css("form[action='#{path}']")
     expect(form).to be_present
-    %w[target_teacher_id expected_teacher_id expected_teacher_assignment_version].to_h do |field|
+    fields = %w[target_teacher_id expected_teacher_id expected_teacher_assignment_version]
+    fields << "expected_suspension_event_id" if form.at_css("input[name='expected_suspension_event_id']")
+    fields.to_h do |field|
       [ field, form.at_css("input[name='#{field}']")["value"] ]
     end
   end
 
   def expected_fields(target = replacement, room: classroom)
-    { "target_teacher_id" => target.id.to_s, "expected_teacher_id" => room.teacher_id.to_s,
+    fields = { "target_teacher_id" => target.id.to_s, "expected_teacher_id" => room.teacher_id.to_s,
       "expected_teacher_assignment_version" => room.teacher_assignment_version.to_s }
+    if (suspension = room.current_suspension_event)
+      fields["expected_suspension_event_id"] = suspension.id.to_s
+    end
+    fields
   end
 
   it "shows the transfer entry only to the authorized actor for the classroom state" do
     pending = create_classroom(teacher, lifecycle_status: :pending_approval)
     sign_in teacher
     get edit_classroom_path(classroom)
-    expect(page.at_css("a[href='#{new_classroom_transfer_path(classroom)}']").text).to eq(I18n.t("classrooms.actions.transfer"))
+    transfer_link = page.at_css("a[href='#{new_classroom_transfer_path(classroom)}']")
+    expect(transfer_link.text).to eq(I18n.t("classrooms.actions.transfer"))
+    expect(transfer_link["class"]).to include("ui-button-danger")
+    expect(transfer_link["data-confirm-navigation-message-value"]).to eq(I18n.t("classrooms.transfer.teacher_confirmation"))
+    expect(page.css("#classroom-information-settings, #classroom_history, #classroom-transfer-settings, #classroom-close-settings").map { |node| node["id"] })
+      .to eq(%w[classroom-information-settings classroom_history classroom-transfer-settings classroom-close-settings])
     get edit_classroom_path(pending)
     expect(page.at_css("a[href='#{new_classroom_transfer_path(pending)}']")).to be_nil
 
@@ -44,11 +55,52 @@ RSpec.describe "Classroom transfers", type: :request do
     expect(page.at_css("a[href='#{new_admin_classroom_transfer_path(classroom)}']")).to be_nil
     classroom.suspend_operation!(actor: admin, reason: "Review")
     get admin_classroom_path(classroom)
-    expect(page.at_css("a[href='#{new_admin_classroom_transfer_path(classroom)}']")).to be_present
+    expect(page.at_css("a[href='#{new_admin_classroom_transfer_path(classroom)}']")["class"]).to include("ui-button-danger")
+    expect(page.at_css("a[href='#{new_admin_classroom_operation_restoration_path(classroom)}']")["class"]).to include("ui-button-warning")
+    operations = page.at_css("#classroom_operation_moderation")
+    expect(operations.at_css("[data-field='operation-current-status']").text.strip).to eq(I18n.t("classrooms.statuses.suspended"))
+    expect(operations.text).to include(I18n.t("classrooms.admin.restore_description"), I18n.t("classrooms.admin.transfer_description"))
+    expect(operations.text).not_to include(I18n.t("classrooms.admin.restore_cancels_transfer"))
 
     sign_in teacher
     get edit_classroom_path(classroom)
     expect(page.at_css("a[href='#{new_classroom_transfer_path(classroom)}']")).to be_nil
+  end
+
+  it "searches exact email without putting it in result markup, then selects by ID alone" do
+    TeacherQualificationChange.create!(user: replacement, actor: admin, action: :grant, created_at: Time.zone.local(2026, 10, 15))
+    sign_in teacher
+
+    post search_classroom_transfer_path(classroom), params: { q: replacement.email.upcase }
+    expect(response).to have_http_status(:ok)
+    candidate = page.at_css("[data-transfer-candidate]")
+    expect(candidate.text).to eq(I18n.t("classrooms.transfer.select"))
+    expect(candidate["href"]).to eq(new_classroom_transfer_path(classroom, target_teacher_id: replacement.id))
+    expect(response.body.downcase).not_to include(replacement.email.downcase, CGI.escape(replacement.email).downcase)
+    row = candidate.ancestors("li").first
+    profile_link = row.at_css("a[target='_blank'][href='#{user_path(replacement)}']")
+    expect(profile_link.text.strip).to eq(I18n.t("classrooms.transfer.view_profile"))
+    expect(profile_link.at_css("svg[data-icon='external-link']")).to be_present
+    expect(row.at_css("[data-role-badge='teacher']")).to be_present
+    expect(row.text).to include(replacement.name, I18n.t("admin.users.statuses.active"))
+    joined = I18n.t("classrooms.transfer.joined_on", date: I18n.l(replacement.created_at.to_date, format: :classroom_transfer_candidate))
+    registered = I18n.t("classrooms.transfer.registered_on", date: I18n.l(Date.new(2026, 10, 15), format: :classroom_transfer_candidate))
+    expect(row.text).to include("#{joined} · #{registered}")
+    expect { get candidate["href"] }.not_to change(ClassroomTransferRequest, :count)
+    expect(confirmation_fields(classroom_transfer_path(classroom))).to eq(expected_fields)
+    expect(response.body).not_to include(replacement.email)
+
+    post search_classroom_transfer_path(classroom), params: { q: replacement.email.delete_suffix(".com") }
+    expect(page.css("[data-transfer-candidate]")).to be_empty
+    expect(response.body).not_to include(replacement.email.delete_suffix(".com"))
+    post search_classroom_transfer_path(classroom), params: { q: user_url(replacement) }
+    expect(page.at_css("[data-transfer-candidate]").ancestors("li").first.text).to include(replacement.name)
+
+    classroom.suspend_operation!(actor: admin, reason: "Review")
+    sign_in admin
+    post search_admin_classroom_transfer_path(classroom), params: { q: replacement.email }
+    expect(page.at_css("[data-transfer-candidate]")["href"]).to eq(new_admin_classroom_transfer_path(classroom, target_teacher_id: replacement.id))
+    expect(response.body).not_to include(replacement.email)
   end
 
   it "searches by nickname and handle and confirms only eligible teachers with an available slot" do
@@ -65,7 +117,7 @@ RSpec.describe "Classroom transfers", type: :request do
 
     get new_classroom_transfer_path(classroom), params: { q: "Reader" }
     expect(response).to have_http_status(:ok)
-    cards = page.css("[data-transfer-candidate]")
+    cards = page.css("[data-transfer-candidate]").map { |link| link.ancestors("li").first }
     expect(cards.map { |card| card.at_css("span.block").text }).to eq([ eligible.name ])
     expect(cards.first.text).to include("@next_reader")
     expect(cards.first.at_css("img")).to be_present
@@ -103,7 +155,16 @@ RSpec.describe "Classroom transfers", type: :request do
     expect(classroom.lifecycle_events.teacher_transferred).to be_empty
     get edit_classroom_path(classroom)
     expect(response).to have_http_status(:ok)
+    request_event = page.at_css("[data-classroom-event='teacher_transfer_requested']")
+    expect(request_event.at_css("h3").text).to eq(I18n.t("classrooms.events.teacher_transfer_requested"))
+    expect(request_event.at_css("[data-history-actor]").text).to include(teacher.name)
+    expect(request_event.at_css("[data-history-detail='target_teacher']").text).to include(replacement.name)
+    expect(page.at_css("#classroom-transfer-settings form[action='#{cancel_classroom_transfer_request_path(transfer_request)}']")).to be_present
+    expect(page.at_css("a[href='#{new_classroom_transfer_path(classroom)}']")).to be_nil
+    get new_classroom_transfer_path(classroom)
+    expect(response).to redirect_to(edit_classroom_path(classroom))
     expect { post classroom_transfer_path(classroom), params: fields }.not_to change(ClassroomTransferRequest, :count)
+    expect(response).to redirect_to(edit_classroom_path(classroom))
     expect(flash[:alert]).to eq(I18n.t("classrooms.transfer.pending_request"))
 
     Classrooms::Transfer.new(transfer_request, actor: replacement).call!
@@ -112,6 +173,7 @@ RSpec.describe "Classroom transfers", type: :request do
 
     sign_in replacement
     get edit_classroom_path(classroom)
+    expect(page.css("[data-classroom-event='teacher_transfer_requested']").size).to eq(1)
     event = page.at_css("[data-classroom-event='teacher_transferred']")
     expect(event.at_css("[data-history-detail='previous_teacher']").text.strip).to include(teacher.name)
     expect(event.at_css("[data-history-detail='new_teacher']").text.strip).to include(replacement.name)
@@ -143,20 +205,98 @@ RSpec.describe "Classroom transfers", type: :request do
     get page.at_css("[data-transfer-candidate]")["href"]
     expect(page.text).to include(I18n.t("classrooms.transfer.admin_confirmation"))
     fields = confirmation_fields(admin_classroom_transfer_path(classroom))
+    expect(fields).to eq(expected_fields)
 
-    post admin_classroom_transfer_path(classroom), params: fields
+    expect(page.at_css("input[name='restore_on_acceptance'][value='0'][checked]")).to be_present
+    expect(page.at_css("input[name='restore_on_acceptance'][value='1']")).to be_present
+    post admin_classroom_transfer_path(classroom), params: fields.merge(restore_on_acceptance: "0")
     expect(response).to redirect_to(admin_classroom_path(classroom))
     expect(classroom.reload).to be_operation_suspended
     expect(classroom).to have_attributes(teacher:, teacher_assignment_version: 1)
     transfer_request = classroom.transfer_requests.sole
-    expect(transfer_request).to have_attributes(status: "pending", requester: admin, authority: "platform")
+    expect(transfer_request).to have_attributes(status: "pending", requester: admin, authority: "platform", restore_on_acceptance: false)
+    follow_redirect!
+    operations = page.at_css("#classroom_operation_moderation")
+    expect(operations.text).to include(I18n.t("classrooms.transfer.keep_suspension"), I18n.t("classrooms.transfer_requests.suspension_preserved"))
+
     Classrooms::Transfer.new(transfer_request, actor: replacement).call!
     expect(classroom.reload).to have_attributes(teacher: replacement, teacher_assignment_version: 2)
-    follow_redirect!
+    get admin_classroom_path(classroom)
     event = page.at_css("[data-classroom-event='teacher_transferred']")
     expect(event.at_css("[data-history-actor]").text).to include(admin.name)
     expect(event.at_css("[data-role-badge='global_admin']")).to be_present
     expect(event.text).to include(teacher.name, replacement.name)
+    expect(page.at_css("a[href='#{new_admin_classroom_transfer_path(classroom)}']")).to be_nil
+    expect(page.at_css("a[href='#{new_admin_classroom_operation_restoration_path(classroom)}']")).to be_present
+
+    get new_admin_classroom_transfer_path(classroom)
+    expect(response).to redirect_to(root_path)
+    post search_admin_classroom_transfer_path(classroom), params: { q: teacher.handle }
+    expect(response).to redirect_to(root_path)
+    expect do
+      post admin_classroom_transfer_path(classroom), params: expected_fields(teacher)
+    end.not_to change(ClassroomTransferRequest, :count)
+    expect(response).to redirect_to(root_path)
+  end
+
+  it "rejects a confirmation from a previous suspension even when the teacher and assignment have not changed" do
+    classroom.suspend_operation!(actor: admin, reason: "First review")
+    sign_in admin
+    get new_admin_classroom_transfer_path(classroom, target_teacher_id: replacement.id)
+    fields = confirmation_fields(admin_classroom_transfer_path(classroom))
+
+    classroom.restore_operation!(actor: admin, reason: "Reviewed")
+    latest_suspension = classroom.suspend_operation!(actor: admin, reason: "Second review")
+    expect(classroom).to have_attributes(teacher:, teacher_assignment_version: 1)
+    expect(fields.fetch("expected_suspension_event_id")).not_to eq(latest_suspension.id.to_s)
+
+    expect do
+      post admin_classroom_transfer_path(classroom), params: fields
+    end.not_to change(ClassroomTransferRequest, :count)
+    expect(flash[:alert]).to eq(I18n.t("classrooms.transfer.stale"))
+
+    expect do
+      post admin_classroom_transfer_path(classroom), params: fields.except("expected_suspension_event_id")
+    end.not_to change(ClassroomTransferRequest, :count)
+    expect(flash[:alert]).to eq(I18n.t("classrooms.transfer.stale"))
+
+    post admin_classroom_transfer_path(classroom), params: expected_fields
+    expect(response).to redirect_to(admin_classroom_path(classroom))
+    expect(classroom.transfer_requests.sole).to be_pending
+  end
+
+  it "records the administrator's automatic restoration option without changing the classroom before acceptance" do
+    classroom.suspend_operation!(actor: admin, reason: "Review")
+    sign_in admin
+
+    post admin_classroom_transfer_path(classroom), params: expected_fields.merge(restore_on_acceptance: "1")
+    expect(response).to redirect_to(admin_classroom_path(classroom))
+    expect(classroom.transfer_requests.sole).to have_attributes(status: "pending", restore_on_acceptance: true)
+    expect(classroom.reload).to be_operation_suspended
+    expect(classroom).to have_attributes(teacher:, teacher_assignment_version: 1)
+    expect(classroom.lifecycle_events.operation_restored).to be_empty
+    follow_redirect!
+    operations = page.at_css("#classroom_operation_moderation")
+    expect(operations.at_css("[data-transfer-target]").text).to eq(replacement.name)
+    expect(operations.at_css("[data-transfer-status='pending']").text.strip).to eq(I18n.t("classrooms.transfer_requests.statuses.pending"))
+    expect(operations.text).to include(
+      I18n.t("classrooms.admin.transfer_target"),
+      I18n.t("classrooms.transfer.restore_on_acceptance"),
+      I18n.t("classrooms.transfer_requests.suspension_lifted"),
+      I18n.t("classrooms.admin.restore_cancels_transfer")
+    )
+  end
+
+  it "hides the option for regular teacher transfers and rejects a forged automatic restoration option" do
+    sign_in teacher
+    get new_classroom_transfer_path(classroom, target_teacher_id: replacement.id)
+    expect(confirmation_fields(classroom_transfer_path(classroom))).to eq(expected_fields)
+    expect(page.at_css("input[name='restore_on_acceptance']")).to be_nil
+
+    expect do
+      post classroom_transfer_path(classroom), params: expected_fields.merge(restore_on_acceptance: "1")
+    end.not_to change(ClassroomTransferRequest, :count)
+    expect(flash[:alert]).to eq(I18n.t("classrooms.transfer.target_unavailable"))
   end
 
   it "blocks direct requests by non-owners, through the wrong management route, or in an unauthorized classroom state" do

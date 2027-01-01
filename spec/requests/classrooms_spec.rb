@@ -443,6 +443,8 @@ RSpec.describe "Classroom operations", type: :request do
     page = Nokogiri::HTML(response.body)
     operations = page.at_css("#classroom_operation_moderation")
     expect(operations.at_css("[data-field='operation-current-status']").text).to include("운영 정지")
+    expect(operations.at_css("a[href='#{restore_path}']")["class"].split).to include("ui-button-warning")
+    expect(operations.text).not_to include(I18n.t("classrooms.restoration_request.title"))
     expect(operations.css("a").map { |link| link["href"] }).to eq(
       [ restore_path, new_admin_classroom_transfer_path(classroom) ]
     )
@@ -458,6 +460,7 @@ RSpec.describe "Classroom operations", type: :request do
     get restore_path
     expect(response).to have_http_status(:ok)
     page = Nokogiri::HTML(response.body)
+    expect(page.at_css("h1").text).to eq("운영 복구")
     expect(page.at_css("[data-classroom-event='operation_suspended']").text).to include("Scheduled review")
     expect(page.css("a[href='#{admin_classroom_path(classroom)}']").map { |link| link.text.strip }).to include("교실 운영 상세로 돌아가기")
     restore_action = admin_classroom_operation_restorations_path(classroom)
@@ -660,6 +663,29 @@ RSpec.describe "Classroom operations", type: :request do
         expect(response.body).not_to include("Private application purpose")
       end
     end
+  end
+
+  it "confirms classroom closure on entry and final submission while preserving teacher read access" do
+    classroom = apply_classroom
+    change_classroom(classroom, :approve)
+    sign_in teacher
+    close_path = new_classroom_operation_path(classroom, operation: :close)
+
+    get edit_classroom_path(classroom)
+    close_link = Nokogiri::HTML(response.body).at_css("a[href='#{close_path}']")
+    expect(close_link["data-confirm-navigation-message-value"]).to eq(I18n.t("classrooms.confirmations.close"))
+    expect {
+      get close_path
+    }.not_to change { classroom.reload.lifecycle_status }
+    form = Nokogiri::HTML(response.body).at_css("form[action='#{classroom_operations_path(classroom)}']")
+    expect(form["data-turbo-confirm"]).to eq(I18n.t("classrooms.confirmations.close"))
+
+    submit_operation(classroom_operations_path(classroom), classroom, :close, reason: "Finished")
+    expect(response).to redirect_to(classroom_path(classroom))
+    expect(classroom.reload).to be_inactive
+    get classroom_path(classroom)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(I18n.t("classroom_feed.read_only"))
   end
 
   it "lets a student open avatar profiles and requires a User session for every management destination" do

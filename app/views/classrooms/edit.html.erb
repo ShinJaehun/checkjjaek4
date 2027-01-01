@@ -32,7 +32,10 @@
     </section>
   <% end %>
 
-  <%= render "classrooms/suspension_notice", classroom: @classroom if @classroom.operation_suspended? %>
+  <%= render "classrooms/history", classroom: @classroom, show_application_description: @can_read_classroom_content if @show_history %>
+  <% if @classroom.operation_suspended? %>
+    <%= render "classrooms/suspension_notice", classroom: @classroom, show_restoration_request: true %>
+  <% end %>
 
   <% if @can_cancel %>
     <section class="rounded-3xl border border-amber-200 bg-amber-50/60 p-6">
@@ -41,20 +44,30 @@
     </section>
   <% end %>
 
-  <% if policy(@classroom).transfer? %>
-    <section class="rounded-3xl border border-amber-200 bg-amber-50/60 p-6">
-      <%= link_to t("classrooms.actions.transfer"), new_classroom_transfer_path(@classroom), class: "ui-button ui-button-warning" %>
+  <% if @pending_transfer || policy(@classroom).transfer? %>
+    <section id="classroom-transfer-settings" class="rounded-3xl border border-red-200 bg-red-50/60 p-6">
+      <h2 class="text-xl font-semibold text-red-900"><%= t("classrooms.actions.transfer") %></h2>
+      <p class="mt-2 text-sm text-red-700"><%= t("classrooms.transfer.teacher_confirmation") %></p>
+      <% if @pending_transfer %>
+        <%= render "classrooms/transfer_requests/pending", transfer_request: @pending_transfer %>
+      <% else %>
+        <%= link_to t("classrooms.actions.transfer"), new_classroom_transfer_path(@classroom),
+                    class: "ui-button ui-button-danger mt-5",
+                    data: { controller: "confirm-navigation", action: "click->confirm-navigation#confirm",
+                            confirm_navigation_message_value: t("classrooms.transfer.teacher_confirmation") } %>
+      <% end %>
     </section>
   <% end %>
 
   <% if @can_close %>
-    <section class="rounded-3xl border border-red-200 bg-red-50/60 p-6">
+    <section id="classroom-close-settings" class="rounded-3xl border border-red-200 bg-red-50/60 p-6">
       <h2 class="text-xl font-semibold text-red-900"><%= t("classrooms.management.close_title") %></h2>
       <p class="mt-2 text-sm text-red-700"><%= t("classrooms.management.close_description") %></p>
       <%= link_to t("classrooms.management.close_title"), new_classroom_operation_path(@classroom, operation: :close),
-                  class: "ui-button ui-button-danger mt-5" %>
+                  class: "ui-button ui-button-danger mt-5",
+                  data: { controller: "confirm-navigation", action: "click->confirm-navigation#confirm",
+                          confirm_navigation_message_value: t("classrooms.confirmations.close") } %>
     </section>
   <% end %>
 
-  <%= render "classrooms/history", classroom: @classroom, show_application_description: @can_read_classroom_content if @show_history %>
 </section>

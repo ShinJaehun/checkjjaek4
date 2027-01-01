@@ -3,7 +3,7 @@ module Admin
     before_action :prepare_page
 
     def new
-      @expected_event_id = @classroom.lifecycle_events.maximum(:id)
+      @expected_event_id = @classroom.latest_lifecycle_change_id
     end
 
     def create

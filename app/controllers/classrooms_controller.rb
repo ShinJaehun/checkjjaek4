@@ -12,6 +12,7 @@ class ClassroomsController < Classrooms::PortalController
     @page = Admin::InventoryPage.new(scope, page: params[:page], fixed_per_page: 30)
     @classrooms = @page.records
     @can_apply = policy(Classroom).create?
+    prepare_received_transfers
   end
 
   def show
@@ -97,6 +98,19 @@ class ClassroomsController < Classrooms::PortalController
     @can_read_classroom_content = ClassroomFeedPolicy.new(current_user, @classroom).show?
     @can_cancel = access.cancel?
     @can_close = access.close?
+    @pending_transfer = policy_scope(@classroom.transfer_requests).pending.find_by(requester: current_user)
+  end
+
+  def prepare_received_transfers
+    requests = policy_scope(ClassroomTransferRequest).pending.where(target_teacher: current_user)
+      .includes(:requester, classroom: :teacher)
+      .order(created_at: :desc, id: :desc)
+    @received_transfers = Admin::InventoryPage.new(requests, page: params[:received_page], fixed_per_page: 10)
+    return if @received_transfers.total_count.zero?
+
+    no_store
+    classroom_ids = @received_transfers.records.map(&:classroom_id)
+    @transfer_student_counts = Student.where(classroom_id: classroom_ids).group(:classroom_id).count
   end
 
   def find_classroom

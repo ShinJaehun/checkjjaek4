@@ -1,7 +1,7 @@
-<%= form_with url: selection_path, method: :get, class: "mt-5 space-y-2" do |form| %>
+<%= form_with url: @search_path, method: :post, data: { turbo: false }, class: "mt-5 space-y-2" do |form| %>
   <%= form.label :q, t("classrooms.transfer.search_label"), class: "block text-sm font-medium text-stone-700" %>
   <div class="flex flex-col gap-3 sm:flex-row">
-    <%= form.search_field :q, value: @query, placeholder: t("classrooms.transfer.search_placeholder"),
+    <%= form.search_field :q, value: @query, autocomplete: "off", placeholder: t("classrooms.transfer.search_placeholder"),
                           class: "min-h-11 min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-4 py-2 text-base" %>
     <%= form.submit t("unified_search.submit"), name: nil, class: "ui-button ui-button-primary shrink-0" %>
   </div>
@@ -13,12 +13,7 @@
   <% else %>
     <ul class="mt-5 space-y-2">
       <% @candidate_page.records.each do |teacher| %>
-        <li>
-          <%= link_to selection_path(q: @query, target_teacher_id: teacher.id),
-                      class: "ui-choice w-full", data: { transfer_candidate: true } do %>
-            <%= render "teacher", teacher: %>
-          <% end %>
-        </li>
+        <%= render "candidate", teacher: %>
       <% end %>
     </ul>
     <% if @candidate_page.total_pages > 1 %>

@@ -15,9 +15,10 @@ RSpec.describe Classrooms::Transfer do
   end
 
   def request_transfer(room = classroom, actor: teacher, target: replacement, expected_teacher_id: room.teacher_id,
-                       expected_version: room.teacher_assignment_version)
+                       expected_version: room.teacher_assignment_version, restore_on_acceptance: false)
     Classrooms::RequestTransfer.new(room, actor:, target_teacher: target, expected_teacher_id:,
-                                    expected_teacher_assignment_version: expected_version).call!
+      expected_teacher_assignment_version: expected_version, expected_suspension_event_id: room.current_suspension_event&.id,
+      restore_on_acceptance:).call!
   end
 
   def accept(transfer_request, actor: transfer_request.target_teacher)
@@ -44,18 +45,34 @@ RSpec.describe Classrooms::Transfer do
     expect(classroom.reload).to have_attributes(teacher:, teacher_assignment_version: 1)
     expect(ClassroomPolicy.new(teacher, classroom).manage?).to be(true)
     expect(ClassroomPolicy.new(replacement, classroom).manage?).to be(false)
-    expect(classroom.lifecycle_events).to be_empty
+    request_event = classroom.lifecycle_events.teacher_transfer_requested.sole
+    expect(request_event).to have_attributes(teacher:, actor: teacher, transfer_request:, created_at: transfer_request.created_at)
+    expect(classroom.lifecycle_events.teacher_transferred).to be_empty
 
     expect { accept(transfer_request) }.not_to change { preserved_records.map { |record| record.reload.attributes } }
     expect(classroom.reload.attributes.except("teacher_id", "teacher_assignment_version", "updated_at")).to eq(original_classroom)
     expect(classroom).to have_attributes(teacher: replacement, teacher_assignment_version: 2)
-    expect(classroom.lifecycle_events.sole).to have_attributes(
+    completion_event = classroom.lifecycle_events.teacher_transferred.sole
+    expect(completion_event).to have_attributes(
       event_type: "teacher_transferred", teacher: replacement, previous_teacher: teacher, actor: teacher,
       transfer_authority: "classroom", previous_teacher_assignment_version: 1, teacher_assignment_version: 2,
       transfer_request:, created_at: classroom.updated_at
     )
     expect(transfer_request.reload).to have_attributes(status: "accepted", processed_by: replacement, processed_at: classroom.updated_at)
-    expect(Notification.where(notifiable: classroom.lifecycle_events.sole)).to be_empty
+    expect(Notification.where(notifiable: [ request_event, completion_event ])).to be_empty
+  end
+
+  it "rolls back the request and its event when audit recording fails" do
+    allow(ClassroomLifecycleEvent).to receive(:create!).and_wrap_original do |create_event, *arguments|
+      create_event.call(*arguments)
+      raise ActiveRecord::RecordInvalid
+    end
+
+    Classroom.transaction do
+      expect { request_transfer }.to raise_error(ActiveRecord::RecordInvalid)
+      expect(classroom.transfer_requests.reload).to be_empty
+      expect(classroom.lifecycle_events.reload).to be_empty
+    end
   end
 
   it "allows only an administrator to transfer a suspended classroom and preserves the suspension" do
@@ -71,6 +88,97 @@ RSpec.describe Classrooms::Transfer do
       previous_teacher_assignment_version: 1, teacher_assignment_version: 2, transfer_request:
     )
     expect(transfer_request.reload.processed_by).to eq(replacement)
+  end
+
+  it "blocks a repeat transfer while the teacher is eligible, including after qualification is restored" do
+    classroom.suspend_operation!(actor: admin, reason: "Review")
+    accept(request_transfer(actor: admin))
+    classroom.reload
+    expect { request_transfer(actor: admin, target: teacher) }.to raise_error(Pundit::NotAuthorizedError)
+
+    revoke = Users::ChangeTeacherQualification.new(replacement, actor: admin, action: :revoke, expected_change_id: nil)
+    revoke.call!
+    repeat_request = request_transfer(actor: admin, target: teacher)
+    expect(repeat_request).to be_pending
+
+    grant = Users::ChangeTeacherQualification.new(replacement, actor: admin, action: :grant,
+      expected_change_id: replacement.teacher_qualification_changes.maximum(:id))
+    grant.call!
+    expect { accept(repeat_request) }.to raise_error(Pundit::NotAuthorizedError)
+    expect(repeat_request.reload).to be_pending
+    expect(classroom.reload).to have_attributes(teacher: replacement, teacher_assignment_version: 2)
+
+    Users::SuspendAccount.new(replacement, actor: admin, public_reason: "other").call!
+    accept(repeat_request)
+    expect(classroom.reload).to have_attributes(teacher:, teacher_assignment_version: 3)
+    expect(classroom).to be_operation_suspended
+    expect(classroom.lifecycle_events.teacher_transferred.count).to eq(2)
+    expect { request_transfer(actor: admin, target: create_user("Third", teacher: true)) }.to raise_error(Pundit::NotAuthorizedError)
+  end
+
+  it "allows another request after a decline or cancellation in the same suspension period" do
+    suspension = classroom.suspend_operation!(actor: admin, reason: "Review")
+    rejected = request_transfer(actor: admin)
+    described_class.new(rejected, actor: replacement).reject!
+    cancelled = request_transfer(actor: admin)
+    described_class.new(cancelled, actor: admin).cancel!
+
+    accept(request_transfer(actor: admin))
+    expect(classroom.reload.current_suspension_event).to eq(suspension)
+    expect(classroom.lifecycle_events.teacher_transferred.count).to eq(1)
+  end
+
+  it "allows a new administrator transfer after restoration and a new suspension" do
+    classroom.suspend_operation!(actor: admin, reason: "First review")
+    accept(request_transfer(actor: admin))
+
+    classroom.reload.restore_operation!(actor: admin, reason: "Reviewed")
+    new_suspension = classroom.suspend_operation!(actor: admin, reason: "Second review")
+    accept(request_transfer(actor: admin, target: teacher))
+
+    expect(classroom.reload).to have_attributes(teacher:, teacher_assignment_version: 3)
+    expect(classroom.current_suspension_event).to eq(new_suspension)
+    expect(classroom.lifecycle_events.teacher_transferred.count).to eq(2)
+  end
+
+  it "blocks administrator transfer if the current suspension audit is missing" do
+    first_suspension = classroom.suspend_operation!(actor: admin, reason: "First review")
+    classroom.restore_operation!(actor: admin, reason: "Reviewed")
+    classroom.suspend_operation!(actor: admin, reason: "Second review")
+    classroom.lifecycle_events.operation_suspended.where.not(id: first_suspension.id).delete_all
+
+    expect { request_transfer(actor: admin) }.to raise_error(Pundit::NotAuthorizedError)
+    expect(classroom.transfer_requests).to be_empty
+  end
+
+  it "blocks a repeat transfer if the current assignment audit is missing, even with an ineligible teacher" do
+    classroom.suspend_operation!(actor: admin, reason: "Review")
+    accept(request_transfer(actor: admin))
+    Users::SuspendAccount.new(replacement, actor: admin, public_reason: "other").call!
+    repeat_request = request_transfer(classroom.reload, actor: admin, target: teacher)
+    classroom.lifecycle_events.teacher_transferred.delete_all
+
+    expect { accept(repeat_request) }.to raise_error(Pundit::NotAuthorizedError)
+    expect(repeat_request.reload).to be_pending
+    expect(classroom.reload).to have_attributes(teacher: replacement, teacher_assignment_version: 2)
+  end
+
+  it "rolls back acceptance, assignment, and both audit events if restoration fails after changing the classroom" do
+    classroom.suspend_operation!(actor: admin, reason: "Review")
+    transfer_request = request_transfer(actor: admin, restore_on_acceptance: true)
+    allow(transfer_request.classroom).to receive(:record_event!).and_wrap_original do |record_event, **arguments|
+      record_event.call(**arguments)
+      raise ActiveRecord::RecordInvalid
+    end
+
+    Classroom.transaction do
+      expect { accept(transfer_request) }.to raise_error(ActiveRecord::RecordInvalid)
+      expect(transfer_request.reload).to have_attributes(status: "pending", processed_at: nil)
+      expect(classroom.reload).to have_attributes(teacher:, teacher_assignment_version: 1, operation_suspension_reason: "Review")
+      expect(classroom).to be_operation_suspended
+      expect(classroom.lifecycle_events.teacher_transferred).to be_empty
+      expect(classroom.lifecycle_events.operation_restored).to be_empty
+    end
   end
 
   it "rejects unauthorized actors and classrooms outside active operation for either authority" do
@@ -138,6 +246,7 @@ RSpec.describe Classrooms::Transfer do
       expect(classroom.reload).to have_attributes(teacher:, teacher_assignment_version: 1)
       expect(classroom.lifecycle_events.teacher_transferred).to be_empty
       expect(transfer_request.reload).to have_attributes(status: "pending", processed_by: nil, processed_at: nil)
+      expect(classroom.lifecycle_events.teacher_transfer_requested.sole.transfer_request).to eq(transfer_request)
     end
   end
 
@@ -148,6 +257,10 @@ RSpec.describe Classrooms::Transfer do
       ClassroomTransferRequest.transaction(requires_new: true) { transfer_request.dup.save! }
     }.to raise_error(ActiveRecord::RecordNotUnique)
     expect(classroom.transfer_requests.pending).to contain_exactly(transfer_request)
+    request_event = classroom.lifecycle_events.teacher_transfer_requested.sole
+    expect {
+      ClassroomLifecycleEvent.transaction(requires_new: true) { request_event.dup.save! }
+    }.to raise_error(ActiveRecord::RecordNotUnique)
   end
 
   it "allows only the designated teacher to accept, and processes the request only once" do

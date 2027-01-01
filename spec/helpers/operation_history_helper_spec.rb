@@ -94,20 +94,20 @@ RSpec.describe OperationHistoryHelper, type: :helper do
 
   it "renders translated classroom lifecycle titles including transfers and labels automatic causes separately" do
     teacher = User.create!(name: "History teacher", email: "translated-history@example.com", password: "password123!", teacher: true)
-    classroom = Classroom.create!(teacher:, name: "Translated history")
-    ClassroomLifecycleEvent.event_types.except("teacher_transferred").each_key do |event_type|
+    classroom = Classroom.create!(teacher:, name: "Translated history", lifecycle_status: :active, approved_at: Time.current)
+    ClassroomLifecycleEvent.event_types.except("teacher_transferred", "teacher_transfer_requested").each_key do |event_type|
       annual_closure = event_type == "automatically_closed"
       classroom.lifecycle_events.create!(teacher:, actor: (teacher unless annual_closure), event_type:,
                                          detail: "Recorded detail", cause: ("annual_closure" if annual_closure))
     end
     replacement = User.create!(name: "Replacement", email: "translated-history-replacement@example.com", password: "password123!", teacher: true)
-    classroom.lifecycle_events.create!(teacher: replacement, previous_teacher: teacher, actor: teacher,
-      event_type: :teacher_transferred, transfer_authority: "classroom", previous_teacher_assignment_version: 1,
-      teacher_assignment_version: 2)
+    request = Classrooms::RequestTransfer.new(classroom, actor: teacher, target_teacher: replacement,
+      expected_teacher_id: teacher.id, expected_teacher_assignment_version: 1).call!
+    Classrooms::Transfer.new(request, actor: replacement).call!
     expected_titles = {
-      ko: [ "개설 신청", "개설 승인", "개설 신청 거절", "개설 신청 취소", "운영 정지", "운영 복구", "운영 종료", "운영 종료", "교실 인계" ],
+      ko: [ "개설 신청", "개설 승인", "개설 신청 거절", "개설 신청 취소", "운영 정지", "운영 복구", "운영 종료", "운영 종료", "교실 인계 요청", "교실 인계" ],
       en: [ "Opening requested", "Opening approved", "Opening rejected", "Opening cancelled",
-            "Operation suspended", "Operation restored", "Operations closed", "Operations closed", "Classroom transferred" ]
+            "Operation suspended", "Operation restored", "Operations closed", "Operations closed", "Classroom transfer requested", "Classroom transferred" ]
     }
     expected_cause = { ko: { label: "발생 원인", text: "정기 교실 운영 종료" }, en: { label: "Cause", text: "Annual classroom closure" } }
 
@@ -115,7 +115,10 @@ RSpec.describe OperationHistoryHelper, type: :helper do
       I18n.with_locale(locale) do
         entries = helper.classroom_operation_history_entries(classroom, admin_view: false, show_application_description: false)
         expect(entries.reverse.pluck(:title)).to eq(titles)
-        expect(entries.fetch(1).fetch(:details)).to eq([ expected_cause.fetch(locale) ])
+        expect(entries.fetch(2).fetch(:details)).to eq([ expected_cause.fetch(locale) ])
+        requested = entries.fetch(1)
+        expect(requested[:actor_role]).to eq(:lead_teacher)
+        expect(requested[:details]).to eq([ { key: "target_teacher", label: I18n.t("classrooms.transfer.target"), text: replacement.name } ])
         transfer = entries.first
         expect(transfer[:actor_role]).to eq(:lead_teacher)
         expect(transfer[:details].pluck(:label)).to eq([ I18n.t("classrooms.history.previous_teacher"), I18n.t("classrooms.history.new_teacher") ])

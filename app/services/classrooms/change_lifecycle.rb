@@ -22,7 +22,7 @@ module Classrooms
 
           raise Pundit::NotAuthorizedError unless OPERATIONS.include?(operation) &&
             ClassroomPolicy.new(actor, classroom).public_send("#{operation}?")
-          raise StaleAction unless classroom.lifecycle_events.maximum(:id).to_s == expected_event_id.to_s
+          raise StaleAction unless classroom.latest_lifecycle_change_id.to_s == expected_event_id.to_s
 
           apply_operation!
         end
@@ -45,10 +45,7 @@ module Classrooms
       when "suspend_operation"
         classroom.suspend_operation!(actor:, reason:)
       when "restore_operation"
-        classroom.transition!(
-          { operation_suspended_at: nil, operation_suspension_reason: nil },
-          event_type: :operation_restored, actor:, detail: reason
-        )
+        classroom.restore_operation!(actor:, reason:)
       when "close"
         classroom.close_operation!(actor:, reason:)
       end

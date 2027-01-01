@@ -6,11 +6,10 @@
                section: :detail, return_params: @detail_params, show_activity_link: @can_investigate_classroom %>
 
     <section id="classroom_operation_moderation" class="rounded-3xl border border-amber-200 bg-amber-50/60 p-5 text-sm text-amber-950">
-      <h2 class="font-semibold"><%= t("classrooms.admin.operations_title") %></h2>
-      <p class="mt-3 flex flex-wrap items-center gap-2" data-field="operation-current-status">
-        <span><%= t("classrooms.admin.current_status") %>:</span>
-        <%= classroom_status_badge(@classroom) %>
-      </p>
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="text-lg font-semibold text-stone-900"><%= t("classrooms.admin.operations_title") %></h2>
+        <span data-field="operation-current-status"><%= classroom_status_badge(@classroom) %></span>
+      </div>
       <% if @classroom.closed_at %>
         <dl class="mt-3 flex flex-wrap items-center gap-2">
           <dt><%= t("classrooms.fields.closed_at") %>:</dt>
@@ -20,13 +19,84 @@
       <% if classroom_policy.suspend_operation? %>
         <%= link_to t("classrooms.actions.suspend_operation"), new_admin_classroom_operation_suspension_path(@classroom),
                     class: "ui-button ui-button-warning mt-4" %>
-      <% elsif classroom_policy.restore_operation? %>
-        <%= link_to t("classrooms.actions.restore_operation"), new_admin_classroom_operation_restoration_path(@classroom),
-                    class: "ui-button ui-button-warning mt-4" %>
-      <% end %>
-      <% if classroom_policy.transfer? %>
-        <%= link_to t("classrooms.actions.transfer"), new_admin_classroom_transfer_path(@classroom),
-                    class: "ui-button ui-button-warning mt-4" %>
+      <% elsif @classroom.operation_suspended? %>
+        <% can_restore_operation = classroom_policy.restore_operation? %>
+        <% restoration_requested_at = @classroom.operation_restoration_requested_at %>
+        <div class="mt-4<%= " rounded-2xl border border-stone-200 bg-white p-4 text-stone-900" if restoration_requested_at %>">
+          <% if restoration_requested_at %>
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="font-semibold"><%= t("classrooms.restoration_request.title") %></h3>
+              <span class="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900">
+                <%= t("classrooms.statuses.pending_approval") %>
+              </span>
+            </div>
+            <dl class="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+              <div>
+                <dt class="text-xs text-stone-600"><%= t("classrooms.fields.teacher") %></dt>
+                <dd class="wrap-anywhere font-medium"><%= user_display_name(@classroom.teacher) %></dd>
+              </div>
+              <div>
+                <dt class="text-xs text-stone-600"><%= t("classrooms.restoration_request.requested_at") %></dt>
+                <dd><time datetime="<%= restoration_requested_at.iso8601 %>"><%= l(restoration_requested_at, format: :short) %></time></dd>
+              </div>
+            </dl>
+          <% end %>
+          <div class="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between<%= " mt-3 border-t border-stone-200 pt-3" if restoration_requested_at %>">
+            <div class="space-y-1">
+              <% if restoration_requested_at %>
+                <p class="text-stone-700"><%= t("classrooms.restoration_request.approval_description") %></p>
+              <% else %>
+                <h3 class="font-semibold"><%= t("classrooms.actions.restore_operation") %></h3>
+                <p><%= t("classrooms.admin.restore_description") %></p>
+              <% end %>
+              <% if @pending_transfer %>
+                <p><%= t("classrooms.admin.restore_cancels_transfer") %></p>
+              <% end %>
+            </div>
+            <% if can_restore_operation %>
+              <%= link_to t(restoration_requested_at ? "classrooms.restoration_request.approve" : "classrooms.actions.restore_operation"),
+                          new_admin_classroom_operation_restoration_path(@classroom),
+                          class: "ui-button shrink-0 #{restoration_requested_at ? "ui-button-primary" : "ui-button-warning"}" %>
+            <% end %>
+          </div>
+        </div>
+        <% if @pending_transfer || classroom_policy.transfer? %>
+          <div class="mt-4 border-t border-amber-200 pt-4">
+            <div class="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div class="space-y-1">
+                <h3 class="font-semibold"><%= t("classrooms.actions.transfer") %></h3>
+                <p><%= t("classrooms.admin.transfer_description") %></p>
+              </div>
+              <% unless @pending_transfer %>
+                <%= link_to t("classrooms.actions.transfer"), new_admin_classroom_transfer_path(@classroom),
+                            class: "ui-button ui-button-danger shrink-0",
+                            data: { controller: "confirm-navigation", action: "click->confirm-navigation#confirm",
+                                    confirm_navigation_message_value: t("classrooms.transfer.admin_confirmation") } %>
+              <% end %>
+            </div>
+            <% if @pending_transfer %>
+              <% restore_on_acceptance = @pending_transfer.restore_on_acceptance? %>
+              <div class="mt-3 rounded-2xl border border-stone-200 bg-white p-4 text-stone-900">
+                <div class="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div class="min-w-0">
+                    <p class="text-xs text-stone-600"><%= t("classrooms.admin.transfer_target") %></p>
+                    <div class="mt-1 flex flex-wrap items-center gap-2">
+                      <span class="min-w-0 wrap-anywhere font-semibold" data-transfer-target><%= user_display_name(@pending_transfer.target_teacher) %></span>
+                      <%= render "classrooms/transfer_requests/status" %>
+                    </div>
+                  </div>
+                  <div class="shrink-0">
+                    <%= render "classrooms/transfer_requests/actions", transfer_request: @pending_transfer %>
+                  </div>
+                </div>
+                <div class="mt-3 space-y-1">
+                  <p class="font-semibold"><%= t(restore_on_acceptance ? "classrooms.transfer.restore_on_acceptance" : "classrooms.transfer.keep_suspension") %></p>
+                  <p class="text-stone-700"><%= t(restore_on_acceptance ? "classrooms.transfer_requests.suspension_lifted" : "classrooms.transfer_requests.suspension_preserved") %></p>
+                </div>
+              </div>
+            <% end %>
+          </div>
+        <% end %>
       <% end %>
       <% if @application_operations.any? %>
         <div class="mt-4 flex flex-wrap gap-2">

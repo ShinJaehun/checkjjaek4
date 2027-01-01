@@ -16,6 +16,7 @@ module Admin
 
     def show
       authorize @classroom, :admin_show?
+      @pending_transfer = policy_scope(@classroom.transfer_requests).pending.find_by(requester: current_user)
       @can_investigate_classroom = ClassroomFeedPolicy.new(current_user, @classroom).investigate?
       @active_student_count = @classroom.active_students_count
       @application_operations = %w[approve reject].select do |operation|

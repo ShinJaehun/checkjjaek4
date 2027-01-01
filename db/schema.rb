@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_01_000002) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_000004) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -255,10 +255,10 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_000002) do
     t.index ["classroom_id"], name: "index_classroom_lifecycle_events_on_classroom_id"
     t.index ["previous_teacher_id"], name: "index_classroom_lifecycle_events_on_previous_teacher_id"
     t.index ["teacher_id"], name: "index_classroom_lifecycle_events_on_teacher_id"
-    t.index ["transfer_request_id"], name: "index_classroom_lifecycle_events_on_transfer_request_id", unique: true
-    t.check_constraint "(event_type = ANY (ARRAY[0, 1, 2, 3, 4, 5, 6, 8])) AND actor_id IS NOT NULL OR event_type = 7 AND actor_id IS NULL", name: "classroom_lifecycle_events_valid_actor"
+    t.index ["transfer_request_id", "event_type"], name: "index_classroom_lifecycle_events_on_request_and_type", unique: true
+    t.check_constraint "(event_type = ANY (ARRAY[0, 1, 2, 3, 4, 5, 6, 8, 9])) AND actor_id IS NOT NULL OR event_type = 7 AND actor_id IS NULL", name: "classroom_lifecycle_events_valid_actor"
+    t.check_constraint "(transfer_request_id IS NULL OR (event_type = ANY (ARRAY[8, 9]))) AND (event_type <> 9 OR transfer_request_id IS NOT NULL)", name: "classroom_lifecycle_events_transfer_request_type"
     t.check_constraint "\nCASE\n    WHEN event_type = 8 THEN previous_teacher_id IS NOT NULL AND previous_teacher_id <> teacher_id AND previous_teacher_assignment_version IS NOT NULL AND previous_teacher_assignment_version > 0 AND teacher_assignment_version IS NOT NULL AND teacher_assignment_version = (previous_teacher_assignment_version + 1) AND transfer_authority IS NOT NULL AND (transfer_authority::text = 'platform'::text OR transfer_authority::text = 'classroom'::text AND actor_id = previous_teacher_id)\n    ELSE previous_teacher_id IS NULL AND previous_teacher_assignment_version IS NULL AND teacher_assignment_version IS NULL AND transfer_authority IS NULL\nEND", name: "classroom_lifecycle_events_valid_transfer"
-    t.check_constraint "transfer_request_id IS NULL OR event_type = 8", name: "classroom_lifecycle_events_transfer_request_type"
   end
 
   create_table "classroom_likes", force: :cascade do |t|
@@ -288,12 +288,14 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_000002) do
     t.string "cancellation_reason"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "restore_on_acceptance", default: false, null: false
     t.index ["classroom_id"], name: "index_classroom_transfer_requests_on_classroom_id"
     t.index ["classroom_id"], name: "index_classroom_transfer_requests_on_pending_classroom", unique: true, where: "(status = 0)"
     t.index ["previous_teacher_id"], name: "index_classroom_transfer_requests_on_previous_teacher_id"
     t.index ["processed_by_id"], name: "index_classroom_transfer_requests_on_processed_by_id"
     t.index ["requester_id"], name: "index_classroom_transfer_requests_on_requester_id"
     t.index ["target_teacher_id"], name: "index_classroom_transfer_requests_on_target_teacher_id"
+    t.check_constraint "NOT restore_on_acceptance OR authority::text = 'platform'::text", name: "classroom_transfer_requests_platform_restoration"
     t.check_constraint "status = 0 AND processed_at IS NULL AND processed_by_id IS NULL AND cancellation_reason IS NULL OR (status = ANY (ARRAY[1, 2])) AND processed_at IS NOT NULL AND processed_by_id IS NOT NULL AND processed_by_id = target_teacher_id AND cancellation_reason IS NULL OR status = 3 AND processed_at IS NOT NULL AND (cancellation_reason IS NOT NULL OR processed_by_id IS NOT NULL AND processed_by_id = requester_id)", name: "classroom_transfer_requests_valid_processing"
     t.check_constraint "teacher_assignment_version > 0 AND target_teacher_id <> requester_id AND target_teacher_id <> previous_teacher_id AND (authority::text = 'platform'::text OR authority::text = 'classroom'::text AND requester_id = previous_teacher_id)", name: "classroom_transfer_requests_valid_assignment"
   end
@@ -314,6 +316,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_000002) do
     t.text "student_login_token"
     t.bigint "session_version", default: 0, null: false
     t.bigint "teacher_assignment_version", default: 1, null: false
+    t.datetime "operation_restoration_requested_at"
     t.index ["lifecycle_status", "approved_at"], name: "index_classrooms_on_lifecycle_status_and_approved_at"
     t.index ["student_login_token"], name: "index_classrooms_on_student_login_token", unique: true
     t.index ["teacher_id", "lifecycle_status"], name: "index_classrooms_on_teacher_id_and_lifecycle_status"

@@ -63,7 +63,14 @@ class Classroom < ApplicationRecord
   end
 
   def current_suspension_event
-    lifecycle_events.operation_suspended.order(:id).last if operation_suspended?
+    return unless operation_suspended?
+
+    event = lifecycle_events.where(event_type: %i[operation_suspended operation_restored]).order(:id).last
+    event if event&.operation_suspended? && event.created_at >= operation_suspended_at
+  end
+
+  def latest_lifecycle_change_id
+    lifecycle_events.where.not(event_type: :teacher_transfer_requested).maximum(:id)
   end
 
   def record_event!(event_type:, actor:, detail: nil, cause: nil)
@@ -88,9 +95,16 @@ class Classroom < ApplicationRecord
     )
   end
 
+  def restore_operation!(actor:, reason: nil, cause: nil)
+    transition!(
+      { operation_suspended_at: nil, operation_suspension_reason: nil, operation_restoration_requested_at: nil },
+      event_type: :operation_restored, actor:, detail: reason, cause:
+    )
+  end
+
   def close_operation!(actor:, reason:, cause: nil)
     transition!(
-      { lifecycle_status: :inactive, closed_at: Time.current, closure_reason: reason },
+      { lifecycle_status: :inactive, closed_at: Time.current, closure_reason: reason, operation_restoration_requested_at: nil },
       event_type: actor ? :operations_closed : :automatically_closed, actor:, detail: reason, cause:
     )
   end

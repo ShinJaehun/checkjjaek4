@@ -8,7 +8,8 @@ class ClassroomTransferRequest < ApplicationRecord
   belongs_to :target_teacher, class_name: "User"
   belongs_to :processed_by, class_name: "User", optional: true
 
-  attr_readonly :classroom_id, :requester_id, :previous_teacher_id, :target_teacher_id, :teacher_assignment_version, :authority
+  attr_readonly :classroom_id, :requester_id, :previous_teacher_id, :target_teacher_id, :teacher_assignment_version, :authority,
+                :restore_on_acceptance
   validates :teacher_assignment_version, numericality: { only_integer: true, greater_than: 0 }
   validate :must_start_pending, on: :create
   validate :must_be_pending_to_process, on: :update

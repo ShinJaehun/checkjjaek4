@@ -25,6 +25,14 @@ Rails.application.routes.draw do
   get "/c/:student_login_token/login", to: "student_sessions#new", as: :public_student_login
   post "/c/:student_login_token/login", to: "student_sessions#create"
   delete "/student_logout", to: "student_sessions#destroy", as: :destroy_student_session
+
+  resources :classroom_transfer_requests, only: [], module: :classrooms, controller: :transfer_requests do
+    member do
+      patch :accept
+      patch :reject
+      patch :cancel
+    end
+  end
   get "/student", to: "student_portal/profiles#show", as: :student_profile
   get "/student/pin/edit", to: "student_portal/profiles#edit", as: :edit_student_pin
   patch "/student/pin", to: "student_portal/profiles#update", as: :student_pin
@@ -64,7 +72,10 @@ Rails.application.routes.draw do
            defaults: { recipient_profile: "student" }, constraints: { student_id: /[1-9][0-9]{0,18}/ }
     end
     resources :operations, only: %i[new create], module: :classrooms
-    resource :transfer, only: %i[new create], module: :classrooms
+    resource :operation_restoration_request, only: :create, module: :classrooms
+    resource :transfer, only: %i[new create], module: :classrooms do
+      post :search
+    end
     resources :students, only: %i[index new create edit update destroy], module: :classrooms do
       get :bulk_edit, on: :collection
       patch :bulk_update, on: :collection
@@ -92,7 +103,9 @@ Rails.application.routes.draw do
     resources :classrooms, only: %i[index show] do
       get :content, on: :member
       resources :operations, only: %i[new create], controller: "classroom_operations"
-      resource :transfer, only: %i[new create], controller: "/classrooms/transfers", defaults: { transfer_context: "admin" }
+      resource :transfer, only: %i[new create], controller: "/classrooms/transfers", defaults: { transfer_context: "admin" } do
+        post :search
+      end
       resources :operation_suspensions, only: %i[new create], controller: "classroom_operation_moderations",
                 defaults: { operation: "suspend_operation" }
       resources :operation_restorations, only: %i[new create], controller: "classroom_operation_moderations",

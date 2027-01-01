@@ -11,6 +11,8 @@
     </div>
   </section>
 
+  <%= render "classrooms/transfer_requests/list", page: @received_transfers, student_counts: @transfer_student_counts %>
+
   <section id="classroom-list" class="space-y-4">
     <h2 class="text-2xl font-semibold tracking-tight text-stone-900"><%= t("classrooms.index.list") %></h2>
     <% if current_user.teacher? %>

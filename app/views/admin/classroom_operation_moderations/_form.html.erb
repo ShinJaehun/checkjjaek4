@@ -18,5 +18,5 @@
     </p>
   </div>
 
-  <%= form.submit title, class: "ui-button ui-button-warning" %>
+  <%= form.submit title, class: "ui-button #{approving_restoration ? "ui-button-primary" : "ui-button-warning"}" %>
 <% end %>

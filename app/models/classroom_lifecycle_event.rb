@@ -8,7 +8,8 @@ class ClassroomLifecycleEvent < ApplicationRecord
     operation_restored: 5,
     operations_closed: 6,
     automatically_closed: 7,
-    teacher_transferred: 8
+    teacher_transferred: 8,
+    teacher_transfer_requested: 9
   }, validate: true
 
   belongs_to :classroom, inverse_of: :lifecycle_events
@@ -21,15 +22,16 @@ class ClassroomLifecycleEvent < ApplicationRecord
   validates :actor, absence: true, if: :automatically_closed?
   validates :detail, length: { maximum: Classroom::REASON_LIMIT }, allow_nil: true
   validates :detail, presence: true, if: -> {
-    opening_rejected? || operation_suspended? || operation_restored? ||
+    opening_rejected? || operation_suspended? || (operation_restored? && cause != "transfer_accepted") ||
       operations_closed? || automatically_closed?
   }
   validates :cause, inclusion: {
-    in: %w[teacher_registration_revoked account_suspended account_withdrawn annual_closure]
+    in: %w[teacher_registration_revoked account_suspended account_withdrawn annual_closure transfer_accepted]
   }, allow_nil: true
   validates :previous_teacher, :previous_teacher_assignment_version, :teacher_assignment_version,
             presence: true, if: :teacher_transferred?
   validates :transfer_authority, inclusion: { in: %w[classroom platform] }, if: :teacher_transferred?
+  validates :transfer_request, presence: true, if: :teacher_transfer_requested?
 
   def detail_label
     cause.present? ? I18n.t("classrooms.causes.#{cause}") : detail

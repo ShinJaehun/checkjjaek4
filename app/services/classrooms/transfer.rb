@@ -1,6 +1,7 @@
 module Classrooms
   class Transfer
     class StaleAction < StandardError; end
+    class CapacityExceeded < Pundit::NotAuthorizedError; end
 
     def initialize(request, actor:)
       @request = request
@@ -12,11 +13,19 @@ module Classrooms
         expected_authority = classroom.operation_suspended? ? "platform" : "classroom"
         raise StaleAction unless classroom.teacher_id == request.previous_teacher_id &&
           classroom.teacher_assignment_version == request.teacher_assignment_version && request.authority == expected_authority
-        raise Pundit::NotAuthorizedError unless ClassroomPolicy.new(request.requester, classroom).transfer_to?(request.target_teacher)
+        policy = ClassroomPolicy.new(request.requester, classroom)
+        target = request.target_teacher
+        unless policy.transfer_to?(target)
+          raise CapacityExceeded if policy.eligible_transfer_target?(target)
+
+          raise Pundit::NotAuthorizedError
+        end
 
         now = Time.current
+        # Restoration cancels pending platform requests.
         request.update!(status: :accepted, processed_by: actor, processed_at: now)
         transfer!(now)
+        restore_operation! if request.restore_on_acceptance?
       end
       classroom
     end
@@ -65,7 +74,8 @@ module Classrooms
 
       # Keep teacher changes confined to this locked operation. Ordinary model updates reject them.
       raise StaleAction unless classroom.update_columns(
-        teacher_id: request.target_teacher_id, teacher_assignment_version: new_version, updated_at: now
+        teacher_id: request.target_teacher_id, teacher_assignment_version: new_version,
+        operation_restoration_requested_at: nil, updated_at: now
       )
       ClassroomLifecycleEvent.create!(
         classroom:, event_type: :teacher_transferred, actor: request.requester, teacher: request.target_teacher,
@@ -73,6 +83,13 @@ module Classrooms
         previous_teacher_assignment_version: previous_version, teacher_assignment_version: new_version,
         transfer_request: request, created_at: now
       )
+    end
+
+    def restore_operation!
+      requester = request.requester
+      raise Pundit::NotAuthorizedError unless ClassroomPolicy.new(requester, classroom).restore_operation?
+
+      classroom.restore_operation!(actor: requester, cause: "transfer_accepted")
     end
   end
 end

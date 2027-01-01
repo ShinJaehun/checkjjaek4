@@ -1,0 +1,13 @@
+<% if transfer_request.authority_platform? %>
+  <% restore_on_acceptance = transfer_request.restore_on_acceptance? %>
+  <% color_classes = restore_on_acceptance ? "border-green-200 bg-green-50 text-green-800" : "border-amber-200 bg-amber-50 text-amber-900" %>
+  <div class="space-y-1 rounded-xl border px-4 py-3 text-sm <%= color_classes %>">
+    <% if restore_on_acceptance %>
+      <h4 class="font-semibold"><%= t("classrooms.transfer.restore_on_acceptance") %></h4>
+      <p><%= t("classrooms.transfer_requests.operation_after_acceptance.restore_description") %></p>
+    <% else %>
+      <h4 class="font-semibold"><%= t("classrooms.transfer_requests.operation_after_acceptance.keep_title") %></h4>
+      <p><%= t("classrooms.transfer_requests.operation_after_acceptance.keep_description") %></p>
+    <% end %>
+  </div>
+<% end %>

@@ -1,4 +1,16 @@
 class ClassroomTransferRequestPolicy < ApplicationPolicy
+  class Scope < ApplicationPolicy::Scope
+    def resolve
+      return scope.none unless user.is_a?(User) && user.moderation_status == :active
+
+      scope.where(requester_id: user.id).or(scope.where(target_teacher_id: user.id))
+    end
+  end
+
+  def show?
+    (participant?(record.requester_id) || participant?(record.target_teacher_id)) && user.moderation_status == :active
+  end
+
   def accept?
     record.pending? && participant?(record.target_teacher_id)
   end

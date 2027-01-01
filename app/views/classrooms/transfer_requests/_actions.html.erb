@@ -1,0 +1,17 @@
+<% request_policy = policy(transfer_request) %>
+<% if request_policy.reject? %>
+  <%= button_to t("classrooms.transfer_requests.reject"), reject_classroom_transfer_request_path(transfer_request),
+                method: :patch, class: "ui-button ui-button-secondary",
+                form: { data: { turbo_confirm: t("classrooms.transfer_requests.confirm_reject") } } %>
+<% end %>
+<% if request_policy.accept? %>
+  <% confirmation = transfer_request.restore_on_acceptance? ? :confirm_accept_with_restoration : :confirm_accept %>
+  <%= button_to t("classrooms.transfer_requests.accept"), accept_classroom_transfer_request_path(transfer_request),
+                method: :patch, class: "ui-button ui-button-primary",
+                form: { data: { turbo_confirm: t("classrooms.transfer_requests.#{confirmation}") } } %>
+<% end %>
+<% if request_policy.cancel? %>
+  <%= button_to t("classrooms.transfer_requests.cancel"), cancel_classroom_transfer_request_path(transfer_request),
+                method: :patch, class: "ui-button ui-button-secondary",
+                form: { data: { turbo_confirm: t("classrooms.transfer_requests.confirm_cancel") } } %>
+<% end %>

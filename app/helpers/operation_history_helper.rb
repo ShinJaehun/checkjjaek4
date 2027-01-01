@@ -45,7 +45,8 @@ module OperationHistoryHelper
   end
 
   def classroom_operation_history_entries(classroom, admin_view:, show_application_description:)
-    classroom.lifecycle_events.includes(:actor, :teacher, :previous_teacher).order(created_at: :desc, id: :desc).map do |event|
+    classroom.lifecycle_events.includes(:actor, :teacher, :previous_teacher, transfer_request: :target_teacher)
+      .order(created_at: :desc, id: :desc).map do |event|
       classroom_operation_history_entry(event, admin_view:, show_application_description:)
     end
   end
@@ -173,7 +174,7 @@ module OperationHistoryHelper
   end
 
   def classroom_history_actor_role(event)
-    return unless event.actor && event.cause.nil?
+    return unless event.actor && (event.cause.nil? || event.operation_restored?)
 
     case event.event_type
     when "opening_requested", "opening_cancelled", "operations_closed"
@@ -182,10 +183,15 @@ module OperationHistoryHelper
       :global_admin
     when "teacher_transferred"
       event.transfer_authority == "platform" ? :global_admin : :lead_teacher
+    when "teacher_transfer_requested"
+      event.transfer_request.authority_platform? ? :global_admin : :lead_teacher
     end
   end
 
   def classroom_transfer_details(event)
+    if event.teacher_transfer_requested?
+      return [ { key: "target_teacher", label: t("classrooms.transfer.target"), text: event.transfer_request.target_teacher.name } ]
+    end
     return [] unless event.teacher_transferred?
 
     [

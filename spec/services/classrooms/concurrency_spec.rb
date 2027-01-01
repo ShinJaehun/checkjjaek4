@@ -48,8 +48,10 @@ RSpec.describe "Concurrent classroom lifecycle changes" do
   end
 
   def request_transfer(classroom_id, actor_id: @teacher.id)
-    Classrooms::RequestTransfer.new(Classroom.find(classroom_id), actor: User.find(actor_id), target_teacher: User.find(@replacement.id),
-      expected_teacher_id: @teacher.id, expected_teacher_assignment_version: 1).call!
+    classroom = Classroom.find(classroom_id)
+    Classrooms::RequestTransfer.new(classroom, actor: User.find(actor_id), target_teacher: User.find(@replacement.id),
+      expected_teacher_id: @teacher.id, expected_teacher_assignment_version: 1,
+      expected_suspension_event_id: classroom.current_suspension_event&.id).call!
   end
 
   def transfer_outcome(request_id)
@@ -246,7 +248,7 @@ RSpec.describe "Concurrent classroom lifecycle changes" do
     classroom.suspend_operation!(actor: @admin, reason: "Review")
     transfer_request = request_transfer(classroom.id, actor_id: @admin.id)
     restore = Classrooms::ChangeLifecycle.new(Classroom.find(classroom.id), actor: User.find(@admin.id), operation: :restore_operation,
-      reason: "Reviewed", expected_event_id: classroom.lifecycle_events.maximum(:id))
+      reason: "Reviewed", expected_event_id: classroom.latest_lifecycle_change_id)
     restore_operation = lambda do
       restore.call!
       :restored

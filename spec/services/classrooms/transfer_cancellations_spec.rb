@@ -12,12 +12,12 @@ RSpec.describe "Automatic classroom transfer cancellations" do
 
   def request_transfer(actor: teacher)
     Classrooms::RequestTransfer.new(classroom, actor:, target_teacher: target, expected_teacher_id: teacher.id,
-      expected_teacher_assignment_version: 1).call!
+      expected_teacher_assignment_version: 1, expected_suspension_event_id: classroom.current_suspension_event&.id).call!
   end
 
   def restore_classroom
     Classrooms::ChangeLifecycle.new(classroom, actor: admin, operation: :restore_operation, reason: "Reviewed",
-      expected_event_id: classroom.lifecycle_events.maximum(:id)).call!
+      expected_event_id: classroom.latest_lifecycle_change_id).call!
   end
 
   def change_qualification(user, action)
@@ -46,6 +46,16 @@ RSpec.describe "Automatic classroom transfer cancellations" do
     expect { Classrooms::Transfer.new(teacher_request, actor: target).call! }.to raise_error(Classrooms::Transfer::StaleAction)
     expect(classroom.reload).to have_attributes(teacher:, teacher_assignment_version: 1)
     expect(request_transfer).to be_pending
+  end
+
+  it "accepts a closure confirmation issued before a pending transfer request was recorded" do
+    expected_event_id = classroom.latest_lifecycle_change_id
+    request = request_transfer
+    Classrooms::ChangeLifecycle.new(classroom, actor: teacher, operation: :close, reason: "Finished",
+      expected_event_id:).call!
+
+    expect(classroom.reload).to be_inactive
+    expect(request.reload).to have_attributes(status: "cancelled", cancellation_reason: "classroom_closed")
   end
 
   it "cancels the request when the requesting teacher loses qualification" do

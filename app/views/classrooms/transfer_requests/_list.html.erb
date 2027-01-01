@@ -1,0 +1,53 @@
+<% if page.total_count.positive? %>
+  <section id="received-classroom-transfers" class="space-y-4">
+    <h2 class="text-2xl font-semibold tracking-tight text-stone-900"><%= t("classrooms.transfer_requests.received") %></h2>
+    <ul class="space-y-3">
+      <% page.records.each do |transfer_request| %>
+        <% classroom = transfer_request.classroom %>
+        <li class="space-y-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
+          <div class="flex flex-col items-start gap-3 border-b border-stone-200 pb-4 sm:flex-row sm:justify-between">
+            <div class="flex min-w-0 items-start gap-3">
+              <%= render "shared/profile_image_placeholder", image_class: "h-12 w-12", label: classroom.name %>
+              <div class="min-w-0 space-y-1">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <h3 class="min-w-0 wrap-anywhere text-lg font-semibold text-stone-900"><%= classroom.name %></h3>
+                  <%= classroom_status_badge(classroom) %>
+                </div>
+                <% if classroom.description.present? %>
+                  <p class="whitespace-pre-wrap wrap-anywhere text-sm text-stone-700"><%= classroom.description %></p>
+                <% end %>
+              </div>
+            </div>
+            <% if policy(classroom.teacher).show? && !classroom.teacher.withdrawn? %>
+              <%= admin_user_profile_name(classroom.teacher, label: t("classrooms.transfer.view_profile"),
+                                          class: "ui-button ui-button-secondary shrink-0") %>
+            <% end %>
+          </div>
+          <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm text-stone-900">
+            <div class="space-y-1">
+              <dt class="text-xs text-stone-600"><%= t("classrooms.transfer_requests.requester") %></dt>
+              <dd class="wrap-anywhere font-semibold"><%= admin_user_profile_name(transfer_request.requester) %></dd>
+            </div>
+            <div class="space-y-1">
+              <dt class="text-xs text-stone-600"><%= t("classrooms.transfer_requests.opened_on") %></dt>
+              <dd><%= l(classroom.approved_at.to_date, format: :book_note) if classroom.approved_at %></dd>
+            </div>
+            <div class="space-y-1">
+              <dt class="text-xs text-stone-600"><%= t("classrooms.transfer_requests.requested_at") %></dt>
+              <dd><%= l(transfer_request.created_at, format: :long) %></dd>
+            </div>
+            <div class="space-y-1">
+              <dt class="text-xs text-stone-600"><%= t("classrooms.transfer_requests.registered_students") %></dt>
+              <dd><%= t("classrooms.transfer_requests.registered_student_count", count: student_counts.fetch(classroom.id, 0)) %></dd>
+            </div>
+          </dl>
+          <%= render "classrooms/transfer_requests/operation_after_acceptance", transfer_request: %>
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <%= render "classrooms/transfer_requests/actions", transfer_request: %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+    <%= render "admin/shared/pagination", page:, page_param: :received_page if page.total_pages > 1 %>
+  </section>
+<% end %>

@@ -1,5 +1,19 @@
-<div class="rounded-3xl border border-red-200 bg-red-50/60 p-5 text-sm text-red-900">
+<section id="classroom-suspension-notice" class="rounded-3xl border border-red-200 bg-red-50/60 p-5 text-sm text-red-900">
   <p class="font-semibold"><%= t("classrooms.fields.suspension_reason") %></p>
   <p class="mt-1 text-xs"><%= l(classroom.operation_suspended_at, format: :short) %></p>
   <p class="mt-2 whitespace-pre-wrap wrap-anywhere"><%= classroom.current_suspension_event&.detail_label || classroom.operation_suspension_reason %></p>
-</div>
+  <% if local_assigns[:show_restoration_request] && policy(classroom).request_operation_restoration? %>
+    <div class="mt-4 border-t border-red-200 pt-4">
+      <% if classroom.operation_restoration_requested_at %>
+        <p><%= t("classrooms.restoration_request.pending") %></p>
+      <% else %>
+        <div class="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p><%= t("classrooms.restoration_request.description") %></p>
+          <%= button_to t("classrooms.restoration_request.submit"), classroom_operation_restoration_request_path(classroom),
+                        class: "ui-button ui-button-secondary", form_class: "shrink-0",
+                        params: { expected_teacher_assignment_version: classroom.teacher_assignment_version } %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+</section>
