@@ -25,6 +25,7 @@
                   data: (editing ? { content_edit_target: "editable" } : {}) do |form| %>
       <%= form.hidden_field :edit_version, value: edit_version if editing %>
       <%= form.hidden_field :target_user_id if !editing && jjaek.target_user_id && !@unavailable_audience %>
+      <%= form.hidden_field :teacher_assignment_version, value: classroom.teacher_assignment_version if !editing && recipient && !@unavailable_audience %>
       <%= hidden_field_tag :return_to, local_assigns[:return_path] if local_assigns[:return_path] %>
       <div class="flex flex-wrap justify-end gap-2">
         <button type="button" class="ui-button ui-button-secondary" aria-haspopup="dialog" aria-controls="book-selection-window"

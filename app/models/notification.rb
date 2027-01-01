@@ -189,8 +189,16 @@ class Notification < ApplicationRecord
     return unless ClassroomJjaekPolicy.new(recipient, jjaek).show?
 
     action = content.is_a?(ClassroomComment) ? :classroom_private_comment_created : :classroom_private_jjaek_created
+    teacher = actor.is_a?(User) ? actor : recipient
+    classroom = jjaek.classroom
     ActiveRecord.after_all_transactions_commit do
-      notify_once_best_effort(recipient:, actor:, action:, notifiable: content)
+      teacher.with_lock("FOR NO KEY UPDATE") do
+        classroom.with_lock do
+          next unless classroom.teacher_id == teacher.id && classroom.teacher_assignment_version == jjaek.teacher_assignment_version
+
+          notify_once_best_effort(recipient:, actor:, action:, notifiable: content)
+        end
+      end
     end
   end
 

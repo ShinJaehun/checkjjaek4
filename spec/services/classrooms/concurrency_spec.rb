@@ -10,11 +10,14 @@ RSpec.describe "Concurrent classroom lifecycle changes" do
   end
 
   after do
-    classroom_ids = Classroom.where(teacher_id: @teacher.id).ids
+    user_ids = [ @teacher, @replacement ].compact.map(&:id)
+    classroom_ids = Classroom.where(teacher_id: user_ids).ids
     event_ids = ClassroomLifecycleEvent.where(classroom_id: classroom_ids).ids
     Notification.where(notifiable_type: "ClassroomLifecycleEvent", notifiable_id: event_ids).delete_all
     ClassroomLifecycleEvent.where(id: event_ids).delete_all
     Classroom.where(id: classroom_ids).delete_all
+    TeacherQualificationChange.where(user_id: user_ids).delete_all
+    @replacement&.destroy!
     @teacher.destroy!
     @admin.update_column(:global_admin, false)
     @admin.destroy!
@@ -35,6 +38,20 @@ RSpec.describe "Concurrent classroom lifecycle changes" do
     threads.size.times { ready.pop }
     threads.size.times { start << true }
     threads.map(&:value)
+  end
+
+  def setup_transfer
+    @replacement = User.create!(name: "Replacement", email: "classroom-concurrent-target-#{SecureRandom.hex(6)}@example.com",
+                                password: "password123!", teacher: true)
+    Classroom.create!(teacher: @teacher, name: "Transfer candidate", lifecycle_status: :active, approved_at: Time.current)
+  end
+
+  def transfer_outcome(classroom_id, actor_id: @teacher.id)
+    Classrooms::Transfer.new(Classroom.find(classroom_id), actor: User.find(actor_id), target_teacher: User.find(@replacement.id),
+      expected_teacher_id: @teacher.id, expected_teacher_assignment_version: 1).call!
+    :transferred
+  rescue Pundit::NotAuthorizedError, Classrooms::Transfer::StaleAction
+    :transfer_rejected
   end
 
   it "allows only one of two simultaneous applications for the last slot" do
@@ -122,6 +139,82 @@ RSpec.describe "Concurrent classroom lifecycle changes" do
     else
       expect(outcomes).to contain_exactly(:application_rejected, :withdrawn)
       expect(@teacher.taught_classrooms).to be_empty
+    end
+  end
+
+  it "commits one transfer when two requests use the same assignment" do
+    classroom = setup_transfer
+    transfer = -> { transfer_outcome(classroom.id) }
+
+    expect(simultaneous(transfer, transfer)).to contain_exactly(:transferred, :transfer_rejected)
+    expect(classroom.reload).to have_attributes(teacher: @replacement, teacher_assignment_version: 2)
+    expect(classroom.lifecycle_events.teacher_transferred.count).to eq(1)
+  end
+
+  it "serializes an application and an incoming transfer for the same remaining quota slot" do
+    classroom = setup_transfer
+    2.times { |n| Classrooms::Apply.new(Classroom.new(name: "Existing #{n}"), actor: @replacement).call! }
+    apply = lambda do
+      Classrooms::Apply.new(Classroom.new(name: "Concurrent application"), actor: User.find(@replacement.id)).call!
+      :applied
+    rescue Pundit::NotAuthorizedError
+      :application_rejected
+    end
+
+    outcomes = simultaneous(apply, -> { transfer_outcome(classroom.id) })
+    if outcomes.include?(:applied)
+      expect(outcomes).to contain_exactly(:applied, :transfer_rejected)
+      expect(classroom.reload).to have_attributes(teacher: @teacher, teacher_assignment_version: 1)
+    else
+      expect(outcomes).to contain_exactly(:application_rejected, :transferred)
+      expect(classroom.reload).to have_attributes(teacher: @replacement, teacher_assignment_version: 2)
+    end
+    expect(@replacement.taught_classrooms.counted_towards_limit.count).to eq(3)
+  end
+
+  it "serializes the transfer with revocation of the target teacher's qualification" do
+    classroom = setup_transfer
+    revoke = lambda do
+      Users::ChangeTeacherQualification.new(User.find(@replacement.id), actor: User.find(@admin.id),
+        action: :revoke, expected_change_id: nil).call!
+      :revoked
+    end
+
+    outcomes = simultaneous(revoke, -> { transfer_outcome(classroom.id) })
+    expect(outcomes).to include(:revoked)
+    expect(@replacement.reload).not_to be_teacher
+    if outcomes.include?(:transferred)
+      expect(classroom.reload).to be_operation_suspended
+      expect(classroom).to have_attributes(teacher: @replacement, teacher_assignment_version: 2)
+      expect(classroom.current_suspension_event).to have_attributes(teacher: @replacement, cause: "teacher_registration_revoked")
+    else
+      expect(outcomes).to include(:transfer_rejected)
+      expect(classroom.reload).to have_attributes(teacher: @teacher, teacher_assignment_version: 1, operation_suspended_at: nil)
+    end
+  end
+
+  it "serializes administrator transfer against restoring the same classroom" do
+    classroom = setup_transfer
+    classroom.suspend_operation!(actor: @admin, reason: "Review")
+    restore = Classrooms::ChangeLifecycle.new(Classroom.find(classroom.id), actor: User.find(@admin.id), operation: :restore_operation,
+      reason: "Reviewed", expected_event_id: classroom.lifecycle_events.maximum(:id))
+    restore_operation = lambda do
+      restore.call!
+      :restored
+    rescue Classrooms::ChangeLifecycle::StaleAction
+      :restore_rejected
+    end
+
+    outcomes = simultaneous(restore_operation, -> { transfer_outcome(classroom.id, actor_id: @admin.id) })
+    if outcomes.include?(:restored)
+      expect(outcomes).to contain_exactly(:restored, :transfer_rejected)
+      expect(classroom.reload).to have_attributes(teacher: @teacher, teacher_assignment_version: 1, operation_suspended_at: nil)
+      expect(classroom.lifecycle_events.operation_restored.sole.teacher).to eq(@teacher)
+    else
+      expect(outcomes).to contain_exactly(:restore_rejected, :transferred)
+      expect(classroom.reload).to be_operation_suspended
+      expect(classroom).to have_attributes(teacher: @replacement, teacher_assignment_version: 2)
+      expect(classroom.lifecycle_events.operation_restored).to be_empty
     end
   end
 end

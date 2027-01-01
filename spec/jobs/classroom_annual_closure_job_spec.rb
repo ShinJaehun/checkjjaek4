@@ -39,4 +39,26 @@ RSpec.describe ClassroomAnnualClosureJob, type: :job do
       expect { described_class.perform_now }.not_to change(ClassroomLifecycleEvent, :count)
     end
   end
+
+  it "locks the new teacher and records the closure for them if the selected assignment was transferred" do
+    boundary = Time.utc(2027, 2, 28, 15, 0, 0)
+    classroom = active_classroom("Old", approved_at: boundary - 1.day)
+    selected_classroom = Classroom.find(classroom.id)
+    replacement = User.create!(name: "Replacement", email: "classroom-annual-replacement@example.com",
+                               password: "password123!", teacher: true)
+    Classrooms::Transfer.new(classroom, actor: teacher, target_teacher: replacement,
+      expected_teacher_id: teacher.id, expected_teacher_assignment_version: 1).call!
+
+    due_classrooms = Classroom.where(id: classroom.id)
+    allow(Classroom).to receive(:active).and_return(due_classrooms)
+    allow(due_classrooms).to receive(:where).with(approved_at: kind_of(Range)).and_return(due_classrooms)
+    allow(due_classrooms).to receive(:find_each).and_yield(selected_classroom)
+
+    travel_to(boundary + 1.hour) { described_class.perform_now }
+
+    expect(classroom.reload).to have_attributes(teacher: replacement, lifecycle_status: "inactive", teacher_assignment_version: 2)
+    closure = classroom.lifecycle_events.automatically_closed.sole
+    expect(closure.teacher).to eq(replacement)
+    expect(Notification.find_by!(notifiable: closure).recipient).to eq(replacement)
+  end
 end

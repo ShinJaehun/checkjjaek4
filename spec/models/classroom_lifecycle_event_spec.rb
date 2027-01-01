@@ -23,4 +23,18 @@ RSpec.describe ClassroomLifecycleEvent, type: :model do
     expect { event.delete }.to raise_error(ActiveRecord::ReadOnlyRecord)
     expect(event.reload.detail).to eq("Original purpose")
   end
+
+  it "enforces transfer audit fields and assignment increments in the database" do
+    replacement = User.create!(name: "Replacement", email: "classroom-audit-replacement@example.com", password: "password123!", teacher: true)
+    row = { classroom_id: classroom.id, teacher_id: replacement.id, previous_teacher_id: teacher.id, actor_id: teacher.id,
+            event_type: :teacher_transferred, transfer_authority: "classroom", previous_teacher_assignment_version: 1,
+            teacher_assignment_version: 2, created_at: Time.current }
+
+    [ { teacher_assignment_version: 3 }, { previous_teacher_id: nil }, { actor_id: replacement.id },
+      { event_type: :opening_approved } ].each do |invalid_fields|
+      expect {
+        described_class.transaction(requires_new: true) { described_class.insert_all!([ row.merge(invalid_fields) ]) }
+      }.to raise_error(ActiveRecord::StatementInvalid, /classroom_lifecycle_events_valid_transfer/)
+    end
+  end
 end

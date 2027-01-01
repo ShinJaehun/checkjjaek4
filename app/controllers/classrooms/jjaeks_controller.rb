@@ -43,7 +43,7 @@ module Classrooms
         next :conflict unless @edit_version == @jjaek.edit_version.to_s
 
         identity_changes = params.require(:classroom_jjaek)
-                                 .slice(:target_user_id, :target_student_id, :classroom_id, :user_id, :student_id)
+                                 .slice(:target_user_id, :target_student_id, :classroom_id, :user_id, :student_id, :teacher_assignment_version)
         save_jjaek!(audience_error: ("audience_fixed" if identity_changes.keys.any?))
       end
 
@@ -66,7 +66,7 @@ module Classrooms
     private
 
     def assign_recipient
-      submitted = params.require(:classroom_jjaek).slice(:target_user_id, :target_student_id)
+      submitted = params.require(:classroom_jjaek).slice(:target_user_id, :target_student_id, :teacher_assignment_version)
       case request.path_parameters[:recipient_profile]
       when "teacher" then assign_teacher_recipient(submitted)
       when "student" then assign_student_recipient(submitted)
@@ -94,8 +94,8 @@ module Classrooms
       @return_path = classroom_teacher_profile_path(@classroom)
       @jjaek.target_user = @classroom.teacher
 
-      # A form opened before a change of teacher must not reach the replacement.
-      !submitted.key?(:target_student_id) && submitted[:target_user_id].to_s == @jjaek.target_user_id.to_s
+      !submitted.key?(:target_student_id) && submitted[:target_user_id].to_s == @jjaek.target_user_id.to_s &&
+        current_assignment?(submitted)
     end
 
     def assign_student_recipient(submitted)
@@ -107,7 +107,11 @@ module Classrooms
       @return_path = classroom_student_profile_path(@classroom, student)
       @jjaek.target_student = student
 
-      submitted.empty?
+      submitted.except(:teacher_assignment_version).empty? && current_assignment?(submitted)
+    end
+
+    def current_assignment?(submitted)
+      submitted[:teacher_assignment_version].to_s == @classroom.teacher_assignment_version.to_s
     end
 
     def save_jjaek!(audience_error: nil)

@@ -102,6 +102,18 @@ class ClassroomPolicy < ApplicationPolicy
     show? && record.active?
   end
 
+  def transfer?
+    return false unless user.is_a?(User)
+    return admin_show? if record.operation_suspended?
+
+    record.active? && user.eligible_teacher? && owner?
+  end
+
+  def transfer_to?(target_teacher)
+    transfer? && target_teacher.is_a?(User) && target_teacher.id != record.teacher_id && target_teacher.id != user.id &&
+      ClassroomPolicy.new(target_teacher, record).create?
+  end
+
   private
 
   def active_user?

@@ -7,6 +7,7 @@ module Classrooms
     def initialize(classroom, actor:, operation:, expected_event_id:, reason: nil)
       @classroom = classroom
       @teacher = classroom.teacher
+      @teacher_assignment_version = classroom.teacher_assignment_version
       @actor = actor == teacher ? teacher : actor
       @operation = operation.to_s
       @expected_event_id = expected_event_id
@@ -16,7 +17,9 @@ module Classrooms
     def call!
       User.with_relationship_locks(actor, teacher) do
         classroom.with_lock do
-          classroom.teacher = teacher
+          raise StaleAction unless classroom.teacher_id == teacher.id &&
+            classroom.teacher_assignment_version == teacher_assignment_version
+
           raise Pundit::NotAuthorizedError unless OPERATIONS.include?(operation) &&
             ClassroomPolicy.new(actor, classroom).public_send("#{operation}?")
           raise StaleAction unless classroom.lifecycle_events.maximum(:id).to_s == expected_event_id.to_s
@@ -29,7 +32,7 @@ module Classrooms
 
     private
 
-    attr_reader :classroom, :teacher, :actor, :operation, :expected_event_id, :reason
+    attr_reader :classroom, :teacher, :teacher_assignment_version, :actor, :operation, :expected_event_id, :reason
 
     def apply_operation!
       case operation

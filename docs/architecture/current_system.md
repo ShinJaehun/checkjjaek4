@@ -39,7 +39,7 @@
 - `StudentManagementEvent`
 
 CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명주기 및 계정 연동, CL-03의 독립 Student 모델 및 등록 관리, CL-04의 학생 PIN·QR 인증과 인증 정보 관리, CL-05의 교실 피드·짹·댓글·좋아요, CL-06의 비공개 짹·교실 전용 교사 및 학생 프로필·알림은 구현되어 있다.
-담당 교사 인계 등 후속 기능은 [교실 명세](../specs/classrooms.md)의 개발 순서를 따른다.
+담당 교사 인계 화면 등 후속 기능은 [교실 명세](../specs/classrooms.md)의 개발 순서를 따른다.
 교실의 확정된 목표 정책은 [교실 명세](../specs/classrooms.md)를 참고한다.
 
 역할 요약:
@@ -426,6 +426,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
   새 User로 가입할 때 Teacher 자격을 승계하지 않음.
 - CL-02의 `Classrooms::Apply`와 `Classrooms::ChangeLifecycle`은 User → Classroom 순서로 잠그고 Pundit 권한과 신청·승인 시 pending+active 합계 3개 한도를 확인함.
   승인 시 `approved_at`을 기록하며 Classroom 상태 변경, 담당 교사 snapshot 및 조치 이력 생성을 같은 transaction에서 처리함.
+- CL-09C의 `Classrooms::Transfer`는 행위자·이전 교사·대상 교사 User 행을 중복 없이 ID 순 `FOR NO KEY UPDATE`로 잠근 뒤 교실을 잠근다. `ClassroomPolicy`의 현재 권한·대상 자격·한도와 요청 시점의 담당 교사·기간을 검증한다. 교사 ID 변경, 기간 증가 및 `teacher_transferred` 감사 기록은 같은 트랜잭션에서 처리한다. `ClassroomLifecycleEvent`의 `teacher_id`는 새 교사를, `previous_teacher_id`는 이전 교사를 가리킨다. 조치자·권한(`classroom` 또는 `platform`)·시각 및 전후 기간을 보존한다. 기존 운영 이력 화면은 인계 기록을 제외하고 인계 알림을 생성하지 않는다.
 - `Classrooms::TeacherAccountChanges`는 기존 교사 등록 해제·계정 정지·탈퇴 서비스의 User 잠금 및 transaction 안에서 담당 교실을 ID 순서로 잠가
   등록 해제 시 active 정지와 pending 취소, 계정 정지 시 active 정지, 탈퇴 시 pending 취소를 처리함. 기존 정지 시각·사유는 보존하고 복구는 별도 global admin 조치로만 수행함.
 - `/classrooms` 목록·상세·관리 화면과 `/admin/classrooms` 운영 전용 화면은 `ClassroomPolicy`의 담당·관리자별 scope와 action policy를 적용함.
@@ -436,7 +437,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - 교실 타이틀 카드는 관리 버튼 표시 여부와 관계없이 제목·배지·교사·학생 정보를 헤더에, 소개를 별도 행에 배치한다.
 - `/classrooms/:classroom_id/my_content_history`는 현재 User 교사 또는 Student의 프로필 정보와 본인이 작성한 교실 짹·댓글을 표시한다. `ClassroomContentHistoryQuery`는 교실 짹 조회 scope를 적용한 뒤 유형·본문·상태로 필터링하고 `UNION ALL` 결과를 작성 시각 순서로 페이지네이션한다. 숨김 필터는 읽을 수 있는 본인의 숨겨진 짹·댓글을 표시하고 삭제 필터는 댓글 보존용 삭제 기록을 표시한다. 댓글 상태는 원글과 독립적으로 판단한다. 삭제 원글과 타인의 숨겨진 원글은 요약 대신 상태를 표시한다. 종료 교실의 적격 담당 교사는 읽기만 할 수 있다.
 - `ClassroomAnnualClosureJob`은 production Solid Queue recurring 설정으로 매시간 실행함. 가장 최근 3월 1일 00:00 KST 경계보다 승인 시각이 앞선 active 교실을
-  담당 User 및 Classroom 잠금 아래 재검사해 종료하며 실제 종료 시각과 시스템 event를 기록함.
+  담당 User 및 Classroom 잠금 아래 재검사해 종료하며 실제 종료 시각과 시스템 event를 기록함. 잠금 대기 중 담당 교사 또는 기간이 변경되면 최신 관계의 User부터 다시 잠근다.
 - `Notifications::ClassroomLifecycleNotifier`는 조치 시점 수신자를 선정하고 핵심 transaction commit 뒤 알림을 전달함.
   시스템 자동 종료 알림에만 actor 없는 Notification을 허용하며 중복 방지는 별도 unique index로 보장함.
 - `/classrooms/:classroom_id/students`는 활성 학생 수·로그인 정보 카드, 필터·등록·편집 도구, 명단 테이블을 제공한다. 개별 등록과 수정은 같은 Turbo Frame에서 열리며 개별 등록은 활성 또는 전체 명단 하단에서 번호와 이름을 받는다. 여러 명 추가는 입력 행 이동·제외 후 남은 이름을 화면 순서로 제출한다. 일반·인라인 수정·일괄 편집 행은 같은 썸네일을 표시하며 내부 학생 ID는 화면에서 생략한다. 활성 학생 일괄 편집은 순서·번호·이름·비활성화 변경을 한 번에 저장한다. `Classrooms::UpdateStudentRoster`는 최신 명단과 수정 시각을 검증하고, 번호 교환 시 양의 임시 번호를 같은 트랜잭션 안에서 사용한다. 관리자 감사 기록과 학생 인증 세대 변경도 함께 반영한다. `ClassroomPolicy` 및 `StudentManagementScope`는 기존 관리·읽기 전용 권한을 적용한다.
@@ -448,7 +449,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - `ClassroomFeedPolicy`와 짹·댓글·좋아요 policy는 운영 및 학생 관리 권한과 별도의 콘텐츠 권한을 적용한다. 콘텐츠 변경은 교사 User → Classroom 또는 Classroom → Student 순으로 잠그고 부모 짹과 최신 권한을 확인한다.
 - 교실 피드는 `FeedPage`와 무한 스크롤을 재사용한다. 교사 통합 목록은 운영 중인 교실의 짹만 포함하고, 각 교실 피드의 읽기 범위에는 종료 교실의 적격 담당 교사도 포함한다.
 - `ClassroomJjaek`은 선택적 수신자 User 또는 Student를 저장한다. 수신자 없는 짹은 교실 공개로 처리한다. 교실과 교사·학생 프로필 피드는 페이지 한도 적용 전에 담당 기간과 당사자를 SQL에서 확인한다. 비공개 댓글·좋아요·책 선택은 부모 짹 정책을 따른다.
-- CL-09B에서 `Classroom#teacher_assignment_version`은 교실별 양의 정수이며 기본값은 `1`이다. 비공개 짹은 생성 시 현재 값을 기록하고 이후 변경할 수 없다. 기존 비공개 짹의 상대 교사가 현재 담당 교사와 일치하면 `1`, 불일치하면 현재 기간으로 쓸 수 없는 `0`을 기록한다. 공개 짹에는 `NULL`을 유지한다. 정상 운영 교실의 활성 학생은 본인의 과거 대화를 읽기 전용으로 열람하며, 교사는 자신이 담당 중인 현재 기간의 대화만 열람한다. 인계 서비스에서 교사 ID와 담당 기간을 함께 변경하는 처리는 CL-09C에서 제공한다.
+- CL-09B에서 `Classroom#teacher_assignment_version`은 교실별 양의 정수이며 기본값은 `1`이다. 비공개 짹은 생성 시 현재 값을 기록하고 이후 변경할 수 없다. 기존 비공개 짹의 상대 교사가 현재 담당 교사와 일치하면 `1`, 불일치하면 현재 기간으로 쓸 수 없는 `0`을 기록한다. 공개 짹에는 `NULL`을 유지한다. 정상 운영 교실의 활성 학생은 본인의 과거 대화를 읽기 전용으로 열람하며, 교사는 자신이 담당 중인 현재 기간의 대화만 열람한다. CL-09C는 비공개 작성 폼과 커밋 뒤 알림 전달 시 담당 기간을 다시 확인한다.
 - `Classrooms::StudentProfilesController`는 `/classrooms/:classroom_id/students/:id`에서 학생 정보와 권한 범위의 짹을 같은 카드로 표시한다. 현재 담당 교사는 활성 학생의 프로필에서 비공개 짹을 작성한다. 학생 관리와 프로필은 별도 policy를 적용한다.
 - `Classrooms::TeacherProfilesController`는 `/classrooms/:classroom_id/teacher`에서 현재 담당 교사의 교실 공개 짹과 열람 가능한 비공개 짹을 표시한다. 교실 피드는 공개 짹만 작성하며 두 프로필의 비공개 작성은 수신자별 POST 경로를 사용한다. 타이틀과 콘텐츠의 담당 교사 링크는 해당 교실의 프로필로 연결한다.
 - CL-07A는 학생 소유 책장·배치·독서 기록·스티커·활동 모델을 추가한다. 기존 학생의 기본 책장은 마이그레이션으로 채우고 이후 등록 시 같은 트랜잭션에 생성한다. 배치의 학생·책 일치는 복합 외래 키를 사용하며 배치 제거는 활동을 분리해 보존한다. `StudentLibraryPolicy`가 읽기와 관리 권한을 제공한다.

@@ -92,14 +92,18 @@ RSpec.describe OperationHistoryHelper, type: :helper do
     expect(entries.first.fetch(:actor)).to eq(I18n.t("classrooms.history.system"))
   end
 
-  it "renders a translated action title for every classroom event and labels automatic causes separately" do
+  it "renders translated classroom lifecycle titles and keeps teacher transfers out of the existing display" do
     teacher = User.create!(name: "History teacher", email: "translated-history@example.com", password: "password123!", teacher: true)
     classroom = Classroom.create!(teacher:, name: "Translated history")
-    ClassroomLifecycleEvent.event_types.each_key do |event_type|
+    ClassroomLifecycleEvent.event_types.except("teacher_transferred").each_key do |event_type|
       annual_closure = event_type == "automatically_closed"
       classroom.lifecycle_events.create!(teacher:, actor: (teacher unless annual_closure), event_type:,
                                          detail: "Recorded detail", cause: ("annual_closure" if annual_closure))
     end
+    replacement = User.create!(name: "Replacement", email: "translated-history-replacement@example.com", password: "password123!", teacher: true)
+    classroom.lifecycle_events.create!(teacher: replacement, previous_teacher: teacher, actor: teacher,
+      event_type: :teacher_transferred, transfer_authority: "classroom", previous_teacher_assignment_version: 1,
+      teacher_assignment_version: 2)
     expected_titles = {
       ko: [ "개설 신청", "개설 승인", "개설 신청 거절", "개설 신청 취소", "운영 정지", "운영 복구", "운영 종료", "운영 종료" ],
       en: [ "Opening requested", "Opening approved", "Opening rejected", "Opening cancelled",

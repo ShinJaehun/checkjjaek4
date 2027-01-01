@@ -7,11 +7,13 @@ class ClassroomLifecycleEvent < ApplicationRecord
     operation_suspended: 4,
     operation_restored: 5,
     operations_closed: 6,
-    automatically_closed: 7
+    automatically_closed: 7,
+    teacher_transferred: 8
   }, validate: true
 
   belongs_to :classroom, inverse_of: :lifecycle_events
   belongs_to :teacher, class_name: "User"
+  belongs_to :previous_teacher, class_name: "User", optional: true
   belongs_to :actor, class_name: "User", optional: true
 
   validates :actor, presence: true, unless: :automatically_closed?
@@ -24,6 +26,9 @@ class ClassroomLifecycleEvent < ApplicationRecord
   validates :cause, inclusion: {
     in: %w[teacher_registration_revoked account_suspended account_withdrawn annual_closure]
   }, allow_nil: true
+  validates :previous_teacher, :previous_teacher_assignment_version, :teacher_assignment_version,
+            presence: true, if: :teacher_transferred?
+  validates :transfer_authority, inclusion: { in: %w[classroom platform] }, if: :teacher_transferred?
 
   def detail_label
     cause.present? ? I18n.t("classrooms.causes.#{cause}") : detail

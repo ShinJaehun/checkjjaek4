@@ -5,12 +5,23 @@ class ClassroomAnnualClosureJob < ApplicationJob
     boundary = boundary.prev_year if now < boundary
 
     Classroom.active.where(approved_at: ...boundary).find_each do |classroom|
-      classroom.teacher.with_lock("FOR NO KEY UPDATE") do
-        classroom.with_lock do
-          next unless classroom.active? && classroom.approved_at < boundary
+      loop do
+        break unless close_if_due(classroom, boundary) == :assignment_changed
+      end
+    end
+  end
 
-          classroom.close_operation!(actor: nil, reason: "annual_closure", cause: "annual_closure")
-        end
+  private
+
+  def close_if_due(classroom, boundary)
+    teacher = classroom.teacher
+    assignment_version = classroom.teacher_assignment_version
+    teacher.with_lock("FOR NO KEY UPDATE") do
+      classroom.with_lock do
+        next unless classroom.active? && classroom.approved_at < boundary
+        next :assignment_changed if classroom.teacher_id != teacher.id || classroom.teacher_assignment_version != assignment_version
+
+        classroom.close_operation!(actor: nil, reason: "annual_closure", cause: "annual_closure")
       end
     end
   end

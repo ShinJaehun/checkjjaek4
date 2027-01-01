@@ -45,7 +45,7 @@ module OperationHistoryHelper
   end
 
   def classroom_operation_history_entries(classroom, admin_view:, show_application_description:)
-    classroom.lifecycle_events.includes(:actor).order(created_at: :desc, id: :desc).map do |event|
+    classroom.lifecycle_events.where.not(event_type: :teacher_transferred).includes(:actor).order(created_at: :desc, id: :desc).map do |event|
       classroom_operation_history_entry(event, admin_view:, show_application_description:)
     end
   end

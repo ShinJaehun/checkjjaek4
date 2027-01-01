@@ -36,8 +36,16 @@ RSpec.describe "Private classroom Jjaeks and student profiles", type: :request d
   end
 
   def publish(path = classroom_jjaeks_path(classroom), content: "New post", selected_books: [], headers: {}, **attributes)
+    if path.in?([ teacher_publish_path, student_publish_path ])
+      attributes = { teacher_assignment_version: classroom.teacher_assignment_version }.merge(attributes)
+    end
     post path, headers:,
          params: { classroom_jjaek: { content:, **attributes }, selected_books: [ "", *selected_books ] }
+  end
+
+  def transfer_to(target)
+    Classrooms::Transfer.new(classroom, actor: classroom.teacher, target_teacher: target,
+      expected_teacher_id: classroom.teacher_id, expected_teacher_assignment_version: classroom.teacher_assignment_version).call!
   end
 
   def composer_for(path)
@@ -112,7 +120,7 @@ RSpec.describe "Private classroom Jjaeks and student profiles", type: :request d
       expect(composer_for(classroom_jjaeks_path(classroom))).to be_nil
     end
     original_teacher_id = teacher.id
-    classroom.update_column(:teacher_id, replacement.id)
+    transfer_to(replacement)
     expect { publish(teacher_publish_path, target_user_id: original_teacher_id) }.not_to change(ClassroomJjaek, :count)
     expect(response).to have_http_status(:unprocessable_content)
     expect(response.body).to include(I18n.t("classroom_feed.audience_unavailable"), "New post")
@@ -360,7 +368,7 @@ RSpec.describe "Private classroom Jjaeks and student profiles", type: :request d
     get classroom_jjaek_path(classroom, student_post)
     expect(response).to have_http_status(:ok)
 
-    classroom.update_columns(teacher_id: replacement.id, teacher_assignment_version: 2)
+    transfer_to(replacement)
     expect(readable_ids.call(teacher)).to be_empty
     get classroom_jjaek_path(classroom, teacher_post)
     expect(response).to have_http_status(:not_found)
@@ -375,7 +383,7 @@ RSpec.describe "Private classroom Jjaeks and student profiles", type: :request d
       expect(response).to have_http_status(:not_found)
     end
 
-    classroom.update_columns(teacher_id: teacher.id, teacher_assignment_version: 3)
+    transfer_to(teacher)
     sign_in teacher
     current_post = classroom.classroom_jjaeks.create!(user: teacher, target_student: student, content: "Third assignment")
     expect(readable_ids.call(teacher)).to contain_exactly(public_post.id, current_post.id)
@@ -413,7 +421,7 @@ RSpec.describe "Private classroom Jjaeks and student profiles", type: :request d
     activity = entry.student_book_activities.sole
     login_student(student)
 
-    classroom.update_columns(teacher_id: replacement.id, teacher_assignment_version: 2)
+    transfer_to(replacement)
     [ classroom_path(classroom), profile_path ].each do |path|
       get path
       expect(response).to have_http_status(:ok)
@@ -472,6 +480,53 @@ RSpec.describe "Private classroom Jjaeks and student profiles", type: :request d
     expect {
       post classroom_jjaek_comments_path(classroom, public_post), params: { classroom_comment: { content: "A new public reply" } }
     }.to change { public_post.comments.count }.by(1)
+  end
+
+  it "uses the new recipient after transfer and rejects a private form from a previous period even if the same teacher returns" do
+    login_student(student)
+    get teacher_profile_path
+    field = "input[name='classroom_jjaek[teacher_assignment_version]']"
+    old_version = composer_for(teacher_publish_path).at_css(field)["value"]
+    expect(old_version).to eq("1")
+
+    transfer_to(replacement)
+    get teacher_profile_path
+    new_version = composer_for(teacher_publish_path).at_css(field)["value"]
+    expect(new_version).to eq("2")
+    expect {
+      publish(teacher_publish_path, target_user_id: replacement.id, teacher_assignment_version: new_version)
+    }.to change(Notification, :count).by(1)
+    current_post = classroom.classroom_jjaeks.find_by!(student:, target_user: replacement)
+    expect(current_post.teacher_assignment_version).to eq(2)
+    expect(Notification.find_by!(notifiable: current_post).recipient).to eq(replacement)
+
+    transfer_to(teacher)
+    expect {
+      publish(teacher_publish_path, target_user_id: teacher.id, teacher_assignment_version: old_version)
+    }.not_to change { [ ClassroomJjaek.count, Notification.count ] }
+    expect(response).to have_http_status(:unprocessable_content)
+
+    sign_in teacher
+    expect {
+      publish(student_publish_path, teacher_assignment_version: old_version)
+    }.not_to change { [ ClassroomJjaek.count, Notification.count ] }
+    expect(response).to have_http_status(:unprocessable_content)
+  end
+
+  it "drops pending private post and comment notifications whose assignment ended before delivery" do
+    outgoing = student_post
+    incoming = teacher_post
+    comment = incoming.comments.create!(user: teacher, content: "Follow-up from the former assignment")
+    commit_callbacks = []
+    allow(ActiveRecord).to receive(:after_all_transactions_commit) { |&callback| commit_callbacks << callback }
+    Notification.schedule_classroom_private_content(outgoing)
+    Notification.schedule_classroom_private_content(comment)
+    expect(commit_callbacks.size).to eq(2)
+
+    transfer_to(replacement)
+    transfer_to(teacher)
+
+    expect { commit_callbacks.each(&:call) }.not_to change(Notification, :count)
   end
 
   it "filters private posts before the first page and rechecks a borrowed Turbo cursor" do

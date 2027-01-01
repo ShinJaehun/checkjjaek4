@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_01_000000) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -246,10 +246,16 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_000000) do
     t.text "detail"
     t.string "cause"
     t.datetime "created_at", null: false
+    t.bigint "previous_teacher_id"
+    t.bigint "previous_teacher_assignment_version"
+    t.bigint "teacher_assignment_version"
+    t.string "transfer_authority"
     t.index ["actor_id"], name: "index_classroom_lifecycle_events_on_actor_id"
     t.index ["classroom_id"], name: "index_classroom_lifecycle_events_on_classroom_id"
+    t.index ["previous_teacher_id"], name: "index_classroom_lifecycle_events_on_previous_teacher_id"
     t.index ["teacher_id"], name: "index_classroom_lifecycle_events_on_teacher_id"
-    t.check_constraint "(event_type = ANY (ARRAY[0, 1, 2, 3, 4, 5, 6])) AND actor_id IS NOT NULL OR event_type = 7 AND actor_id IS NULL", name: "classroom_lifecycle_events_valid_actor"
+    t.check_constraint "(event_type = ANY (ARRAY[0, 1, 2, 3, 4, 5, 6, 8])) AND actor_id IS NOT NULL OR event_type = 7 AND actor_id IS NULL", name: "classroom_lifecycle_events_valid_actor"
+    t.check_constraint "\nCASE\n    WHEN event_type = 8 THEN previous_teacher_id IS NOT NULL AND previous_teacher_id <> teacher_id AND previous_teacher_assignment_version IS NOT NULL AND previous_teacher_assignment_version > 0 AND teacher_assignment_version IS NOT NULL AND teacher_assignment_version = (previous_teacher_assignment_version + 1) AND transfer_authority IS NOT NULL AND (transfer_authority::text = 'platform'::text OR transfer_authority::text = 'classroom'::text AND actor_id = previous_teacher_id)\n    ELSE previous_teacher_id IS NULL AND previous_teacher_assignment_version IS NULL AND teacher_assignment_version IS NULL AND transfer_authority IS NULL\nEND", name: "classroom_lifecycle_events_valid_transfer"
   end
 
   create_table "classroom_likes", force: :cascade do |t|
@@ -779,6 +785,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_000000) do
   add_foreign_key "classroom_jjaeks", "users", column: "target_user_id"
   add_foreign_key "classroom_lifecycle_events", "classrooms"
   add_foreign_key "classroom_lifecycle_events", "users", column: "actor_id"
+  add_foreign_key "classroom_lifecycle_events", "users", column: "previous_teacher_id"
   add_foreign_key "classroom_lifecycle_events", "users", column: "teacher_id"
   add_foreign_key "classroom_likes", "classroom_jjaeks"
   add_foreign_key "classroom_likes", "students"
