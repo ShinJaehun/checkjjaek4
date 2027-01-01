@@ -45,13 +45,13 @@ module OperationHistoryHelper
   end
 
   def classroom_operation_history_entries(classroom, admin_view:, show_application_description:)
-    classroom.lifecycle_events.where.not(event_type: :teacher_transferred).includes(:actor).order(created_at: :desc, id: :desc).map do |event|
+    classroom.lifecycle_events.includes(:actor, :teacher, :previous_teacher).order(created_at: :desc, id: :desc).map do |event|
       classroom_operation_history_entry(event, admin_view:, show_application_description:)
     end
   end
 
   def classroom_operation_history_entry(event, admin_view:, show_application_description: false)
-    details = []
+    details = classroom_transfer_details(event)
     detail = event.detail_label
     if detail.present? && (!event.opening_requested? || show_application_description)
       label = if event.opening_requested?
@@ -68,7 +68,7 @@ module OperationHistoryHelper
       title: t("classrooms.events.#{event.event_type}"),
       actor: classroom_history_actor(event, admin_view:),
       actor_role: classroom_history_actor_role(event),
-      highlighted: event.operation_suspended? || event.operation_restored?,
+      highlighted: event.operation_suspended? || event.operation_restored? || event.teacher_transferred?,
       time: operation_history_time(event.created_at),
       data: { classroom_event: event.event_type },
       details:
@@ -180,6 +180,17 @@ module OperationHistoryHelper
       :lead_teacher
     when "opening_approved", "opening_rejected", "operation_suspended", "operation_restored"
       :global_admin
+    when "teacher_transferred"
+      event.transfer_authority == "platform" ? :global_admin : :lead_teacher
     end
+  end
+
+  def classroom_transfer_details(event)
+    return [] unless event.teacher_transferred?
+
+    [
+      { key: "previous_teacher", label: t("classrooms.history.previous_teacher"), text: event.previous_teacher.name },
+      { key: "new_teacher", label: t("classrooms.history.new_teacher"), text: event.teacher.name }
+    ]
   end
 end

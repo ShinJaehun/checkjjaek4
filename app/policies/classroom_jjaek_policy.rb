@@ -36,6 +36,10 @@ class ClassroomJjaekPolicy < ApplicationPolicy
     classroom_access.show? && (!record.private_post? || private_participant?)
   end
 
+  def read_only_past_conversation?
+    user.is_a?(Student) && record.private_post? && past_assignment? && show?
+  end
+
   def create?
     classroom_access.create?
   end

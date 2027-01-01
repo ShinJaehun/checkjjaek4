@@ -22,6 +22,22 @@ class ClassroomPolicy < ApplicationPolicy
     end
   end
 
+  class TransferTargetScope < ApplicationPolicy::Scope
+    def initialize(user, scope, classroom:)
+      super(user, scope)
+      @classroom = classroom
+    end
+
+    def resolve
+      return scope.none unless ClassroomPolicy.new(user, @classroom).transfer?
+
+      teachers_at_limit = Classroom.counted_towards_limit.group(:teacher_id)
+        .having("COUNT(*) >= ?", Classroom::MAX_CLASSROOMS).select(:teacher_id)
+      scope.active_accounts.where(teacher: true, global_admin: false, suspended_at: nil)
+        .where.not(id: [ user.id, @classroom.teacher_id ]).where.not(id: teachers_at_limit)
+    end
+  end
+
   def index?
     classroom_user? && (user.teacher? || user.taught_classrooms.exists?)
   end

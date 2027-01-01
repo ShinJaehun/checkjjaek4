@@ -27,11 +27,15 @@
 <% end %>
 <% context = capture do %>
   <% if jjaek.private_post? %>
-    <% counterpart = jjaek.authored_by?(student_portal_student || current_user) ? jjaek.recipient : author %>
     <span class="inline-flex items-center gap-1">
       <span aria-hidden="true">·</span>
       <span aria-hidden="true">🔒</span>
-      <%= t("jjaeks.labels.profile_conversation", name: counterpart.name) %>
+      <% if jjaek_policy.read_only_past_conversation? %>
+        <%= t("classroom_feed.past_private_read_only") %>
+      <% else %>
+        <% counterpart = jjaek.authored_by?(student_portal_student || current_user) ? jjaek.recipient : author %>
+        <%= t("jjaeks.labels.profile_conversation", name: counterpart.name) %>
+      <% end %>
     </span>
   <% end %>
 <% end %>

@@ -39,7 +39,7 @@
 - `StudentManagementEvent`
 
 CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명주기 및 계정 연동, CL-03의 독립 Student 모델 및 등록 관리, CL-04의 학생 PIN·QR 인증과 인증 정보 관리, CL-05의 교실 피드·짹·댓글·좋아요, CL-06의 비공개 짹·교실 전용 교사 및 학생 프로필·알림은 구현되어 있다.
-담당 교사 인계 화면 등 후속 기능은 [교실 명세](../specs/classrooms.md)의 개발 순서를 따른다.
+교실의 후속 기능은 [교실 명세](../specs/classrooms.md)의 개발 순서를 따른다.
 교실의 확정된 목표 정책은 [교실 명세](../specs/classrooms.md)를 참고한다.
 
 역할 요약:
@@ -426,7 +426,8 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
   새 User로 가입할 때 Teacher 자격을 승계하지 않음.
 - CL-02의 `Classrooms::Apply`와 `Classrooms::ChangeLifecycle`은 User → Classroom 순서로 잠그고 Pundit 권한과 신청·승인 시 pending+active 합계 3개 한도를 확인함.
   승인 시 `approved_at`을 기록하며 Classroom 상태 변경, 담당 교사 snapshot 및 조치 이력 생성을 같은 transaction에서 처리함.
-- CL-09C의 `Classrooms::Transfer`는 행위자·이전 교사·대상 교사 User 행을 중복 없이 ID 순 `FOR NO KEY UPDATE`로 잠근 뒤 교실을 잠근다. `ClassroomPolicy`의 현재 권한·대상 자격·한도와 요청 시점의 담당 교사·기간을 검증한다. 교사 ID 변경, 기간 증가 및 `teacher_transferred` 감사 기록은 같은 트랜잭션에서 처리한다. `ClassroomLifecycleEvent`의 `teacher_id`는 새 교사를, `previous_teacher_id`는 이전 교사를 가리킨다. 조치자·권한(`classroom` 또는 `platform`)·시각 및 전후 기간을 보존한다. 기존 운영 이력 화면은 인계 기록을 제외하고 인계 알림을 생성하지 않는다.
+- CL-09C의 `Classrooms::Transfer`는 행위자·이전 교사·대상 교사 User 행을 중복 없이 ID 순 `FOR NO KEY UPDATE`로 잠근 뒤 교실을 잠근다. `ClassroomPolicy`의 현재 권한·대상 자격·한도와 요청 시점의 담당 교사·기간을 검증한다. 교사 ID 변경, 기간 증가 및 `teacher_transferred` 감사 기록은 같은 트랜잭션에서 처리한다. `ClassroomLifecycleEvent`의 `teacher_id`는 새 교사를, `previous_teacher_id`는 이전 교사를 가리킨다. 조치자·권한(`classroom` 또는 `platform`)·시각 및 전후 기간을 보존한다. 인계 알림을 생성하지 않는다.
+- CL-09D의 `Classrooms::TransfersController`는 교사 `/classrooms/:classroom_id/transfer/new`와 시스템 관리자 `/admin/classrooms/:classroom_id/transfer/new`에서 적격 대상 검색과 최종 확인을 제공한다. 각 `/transfer` POST는 확인 화면의 교사 ID·기간과 대상 ID를 `Classrooms::Transfer`에 넘긴다. 교사 설정과 관리자 상세의 운영 이력은 `teacher_transferred` 이벤트의 두 교사, 행위자와 당시 권한, 시각을 표시한다. 과거 비공개 대화 카드와 학생 작성 이력은 읽기 전용 표기를 사용한다.
 - `Classrooms::TeacherAccountChanges`는 기존 교사 등록 해제·계정 정지·탈퇴 서비스의 User 잠금 및 transaction 안에서 담당 교실을 ID 순서로 잠가
   등록 해제 시 active 정지와 pending 취소, 계정 정지 시 active 정지, 탈퇴 시 pending 취소를 처리함. 기존 정지 시각·사유는 보존하고 복구는 별도 global admin 조치로만 수행함.
 - `/classrooms` 목록·상세·관리 화면과 `/admin/classrooms` 운영 전용 화면은 `ClassroomPolicy`의 담당·관리자별 scope와 action policy를 적용함.

@@ -484,6 +484,7 @@ CL-02의 Classroom 운영 권한은 `ClassroomPolicy`와 담당 교사·global a
   담당 교사의 계정 정지·등록 해제와 Classroom 자동 정지·취소의 상태 변경은 같은 transaction에서 처리한다.
 - 수동 생명주기 변경은 담당 User와 조치자를 ID 순으로 잠근 뒤 Classroom을 잠근다. 담당 교사·기간이 바뀌었으면 거부하고 현재 권한과 이력 ID를 재검증한다.
 - `ClassroomPolicy#transfer?`와 `#transfer_to?`는 정상 운영 교실의 적격 담당 교사와 운영 정지 교실의 정상 활성 시스템 관리자에게 각각 인계를 허용한다. 대상에게는 개설 신청과 같은 적격 계정·3개 한도 조건을 적용한다. `Classrooms::Transfer`는 행위자·이전 교사·대상 교사 User를 ID 순으로 잠근 뒤 Classroom 잠금 안에서 이 조건과 요청의 교사 ID·담당 기간을 재검증한다.
+- 인계 선택·확인 및 최종 제출은 각각 담당 교사와 관리자 교실 조회 범위에 `transfer?`를 적용한다. `ClassroomPolicy::TransferTargetScope`는 대상의 계정·교사 자격·잔여 정원을 SQL로 제한하며 확인 화면에서도 같은 범위를 사용한다. 최종 제출의 검증과 인계는 `Classrooms::Transfer`가 담당한다.
 
 CL-03 학생 관리에 CL-04에서 global admin의 명단 및 인증 정보 관리 권한을 추가했다.
 

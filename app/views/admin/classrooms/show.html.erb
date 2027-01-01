@@ -24,6 +24,10 @@
         <%= link_to t("classrooms.actions.restore_operation"), new_admin_classroom_operation_restoration_path(@classroom),
                     class: "ui-button ui-button-warning mt-4" %>
       <% end %>
+      <% if classroom_policy.transfer? %>
+        <%= link_to t("classrooms.actions.transfer"), new_admin_classroom_transfer_path(@classroom),
+                    class: "ui-button ui-button-warning mt-4" %>
+      <% end %>
       <% if @application_operations.any? %>
         <div class="mt-4 flex flex-wrap gap-2">
           <% @application_operations.each do |operation| %>

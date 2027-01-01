@@ -11,10 +11,10 @@ module Admin
       end
     end
 
-    def admin_pagination_link(label, number, page_param:)
+    def admin_pagination_link(label, number, page_param:, page_path: nil)
       if number
-        link_to label,
-                url_for(request.query_parameters.merge(page_param.to_s => number)),
+        path = page_path ? page_path.call(number) : url_for(request.query_parameters.merge(page_param.to_s => number))
+        link_to label, path,
                 class: "rounded-lg border border-stone-200 px-3 py-2 text-stone-700 hover:bg-stone-100"
       else
         tag.span label,

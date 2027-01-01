@@ -1,0 +1,5 @@
+<%= user_avatar_image(teacher, size: 128, alt: "", class: "h-10 w-10 shrink-0 rounded-full object-cover") %>
+<span class="min-w-0">
+  <span class="block break-words text-sm font-semibold text-stone-900"><%= teacher.name %></span>
+  <span class="block break-all text-sm text-stone-600"><%= teacher.handle.present? ? "@#{teacher.handle}" : teacher.to_param %></span>
+</span>

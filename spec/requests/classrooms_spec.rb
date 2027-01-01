@@ -443,7 +443,9 @@ RSpec.describe "Classroom operations", type: :request do
     page = Nokogiri::HTML(response.body)
     operations = page.at_css("#classroom_operation_moderation")
     expect(operations.at_css("[data-field='operation-current-status']").text).to include("운영 정지")
-    expect(operations.css("a").map { |link| link["href"] }).to eq([ restore_path ])
+    expect(operations.css("a").map { |link| link["href"] }).to eq(
+      [ restore_path, new_admin_classroom_transfer_path(classroom) ]
+    )
     expect(operations.text).not_to include("Scheduled review")
     expect(page.at_css("#classroom_history").text).to include("Scheduled review")
 

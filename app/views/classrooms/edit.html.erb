@@ -41,6 +41,12 @@
     </section>
   <% end %>
 
+  <% if policy(@classroom).transfer? %>
+    <section class="rounded-3xl border border-amber-200 bg-amber-50/60 p-6">
+      <%= link_to t("classrooms.actions.transfer"), new_classroom_transfer_path(@classroom), class: "ui-button ui-button-warning" %>
+    </section>
+  <% end %>
+
   <% if @can_close %>
     <section class="rounded-3xl border border-red-200 bg-red-50/60 p-6">
       <h2 class="text-xl font-semibold text-red-900"><%= t("classrooms.management.close_title") %></h2>

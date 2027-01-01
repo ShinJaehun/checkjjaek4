@@ -1,0 +1,28 @@
+<%= form_with url: selection_path, method: :get, class: "mt-5 space-y-2" do |form| %>
+  <%= form.label :q, t("classrooms.transfer.search_label"), class: "block text-sm font-medium text-stone-700" %>
+  <div class="flex flex-col gap-3 sm:flex-row">
+    <%= form.search_field :q, value: @query, placeholder: t("classrooms.transfer.search_placeholder"),
+                          class: "min-h-11 min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-4 py-2 text-base" %>
+    <%= form.submit t("unified_search.submit"), name: nil, class: "ui-button ui-button-primary shrink-0" %>
+  </div>
+<% end %>
+
+<% if @candidate_page %>
+  <% if @candidate_page.total_count.zero? %>
+    <p class="mt-5 text-sm text-stone-600"><%= t("classrooms.transfer.no_candidates") %></p>
+  <% else %>
+    <ul class="mt-5 space-y-2">
+      <% @candidate_page.records.each do |teacher| %>
+        <li>
+          <%= link_to selection_path(q: @query, target_teacher_id: teacher.id),
+                      class: "ui-choice w-full", data: { transfer_candidate: true } do %>
+            <%= render "teacher", teacher: %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+    <% if @candidate_page.total_pages > 1 %>
+      <%= render "admin/shared/pagination", page: @candidate_page, page_path: ->(number) { selection_path(q: @query, page: number) } %>
+    <% end %>
+  <% end %>
+<% end %>

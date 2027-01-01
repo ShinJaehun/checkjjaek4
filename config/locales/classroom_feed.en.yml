@@ -10,6 +10,7 @@ en:
     public_header_html: "%{author_name} posted a Jjaek in %{classroom_name}"
     private_header_html: "%{author_name} posted a Jjaek in %{classroom_name} for %{recipient_name}"
     private_recipient: "Private · To %{name}"
+    past_private_read_only: "Past private conversation · Read-only and visible only to you"
     audience_unavailable: "This audience is unavailable. Reopen the classroom feed or the recipient's profile before publishing."
     audience_fixed: "The author, classroom and audience are fixed after publishing."
     members_only: "Only classroom members can see this post and its comments."

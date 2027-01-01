@@ -7,7 +7,8 @@
 <% status = deleted ? :deleted : (record.hidden? ? :hidden : :active) %>
 <% audience = capture do %>
   <% if post.private_post? %>
-    <%= render "shared/content_timeline_badge", badge: { kind: "private", label: t("my_content_history.classroom_private"), classes: "bg-amber-50 text-amber-900" } %>
+    <% label = policy(post).read_only_past_conversation? ? t("classroom_feed.past_private_read_only") : t("my_content_history.classroom_private") %>
+    <%= render "shared/content_timeline_badge", badge: { kind: "private", label:, classes: "bg-amber-50 text-amber-900" } %>
     <% unless post.deleted? %>
       <% recipient = t("my_content_history.classroom_recipient", name: post.recipient.name) %>
       <p class="mt-0.5 truncate text-xs text-stone-500" title="<%= recipient %>"><%= recipient %></p>

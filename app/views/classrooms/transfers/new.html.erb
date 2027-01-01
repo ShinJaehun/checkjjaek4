@@ -1,0 +1,21 @@
+<% content_for :title, t("classrooms.actions.transfer") %>
+
+<section class="mx-auto w-full max-w-2xl space-y-4">
+  <%= render "shared/back_link", path: @management_path %>
+  <div class="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
+    <h1 class="text-2xl font-semibold text-stone-900"><%= t("classrooms.actions.transfer") %></h1>
+    <div class="mt-4 rounded-xl border border-stone-200 bg-stone-50 p-3 text-sm">
+      <p class="break-words font-semibold"><%= @classroom.name %></p>
+      <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p><%= t("classrooms.fields.teacher") %> · <%= @classroom.teacher.name %></p>
+        <%= classroom_status_badge(@classroom) %>
+      </div>
+    </div>
+
+    <% if @target_teacher %>
+      <%= render "confirmation", teacher: @target_teacher %>
+    <% else %>
+      <%= render "candidate_search" %>
+    <% end %>
+  </div>
+</section>

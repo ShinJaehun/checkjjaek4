@@ -64,6 +64,7 @@ Rails.application.routes.draw do
            defaults: { recipient_profile: "student" }, constraints: { student_id: /[1-9][0-9]{0,18}/ }
     end
     resources :operations, only: %i[new create], module: :classrooms
+    resource :transfer, only: %i[new create], module: :classrooms
     resources :students, only: %i[index new create edit update destroy], module: :classrooms do
       get :bulk_edit, on: :collection
       patch :bulk_update, on: :collection
@@ -91,6 +92,7 @@ Rails.application.routes.draw do
     resources :classrooms, only: %i[index show] do
       get :content, on: :member
       resources :operations, only: %i[new create], controller: "classroom_operations"
+      resource :transfer, only: %i[new create], controller: "/classrooms/transfers", defaults: { transfer_context: "admin" }
       resources :operation_suspensions, only: %i[new create], controller: "classroom_operation_moderations",
                 defaults: { operation: "suspend_operation" }
       resources :operation_restorations, only: %i[new create], controller: "classroom_operation_moderations",

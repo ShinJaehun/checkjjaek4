@@ -108,6 +108,8 @@ RSpec.describe "My classroom content history", type: :request do
     get history_path
     expect(history_ids).to eq([ "history_classroom_comment_#{comment.id}", "history_classroom_jjaek_#{private_post.id}", "history_classroom_jjaek_#{public_post.id}" ])
     expect(response.body).to include(private_post.content, comment.content, received.content)
+    past_row = Nokogiri::HTML(response.body).at_css("tr#history_classroom_comment_#{comment.id}")
+    expect(past_row.at_css("[data-field='audience']").text).to include(I18n.t("classroom_feed.past_private_read_only"))
     get history_path, params: { content: "comments", status: "active", q: comment.content }
     expect(history_ids).to eq([ "history_classroom_comment_#{comment.id}" ])
     get history_path, params: { status: "deleted" }

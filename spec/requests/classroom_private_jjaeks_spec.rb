@@ -426,6 +426,9 @@ RSpec.describe "Private classroom Jjaeks and student profiles", type: :request d
       get path
       expect(response).to have_http_status(:ok)
       expect(feed_ids).to contain_exactly(*[ sent, received, public_post ].map { |post| "classroom_jjaek_#{post.id}" })
+      past_post = Nokogiri::HTML(response.body).at_css("#classroom_jjaek_#{sent.id}")
+      expect(past_post.text).to include(I18n.t("classroom_feed.past_private_read_only"))
+      expect(past_post.text).not_to include(I18n.t("jjaeks.labels.profile_conversation", name: teacher.name))
     end
     expect(response.body).to include("student_book_activity_#{activity.id}")
     get classroom_student_library_path(classroom, student)
@@ -441,7 +444,8 @@ RSpec.describe "Private classroom Jjaeks and student profiles", type: :request d
     get classroom_jjaek_path(classroom, sent, comments: "1")
     expect(response).to have_http_status(:ok)
     page = Nokogiri::HTML(response.body)
-    expect(page.text).to include(sent.content, comment.content)
+    expect(page.text).to include(sent.content, comment.content, I18n.t("classroom_feed.past_private_read_only"))
+    expect(page.text).not_to include(I18n.t("jjaeks.labels.profile_conversation", name: teacher.name))
     expect(page.css("a[href='#{edit_path}'], form[action='#{sent_path}'], form[action='#{comments_path}'], " \
                     "form[action='#{comment_path}'], form[action='#{like_path}'], [data-action='comment-edit#open']")).to be_empty
 
