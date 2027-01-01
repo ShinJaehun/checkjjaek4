@@ -11,6 +11,7 @@ class Classroom < ApplicationRecord
 
   belongs_to :teacher, class_name: "User", inverse_of: :taught_classrooms
   has_many :lifecycle_events, class_name: "ClassroomLifecycleEvent", inverse_of: :classroom
+  has_many :transfer_requests, class_name: "ClassroomTransferRequest", inverse_of: :classroom
   has_many :students, inverse_of: :classroom
   has_many :classroom_jjaeks, inverse_of: :classroom
   has_many :student_login_attempts
@@ -72,9 +73,11 @@ class Classroom < ApplicationRecord
   end
 
   def transition!(attributes, event_type:, actor:, detail: nil, cause: nil)
-    transaction do
+    transaction(requires_new: true) do
       update!(attributes)
-      record_event!(event_type:, actor:, detail:, cause:)
+      event = record_event!(event_type:, actor:, detail:, cause:)
+      cancel_transfer_requests!(event)
+      event
     end
   end
 
@@ -93,6 +96,17 @@ class Classroom < ApplicationRecord
   end
 
   private
+
+  def cancel_transfer_requests!(event)
+    case event.event_type
+    when "operations_closed", "automatically_closed"
+      transfer_requests.cancel_pending!(reason: "classroom_closed", actor: event.actor)
+    when "operation_suspended"
+      transfer_requests.authority_classroom.cancel_pending!(reason: "classroom_suspended", actor: event.actor)
+    when "operation_restored"
+      transfer_requests.authority_platform.cancel_pending!(reason: "classroom_restored", actor: event.actor)
+    end
+  end
 
   def student_login_token_required?
     active? && student_login_token.blank?

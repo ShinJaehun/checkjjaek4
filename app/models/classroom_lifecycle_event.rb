@@ -15,6 +15,7 @@ class ClassroomLifecycleEvent < ApplicationRecord
   belongs_to :teacher, class_name: "User"
   belongs_to :previous_teacher, class_name: "User", optional: true
   belongs_to :actor, class_name: "User", optional: true
+  belongs_to :transfer_request, class_name: "ClassroomTransferRequest", optional: true
 
   validates :actor, presence: true, unless: :automatically_closed?
   validates :actor, absence: true, if: :automatically_closed?

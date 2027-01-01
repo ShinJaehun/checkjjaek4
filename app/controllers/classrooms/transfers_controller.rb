@@ -28,13 +28,15 @@ module Classrooms
     def create
       attributes = params.permit(:target_teacher_id, :expected_teacher_id, :expected_teacher_assignment_version)
       target = User.find_by(id: target_teacher_id(attributes))
-      Transfer.new(@classroom, actor: current_user, target_teacher: target,
+      RequestTransfer.new(@classroom, actor: current_user, target_teacher: target,
         expected_teacher_id: attributes[:expected_teacher_id],
         expected_teacher_assignment_version: attributes[:expected_teacher_assignment_version]).call!
 
-      redirect_to result_path, notice: t("classrooms.transfer.success"), status: :see_other
-    rescue Transfer::StaleAction
+      redirect_to @management_path, notice: t("classrooms.transfer.requested"), status: :see_other
+    rescue RequestTransfer::StaleAction
       redirect_after_failure("classrooms.transfer.stale")
+    rescue RequestTransfer::PendingRequest, ActiveRecord::RecordNotUnique
+      redirect_after_failure("classrooms.transfer.pending_request")
     rescue Pundit::NotAuthorizedError
       redirect_after_failure("classrooms.transfer.target_unavailable")
     rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved, ActiveRecord::InvalidForeignKey

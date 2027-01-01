@@ -2,50 +2,76 @@ module Classrooms
   class Transfer
     class StaleAction < StandardError; end
 
-    def initialize(classroom, actor:, target_teacher:, expected_teacher_id:, expected_teacher_assignment_version:)
-      @classroom = classroom
+    def initialize(request, actor:)
+      @request = request
       @actor = actor
-      @target_teacher = target_teacher
-      @expected_teacher_id = expected_teacher_id
-      @expected_teacher_assignment_version = expected_teacher_assignment_version
     end
 
     def call!
-      raise Pundit::NotAuthorizedError unless actor.is_a?(User) && actor.persisted? &&
-        target_teacher.is_a?(User) && target_teacher.persisted?
+      with_pending_request(:accept?) do
+        expected_authority = classroom.operation_suspended? ? "platform" : "classroom"
+        raise StaleAction unless classroom.teacher_id == request.previous_teacher_id &&
+          classroom.teacher_assignment_version == request.teacher_assignment_version && request.authority == expected_authority
+        raise Pundit::NotAuthorizedError unless ClassroomPolicy.new(request.requester, classroom).transfer_to?(request.target_teacher)
 
-      previous_teacher = classroom.teacher
-      User.with_relationship_locks(actor, previous_teacher, target_teacher) do
-        classroom.with_lock(requires_new: true) do
-          raise StaleAction unless classroom.teacher_id == previous_teacher.id &&
-            classroom.teacher_id.to_s == expected_teacher_id.to_s &&
-            classroom.teacher_assignment_version.to_s == expected_teacher_assignment_version.to_s
-          raise Pundit::NotAuthorizedError unless ClassroomPolicy.new(actor, classroom).transfer_to?(target_teacher)
-
-          transfer!(previous_teacher)
-        end
+        now = Time.current
+        request.update!(status: :accepted, processed_by: actor, processed_at: now)
+        transfer!(now)
       end
       classroom
     end
 
+    def reject!
+      with_pending_request(:reject?) do
+        request.update!(status: :rejected, processed_by: actor, processed_at: Time.current)
+      end
+      request
+    end
+
+    def cancel!
+      with_pending_request(:cancel?) do
+        request.update!(status: :cancelled, processed_by: actor, processed_at: Time.current)
+      end
+      request
+    end
+
     private
 
-    attr_reader :classroom, :actor, :target_teacher, :expected_teacher_id, :expected_teacher_assignment_version
+    attr_reader :request, :actor
 
-    def transfer!(previous_teacher)
-      now = Time.current
-      previous_version = classroom.teacher_assignment_version
+    def classroom
+      @classroom ||= request.classroom
+    end
+
+    def with_pending_request(action)
+      raise Pundit::NotAuthorizedError unless request.is_a?(ClassroomTransferRequest) && request.persisted? &&
+        actor.is_a?(User) && actor.persisted?
+
+      User.with_relationship_locks(request.requester, request.previous_teacher, request.target_teacher) do
+        classroom.with_lock(requires_new: true) do
+          request.with_lock do
+            raise StaleAction unless request.pending?
+            raise Pundit::NotAuthorizedError unless ClassroomTransferRequestPolicy.new(actor, request).public_send(action)
+
+            yield
+          end
+        end
+      end
+    end
+
+    def transfer!(now)
+      previous_version = request.teacher_assignment_version
       new_version = previous_version + 1
-      authority = classroom.operation_suspended? ? "platform" : "classroom"
 
       # Keep teacher changes confined to this locked operation. Ordinary model updates reject them.
       raise StaleAction unless classroom.update_columns(
-        teacher_id: target_teacher.id, teacher_assignment_version: new_version, updated_at: now
+        teacher_id: request.target_teacher_id, teacher_assignment_version: new_version, updated_at: now
       )
       ClassroomLifecycleEvent.create!(
-        classroom:, event_type: :teacher_transferred, actor:, teacher: target_teacher, previous_teacher:,
-        transfer_authority: authority, previous_teacher_assignment_version: previous_version,
-        teacher_assignment_version: new_version, created_at: now
+        classroom:, event_type: :teacher_transferred, actor: request.requester, teacher: request.target_teacher,
+        previous_teacher: request.previous_teacher, transfer_authority: request.authority,
+        previous_teacher_assignment_version: previous_version, teacher_assignment_version: new_version,
+        transfer_request: request, created_at: now
       )
     end
   end

@@ -84,18 +84,29 @@ RSpec.describe "Classroom transfers", type: :request do
     end
   end
 
-  it "transfers immediately from the teacher confirmation and shows the audit entry to the new teacher" do
+  it "creates only a pending request from the teacher confirmation and shows the audit after acceptance" do
     sign_in teacher
     get new_classroom_transfer_path(classroom), params: { target_teacher_id: replacement.id }
     expect(page.text).to include(I18n.t("classrooms.transfer.teacher_confirmation"),
       I18n.t("classrooms.transfer.private_conversations"), I18n.t("classrooms.transfer.preserved_data"), I18n.t("classrooms.transfer.preserved_status"))
     fields = confirmation_fields(classroom_transfer_path(classroom))
 
-    expect { post classroom_transfer_path(classroom), params: fields }.not_to change(Notification, :count)
+    expect {
+      post classroom_transfer_path(classroom), params: fields.merge(status: :accepted, processed_by_id: replacement.id)
+    }.not_to change(Notification, :count)
     expect(response).to have_http_status(:see_other)
-    expect(response).to redirect_to(classrooms_path)
-    expect(flash[:notice]).to eq(I18n.t("classrooms.transfer.success"))
-    expect(classroom.reload).to have_attributes(teacher: replacement, teacher_assignment_version: 2)
+    expect(response).to redirect_to(edit_classroom_path(classroom))
+    expect(flash[:notice]).to eq(I18n.t("classrooms.transfer.requested"))
+    expect(classroom.reload).to have_attributes(teacher:, teacher_assignment_version: 1)
+    transfer_request = classroom.transfer_requests.sole
+    expect(transfer_request).to have_attributes(status: "pending", requester: teacher, target_teacher: replacement, processed_by: nil)
+    expect(classroom.lifecycle_events.teacher_transferred).to be_empty
+    get edit_classroom_path(classroom)
+    expect(response).to have_http_status(:ok)
+    expect { post classroom_transfer_path(classroom), params: fields }.not_to change(ClassroomTransferRequest, :count)
+    expect(flash[:alert]).to eq(I18n.t("classrooms.transfer.pending_request"))
+
+    Classrooms::Transfer.new(transfer_request, actor: replacement).call!
     get edit_classroom_path(classroom)
     expect(response).to have_http_status(:not_found)
 
@@ -136,7 +147,11 @@ RSpec.describe "Classroom transfers", type: :request do
     post admin_classroom_transfer_path(classroom), params: fields
     expect(response).to redirect_to(admin_classroom_path(classroom))
     expect(classroom.reload).to be_operation_suspended
-    expect(classroom.teacher).to eq(replacement)
+    expect(classroom).to have_attributes(teacher:, teacher_assignment_version: 1)
+    transfer_request = classroom.transfer_requests.sole
+    expect(transfer_request).to have_attributes(status: "pending", requester: admin, authority: "platform")
+    Classrooms::Transfer.new(transfer_request, actor: replacement).call!
+    expect(classroom.reload).to have_attributes(teacher: replacement, teacher_assignment_version: 2)
     follow_redirect!
     event = page.at_css("[data-classroom-event='teacher_transferred']")
     expect(event.at_css("[data-history-actor]").text).to include(admin.name)
@@ -182,9 +197,11 @@ RSpec.describe "Classroom transfers", type: :request do
     get new_classroom_transfer_path(classroom), params: { target_teacher_id: replacement.id }
     fields = confirmation_fields(classroom_transfer_path(classroom))
     post classroom_transfer_path(classroom), params: fields
+    Classrooms::Transfer.new(classroom.transfer_requests.pending.sole, actor: replacement).call!
     classroom.reload
     sign_in replacement
     post classroom_transfer_path(classroom), params: expected_fields(teacher)
+    Classrooms::Transfer.new(classroom.transfer_requests.pending.sole, actor: teacher).call!
     sign_in teacher
 
     expect { post classroom_transfer_path(classroom), params: fields }.not_to change { classroom.lifecycle_events.teacher_transferred.count }

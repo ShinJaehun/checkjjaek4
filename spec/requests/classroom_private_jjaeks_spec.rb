@@ -44,8 +44,10 @@ RSpec.describe "Private classroom Jjaeks and student profiles", type: :request d
   end
 
   def transfer_to(target)
-    Classrooms::Transfer.new(classroom, actor: classroom.teacher, target_teacher: target,
+    request = Classrooms::RequestTransfer.new(classroom, actor: classroom.teacher, target_teacher: target,
       expected_teacher_id: classroom.teacher_id, expected_teacher_assignment_version: classroom.teacher_assignment_version).call!
+    Classrooms::Transfer.new(request, actor: target).call!
+    classroom.reload
   end
 
   def composer_for(path)

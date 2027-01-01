@@ -130,6 +130,7 @@ class User < ApplicationRecord
   before_destroy :prevent_global_admin_destruction, prepend: true
   before_validation :assign_default_avatar_index, on: :create
   after_create :create_default_bookshelf!
+  after_update :cancel_classroom_transfers_on_admin_revocation, if: -> { saved_change_to_global_admin?(from: true, to: false) }
   after_update_commit :purge_avatar_after_withdrawal, if: -> { saved_change_to_withdrawn_at? && withdrawn? }
 
   scope :active_accounts, -> { where(withdrawn_at: nil) }
@@ -235,6 +236,10 @@ class User < ApplicationRecord
 
   def global_admin_role_cannot_change
     errors.add(:global_admin, :invalid) if will_save_change_to_global_admin?
+  end
+
+  def cancel_classroom_transfers_on_admin_revocation
+    Classrooms::TeacherAccountChanges.admin_role_revoked!(self)
   end
 
   def global_admin_account_restrictions

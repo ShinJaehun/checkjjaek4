@@ -46,8 +46,9 @@ RSpec.describe ClassroomAnnualClosureJob, type: :job do
     selected_classroom = Classroom.find(classroom.id)
     replacement = User.create!(name: "Replacement", email: "classroom-annual-replacement@example.com",
                                password: "password123!", teacher: true)
-    Classrooms::Transfer.new(classroom, actor: teacher, target_teacher: replacement,
+    request = Classrooms::RequestTransfer.new(classroom, actor: teacher, target_teacher: replacement,
       expected_teacher_id: teacher.id, expected_teacher_assignment_version: 1).call!
+    Classrooms::Transfer.new(request, actor: replacement).call!
 
     due_classrooms = Classroom.where(id: classroom.id)
     allow(Classroom).to receive(:active).and_return(due_classrooms)
