@@ -64,7 +64,7 @@ RSpec.describe ClassroomJjaek, type: :model do
   end
 
   it "enforces private target shape and foreign keys even for direct inserts" do
-    row = { classroom_id: classroom.id, content: "Direct" }
+    row = { classroom_id: classroom.id, content: "Direct", teacher_assignment_version: classroom.teacher_assignment_version }
     [
       { user_id: teacher.id, target_user_id: teacher.id },
       { student_id: student.id, target_student_id: student.id },
@@ -81,9 +81,34 @@ RSpec.describe ClassroomJjaek, type: :model do
     }.to raise_error(ActiveRecord::InvalidForeignKey)
   end
 
+  it "records the current assignment version at creation only for private posts" do
+    expect(classroom.teacher_assignment_version).to eq(1)
+    classroom.update!(teacher_assignment_version: 3)
+    sent = classroom.classroom_jjaeks.create!(student:, target_user: teacher, content: "Private", teacher_assignment_version: 1)
+    received = classroom.classroom_jjaeks.create!(user: teacher, target_student: student, content: "Private reply")
+
+    expect([ sent.reload.teacher_assignment_version, received.reload.teacher_assignment_version ]).to eq([ 3, 3 ])
+    expect(post.reload.teacher_assignment_version).to be_nil
+  end
+
+  it "enforces which posts can store a teacher assignment version" do
+    row = { classroom_id: classroom.id, student_id: student.id, content: "Direct" }
+    [ { teacher_assignment_version: 1 }, { target_user_id: teacher.id },
+      { target_user_id: teacher.id, teacher_assignment_version: -1 } ].each do |attributes|
+      expect {
+        described_class.transaction(requires_new: true) { described_class.insert_all!([ row.merge(attributes) ]) }
+      }.to raise_error(ActiveRecord::StatementInvalid, /classroom_jjaeks_valid_teacher_assignment_version/)
+    end
+
+    expect {
+      Classroom.transaction(requires_new: true) { classroom.update_column(:teacher_assignment_version, 0) }
+    }.to raise_error(ActiveRecord::StatementInvalid, /classrooms_positive_teacher_assignment_version/)
+  end
+
   it "keeps the conversation identities and classroom immutable after creation" do
     private_post = classroom.classroom_jjaeks.create!(student:, target_user: teacher, content: "Private")
-    { target_user_id: nil, target_student_id: student.id, student_id: outsider.id, user_id: teacher.id, classroom_id: other_classroom.id }.each do |field, value|
+    { target_user_id: nil, target_student_id: student.id, student_id: outsider.id, user_id: teacher.id,
+      classroom_id: other_classroom.id, teacher_assignment_version: 2 }.each do |field, value|
       expect { private_post.reload.update_columns(field => value) }.to raise_error(ActiveRecord::ActiveRecordError, /readonly/)
     end
     expect { post.update_columns(target_user_id: teacher.id) }.to raise_error(ActiveRecord::ActiveRecordError, /readonly/)

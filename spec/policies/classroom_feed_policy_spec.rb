@@ -73,7 +73,7 @@ RSpec.describe ClassroomFeedPolicy, type: :policy do
     end
   end
 
-  it "keeps past private posts readable by the teacher only while inactive or closed and blocks former conversations after reassignment" do
+  it "keeps private posts read-only when the student is inactive, the class is closed, or the assignment has ended" do
     sent = classroom.classroom_jjaeks.create!(user: teacher, target_student: student, content: "Private")
     received = classroom.classroom_jjaeks.create!(student:, target_user: teacher, content: "Reply")
     comment = sent.comments.create!(user: teacher, content: "Comment")
@@ -98,12 +98,22 @@ RSpec.describe ClassroomFeedPolicy, type: :policy do
     expect(ClassroomJjaekPolicy::Scope.new(student, ClassroomJjaek.all).resolve).to be_empty
 
     replacement = User.create!(name: "Replacement", email: "classroom-policy-replacement@example.com", password: "password123!", teacher: true)
-    classroom.update_columns(teacher_id: replacement.id, lifecycle_status: :active, operation_suspended_at: nil)
-    [ teacher, replacement, student ].each do |actor|
+    classroom.update_columns(teacher_id: replacement.id, teacher_assignment_version: 2, lifecycle_status: :active, operation_suspended_at: nil)
+    [ teacher, replacement ].each do |actor|
       expect(ClassroomJjaekPolicy::Scope.new(actor, ClassroomJjaek.all).resolve).to be_empty
       expect(ClassroomJjaekPolicy.new(actor, sent.reload).show?).to be(false)
       expect(ClassroomJjaekPolicy.new(actor, received.reload).show?).to be(false)
     end
+    expect(ClassroomJjaekPolicy::Scope.new(student, ClassroomJjaek.all).resolve).to contain_exactly(sent, received)
+    [ sent, received ].each do |post|
+      policy = ClassroomJjaekPolicy.new(student, post.reload)
+      expect(policy.show?).to be(true)
+      expect(policy.manage_existing_interaction?).to be(false)
+    end
+
+    student.update!(active: false)
+    expect(ClassroomJjaekPolicy::Scope.new(student, ClassroomJjaek.all).resolve).to be_empty
+    expect(ClassroomJjaekPolicy.new(student, sent.reload).show?).to be(false)
     expect(ClassroomJjaek.where(id: [ sent.id, received.id ]).count).to eq(2)
   end
 end

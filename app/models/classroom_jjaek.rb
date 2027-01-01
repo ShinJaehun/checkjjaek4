@@ -7,7 +7,7 @@ class ClassroomJjaek < ApplicationRecord
   belongs_to :classroom
   belongs_to :target_user, class_name: "User", optional: true
   belongs_to :target_student, class_name: "Student", optional: true
-  attr_readonly :classroom_id, :target_user_id, :target_student_id
+  attr_readonly :classroom_id, :target_user_id, :target_student_id, :teacher_assignment_version
 
   has_many :comments, class_name: "ClassroomComment", dependent: :delete_all, inverse_of: :classroom_jjaek
   has_many :likes, class_name: "ClassroomLike", dependent: :delete_all, inverse_of: :classroom_jjaek
@@ -21,6 +21,7 @@ class ClassroomJjaek < ApplicationRecord
   validates :content, absence: true, if: :deleted?
   validate :valid_target, on: :create
 
+  before_create :record_teacher_assignment_version
   before_update :record_content_edit, if: :will_save_change_to_content?
   after_save :refresh_tags!, if: :saved_change_to_content?
 
@@ -91,6 +92,10 @@ class ClassroomJjaek < ApplicationRecord
   end
 
   private
+
+  def record_teacher_assignment_version
+    self.teacher_assignment_version = private_post? ? classroom.teacher_assignment_version : nil
+  end
 
   def valid_target
     targets_user = target_user_id.present? || target_user.present?

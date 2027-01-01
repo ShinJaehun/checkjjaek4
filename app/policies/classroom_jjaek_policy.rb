@@ -5,21 +5,28 @@ class ClassroomJjaekPolicy < ApplicationPolicy
       posts = scope.where(classroom_id: classrooms.select(:id))
       case user
       when Student
-        # Match the current teacher in SQL, including when serving a later page or an inbox.
+        sent = posts.where(student_id: user.id).where.not(target_user_id: nil)
+        own_conversations = sent.or(posts.where(target_student_id: user.id))
         teachers = User.active_accounts.where(teacher: true, global_admin: false, suspended_at: nil)
-        teacher_id = classrooms.where(teacher_id: teachers.select(:id))
-                               .where("classrooms.id = classroom_jjaeks.classroom_id").select(:teacher_id)
-        sent = posts.where(student_id: user.id, target_user_id: teacher_id)
-        received = posts.where(target_student_id: user.id, user_id: teacher_id)
-        posts.public_posts.or(sent).or(received)
+        current = matching_assignment(classrooms).where(teacher_id: teachers.select(:id))
+          .where("classrooms.teacher_id = COALESCE(classroom_jjaeks.target_user_id, classroom_jjaeks.user_id)")
+        past = classrooms.where("classroom_jjaeks.teacher_assignment_version < classrooms.teacher_assignment_version")
+        posts.public_posts.or(own_conversations.where(classroom_id: current.or(past).select(:id)))
       when User
         return posts.public_posts if user.global_admin?
 
-        sent = posts.where(user_id: user.id).where.not(target_student_id: nil)
-        posts.public_posts.or(sent).or(posts.where(target_user_id: user.id))
+        current_posts = posts.where(classroom_id: matching_assignment(classrooms).select(:id))
+        sent = current_posts.where(user_id: user.id).where.not(target_student_id: nil)
+        posts.public_posts.or(sent).or(current_posts.where(target_user_id: user.id))
       else
-        posts
+        posts.none
       end
+    end
+
+    private
+
+    def matching_assignment(classrooms)
+      classrooms.where("classrooms.teacher_assignment_version = classroom_jjaeks.teacher_assignment_version")
     end
   end
 
@@ -46,21 +53,33 @@ class ClassroomJjaekPolicy < ApplicationPolicy
   end
 
   def manage_existing_interaction?
-    create? && (!record.private_post? || (private_participant? && record.conversation_student.active?))
+    return false unless create?
+    return true unless record.private_post?
+
+    current_assignment? && private_participant? && record.conversation_student.active?
   end
 
   private
 
   def private_participant?
-    return false unless record.conversation_teacher_id == record.classroom.teacher_id
-
     case user
-    when User then user.id == record.conversation_teacher_id
+    when User
+      current_assignment? && user.id == record.conversation_teacher_id
     when Student
-      teacher = record.classroom.teacher
-      user == record.conversation_student && teacher.eligible_teacher?
+      return false unless user == record.conversation_student
+
+      past_assignment? || (current_assignment? && record.classroom.teacher.eligible_teacher?)
     else false
     end
+  end
+
+  def current_assignment?
+    record.teacher_assignment_version == record.classroom.teacher_assignment_version &&
+      record.conversation_teacher_id == record.classroom.teacher_id
+  end
+
+  def past_assignment?
+    record.teacher_assignment_version.present? && record.teacher_assignment_version < record.classroom.teacher_assignment_version
   end
 
   def classroom_access

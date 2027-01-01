@@ -45,7 +45,7 @@ RSpec.describe "Private classroom notification inboxes", type: :request do
 
   it "uses the same student inbox scope for paging, the unread badge, and marking read" do
     historical = Array.new(22) { |index| notify_post_from(teacher, "Former post #{index}", created_at: 1.day.ago) }
-    classroom.update_column(:teacher_id, replacement.id)
+    classroom.update_columns(teacher_id: replacement.id, teacher_assignment_version: 2)
     visible = Array.new(21) { |index| notify_post_from(replacement, "Current post #{index}", created_at: 2.days.ago) }
     comment = visible.first.notifiable.comments.create!(user: replacement, content: "Removed comment")
     removed_comment = Notification.notify_once(recipient: student, actor: replacement, action: :classroom_private_comment_created, notifiable: comment)
@@ -57,26 +57,29 @@ RSpec.describe "Private classroom notification inboxes", type: :request do
 
     login_student(student)
     get classroom_path(classroom)
-    expect(html.at_css("#notification-badge").text.strip).to eq("21")
+    expect(html.at_css("#notification-badge").text.strip).to eq("43")
 
     get notifications_path, headers: { "X-Sec-Purpose" => "prefetch" }
     expect(response).to have_http_status(:ok)
     expect(html.css("article").size).to eq(20)
-    expect(html.at_css("#notification-badge").text.strip).to eq("21")
-    expect(visible.map { |notification| notification.reload.read_at }).to all(be_nil)
+    expect(html.at_css("#notification-badge").text.strip).to eq("43")
+    expect([ *visible, *historical ].map { |notification| notification.reload.read_at }).to all(be_nil)
 
     get notifications_path
     expect(html.css("article").size).to eq(20)
     expect(html.at_css("a[href='#{announcements_path}']")).to be_nil
     expect(html.css("article").map { |card| notification_text(card) }.join).not_to include("#{teacher.name}님이")
-    expect(visible.map { |notification| notification.reload.read_at }).to all(be_present)
-    expect([ *historical, removed_comment, removed_post, peer_notification ].map { |notification| notification.reload.read_at }).to all(be_nil)
+    expect([ *visible, *historical ].map { |notification| notification.reload.read_at }).to all(be_present)
+    expect([ removed_comment, removed_post, peer_notification ].map { |notification| notification.reload.read_at }).to all(be_nil)
     expect(html.at_css("#notification-badge")).to be_nil
 
     get notifications_path(page: 2)
-    expect(html.css("article a").map { |link| link["href"] }).to eq([ classroom_jjaek_path(classroom, visible.first.notifiable) ])
-    get classroom_jjaek_path(classroom, historical.first.notifiable)
-    expect(response).to have_http_status(:not_found)
+    page_two = [ visible.first, *historical.last(19).reverse ]
+    expect(html.css("article a").map { |link| link["href"] }).to eq(page_two.map { |notification| classroom_jjaek_path(classroom, notification.notifiable) })
+    historical_link = html.css("article a").last["href"]
+    get historical_link
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(historical.fetch(3).notifiable.content)
   end
 
   it "combines eligible teacher notifications with the User inbox and stops linking to inaccessible content after reassignment" do
@@ -102,15 +105,14 @@ RSpec.describe "Private classroom notification inboxes", type: :request do
     end
     expect(ordinary.reload.read_at).to be_present
 
-    incoming.reload.update!(read_at: nil)
     reply.reload.update!(read_at: nil)
-    classroom.update_column(:teacher_id, replacement.id)
+    original_notifications = [ incoming, reply ].map { |notification| notification.reload.attributes }
+    classroom.update_columns(teacher_id: replacement.id, teacher_assignment_version: 2)
     get notifications_path
     expect(html.css("article").size).to eq(1)
     expect(html.css("article").text).not_to include(classroom.name, student.name)
     expect(response.body).not_to include(comment_link)
-    expect(incoming.reload.read_at).to be_nil
-    expect(reply.reload.read_at).to be_nil
+    expect([ incoming, reply ].map { |notification| notification.reload.attributes }).to eq(original_notifications)
     get comment_link.split("#").first
     expect(response).to have_http_status(:not_found)
 
@@ -119,6 +121,15 @@ RSpec.describe "Private classroom notification inboxes", type: :request do
     expect(html.css("article")).to be_empty
     get classroom_jjaek_path(classroom, jjaek)
     expect(response).to have_http_status(:not_found)
+
+    classroom.update_columns(teacher_id: teacher.id, teacher_assignment_version: 3)
+    sign_in teacher
+    get notifications_path
+    expect(html.css("article").size).to eq(1)
+    expect(response.body).not_to include(comment_link, classroom_jjaek_path(classroom, jjaek))
+    get comment_link.split("#").first
+    expect(response).to have_http_status(:not_found)
+    expect([ incoming, reply ].map { |notification| notification.reload.attributes }).to eq(original_notifications)
   end
 
   it "shows the classroom and the teacher's default avatar to students even when the teacher has uploaded an avatar" do

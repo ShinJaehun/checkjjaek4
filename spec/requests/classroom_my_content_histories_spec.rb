@@ -104,14 +104,14 @@ RSpec.describe "My classroom content history", type: :request do
     get history_path, params: { status: "deleted" }
     expect(history_ids).to eq([ "history_classroom_jjaek_#{removed.id}" ])
 
-    classroom.update_column(:teacher_id, replacement.id)
+    classroom.update_columns(teacher_id: replacement.id, teacher_assignment_version: 2)
     get history_path
-    expect(history_ids).to eq([ "history_classroom_jjaek_#{public_post.id}" ])
-    expect(response.body).not_to include(private_post.content, comment.content, received.content)
+    expect(history_ids).to eq([ "history_classroom_comment_#{comment.id}", "history_classroom_jjaek_#{private_post.id}", "history_classroom_jjaek_#{public_post.id}" ])
+    expect(response.body).to include(private_post.content, comment.content, received.content)
     get history_path, params: { content: "comments", status: "active", q: comment.content }
-    expect(history_ids).to be_empty
+    expect(history_ids).to eq([ "history_classroom_comment_#{comment.id}" ])
     get history_path, params: { status: "deleted" }
-    expect(history_ids).to be_empty
+    expect(history_ids).to eq([ "history_classroom_jjaek_#{removed.id}" ])
 
     login_student(reader: outsider)
     get history_path

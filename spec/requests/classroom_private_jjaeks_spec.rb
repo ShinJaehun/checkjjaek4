@@ -349,6 +349,131 @@ RSpec.describe "Private classroom Jjaeks and student profiles", type: :request d
     expect(response.body).not_to include("Peer private entry")
   end
 
+  it "restricts private reads to the current teacher's assignment even when that teacher returns" do
+    first_assignment = [ student_post, teacher_post ]
+    first_ids = first_assignment.map(&:id)
+    public_post = classroom.classroom_jjaeks.create!(user: teacher, content: "Public classroom reading")
+    readable_ids = ->(actor) { ClassroomJjaekPolicy::Scope.new(actor, classroom.classroom_jjaeks).resolve.ids }
+
+    sign_in teacher
+    expect(readable_ids.call(teacher)).to contain_exactly(*first_ids, public_post.id)
+    get classroom_jjaek_path(classroom, student_post)
+    expect(response).to have_http_status(:ok)
+
+    classroom.update_columns(teacher_id: replacement.id, teacher_assignment_version: 2)
+    expect(readable_ids.call(teacher)).to be_empty
+    get classroom_jjaek_path(classroom, teacher_post)
+    expect(response).to have_http_status(:not_found)
+
+    sign_in replacement
+    second_post = classroom.classroom_jjaeks.create!(student:, target_user: replacement, content: "Second assignment")
+    expect(readable_ids.call(replacement)).to contain_exactly(public_post.id, second_post.id)
+    get profile_path
+    expect(feed_ids).to eq([ "classroom_jjaek_#{second_post.id}" ])
+    first_assignment.each do |post|
+      get classroom_jjaek_path(classroom, post)
+      expect(response).to have_http_status(:not_found)
+    end
+
+    classroom.update_columns(teacher_id: teacher.id, teacher_assignment_version: 3)
+    sign_in teacher
+    current_post = classroom.classroom_jjaeks.create!(user: teacher, target_student: student, content: "Third assignment")
+    expect(readable_ids.call(teacher)).to contain_exactly(public_post.id, current_post.id)
+    expect(readable_ids.call(student)).to contain_exactly(*first_ids, public_post.id, second_post.id, current_post.id)
+    get teacher_profile_path
+    expect(feed_ids).to contain_exactly("classroom_jjaek_#{public_post.id}", "classroom_jjaek_#{current_post.id}")
+    [ *first_assignment, second_post ].each do |post|
+      get classroom_jjaek_path(classroom, post)
+      expect(response).to have_http_status(:not_found)
+      get classroom_jjaek_comments_path(classroom, post)
+      expect(response).to have_http_status(:not_found)
+    end
+    expect {
+      post classroom_jjaek_comments_path(classroom, current_post), params: { classroom_comment: { content: "Current reply" } }
+    }.to change { current_post.comments.count }.by(1)
+
+    [ peer, admin ].each do |actor|
+      actor.is_a?(Student) ? login_student(actor) : sign_in(actor)
+      expect(readable_ids.call(actor)).to eq([ public_post.id ])
+      get classroom_jjaek_path(classroom, student_post)
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
+  it "lets the student read past discussions while keeping their existing session, public discussion, and library usable" do
+    sent = student_post
+    received = teacher_post
+    comment = sent.comments.create!(student:, content: "A preserved private reply")
+    like = received.likes.create!(student:)
+    public_post = classroom.classroom_jjaeks.create!(student:, content: "A public discussion")
+    public_comment = public_post.comments.create!(user: teacher, content: "A preserved public reply")
+    book = Book.create!(title: "Book on the student's shelf")
+    entry = student.student_bookshelf_entries.create!(book:)
+    entry.student_book.update!(status: :reading)
+    activity = entry.student_book_activities.sole
+    login_student(student)
+
+    classroom.update_columns(teacher_id: replacement.id, teacher_assignment_version: 2)
+    [ classroom_path(classroom), profile_path ].each do |path|
+      get path
+      expect(response).to have_http_status(:ok)
+      expect(feed_ids).to contain_exactly(*[ sent, received, public_post ].map { |post| "classroom_jjaek_#{post.id}" })
+    end
+    expect(response.body).to include("student_book_activity_#{activity.id}")
+    get classroom_student_library_path(classroom, student)
+    expect(response).to have_http_status(:ok)
+    expect(Nokogiri::HTML(response.body).text).to include(book.title)
+    expect(entry.student_book.reload).to be_reading
+
+    sent_path = classroom_jjaek_path(classroom, sent)
+    edit_path = edit_classroom_jjaek_path(classroom, sent)
+    comments_path = classroom_jjaek_comments_path(classroom, sent)
+    comment_path = classroom_jjaek_comment_path(classroom, sent, comment)
+    like_path = classroom_jjaek_like_path(classroom, sent)
+    get classroom_jjaek_path(classroom, sent, comments: "1")
+    expect(response).to have_http_status(:ok)
+    page = Nokogiri::HTML(response.body)
+    expect(page.text).to include(sent.content, comment.content)
+    expect(page.css("a[href='#{edit_path}'], form[action='#{sent_path}'], form[action='#{comments_path}'], " \
+                    "form[action='#{comment_path}'], form[action='#{like_path}'], [data-action='comment-edit#open']")).to be_empty
+
+    get classroom_jjaek_path(classroom, received)
+    expect(response).to have_http_status(:ok)
+    expect(Nokogiri::HTML(response.body).text).to include(received.content)
+    expect(composer_for(classroom_jjaek_like_path(classroom, received))).to be_nil
+
+    get comments_path, headers: { "Turbo-Frame" => "comments_classroom_jjaek_#{sent.id}" }
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(comment.content)
+    [ edit_path, classroom_book_selection_path(classroom, jjaek_id: sent.id) ].each do |path|
+      get path
+      expect(response).to have_http_status(:forbidden)
+    end
+
+    expect {
+      patch sent_path, params: { classroom_jjaek: { content: "Changed", edit_version: 0 } }
+      expect(response).to have_http_status(:forbidden)
+      delete sent_path
+      expect(response).to have_http_status(:forbidden)
+      post comments_path, params: { classroom_comment: { content: "New reply" } }, headers: { "Accept" => "text/vnd.turbo-stream.html" }
+      expect(response).to have_http_status(:forbidden)
+      patch comment_path, params: { classroom_comment: { content: "Changed", edit_version: 0 } }
+      expect(response).to have_http_status(:forbidden)
+      delete comment_path
+      expect(response).to have_http_status(:forbidden)
+      post like_path
+      expect(response).to have_http_status(:forbidden)
+      delete classroom_jjaek_like_path(classroom, received)
+      expect(response).to have_http_status(:forbidden)
+    }.not_to change { [ sent.reload.attributes, comment.reload.attributes, sent.comments.count, sent.likes.count, like.reload.attributes, Notification.count ] }
+
+    get classroom_jjaek_path(classroom, public_post, comments: "1")
+    expect(response.body).to include(public_comment.content)
+    expect {
+      post classroom_jjaek_comments_path(classroom, public_post), params: { classroom_comment: { content: "A new public reply" } }
+    }.to change { public_post.comments.count }.by(1)
+  end
+
   it "filters private posts before the first page and rechecks a borrowed Turbo cursor" do
     older_public = classroom.classroom_jjaeks.create!(student:, content: "Old public")
     22.times do

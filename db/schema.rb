@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_000000) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -226,6 +226,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_000000) do
     t.bigint "target_user_id"
     t.bigint "target_student_id"
     t.datetime "hidden_at"
+    t.bigint "teacher_assignment_version"
     t.index ["classroom_id", "created_at", "id"], name: "index_classroom_jjaeks_on_classroom_id_and_created_at_and_id"
     t.index ["student_id"], name: "index_classroom_jjaeks_on_student_id"
     t.index ["target_student_id"], name: "index_classroom_jjaeks_on_target_student_id"
@@ -234,6 +235,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_000000) do
     t.check_constraint "(content IS NULL) = (deleted_at IS NOT NULL)", name: "classroom_jjaeks_tombstone_content"
     t.check_constraint "(student_id IS NULL) <> (user_id IS NULL)", name: "classroom_jjaeks_one_actor"
     t.check_constraint "(target_user_id IS NULL OR student_id IS NOT NULL) AND (target_student_id IS NULL OR user_id IS NOT NULL) AND (target_user_id IS NULL OR target_student_id IS NULL)", name: "classroom_jjaeks_valid_target"
+    t.check_constraint "(teacher_assignment_version IS NOT NULL) = (target_user_id IS NOT NULL OR target_student_id IS NOT NULL) AND (teacher_assignment_version IS NULL OR teacher_assignment_version >= 0)", name: "classroom_jjaeks_valid_teacher_assignment_version"
   end
 
   create_table "classroom_lifecycle_events", force: :cascade do |t|
@@ -279,12 +281,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_000000) do
     t.datetime "updated_at", null: false
     t.text "student_login_token"
     t.bigint "session_version", default: 0, null: false
+    t.bigint "teacher_assignment_version", default: 1, null: false
     t.index ["lifecycle_status", "approved_at"], name: "index_classrooms_on_lifecycle_status_and_approved_at"
     t.index ["student_login_token"], name: "index_classrooms_on_student_login_token", unique: true
     t.index ["teacher_id", "lifecycle_status"], name: "index_classrooms_on_teacher_id_and_lifecycle_status"
     t.index ["teacher_id"], name: "index_classrooms_on_teacher_id"
     t.check_constraint "brand_color::text = ANY (ARRAY['stone'::character varying, 'red'::character varying, 'orange'::character varying, 'amber'::character varying, 'emerald'::character varying, 'teal'::character varying, 'blue'::character varying, 'violet'::character varying]::text[])", name: "classrooms_valid_brand_color"
     t.check_constraint "lifecycle_status = ANY (ARRAY[0, 1, 2, 3, 4])", name: "classrooms_valid_lifecycle_status"
+    t.check_constraint "teacher_assignment_version > 0", name: "classrooms_positive_teacher_assignment_version"
   end
 
   create_table "comments", force: :cascade do |t|
