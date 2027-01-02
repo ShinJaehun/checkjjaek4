@@ -1,0 +1,17 @@
+<% member = membership.user %>
+<% address = member.handle.present? ? "@#{member.handle}" : user_path(member) %>
+<% joined_at = [ @joined_at_by_user_id[member.id], membership.created_at ].compact.max %>
+<div class="flex min-w-0 max-w-full grow basis-60 items-start gap-3">
+  <%= user_avatar_image(member, size: 128, alt: member.name, class: "h-10 w-10 shrink-0 rounded-full object-cover") %>
+  <div class="min-w-0 flex-1">
+    <p class="<%= class_names("text-sm font-semibold text-stone-900", local_assigns[:wrap_name] ? "wrap-anywhere" : "truncate") %>" title="<%= member.name %>" data-admin-transfer-candidate-name><%= member.name %></p>
+    <p class="truncate text-sm text-stone-600" title="<%= address %>"><%= address %></p>
+    <div class="mt-1 flex flex-wrap items-center gap-1.5">
+      <%= group_membership_role_badge(:member) %>
+      <span class="rounded-full px-2 py-1 text-xs font-medium <%= group_membership_status_badge_classes(:active) %>" data-membership-status="active"><%= group_membership_status_label(:active) %></span>
+      <span class="text-xs text-stone-500" data-admin-transfer-joined-at>
+        <%= t("groups.internal_admin_transfer.joined_on", date: l(joined_at.to_date, format: :group_admin_transfer)) %>
+      </span>
+    </div>
+  </div>
+</div>

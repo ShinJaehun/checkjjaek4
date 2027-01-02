@@ -29,14 +29,8 @@
               </div>
             </div>
 
-            <% if membership.user_id == @group.group_admin_id %>
-              <% if @group.group_admin?(current_user) && policy(@group).transfer_admin? %>
-                <%= link_to t("groups.admin_transfer.submit"),
-                            new_group_admin_transfer_path(@group),
-                            class: class_names("ui-button ui-button-secondary max-sm:col-span-2 max-sm:col-start-2 max-sm:row-start-3 max-sm:mt-2 sm:shrink-0",
-                                               admin_view ? "max-sm:justify-self-end" : "max-sm:justify-self-start") %>
-              <% end %>
-            <% elsif membership_policy.suspend_activity? || membership_policy.restore_activity? || membership_policy.remove? || membership_policy.ban_from_group? %>
+            <% if membership_role == :member && (membership_policy.suspend_activity? || membership_policy.restore_activity? ||
+                  membership_policy.remove? || membership_policy.ban_from_group?) %>
               <button type="button"
                       class="ui-button ui-button-secondary px-3 sm:hidden <%= admin_view ? "col-span-full row-start-3 mt-2 justify-self-end" : "col-start-3 row-start-1" %>"
                       aria-label="<%= t('group_memberships.management.toggle_label', name: membership.user.name) %>"

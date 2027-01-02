@@ -8,6 +8,20 @@ module OperationHistoryHelper
     "reactivation_requested" => "reactivation_reason"
   }.freeze
 
+  GROUP_TRANSFER_PUBLIC_REASONS = {
+    "target_membership_left" => "membership",
+    "target_membership_removed" => "membership",
+    "target_membership_banned" => "membership",
+    "target_activity_suspended" => "membership",
+    "target_account_suspended" => "account",
+    "target_account_withdrawn" => "account",
+    "requester_account_suspended" => "account",
+    "requester_account_withdrawn" => "account",
+    "admin_changed" => "admin",
+    "group_operation_suspended" => "operation",
+    "group_operations_closed" => "operation"
+  }.freeze
+
   CLASSROOM_TRANSFER_CANCELLATION_REASON_VISIBILITY = {
     "classroom_closed" => :teacher,
     "classroom_suspended" => :teacher,
@@ -19,15 +33,22 @@ module OperationHistoryHelper
     "requester_admin_role_revoked" => :admin
   }.freeze
 
-  def group_operation_history_entries(lifecycle_events:, operation_actions:, show_internal_notes:)
-    records = lifecycle_events.to_a + operation_actions.to_a
+  def group_operation_history_entries(lifecycle_events:, operation_actions:, show_internal_notes:, admin_transfer_events: [])
+    records = lifecycle_events.to_a + admin_transfer_events.to_a + operation_actions.to_a
     ordered = records.sort_by do |record|
-      kind_order = record.is_a?(ModerationAction) ? 1 : 0
+      kind_order = case record
+      when ModerationAction then 2
+      when GroupAdminTransferEvent then 1
+      else 0
+      end
       [ record.created_at, kind_order, record.id ]
     end
     ordered.reverse.map do |record|
-      if record.is_a?(ModerationAction)
+      case record
+      when ModerationAction
         group_platform_history_entry(record, show_internal_notes:)
+      when GroupAdminTransferEvent
+        group_admin_transfer_history_entry(record)
       else
         group_lifecycle_history_entry(record)
       end
@@ -175,6 +196,37 @@ module OperationHistoryHelper
     when "opening_requested", "opening_cancelled", "operations_closed", "reactivation_requested", "reactivation_withdrawn"
       :group_admin
     end
+  end
+
+  def group_admin_transfer_history_entry(event)
+    request = event.admin_transfer_request
+    requester_key, target_key = event.accepted? ? %w[previous_admin new_admin] : %w[requester target]
+    details = [
+      { key: requester_key, label: t("groups.lifecycle_history.admin_transfer.#{requester_key}"), text: request.requester.name },
+      { key: target_key, label: t("groups.lifecycle_history.admin_transfer.#{target_key}"), text: request.target.name }
+    ]
+    if event.automatically_cancelled? && (reason = GROUP_TRANSFER_PUBLIC_REASONS[request.cancellation_reason])
+      details << { key: "reason", label: t("groups.lifecycle_history.admin_transfer.reason"),
+                   text: t("groups.lifecycle_history.admin_transfer.public_reasons.#{reason}") }
+    end
+
+    actor = event.actor
+    actor_name = actor.name
+    if actor.active_account? && policy(actor).show?
+      actor_name = link_to actor_name, user_path(actor), class: "hover:underline"
+    end
+    actor_role = { "group_admin" => :group_admin, "member" => :regular, "platform" => :global_admin }.fetch(event.authority)
+
+    {
+      title: t("groups.lifecycle_history.admin_transfer.events.#{event.event_type}"),
+      actor: actor_name,
+      actor_role:,
+      actor_role_label: (t("groups.members.roles.member") if actor_role == :regular),
+      highlighted: event.accepted?,
+      time: operation_history_time(event.created_at),
+      data: { history_kind: "admin_transfer", history_entry: event.event_type, admin_transfer_request_id: request.id },
+      details:
+    }
   end
 
   def classroom_history_actor(event, admin_view:)

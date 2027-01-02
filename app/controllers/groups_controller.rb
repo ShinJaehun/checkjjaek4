@@ -25,6 +25,10 @@ class GroupsController < ApplicationController
       .merge(Group.active)
       .includes(group: :group_admin)
       .order(created_at: :desc)
+    requests = policy_scope(GroupAdminTransferRequest).pending.where(target: current_user)
+      .includes(group: [ :group_admin, :profile_image_attachment ]).order(created_at: :desc, id: :desc)
+    @received_admin_transfers = Admin::InventoryPage.new(requests, page: params[:received_page], fixed_per_page: 10)
+    no_store if @received_admin_transfers.total_count.positive?
   end
 
   def show
@@ -89,7 +93,7 @@ class GroupsController < ApplicationController
 
   def edit
     authorize @group
-    prepare_lifecycle_history
+    prepare_group_settings
   end
 
   def update
@@ -120,7 +124,7 @@ class GroupsController < ApplicationController
       else
         :information
       end
-      prepare_lifecycle_history
+      prepare_group_settings
       render :edit, status: :unprocessable_content
     end
   ensure
@@ -215,6 +219,19 @@ class GroupsController < ApplicationController
 
   def group_image_params
     params.fetch(:group, {}).slice(*GROUP_IMAGE_FIELDS).permit(*GROUP_IMAGE_FIELDS)
+  end
+
+  def prepare_group_settings
+    prepare_lifecycle_history
+    @admin_transfer_events = GroupAdminTransferEvent
+      .where(admin_transfer_request_id: @group.admin_transfer_requests.select(:id))
+      .includes(:actor, admin_transfer_request: [ :requester, :target ])
+    @can_request_admin_transfer = policy(@group).request_admin_transfer?
+    return unless @can_request_admin_transfer
+
+    @pending_admin_transfer = policy_scope(@group.admin_transfer_requests).pending
+      .includes(target: { avatar_attachment: :blob }).find_by(requester: current_user)
+    no_store if @pending_admin_transfer
   end
 
   def prepare_lifecycle_history

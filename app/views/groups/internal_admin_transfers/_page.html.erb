@@ -1,0 +1,12 @@
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+
+<section class="mx-auto w-full max-w-2xl space-y-4">
+  <%= render "shared/back_link", path: edit_group_path(@group) %>
+  <div class="wrap-anywhere rounded-3xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
+    <h1 class="text-2xl font-semibold text-stone-900"><%= title %></h1>
+    <%= render "groups/group_action_context", group: @group, truncate_admin_name: true %>
+    <%= yield %>
+  </div>
+</section>

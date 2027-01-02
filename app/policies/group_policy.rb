@@ -183,8 +183,11 @@ class GroupPolicy < ApplicationPolicy
   end
 
   def transfer_admin?
-    user.present? && record.operation_active? && (record.active? || record.inactive?) &&
-      (record.group_admin?(user) || operational_investigator?)
+    user.present? && operational_investigator? && record.operation_active? && (record.active? || record.inactive?)
+  end
+
+  def request_admin_transfer?
+    record.can_request_admin_transfer?(user)
   end
 
   def suspend_operation?

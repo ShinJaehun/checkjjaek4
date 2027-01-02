@@ -8,7 +8,7 @@ module Groups
       new_admin = @group.group_memberships.active.includes(:user).find_by(user_id: params[:new_admin_id])&.user
       @group.transfer_admin_to!(new_admin, by: current_user)
 
-      redirect_to transfer_redirect_path, notice: t("groups.notices.admin_transferred")
+      redirect_to admin_group_path(@group), notice: t("groups.notices.admin_transferred")
     rescue ActiveRecord::RecordInvalid
       @selected_admin_id = params[:new_admin_id]
       @error_message = t("groups.alerts.admin_transfer_failed")
@@ -27,10 +27,6 @@ module Groups
         .map(&:user)
         .select { |user| @group.eligible_admin_transfer_target?(user) }
         .sort_by(&:name)
-    end
-
-    def transfer_redirect_path
-      policy(@group).view_admin_details? ? admin_group_path(@group) : group_path(@group)
     end
   end
 end

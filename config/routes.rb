@@ -146,6 +146,13 @@ Rails.application.routes.draw do
   namespace :groups do
     resource :membership_order, only: %i[show update]
   end
+  resources :group_admin_transfer_requests, only: [], module: :groups, controller: :admin_transfer_requests do
+    member do
+      patch :accept
+      patch :reject
+      patch :cancel
+    end
+  end
   resources :groups, only: %i[index show new create edit update] do
     resources :announcements, only: %i[index show]
     resources :managed_announcements, only: %i[index show new create edit update] do
@@ -163,6 +170,12 @@ Rails.application.routes.draw do
       post :withdraw, on: :collection
     end
     resources :admin_transfers, only: %i[new create], module: :groups
+    resources :admin_transfer_requests, only: %i[new create], module: :groups, controller: :internal_admin_transfers do
+      collection do
+        post :search
+        get :confirm
+      end
+    end
     resources :group_memberships, only: %i[create update destroy] do
       post :invite, on: :collection
       patch :accept, on: :member

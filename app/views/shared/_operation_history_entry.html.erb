@@ -7,7 +7,9 @@
   <div class="space-y-1">
     <%= content_tag local_assigns.fetch(:heading_tag, :h3), title, class: "font-semibold text-stone-900" %>
     <p class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-stone-600">
-      <%= user_role_badge(entry[:actor_role], compact: true) if entry[:actor_role] %>
+      <% if entry[:actor_role] %>
+        <%= user_role_badge(entry[:actor_role], label: entry[:actor_role_label] || user_role_label(entry[:actor_role]), compact: true) %>
+      <% end %>
       <% if actor %>
         <span class="min-w-0 wrap-anywhere" data-history-actor><%= actor %></span>
         <span class="shrink-0">· <%= entry.fetch(:time) %></span>

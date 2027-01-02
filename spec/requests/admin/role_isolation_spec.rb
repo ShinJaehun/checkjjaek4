@@ -60,13 +60,16 @@ RSpec.describe "System administrator role isolation" do
     legacy_membership.update_column(:user_id, admin.id)
     group.group_memberships.create!(user: reader, status: :active)
 
-    get new_group_admin_transfer_path(group)
-    candidates = Nokogiri::HTML(response.body).css("input[name='new_admin_id']")
-    expect(candidates.map { |candidate| candidate["value"] }).to eq([ reader.id.to_s ])
+    get new_group_admin_transfer_request_path(group)
+    candidates = Nokogiri::HTML(response.body).css("[data-admin-transfer-candidate]")
+    expect(candidates.map { |candidate| candidate.at_css("a[href*='target_id']")["href"] }).to eq(
+      [ confirm_group_admin_transfer_requests_path(group, target_id: reader.id) ]
+    )
     expect {
-      post group_admin_transfers_path(group), params: { new_admin_id: admin.id }
-    }.not_to change(GroupMembershipEvent, :count)
-    expect(response).to have_http_status(:unprocessable_content)
+      post group_admin_transfer_requests_path(group), params: { target_id: admin.id, expected_admin_id: owner.id,
+        expected_admin_transfer_version: group.admin_transfer_version }
+    }.not_to change(GroupAdminTransferRequest, :count)
+    expect(response).to redirect_to(new_group_admin_transfer_request_path(group))
     expect(group.reload.group_admin).to eq(owner)
 
     sign_in admin

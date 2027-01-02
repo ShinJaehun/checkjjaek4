@@ -936,9 +936,18 @@ RSpec.describe "Groups", type: :request do
     get new_group_closure_path(group)
     expect(response).to redirect_to(root_path)
     post group_closures_path(group), params: { group: { closure_reason: "Closed" } }
-    get new_group_admin_transfer_path(group)
+    get edit_group_path(group)
     expect(response).to redirect_to(root_path)
-    post group_admin_transfers_path(group), params: { new_admin_id: replacement.id }
+    get group_members_path(group)
+    expect(response).to have_http_status(:ok)
+    expect(Nokogiri::HTML(response.body).at_css(%(a[href="#{new_group_admin_transfer_request_path(group)}"]))).to be_nil
+    get new_group_admin_transfer_request_path(group)
+    expect(response).to redirect_to(groups_path)
+    expect do
+      post group_admin_transfer_requests_path(group), params: { target_id: replacement.id, expected_admin_id: group_admin.id,
+        expected_admin_transfer_version: group.admin_transfer_version }
+    end.not_to change(GroupAdminTransferRequest, :count)
+    expect(response).to redirect_to(groups_path)
 
     expect(group.reload).to have_attributes(name: "Original name", lifecycle_status: "active", group_admin: group_admin)
   end
@@ -1083,7 +1092,7 @@ RSpec.describe "Groups", type: :request do
       page = Nokogiri::HTML(response.body)
       expect(page.at_css(%(form[action="#{remove_group_group_membership_path(group, group.group_memberships.find_by!(user: member))}"]))).to be_nil
       expect(page.at_css(%(form[action="#{group_group_membership_path(group, pending_membership)}"]))).to be_nil
-      expect(page.at_css(%(a[href="#{new_group_admin_transfer_path(group)}"]))).to be_nil
+      expect(page.at_css(%(a[href="#{new_group_admin_transfer_request_path(group)}"]))).to be_nil
       expect(page.at_css(%(a[href="#{new_group_group_membership_activity_suspension_path(group, group.group_memberships.find_by!(user: member))}"]))).to be_nil
       expect(page.at_css(%(a[href="#{new_group_group_membership_member_ban_path(group, group.group_memberships.find_by!(user: member))}"]))).to be_nil
 
@@ -1129,7 +1138,7 @@ RSpec.describe "Groups", type: :request do
       expect(admin_row.at_css("[data-membership-role='admin']").text.strip).to eq("동아리 관리자")
       expect(admin_row.at_css("[data-membership-role='admin']")["class"]).to include("bg-sky-100")
       expect(admin_row.at_css("[data-activity-status='normal']")["class"]).to include("bg-emerald-100")
-      expect(admin_row.at_css(%(a[href="#{new_group_admin_transfer_path(group)}"]))).to be_present
+      expect(admin_row.at_css(%(a[href="#{new_group_admin_transfer_request_path(group)}"]))).to be_nil
       expect(admin_row.at_css("[data-member-management]")).to be_nil
       expect(member_row.at_css(%(img[alt="#{member.name}"]))).to be_present
       expect(member_row.at_css("[data-membership-role='member']").text.strip).to eq("회원")
@@ -1141,6 +1150,26 @@ RSpec.describe "Groups", type: :request do
       expect(member_row.at_css(%(a[href="#{new_group_group_membership_member_ban_path(group, group.group_memberships.find_by!(user: member))}"]))).to be_present
       expect(page.css("h2").map(&:text)).not_to include("동아리 관리자")
       expect(page.text).not_to include("회원 자격은 유지하고 동아리 활동만 정지합니다.", "동아리에서 내보냅니다. 다시 가입할 수 있습니다.")
+    end
+
+    it "keeps the current admin first and preserves the other members' signup order" do
+      admin_membership = group.group_memberships.find_by!(user:)
+      older_membership = group.group_memberships.find_by!(user: member)
+      newer_member = User.create!(name: "Newer member", email: "managed-newer@example.com", password: "password123!")
+      newer_membership = group.group_memberships.create!(user: newer_member, status: :active, created_at: 1.day.ago)
+      older_membership.update!(created_at: 2.days.ago)
+      sign_in user
+
+      get group_members_path(group)
+
+      rows = Nokogiri::HTML(response.body).css("#current-members > [id]")
+      expected_ids = [ admin_membership, older_membership, newer_membership ].map do |membership|
+        "group_membership_#{membership.id}"
+      end
+      expect(rows.map { |row| row["id"] }).to eq(expected_ids)
+      expect(rows.first.at_css("[data-membership-role='admin']")).to be_present
+      expect(rows.first.at_css("[data-member-management]")).to be_nil
+      expect(rows.first.at_css(%(a[href="#{new_group_admin_transfer_request_path(group)}"]))).to be_nil
     end
 
     it "uses admin return navigation only for a global admin with admin context" do
@@ -1685,44 +1714,69 @@ RSpec.describe "Groups", type: :request do
       members_page = Nokogiri::HTML(response.body)
       admin_row = members_page.at_css("#group_membership_#{former_admin_membership.id}")
       expect(admin_row.text).to include(user.name, "동아리 관리자")
-      expect(admin_row.at_css("a[href='#{new_group_admin_transfer_path(group)}']")).to be_present
-      expect(members_page.at_css(%(form[action="#{group_admin_transfers_path(group)}"]))).to be_nil
+      expect(admin_row.at_css("a[href='#{new_group_admin_transfer_request_path(group)}']")).to be_nil
+      expect(members_page.at_css(%(form[action="#{group_admin_transfer_requests_path(group)}"]))).to be_nil
 
-      get new_group_admin_transfer_path(group)
+      get edit_group_path(group)
+      settings = Nokogiri::HTML(response.body)
+      operations = settings.css("#group_operation_history, #group-admin-transfer-settings, #group-close-settings")
+      expect(operations.map { |section| section["id"] }).to eq(%w[group_operation_history group-admin-transfer-settings group-close-settings])
+      transfer_link = settings.at_css(%(#group-admin-transfer-settings a[href="#{new_group_admin_transfer_request_path(group)}"]))
+      expect(transfer_link["class"].split).to include("ui-button-danger")
+      expect(transfer_link["data-confirm-navigation-message-value"]).to eq(I18n.t("groups.internal_admin_transfer.confirm_start"))
+      expect(settings.at_css("#group-information-settings")).to be_present
+      expect(settings.at_css("#group-branding-settings")).to be_present
+      expect(response.body).not_to include(new_admin.name)
+
+      get new_group_admin_transfer_request_path(group)
       transfer_page = Nokogiri::HTML(response.body)
       expect(response).to have_http_status(:ok)
+      expect(transfer_page.at_css(%(a[data-back-link][href="#{edit_group_path(group)}"]))).to be_present
       transfer_context = transfer_page.at_css("[data-group-action-context]")
       expect(transfer_context.text).to include(group.name, "동아리 관리자", user.name)
       expect(transfer_context.at_css(%(img[alt="#{user.name}"]))).to be_present
       expect(transfer_context.at_css("[data-group-type='public_group']")).to be_present
       expect(transfer_context.at_css("[data-field='current-status']").text.strip).to eq(I18n.t("groups.current_statuses.active"))
-      candidate_list = transfer_page.at_css("[data-admin-transfer-candidates]")
-      expect(candidate_list["class"]).to include("max-h-80", "overflow-y-auto")
-      candidate = transfer_page.at_css(%([data-admin-transfer-candidate] input[name="new_admin_id"][value="#{new_admin.id}"][checked]))
-      expect(candidate).to be_present
-      candidate_row = candidate.ancestors("label").first
+      expect(transfer_page.at_css("input[name='new_admin_id']")).to be_nil
+      candidate_row = transfer_page.at_css("[data-admin-transfer-candidate]")
+      confirm_path = confirm_group_admin_transfer_requests_path(group, target_id: new_admin.id)
+      expect(candidate_row.at_css(%(a[href="#{confirm_path}"]))).to be_present
       expect(candidate_row.at_css(%(img[alt="#{new_admin.name}"]))).to be_present
       expect(candidate_row.text).to include(new_admin.name)
       expect(response.body).not_to include(new_admin.email)
       expect(candidate_row.at_css("[data-membership-role='member']").text.strip).to eq("회원")
       expect(candidate_row.at_css("[data-membership-status='active']").text.strip).to eq("참여 중")
 
-      get edit_group_path(group)
-      expect(response.body).not_to include("현재 관리자: #{user.name}", new_admin.name, "관리자 권한 이전")
+      get confirm_path
+      expect(response).to have_http_status(:ok)
+      form = Nokogiri::HTML(response.body).at_css(%(form[action="#{group_admin_transfer_requests_path(group)}"]))
+      expect(form["data-turbo-confirm"]).to be_present
+      fields = %w[target_id expected_admin_id expected_admin_transfer_version].to_h do |field|
+        [ field, form.at_css(%(input[name="#{field}"]))["value"] ]
+      end
+      expect(fields).to eq("target_id" => new_admin.id.to_s, "expected_admin_id" => user.id.to_s,
+        "expected_admin_transfer_version" => group.admin_transfer_version.to_s)
 
-      post group_admin_transfers_path(group), params: { new_admin_id: new_admin.id }
+      post group_admin_transfer_requests_path(group), params: fields
+      expect(response).to redirect_to(edit_group_path(group))
+      expect(group.reload.group_admin).to eq(user)
+      transfer = group.admin_transfer_requests.pending.sole
 
+      sign_in new_admin
+      patch accept_group_admin_transfer_request_path(transfer)
       expect(response).to redirect_to(group_path(group))
       expect(group.reload.group_admin).to eq(new_admin)
       expect(former_admin_membership.reload).to be_active
       expect(new_admin_membership.reload).to be_active
 
-      sign_in new_admin
-      get group_members_path(group)
-      expect(response.body).to include(
-        "#{user.name}님의 관리자 권한을 해제했습니다",
-        "#{new_admin.name}님에게 관리자 권한을 부여했습니다"
-      )
+      expect do
+        patch accept_group_admin_transfer_request_path(transfer)
+      end.not_to change(GroupMembershipEvent, :count)
+      expect(response).to redirect_to(groups_path)
+      expect(flash[:alert]).to eq(I18n.t("groups.internal_admin_transfer.processed"))
+
+      expect(group.group_membership_events.where(admin_transfer_request_id: transfer.id).pluck(:event_type))
+        .to contain_exactly("admin_role_revoked", "admin_role_granted")
 
       sign_in user
       get edit_group_path(group)
@@ -1763,7 +1817,7 @@ RSpec.describe "Groups", type: :request do
       other_candidate = User.create!(name: "Other candidate", email: "request-other-admin@example.com", password: "password123!")
       group.group_memberships.create!(user: new_admin, status: :active)
       group.group_memberships.create!(user: other_candidate, status: :active)
-      sign_in user
+      sign_in User.create!(name: "Global admin", email: "request-transfer-retry-admin@example.com", password: "password123!", global_admin: true)
       allow_any_instance_of(Group).to receive(:transfer_admin_to!).and_raise(ActiveRecord::RecordInvalid.new(group))
 
       post group_admin_transfers_path(group), params: { new_admin_id: other_candidate.id }
@@ -1781,28 +1835,32 @@ RSpec.describe "Groups", type: :request do
       outsider = User.create!(name: "Outsider", email: "request-outsider-admin@example.com", password: "password123!", password_confirmation: "password123!")
 
       sign_in active_member
-      get new_group_admin_transfer_path(group)
-      expect(response).to redirect_to(root_path)
-      post group_admin_transfers_path(group), params: { new_admin_id: active_member.id }
-      expect(response).to redirect_to(root_path)
+      get new_group_admin_transfer_request_path(group)
+      expect(response).to redirect_to(groups_path)
+      post group_admin_transfer_requests_path(group), params: { target_id: active_member.id, expected_admin_id: user.id,
+        expected_admin_transfer_version: group.admin_transfer_version }
+      expect(response).to redirect_to(groups_path)
       expect(group.reload.group_admin).to eq(user)
 
       sign_in user
-      [ outsider ].each do |target|
-        post group_admin_transfers_path(group), params: { new_admin_id: target.id }
-        expect(response).to have_http_status(:unprocessable_content)
-        expect(group.reload.group_admin).to eq(user)
-      end
+      post group_admin_transfer_requests_path(group), params: { target_id: outsider.id, expected_admin_id: user.id,
+        expected_admin_transfer_version: group.admin_transfer_version }
+      expect(response).to redirect_to(new_group_admin_transfer_request_path(group))
+      expect(flash[:alert]).to eq(I18n.t("groups.internal_admin_transfer.target_unavailable"))
+      expect(group.reload.group_admin).to eq(user)
+      expect(group.admin_transfer_requests).to be_empty
 
       pending_group = Group.create!(group_admin: user, name: "Pending transfer", group_type: :public_group, application_purpose: "Pending")
       pending_group.group_memberships.create!(user: active_member, status: :active)
       get edit_group_path(pending_group)
       expect(response.body).not_to include("관리자 권한 이전")
-      get new_group_admin_transfer_path(pending_group)
-      expect(response).to redirect_to(root_path)
-      post group_admin_transfers_path(pending_group), params: { new_admin_id: active_member.id }
-      expect(response).to redirect_to(root_path)
+      get new_group_admin_transfer_request_path(pending_group)
+      expect(response).to redirect_to(groups_path)
+      post group_admin_transfer_requests_path(pending_group), params: { target_id: active_member.id, expected_admin_id: user.id,
+        expected_admin_transfer_version: pending_group.admin_transfer_version }
+      expect(response).to redirect_to(groups_path)
       expect(pending_group.reload.group_admin).to eq(user)
+      expect(pending_group.admin_transfer_requests).to be_empty
     end
   end
 end

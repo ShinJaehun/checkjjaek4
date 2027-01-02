@@ -315,8 +315,8 @@ Notification 본문에 복사하지 않고, 권한이 있는 global admin이 현
 현재 즉시 관리자 이전 event에는 authority snapshot이 없다. 표시 시점의 actor 역할이나
 `global_admin` 현재 값을 사용해 과거 조치의 authority를 추정하지 않는다.
 actor와 recipient가 같으면 관리자 이전에도 예외 없이 생성하지 않는다.
-따라서 이전 관리자가 직접 실행하는 현재 즉시 이전에서는 새 관리자에게만 grant 알림을
-보내고, 별도 global admin이 실행한 recovery에서는 이전 관리자에게 revoke,
+따라서 이전 관리자가 직접 실행했던 레거시 즉시 이전에서는 새 관리자에게만 grant 알림을
+보냈고, 현재 global admin이 실행하는 즉시 이전에서는 이전 관리자에게 revoke,
 새 관리자에게 grant 알림을 보낸다. recovery actor 자신은 수신자일 때 제외한다.
 
 신청·재운영 신청·개설 취소·재운영 철회 알림은 클릭 시점의 admin 상세 접근 권한이 있으면
@@ -332,7 +332,7 @@ Notification 자체는 read/admin 권한을 부여하지 않는다.
 
 ### 동아리 내부 관리자 인계 알림 (GR-TRANSFER)
 
-[수락 기반 내부 인계](account_group_lifecycle.md#내부-관리자-수락-기반-인계-gr-transfer)에 적용할 승인된 목표 정책이다.
+[수락 기반 내부 인계](account_group_lifecycle.md#내부-관리자-수락-기반-인계-gr-transfer)에 적용할 승인된 목표 정책이다. GR-TRANSFER-D는 요청 화면을 연결하며, 아래 유형의 전달은 GR-TRANSFER-F에서 구현한다.
 
 | 사건 | 수신자 |
 | --- | --- |

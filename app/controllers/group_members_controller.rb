@@ -3,8 +3,8 @@ class GroupMembersController < ApplicationController
     @group = policy_scope(Group).find(params[:group_id])
     authorize @group, :view_members?
     @admin_navigation_path = admin_groups_path if params[:context] == "admin" && policy(@group).view_admin_details?
-
-    @active_memberships = @group.group_memberships.active.includes(user: { avatar_attachment: :blob }).order(:created_at)
+    admin_first = GroupMembership.arel_table[:user_id].eq(@group.group_admin_id).desc
+    @active_memberships = @group.group_memberships.active.includes(user: { avatar_attachment: :blob }).order(admin_first, :created_at)
     @pending_memberships = if @group.approval_group?
       @group.group_memberships.pending.includes(user: { avatar_attachment: :blob }).order(:created_at)
     else
@@ -44,7 +44,16 @@ class GroupMembersController < ApplicationController
   end
 
   def membership_history
-    lifecycle_events = @group.group_membership_events.includes(:user, :actor).to_a
+    lifecycle_events = @group.group_membership_events.includes(:user, :actor)
+    if policy(@group).edit?
+      completed_requests = GroupAdminTransferEvent.accepted
+        .where(admin_transfer_request_id: @group.admin_transfer_requests.select(:id))
+        .select(:admin_transfer_request_id)
+      linked_role_events = @group.group_membership_events.where(
+        event_type: %i[admin_role_revoked admin_role_granted], admin_transfer_request_id: completed_requests)
+      lifecycle_events = lifecycle_events.where.not(id: linked_role_events.select(:id))
+    end
+
     moderation_actions = ModerationAction.for_membership_group(@group)
       .where(action_type: %i[suspend_activity restore_activity ban_from_group unban_from_group])
       .includes(:actor)

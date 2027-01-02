@@ -146,9 +146,15 @@ RSpec.describe "Group content inventory", type: :request do
     get content_group_path(group)
     expect(response).to have_http_status(:ok)
 
-    post group_admin_transfers_path(group), params: { new_admin_id: new_admin.id }
+    post group_admin_transfer_requests_path(group), params: { target_id: new_admin.id, expected_admin_id: group_admin.id,
+      expected_admin_transfer_version: group.admin_transfer_version }
+    expect(group.reload.group_admin).to eq(group_admin)
+    transfer = group.admin_transfer_requests.pending.sole
+    sign_in new_admin
+    patch accept_group_admin_transfer_request_path(transfer)
     expect(group.reload.group_admin).to eq(new_admin)
 
+    sign_in group_admin
     get content_group_path(group)
     expect(response).to redirect_to(root_path)
 

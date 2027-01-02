@@ -50,7 +50,10 @@ RSpec.describe "Concurrent Group admin transfer and account withdrawal", type: :
     transfer_pid = Queue.new
     transfer = start_request do
       transfer_pid << backend_pid
-      transfer_admin(transfer_session)
+      transfer_session.post group_admin_transfer_requests_path(group), params: {
+        target_id: target.id, expected_admin_id: admin.id, expected_admin_transfer_version: group.admin_transfer_version
+      }
+      transfer_session.response
     end
     wait_for_blocked_connection(waiter: Timeout.timeout(15) { transfer_pid.pop }, blocker:)
     Group.transaction do
@@ -62,9 +65,10 @@ RSpec.describe "Concurrent Group admin transfer and account withdrawal", type: :
     withdrawn, denied = Timeout.timeout(15) { [ withdrawal.value, transfer.value ] }
 
     expect(withdrawn).to have_http_status(:see_other)
-    expect(denied).to have_http_status(:unprocessable_content)
-    expect(denied.body).to include(I18n.t("groups.alerts.admin_transfer_failed"))
+    expect(denied).to have_http_status(:see_other)
+    expect(URI.parse(denied.location).path).to eq(new_group_admin_transfer_request_path(group))
     expect(group.reload.group_admin).to eq(admin)
+    expect(group.admin_transfer_requests).to be_empty
     expect(target.reload).to be_withdrawn
     expect(group.active_group_memberships.pluck(:user_id)).to contain_exactly(admin.id)
     expect(GroupMembership.exists?(target_membership.id)).to be(false)

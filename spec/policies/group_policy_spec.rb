@@ -256,7 +256,7 @@ RSpec.describe GroupPolicy do
   end
 
   describe "#transfer_admin?" do
-    it "allows the current admin and global admin for active or inactive groups" do
+    it "reserves immediate transfer for global admins and allows internal requests only in active groups" do
       admin = User.create!(name: "Global admin", email: "transfer-policy-admin@example.com", password: "password123!", password_confirmation: "password123!", global_admin: true)
       active = Group.create!(lifecycle_status: :active, group_admin: group_admin, name: "Active", group_type: :public_group)
       inactive = Group.create!(lifecycle_status: :active, group_admin: group_admin, name: "Inactive", group_type: :public_group)
@@ -264,13 +264,18 @@ RSpec.describe GroupPolicy do
       pending = Group.create!(group_admin: group_admin, name: "Pending", group_type: :public_group, application_purpose: "Read together")
       active.group_memberships.create!(user: viewer, status: :active)
 
-      expect(described_class.new(group_admin, active).transfer_admin?).to be(true)
-      expect(described_class.new(group_admin, inactive).transfer_admin?).to be(true)
+      expect(described_class.new(group_admin, active).transfer_admin?).to be(false)
+      expect(described_class.new(group_admin, inactive).transfer_admin?).to be(false)
       expect(described_class.new(group_admin, pending).transfer_admin?).to be(false)
       expect(described_class.new(viewer, active).transfer_admin?).to be(false)
       expect(described_class.new(admin, active).transfer_admin?).to be(true)
       expect(described_class.new(admin, inactive).transfer_admin?).to be(true)
       expect(described_class.new(admin, pending).transfer_admin?).to be(false)
+      expect(described_class.new(group_admin, active).request_admin_transfer?).to be(true)
+      expect(described_class.new(group_admin, inactive).request_admin_transfer?).to be(false)
+      expect(described_class.new(group_admin, pending).request_admin_transfer?).to be(false)
+      expect(described_class.new(viewer, active).request_admin_transfer?).to be(false)
+      expect(described_class.new(admin, active).request_admin_transfer?).to be(false)
     end
   end
 

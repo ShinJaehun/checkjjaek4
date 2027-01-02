@@ -1,0 +1,35 @@
+<%= render "page", title: t("groups.internal_admin_transfer.title") do %>
+  <%= form_with url: search_group_admin_transfer_requests_path(@group), method: :post, data: { turbo: false }, class: "mt-5 space-y-2" do |form| %>
+    <%= form.label :q, t("groups.internal_admin_transfer.search_label"), class: "block text-sm font-medium text-stone-700" %>
+    <div class="flex flex-col gap-3 sm:flex-row">
+      <%= form.search_field :q, value: @query, autocomplete: "off", placeholder: t("groups.internal_admin_transfer.search_placeholder"),
+                            class: "min-h-11 min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-4 py-2 text-base" %>
+      <%= form.submit t("unified_search.submit"), name: nil, class: "ui-button ui-button-primary shrink-0" %>
+    </div>
+  <% end %>
+
+  <% if @candidate_page.total_count.zero? %>
+    <p class="mt-5 text-sm text-stone-600">
+      <%= t(@query || @unsupported_query ? "groups.internal_admin_transfer.no_matches" : "groups.internal_admin_transfer.no_candidates") %>
+    </p>
+  <% else %>
+    <ul class="mt-5 space-y-2" data-admin-transfer-candidates>
+      <% @candidate_page.records.each do |membership| %>
+        <li class="flex flex-wrap items-start gap-3 rounded-2xl border border-stone-200 bg-stone-50/60 p-3 sm:p-4" data-admin-transfer-candidate>
+          <%= render "member", membership: %>
+          <div class="ml-auto flex max-w-full flex-wrap justify-end gap-2">
+            <%= link_to t("groups.internal_admin_transfer.view_profile"), user_path(membership.user), target: "_blank",
+                        rel: "noopener noreferrer", class: "ui-button ui-button-secondary" %>
+            <%= link_to t("groups.internal_admin_transfer.select"),
+                        confirm_group_admin_transfer_requests_path(@group, target_id: membership.user_id, q: @query),
+                        class: "ui-button ui-button-primary" %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+    <% if @candidate_page.total_pages > 1 %>
+      <%= render "admin/shared/pagination", page: @candidate_page,
+                 page_path: ->(number) { new_group_admin_transfer_request_path(@group, q: @query, page: number) } %>
+    <% end %>
+  <% end %>
+<% end %>

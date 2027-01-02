@@ -9,6 +9,8 @@
     </div>
   </section>
 
+  <%= render "groups/admin_transfer_requests/received", page: @received_admin_transfers if @received_admin_transfers.total_count.positive? %>
+
   <% if @invitations.any? %>
     <section class="rounded-3xl border border-amber-200 bg-amber-50/60 p-6">
       <h2 class="text-xl font-semibold text-stone-900"><%= t("groups.invitations.title") %></h2>

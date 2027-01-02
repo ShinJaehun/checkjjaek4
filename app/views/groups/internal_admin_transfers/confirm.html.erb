@@ -1,0 +1,24 @@
+<%= render "page", title: t("groups.internal_admin_transfer.confirm_title") do %>
+  <section class="mt-5 rounded-2xl border border-amber-200 bg-amber-50/60 p-4" aria-labelledby="group-admin-transfer-target">
+    <h2 id="group-admin-transfer-target" class="text-sm font-semibold text-amber-950"><%= t("groups.internal_admin_transfer.target") %></h2>
+    <div class="mt-3 flex flex-wrap items-center gap-3">
+      <%= render "member", membership: @membership, wrap_name: true %>
+      <%= link_to t("groups.internal_admin_transfer.view_profile"), user_path(@membership.user), target: "_blank",
+                  rel: "noopener noreferrer", class: "ui-button ui-button-secondary" %>
+    </div>
+    <ul class="mt-4 list-disc space-y-2 pl-5 text-sm leading-6 text-stone-800">
+      <li><%= t("groups.internal_admin_transfer.confirm_start") %></li>
+      <li><%= t("groups.internal_admin_transfer.confirm_membership") %></li>
+    </ul>
+  </section>
+
+  <%= form_with url: group_admin_transfer_requests_path(@group), method: :post,
+                data: { turbo_confirm: t("groups.internal_admin_transfer.confirm_send") }, class: "mt-5 flex flex-wrap gap-3" do |form| %>
+    <%= form.hidden_field :target_id, value: @membership.user_id %>
+    <%= form.hidden_field :expected_admin_id, value: @group.group_admin_id %>
+    <%= form.hidden_field :expected_admin_transfer_version, value: @group.admin_transfer_version %>
+    <%= form.submit t("groups.internal_admin_transfer.send_request"), class: "ui-button ui-button-danger" %>
+    <%= link_to t("groups.internal_admin_transfer.change_target"), new_group_admin_transfer_request_path(@group, q: @query),
+                class: "ui-button ui-button-secondary" %>
+  <% end %>
+<% end %>

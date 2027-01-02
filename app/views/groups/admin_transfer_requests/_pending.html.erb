@@ -1,0 +1,23 @@
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+
+<section id="pending-group-admin-transfer" class="mt-4 space-y-3" aria-label="<%= t("groups.internal_admin_transfer.sent") %>">
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900" data-transfer-status="pending">
+      <%= t("groups.internal_admin_transfer.pending") %>
+    </span>
+    <%= link_to transfer.target.name, user_path(transfer.target), class: "min-w-0 wrap-anywhere font-medium hover:underline",
+                data: { transfer_target: true } %>
+  </div>
+  <p class="text-sm text-stone-600">
+    <%= t("groups.internal_admin_transfer.requested_at") %> · <%= l(transfer.created_at, format: :long) %>
+  </p>
+  <% if policy(transfer).cancel? %>
+    <div class="flex flex-wrap gap-2">
+      <%= button_to t("groups.internal_admin_transfer.cancel"), cancel_group_admin_transfer_request_path(transfer),
+                    method: :patch, class: "ui-button ui-button-secondary",
+                    form: { data: { turbo_confirm: t("groups.internal_admin_transfer.confirm_cancel") } } %>
+    </div>
+  <% end %>
+</section>

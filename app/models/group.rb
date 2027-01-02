@@ -129,9 +129,15 @@ class Group < ApplicationRecord
     active? && operation_active? && group_admin?(user) && user.moderation_status == :active
   end
 
+  def internal_admin_transfer_candidates
+    active_group_memberships.moderation_status_normal.joins(:user)
+      .merge(User.active_accounts.where(global_admin: false, suspended_at: nil))
+      .where.not(user_id: group_admin_id)
+      .where.not(user_id: group_member_bans.select(:user_id))
+  end
+
   def eligible_internal_admin_transfer_target?(user, membership:)
-    eligible_admin_transfer_target?(user) && !user.suspended? && membership&.active? && membership.moderation_status_normal? &&
-      !member_banned?(user)
+    user.present? && membership&.user_id == user.id && internal_admin_transfer_candidates.exists?(id: membership.id)
   end
 
   def member_banned?(user)

@@ -1,3 +1,4 @@
-<% entries = group_operation_history_entries(lifecycle_events:, operation_actions:, show_internal_notes:) %>
+<% entries = group_operation_history_entries(lifecycle_events:, operation_actions:, show_internal_notes:,
+                                             admin_transfer_events: local_assigns.fetch(:admin_transfer_events, [])) %>
 <%= render "shared/operation_history", card_id: "group_operation_history", entries:,
            title: t("groups.lifecycle_history.title"), empty_text: t("groups.lifecycle_history.empty") %>

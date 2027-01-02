@@ -18,6 +18,27 @@
     </section>
   <% end %>
 
+  <%= render "groups/operation_history",
+             lifecycle_events: @lifecycle_events,
+             operation_actions: @operation_moderation_actions,
+             admin_transfer_events: @admin_transfer_events,
+             show_internal_notes: false %>
+
+  <% if @can_request_admin_transfer %>
+    <section id="group-admin-transfer-settings" class="rounded-3xl border border-red-200 bg-red-50/60 p-6">
+      <h2 class="text-xl font-semibold text-red-900"><%= t("groups.internal_admin_transfer.title") %></h2>
+      <p class="mt-2 text-sm text-red-700"><%= t("groups.internal_admin_transfer.confirm_start") %></p>
+      <% if @pending_admin_transfer %>
+        <%= render "groups/admin_transfer_requests/pending", transfer: @pending_admin_transfer %>
+      <% else %>
+        <%= link_to t("groups.internal_admin_transfer.title"), new_group_admin_transfer_request_path(@group),
+                    class: "ui-button ui-button-danger mt-5",
+                    data: { controller: "confirm-navigation", action: "click->confirm-navigation#confirm",
+                            confirm_navigation_message_value: t("groups.internal_admin_transfer.confirm_start") } %>
+      <% end %>
+    </section>
+  <% end %>
+
   <% if policy(@group).withdraw_reactivation? %>
     <section class="rounded-3xl border border-amber-200 bg-amber-50/60 p-6">
       <h2 class="text-xl font-semibold text-stone-900"><%= t("groups.reactivation_request.pending_title") %></h2>
@@ -27,13 +48,15 @@
                     form: { data: { turbo_confirm: t("groups.reactivation_request.withdraw_confirmation") } },
                     class: "ui-button ui-button-warning mt-4" %>
     </section>
-  <% elsif @group.active? %>
-    <section class="rounded-3xl border border-red-200 bg-red-50/60 p-6">
+  <% elsif policy(@group).close? %>
+    <section id="group-close-settings" class="rounded-3xl border border-red-200 bg-red-50/60 p-6">
       <h2 class="text-xl font-semibold text-red-900"><%= t("groups.management.close_title") %></h2>
       <p class="mt-2 text-sm text-red-700"><%= t("groups.management.close_description") %></p>
       <%= link_to t("groups.actions.close"),
                   new_group_closure_path(@group),
-                  class: "ui-button ui-button-danger mt-5" %>
+                  class: "ui-button ui-button-danger mt-5",
+                  data: { controller: "confirm-navigation", action: "click->confirm-navigation#confirm",
+                          confirm_navigation_message_value: t("groups.management.close_confirmation") } %>
     </section>
   <% elsif @group.inactive? %>
     <section class="rounded-3xl border border-amber-200 bg-amber-50/60 p-6">
@@ -48,8 +71,4 @@
     </section>
   <% end %>
 
-  <%= render "groups/operation_history",
-             lifecycle_events: @lifecycle_events,
-             operation_actions: @operation_moderation_actions,
-             show_internal_notes: false %>
 </section>

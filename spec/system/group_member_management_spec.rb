@@ -101,7 +101,7 @@ RSpec.describe "Responsive group member management", type: :system do
     [ long_name_member, short_name_member ].each { |member| group.group_memberships.create!(user: member, status: :active) }
     login_as admin, scope: :user
 
-    visit new_group_admin_transfer_path(group)
+    visit new_group_admin_transfer_request_path(group)
 
     admin_name = find("[data-group-action-context] span[title]")
     expect(admin_name[:title]).to eq(admin.name)
@@ -129,16 +129,16 @@ RSpec.describe "Responsive group member management", type: :system do
             (() => {
               const bounds = this.getBoundingClientRect()
               const list = this.parentElement.getBoundingClientRect()
-              const form = this.closest("form").getBoundingClientRect()
-              const name = this.querySelector("span[title]")
-              const controls = this.querySelectorAll("input[type=radio], img, [data-membership-role], [data-membership-status]")
-              const [radio, avatar, ...badges] = Array.from(controls, element => element.getBoundingClientRect())
+              const section = this.closest("section").getBoundingClientRect()
+              const name = this.querySelector("p[title]")
+              const controls = this.querySelectorAll("img, [data-membership-role], [data-membership-status], a")
+              const [avatar, ...items] = Array.from(controls, element => element.getBoundingClientRect())
               const inside = (box, container) => box.left >= container.left && box.right <= container.right
               const style = getComputedStyle(name)
               return {
-                fits: inside(list, form) && inside(bounds, list) && radio.width === 16 && avatar.width === 40 &&
-                  name.clientWidth > 0 && badges.length === 2 &&
-                  [radio, avatar, name.getBoundingClientRect(), ...badges].every(box => inside(box, bounds)),
+                fits: inside(list, section) && inside(bounds, list) && avatar.width === 40 &&
+                  name.clientWidth > 0 && items.length === 4 &&
+                  [avatar, name.getBoundingClientRect(), ...items].every(box => inside(box, bounds)),
                 ellipsis: style.whiteSpace === "nowrap" && style.textOverflow === "ellipsis",
                 truncated: name.scrollWidth > name.clientWidth
               }
@@ -149,15 +149,14 @@ RSpec.describe "Responsive group member management", type: :system do
         end
       end
 
-      long_radio = long_card.find("input[type='radio']")
-      short_radio = short_card.find("input[type='radio']")
-      expect(long_card[:for]).to eq(long_radio[:id])
-      expect(long_card.find("span[title]")[:title]).to eq(long_name_member.name)
-      short_card.click
-      expect(short_radio).to be_checked
-      long_card.click
-      expect(long_radio).to be_checked
-      expect(short_radio).not_to be_checked
+      expect(long_card.find("[title='#{long_name_member.name}']")[:title]).to eq(long_name_member.name)
+      within(short_card) { click_link I18n.t("groups.internal_admin_transfer.select") }
+      expect(find("input[name='target_id']", visible: :all).value).to eq(short_name_member.id.to_s)
+      click_link I18n.t("groups.internal_admin_transfer.change_target")
+      within(find("[data-admin-transfer-candidate]", text: long_name_member.name)) do
+        click_link I18n.t("groups.internal_admin_transfer.select")
+      end
+      expect(find("input[name='target_id']", visible: :all).value).to eq(long_name_member.id.to_s)
     ensure
       browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
     end

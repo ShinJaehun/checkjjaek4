@@ -126,7 +126,7 @@ en:
       confirm_accept: "Accept the classroom transfer? You will become its teacher and its operating status will stay the same."
       confirm_accept_with_restoration: "Accept the classroom transfer? You will become its teacher and the classroom will resume operation."
       confirm_reject: "Decline this classroom transfer request?"
-      confirm_cancel: "Cancel the classroom transfer request you sent?"
+      confirm_cancel: "Cancel this classroom transfer request?"
       processed: "This request has already been processed or its conditions have changed."
       capacity: "You have reached the classroom limit. The transfer request stays pending."
       unavailable: "This transfer request could not be processed. Check the classroom status and teacher eligibility."
