@@ -57,7 +57,12 @@ class Notification < ApplicationRecord
     classroom_transfer_rejected: 54,
     classroom_transfer_cancelled: 55,
     classroom_transfer_auto_cancelled: 56,
-    classroom_operation_restoration_requested: 57
+    classroom_operation_restoration_requested: 57,
+    group_admin_transfer_requested: 58,
+    group_admin_transfer_completed: 59,
+    group_admin_transfer_rejected: 60,
+    group_admin_transfer_cancelled: 61,
+    group_admin_transfer_auto_cancelled: 62
   }, validate: true
 
   PERSONAL_INTERACTION_ACTIONS = %w[
@@ -244,6 +249,13 @@ class Notification < ApplicationRecord
     ])
   end
 
+  def group_admin_transfer_workflow?
+    notifiable_type == "GroupAdminTransferEvent" && action.in?(%w[
+      group_admin_transfer_requested group_admin_transfer_completed group_admin_transfer_rejected
+      group_admin_transfer_cancelled group_admin_transfer_auto_cancelled
+    ])
+  end
+
   def classroom_lifecycle?
     notifiable_type == "ClassroomLifecycleEvent"
   end
@@ -270,15 +282,16 @@ class Notification < ApplicationRecord
   def show_actor_avatar?
     return group_opening_requested? || group_reactivation_requested? if group_lifecycle?
 
-    !announcement_published? && !moderation? && !classroom_lifecycle? &&
+    !announcement_published? && !moderation? && !classroom_lifecycle? && !group_admin_transfer_workflow? &&
       !group_membership_approved? && !group_membership_request_rejected? &&
       !group_membership_removed?
   end
 
   private
 
-  def system_classroom_notification?
-    classroom_lifecycle? && (classroom_automatically_closed? || classroom_transfer_auto_cancelled?)
+  def actorless_system_notification?
+    (classroom_lifecycle? && (classroom_automatically_closed? || classroom_transfer_auto_cancelled?)) ||
+      (group_admin_transfer_workflow? && group_admin_transfer_auto_cancelled?)
   end
 
   def validate_participants
@@ -286,7 +299,7 @@ class Notification < ApplicationRecord
       errors.add(:recipient, :invalid)
     end
 
-    if system_classroom_notification?
+    if actorless_system_notification?
       errors.add(:actor, :invalid) if actor || actor_student || actor_id || actor_student_id
     elsif actor.present? == actor_student.present? || (actor_id.present? && actor_student_id.present?)
       errors.add(:actor, :invalid)

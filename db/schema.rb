@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_02_000000) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_02_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -607,6 +607,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_02_000000) do
     t.index ["notifiable_id", "recipient_id"], name: "index_notifications_on_announcement_recipient", unique: true, where: "(((notifiable_type)::text = 'Announcement'::text) AND (action = 37))"
     t.index ["notifiable_id", "recipient_id"], name: "index_notifications_on_classroom_automatic_closure_recipient", unique: true, where: "(((notifiable_type)::text = 'ClassroomLifecycleEvent'::text) AND (action = 45))"
     t.index ["notifiable_id", "recipient_id"], name: "index_notifications_on_classroom_transfer_auto_cancel_recipient", unique: true, where: "(((notifiable_type)::text = 'ClassroomLifecycleEvent'::text) AND (action = 56))"
+    t.index ["notifiable_id", "recipient_id"], name: "index_notifications_on_group_transfer_auto_cancel_recipient", unique: true, where: "(((notifiable_type)::text = 'GroupAdminTransferEvent'::text) AND (action = 62))"
     t.index ["notifiable_type", "notifiable_id"], name: "index_notifications_on_notifiable"
     t.index ["recipient_id", "actor_id", "action", "notifiable_type", "notifiable_id"], name: "index_notifications_on_unique_event", unique: true
     t.index ["recipient_id", "read_at", "created_at"], name: "index_notifications_on_recipient_id_and_read_at_and_created_at"
@@ -615,7 +616,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_02_000000) do
     t.index ["recipient_student_id", "read_at", "created_at"], name: "index_notifications_on_student_recipient_and_read_at", where: "(recipient_student_id IS NOT NULL)"
     t.check_constraint "(recipient_id IS NULL OR actor_id IS NULL OR recipient_id <> actor_id OR notifiable_type::text = 'Announcement'::text AND action = 37) AND (recipient_student_id IS NULL OR actor_student_id IS NULL OR recipient_student_id <> actor_student_id)", name: "notifications_no_self_notification"
     t.check_constraint "(recipient_id IS NULL) <> (recipient_student_id IS NULL)", name: "notifications_one_recipient"
-    t.check_constraint "\nCASE\n    WHEN notifiable_type::text = 'ClassroomLifecycleEvent'::text AND (action = ANY (ARRAY[45, 56])) THEN actor_id IS NULL AND actor_student_id IS NULL\n    ELSE (actor_id IS NULL) <> (actor_student_id IS NULL)\nEND", name: "notifications_valid_actor"
+    t.check_constraint "\nCASE\n    WHEN notifiable_type::text = 'ClassroomLifecycleEvent'::text AND (action = ANY (ARRAY[45, 56])) OR notifiable_type::text = 'GroupAdminTransferEvent'::text AND action = 62 THEN actor_id IS NULL AND actor_student_id IS NULL\n    ELSE (actor_id IS NULL) <> (actor_student_id IS NULL)\nEND", name: "notifications_valid_actor"
   end
 
   create_table "registration_invitations", force: :cascade do |t|

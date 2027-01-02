@@ -74,6 +74,7 @@ RSpec.describe "Concurrent Group admin transfer and account withdrawal", type: :
     expect(GroupMembership.exists?(target_membership.id)).to be(false)
     expect(membership_events.reload.map(&:attributes)).to eq(existing_events)
     expect(transfer_notifications).to be_empty
+    expect(Notification.where(recipient: [ admin, target ], notifiable_type: "GroupAdminTransferEvent")).to be_empty
   end
 
   it "completes a global admin's transfer first and denies the new active Group admin's withdrawal" do

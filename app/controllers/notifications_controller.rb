@@ -30,6 +30,8 @@ class NotificationsController < Classrooms::PortalController
     events = notifiables.grep(GroupLifecycleEvent) + notifiables.grep(GroupMembershipEvent)
     group_notifiables = events + notifiables.grep(Announcement)
     preload_notification_associations(group_notifiables, :group)
+    group_transfer_events = notifiables.grep(GroupAdminTransferEvent)
+    preload_notification_associations(group_transfer_events, admin_transfer_request: :group)
     preload_notification_associations(notifiables.grep(ClassroomLifecycleEvent), :classroom)
     transfer_events = @notifications.select(&:classroom_transfer_workflow?).filter_map(&:notifiable)
     preload_notification_associations(transfer_events, :transfer_request)
@@ -64,6 +66,7 @@ class NotificationsController < Classrooms::PortalController
     @notification_membership_groups_by_id = group_ids.to_h { |id| [ id, groups[id] ] }
 
     thumbnail_groups = (group_notifiables + jjaeks).filter_map(&:group) + targets.grep(Group) + groups.values
+    thumbnail_groups.concat(group_transfer_events.filter_map { |event| event.admin_transfer_request&.group })
     preload_notification_associations(thumbnail_groups, :profile_image_attachment)
   end
 

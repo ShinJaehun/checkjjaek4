@@ -11,6 +11,7 @@ module NotificationsHelper
     return classroom_moderation_notification_target_path(notification) if notification.classroom_moderation?
     return moderation_notification_target_path(notification) if notification.moderation?
     return group_lifecycle_notification_target_path(notification) if notification.group_lifecycle?
+    return group_admin_transfer_notification_target_path(notification) if notification.group_admin_transfer_workflow?
     return classroom_lifecycle_notification_target_path(notification) if notification.classroom_lifecycle?
     return group_membership_notification_target_path(notification) if notification.group_membership_workflow?
 
@@ -102,6 +103,32 @@ module NotificationsHelper
     @notification_policy_results.fetch(key) do
       @notification_policy_results[key] = check.call
     end
+  end
+
+  def group_admin_transfer_notification_event(notification)
+    return unless current_user && notification.recipient_id == current_user.id
+
+    event = notification.notifiable
+    event if event.is_a?(GroupAdminTransferEvent)
+  end
+
+  def group_admin_transfer_notification_target_path(notification)
+    request = group_admin_transfer_notification_event(notification)&.admin_transfer_request
+    group = request&.group
+    return groups_path unless group
+
+    if notification.group_admin_transfer_requested? && notification_policy_allows?(request, :accept?) &&
+        notification_policy_allows?(group, :show?)
+      return groups_path(anchor: "received-group-admin-transfers")
+    end
+    if current_user.id == request.requester_id &&
+        (notification.group_admin_transfer_rejected? || notification.group_admin_transfer_auto_cancelled?) &&
+        notification_policy_allows?(group, :edit?)
+      return edit_group_path(group, anchor: "group_operation_history")
+    end
+    return readable_group_path_or_fallback(group) if notification.group_admin_transfer_completed?
+
+    groups_path
   end
 
   def readable_announcement_notification?(notification)

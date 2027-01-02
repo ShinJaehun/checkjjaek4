@@ -12,6 +12,7 @@ module NotificationPresentationHelper
     return classroom_moderation_notification_message(notification) if notification.classroom_moderation?
     return moderation_notification_message(notification) if notification.moderation?
     return group_lifecycle_notification_message(notification) if notification.group_lifecycle?
+    return group_admin_transfer_notification_message(notification) if notification.group_admin_transfer_workflow?
     return classroom_lifecycle_notification_message(notification) if notification.classroom_lifecycle?
     return group_membership_notification_message(notification) if notification.group_membership_workflow?
     return comment_notification_message(notification) if notification.comment_created?
@@ -27,6 +28,16 @@ module NotificationPresentationHelper
 
   def notification_public_reason(notification)
     return classroom_lifecycle_notification_public_reason(notification) if notification.classroom_lifecycle?
+
+    if notification.group_admin_transfer_workflow?
+      return unless notification.group_admin_transfer_auto_cancelled?
+
+      event = group_admin_transfer_notification_event(notification)
+      category = event&.admin_transfer_request&.public_cancellation_reason_category if event&.automatically_cancelled?
+      return t("groups.lifecycle_history.admin_transfer.public_reasons.#{category}") if category
+
+      return
+    end
 
     if notification.group_opening_rejected? || notification.group_reactivation_rejected?
       event = notification.notifiable
@@ -54,20 +65,34 @@ module NotificationPresentationHelper
     end
   end
 
+  def notification_official_image(notification)
+    if notification.group_admin_transfer_workflow?
+      if notification.group_admin_transfer_auto_cancelled?
+        return render "announcements/system_logo", image_class: "size-6 shrink-0 rounded-md object-contain"
+      end
+
+      group = group_admin_transfer_notification_event(notification)&.admin_transfer_request&.group
+      # The body already shows the official club thumbnail when access permits it.
+      return if group && notification_policy_allows?(group, :show?)
+
+      return notification_group_thumbnail(nil)
+    end
+
+    classroom_transfer_notification_image(notification)
+  end
+
+  private
+
   def classroom_transfer_notification_image(notification)
     return unless notification.classroom_transfer_workflow?
 
     event = classroom_transfer_notification_event(notification)
     return unless event&.classroom_name.present?
 
-    if notification.classroom_transfer_auto_cancelled? || event.transfer_request&.authority_platform?
-      render "announcements/system_logo", image_class: "size-6 shrink-0 rounded-md object-contain"
-    else
-      notification_classroom_thumbnail
-    end
-  end
+    return unless notification.classroom_transfer_auto_cancelled? || event.transfer_request&.authority_platform?
 
-  private
+    render "announcements/system_logo", image_class: "size-6 shrink-0 rounded-md object-contain"
+  end
 
   def comment_notification_message(notification)
     return t("notifications.messages.comment_unavailable") unless readable_comment_notification?(notification)
@@ -143,6 +168,23 @@ module NotificationPresentationHelper
     t("notifications.messages.#{notification.action}_html", **options)
   end
 
+  def group_admin_transfer_notification_message(notification)
+    event = group_admin_transfer_notification_event(notification)
+    group = event&.admin_transfer_request&.group
+    return t("notifications.group_admin_transfer.unavailable") unless group
+
+    group_name = notification_group_label(group, fallback: t("notifications.lifecycle.group_fallback"))
+    key = notification.action
+    if notification.group_admin_transfer_auto_cancelled?
+      t("notifications.messages.#{key}_html", group_name:)
+    elsif notification.actor_id == event.actor_id && notification.actor&.active_account? &&
+        notification_policy_allows?(group, :show?)
+      t("notifications.messages.#{key}_html", group_name:, actor_name: notification_actor_identity(notification))
+    else
+      t("notifications.messages.#{key}_without_actor_html", group_name:)
+    end
+  end
+
   def classroom_lifecycle_notification_message(notification)
     return classroom_transfer_notification_message(notification) if notification.classroom_transfer_workflow?
 
@@ -191,7 +233,7 @@ module NotificationPresentationHelper
     unless notification.classroom_transfer_auto_cancelled? || (platform && notification.classroom_transfer_cancelled?)
       teacher = platform && notification.classroom_transfer_requested? ? request.previous_teacher : notification.actor
       if teacher&.active_account?
-        options[:teacher] = user_display_name(teacher)
+        options[:teacher] = notification_person_identity(teacher)
       else
         key += "_without_teacher"
       end
@@ -300,12 +342,15 @@ module NotificationPresentationHelper
   end
 
   def notification_group_identity(group)
-    avatar = if group.profile_image.attached?
+    notification_identity(group.name, notification_group_thumbnail(group))
+  end
+
+  def notification_group_thumbnail(group)
+    if group&.profile_image&.attached?
       image_tag group_profile_image_path(group), alt: "", loading: "lazy", class: "size-6 shrink-0 rounded-md object-cover"
     else
       render "shared/profile_image_placeholder", image_class: "size-6", element: :span
     end
-    notification_identity(group.name, avatar)
   end
 
   def notification_classroom_identity(classroom, name: classroom.name)

@@ -41,6 +41,10 @@ RSpec.describe "Concurrent internal group admin transfer" do
     expect(group.reload).to have_attributes(group_admin: target, admin_transfer_version: 1)
     expect(request.reload).to be_accepted
     expect(request.events.pluck(:event_type)).to contain_exactly("requested", "accepted")
+    expect(transfer_notifications.pluck(:action, :recipient_id)).to contain_exactly(
+      [ "group_admin_transfer_requested", target.id ],
+      [ "group_admin_transfer_completed", owner.id ]
+    )
   end
 
   it "refuses acceptance when membership activity suspension commits first" do
@@ -56,6 +60,10 @@ RSpec.describe "Concurrent internal group admin transfer" do
     expect(group.reload.group_admin).to eq(owner)
     expect(request.reload).to have_attributes(status: "cancelled", cancellation_reason: "target_activity_suspended")
     expect(request.events.pluck(:event_type)).to contain_exactly("requested", "automatically_cancelled")
+    expect(transfer_notifications.pluck(:action, :recipient_id)).to contain_exactly(
+      [ "group_admin_transfer_requested", target.id ],
+      [ "group_admin_transfer_auto_cancelled", target.id ]
+    )
   end
 
   it "cancels the pending request when a platform transfer commits first and keeps its legacy notifications" do
@@ -75,10 +83,19 @@ RSpec.describe "Concurrent internal group admin transfer" do
     expect(request.reload).to have_attributes(status: "cancelled", cancellation_reason: "admin_changed")
     expect(request.events.automatically_cancelled.sole).to have_attributes(actor: @platform_admin, authority: "platform")
     expect(group.group_membership_events.where(admin_transfer_request: request)).to be_empty
+    expect(transfer_notifications.pluck(:action, :recipient_id)).to contain_exactly(
+      [ "group_admin_transfer_requested", target.id ],
+      [ "group_admin_transfer_auto_cancelled", owner.id ],
+      [ "group_admin_transfer_auto_cancelled", target.id ]
+    )
     expect(Notification.where(actor: @platform_admin).pluck(:action, :recipient_id)).to contain_exactly(
       [ "group_admin_role_revoked", owner.id ],
       [ "group_admin_role_granted", @replacement.id ]
     )
+  end
+
+  def transfer_notifications
+    Notification.where(notifiable_type: "GroupAdminTransferEvent", notifiable_id: request.events.select(:id))
   end
 
   def create_user(name, **attributes)

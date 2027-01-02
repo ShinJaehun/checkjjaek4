@@ -1,4 +1,4 @@
-<% official_image = classroom_transfer_notification_image(notification) %>
+<% official_image = notification_official_image(notification) %>
 <article class="rounded-[2rem] border border-stone-200 bg-white p-5 shadow-sm <%= "opacity-60" unless unread %>">
   <%= link_to notification_target_path(notification), class: class_names("block", "relative ps-9" => official_image.present?), data: { turbo_prefetch: false } do %>
     <% if official_image %>

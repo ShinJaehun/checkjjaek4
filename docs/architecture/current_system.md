@@ -322,7 +322,7 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - inactive 동아리의 기존 active member는 과거 내부 콘텐츠를 읽을 수 있음
 - 단일 동아리 관리자는 내부적으로 `Group.group_admin_id`로 표현하며 항상 active membership을 가짐
 - 기존 즉시 이전 경로는 운영 정지 상태가 아닌 active/inactive 동아리의 global admin만 사용함. 권한 해제·부여를 `GroupMembershipEvent`로 함께 기록함.
-- [내부 관리자 인계](../specs/account_group_lifecycle.md#내부-관리자-수락-기반-인계-gr-transfer)는 동아리 설정에서 대상 선택·확인 화면으로 진입함. 정상 운영 중인 active 동아리에 한하며 대상은 같은 동아리의 적격 회원으로 조회함. 보낸 대기 요청은 동아리 설정, 받은 대기 요청은 동아리 목록에 표시함. 제출·취소 후 동아리 설정, 수락 후 동아리 상세, 거절 후 동아리 목록으로 이동함. 대상 수락 때 관리자 권한을 변경하며 동아리별 대기 한 건, 관리자 인계 버전, 연결된 감사 사건을 사용함. 신규 인계 알림은 후속 범위임.
+- [내부 관리자 인계](../specs/account_group_lifecycle.md#내부-관리자-수락-기반-인계-gr-transfer)는 동아리 설정에서 대상 선택·확인 화면으로 진입함. 정상 운영 중인 active 동아리에 한하며 대상은 같은 동아리의 적격 회원으로 조회함. 보낸 대기 요청은 동아리 설정, 받은 대기 요청은 동아리 목록에 표시함. 제출·취소 후 동아리 설정, 수락 후 동아리 상세, 거절 후 동아리 목록으로 이동함. 대상 수락 때 관리자 권한을 변경하며 동아리별 대기 한 건, 관리자 인계 버전, 연결된 감사 사건을 사용함.
 - 동아리 설정은 `GroupAdminTransferEvent` 5종을 기존 운영 이력에 합쳐 표시함. 자동 취소 사유는 공개 범주로 변환함. 동아리 설정에 접근 가능한 사용자의 회원 관리 이력에서는 요청 ID가 인계 완료 사건에 연결된 권한 회수·부여 항목만 표시를 생략함. 권한 변경 감사 이벤트는 DB에 보존함.
 - global admin의 admin Group inventory에는 종류와 lifecycle 상태에 관계없이 모든 Group이 포함되며 개설 거절·취소 필터도 제공함
 - global admin은 public/book_friends/private Jjaek과 접근 관계가 없는 Group Jjaek·Comment도 admin inventory와 단건 상세에서 운영 목적으로 조사할 수 있음
@@ -536,6 +536,7 @@ GR-01B에서 [GR-01A 접근 정책](../specs/account_group_lifecycle.md#gr-01a-�
 - 알림 카드는 `NotificationsHelper`에서 기존 접근 권한과 이동 경로를 확인하고 `NotificationPresentationHelper`에서 본문과 이름별 24px 썸네일을 렌더링한다. 카드 링크는 하나이며 운영 조치, 동아리 신청 거절, 교실 생명주기의 공개 사유는 별도 인용 영역에 표시한다. 알림 목록은 현재 페이지에 필요한 발신자, 동아리 썸네일 및 교실 연관을 일괄 로드한다.
 - 교실 생명주기 본문과 사유는 `NotificationsHelper`의 같은 이벤트 열람 조건을 적용한다. 교사 조치의 표시는 이벤트의 `actor_id`와 일치하는 일괄 로드된 알림 발신자를 사용하고, 연쇄 조치는 이벤트의 `cause`를 사용한다. 교실 짹·댓글 카드는 현재 읽을 수 있는 짹의 교실과 발신자를 공통 썸네일 구조로 표시한다.
 - 교실 인계 및 운영 복구 요청 알림 6종은 `ClassroomLifecycleNotifier`와 `EventDelivery`를 통해 커밋 뒤 전달한다. 인계 완료의 발신자는 요청의 `processed_by`이며 감사 이벤트의 `actor`에는 요청자가 남는다. 자동 취소 알림은 발신자 없이 저장하고 전용 부분 유일 인덱스로 중복을 막는다. 수신자에게 사건 당시 교실 이름을 표시하고 링크는 현재 교실 정책으로 결정한다. [CL-09G 알림 정책](../specs/notifications_mvp.md#교실-인계와-운영-복구-요청-알림-cl-09g)
+- 동아리 내부 관리자 인계 알림 5종은 `GroupAdminTransferEvent`에 연결하며 `GroupAdminTransferNotifier`와 `EventDelivery`를 통해 커밋 뒤 전달한다. 발신자 없는 자동 취소는 별도 부분 유일 인덱스로 중복을 막으며, 표시 사유는 운영 이력의 공개 범주를 공유한다. 설정·동아리 상세 링크는 현재 열람 권한을 적용한다. [GR-TRANSFER 알림 정책](../specs/notifications_mvp.md#동아리-내부-관리자-인계-알림-gr-transfer)
 - 교실 공개 짹·댓글 숨김·복구 알림은 `ModerationAction`에 연결하며 조치 commit 이후 `ModerationNotifier`와 `EventDelivery`가 해당 User 또는 Student 작성자에게 전달한다. 본인 알림은 대상 삭제나 접근 상실 후에도 수신함에 남는다. 공통 카드에는 조치 당시의 공개 사유를 표시하며, 교실 식별 정보와 상세 링크에는 현재 읽기 권한을 적용한다. 현재 페이지에 필요한 조치 대상, 부모 짹, 교실은 일괄 로드한다. [CL-08C-4 알림 정책](../specs/notifications_mvp.md#교실-콘텐츠-조치-알림-cl-08c-4)
 - 개설·재운영 신청 카드는 운영 상세를 열람할 수 있는 수신자에게 이벤트와 알림에 기록된 신청자와 동아리의 이름·썸네일을 표시한다. 관리자 이전 카드는 수신자의 권한 해제 또는 부여를 표시한다.
 - 시스템·동아리 관리 내비게이션의 공지 관리 목록에서 작성·게시·철회한다. 작성 폼은 별도 작성·수정 화면과 공유하고 검증 오류는 목록에서 표시한다. 사용자용 동아리 공지 목록은 현재 동아리 브랜딩을 사용한다.

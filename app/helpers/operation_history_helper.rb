@@ -8,20 +8,6 @@ module OperationHistoryHelper
     "reactivation_requested" => "reactivation_reason"
   }.freeze
 
-  GROUP_TRANSFER_PUBLIC_REASONS = {
-    "target_membership_left" => "membership",
-    "target_membership_removed" => "membership",
-    "target_membership_banned" => "membership",
-    "target_activity_suspended" => "membership",
-    "target_account_suspended" => "account",
-    "target_account_withdrawn" => "account",
-    "requester_account_suspended" => "account",
-    "requester_account_withdrawn" => "account",
-    "admin_changed" => "admin",
-    "group_operation_suspended" => "operation",
-    "group_operations_closed" => "operation"
-  }.freeze
-
   CLASSROOM_TRANSFER_CANCELLATION_REASON_VISIBILITY = {
     "classroom_closed" => :teacher,
     "classroom_suspended" => :teacher,
@@ -205,7 +191,7 @@ module OperationHistoryHelper
       { key: requester_key, label: t("groups.lifecycle_history.admin_transfer.#{requester_key}"), text: request.requester.name },
       { key: target_key, label: t("groups.lifecycle_history.admin_transfer.#{target_key}"), text: request.target.name }
     ]
-    if event.automatically_cancelled? && (reason = GROUP_TRANSFER_PUBLIC_REASONS[request.cancellation_reason])
+    if event.automatically_cancelled? && (reason = request.public_cancellation_reason_category)
       details << { key: "reason", label: t("groups.lifecycle_history.admin_transfer.reason"),
                    text: t("groups.lifecycle_history.admin_transfer.public_reasons.#{reason}") }
     end

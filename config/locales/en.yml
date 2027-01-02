@@ -1253,6 +1253,8 @@ en:
     lifecycle:
       unavailable: "A club status changed."
       group_fallback: "the club"
+    group_admin_transfer:
+      unavailable: "This notification concerns a club admin transfer."
     membership:
       unavailable: "A club membership was updated."
       group_fallback: "the club"
@@ -1305,6 +1307,15 @@ en:
       group_reactivation_withdrawn_html: "The reactivation request for %{group_name} was withdrawn."
       group_admin_role_revoked_html: "Your admin role for %{group_name} was removed."
       group_admin_role_granted_html: "You were granted the admin role for %{group_name}."
+      group_admin_transfer_requested_html: "%{actor_name}, the admin of %{group_name}, asked you to take over the club."
+      group_admin_transfer_requested_without_actor_html: "You received a request to take over as admin of %{group_name}."
+      group_admin_transfer_completed_html: "%{actor_name} became the new admin of %{group_name}."
+      group_admin_transfer_completed_without_actor_html: "The admin transfer for %{group_name} is complete."
+      group_admin_transfer_rejected_html: "%{actor_name} declined the admin transfer request for %{group_name}."
+      group_admin_transfer_rejected_without_actor_html: "The admin transfer request for %{group_name} was declined."
+      group_admin_transfer_cancelled_html: "%{actor_name} cancelled the admin transfer request for %{group_name}."
+      group_admin_transfer_cancelled_without_actor_html: "The admin transfer request for %{group_name} was cancelled."
+      group_admin_transfer_auto_cancelled_html: "The admin transfer request for %{group_name} was automatically cancelled."
       group_membership_requested_to_join_html: "%{actor_name} requested to join %{group_name}."
       group_membership_approved_html: "%{group_name} approved my membership request."
       group_membership_request_rejected_html: "%{group_name} declined my membership request."

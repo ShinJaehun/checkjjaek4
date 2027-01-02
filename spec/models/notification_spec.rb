@@ -64,7 +64,12 @@ RSpec.describe Notification, type: :model do
       "classroom_transfer_rejected" => 54,
       "classroom_transfer_cancelled" => 55,
       "classroom_transfer_auto_cancelled" => 56,
-      "classroom_operation_restoration_requested" => 57
+      "classroom_operation_restoration_requested" => 57,
+      "group_admin_transfer_requested" => 58,
+      "group_admin_transfer_completed" => 59,
+      "group_admin_transfer_rejected" => 60,
+      "group_admin_transfer_cancelled" => 61,
+      "group_admin_transfer_auto_cancelled" => 62
     )
   end
 

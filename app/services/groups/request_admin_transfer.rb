@@ -26,7 +26,8 @@ module Groups
 
           request = group.admin_transfer_requests.create!(requester: actor, target:,
             admin_transfer_version: group.admin_transfer_version)
-          request.events.create!(event_type: :requested, actor:, authority: :group_admin, created_at: request.created_at)
+          event = request.events.create!(event_type: :requested, actor:, authority: :group_admin, created_at: request.created_at)
+          Notifications::GroupAdminTransferNotifier.schedule(event:)
           request
         end
       end

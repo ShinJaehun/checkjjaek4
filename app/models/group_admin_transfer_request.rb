@@ -1,6 +1,20 @@
 class GroupAdminTransferRequest < ApplicationRecord
   class StaleAction < StandardError; end
 
+  PUBLIC_CANCELLATION_REASON_CATEGORIES = {
+    "target_membership_left" => "membership",
+    "target_membership_removed" => "membership",
+    "target_membership_banned" => "membership",
+    "target_activity_suspended" => "membership",
+    "target_account_suspended" => "account",
+    "target_account_withdrawn" => "account",
+    "requester_account_suspended" => "account",
+    "requester_account_withdrawn" => "account",
+    "admin_changed" => "admin",
+    "group_operation_suspended" => "operation",
+    "group_operations_closed" => "operation"
+  }.freeze
+
   enum :status, { pending: 0, accepted: 1, rejected: 2, cancelled: 3 }, validate: true
   enum :cancellation_reason, {
     target_membership_left: "target_membership_left",
@@ -63,6 +77,10 @@ class GroupAdminTransferRequest < ApplicationRecord
     cancelled? && cancellation_reason.present?
   end
 
+  def public_cancellation_reason_category
+    PUBLIC_CANCELLATION_REASON_CATEGORIES[cancellation_reason]
+  end
+
   def reject!(by:)
     resolve_by_participant!(:rejected, actor: by, authority: :member)
   end
@@ -76,7 +94,8 @@ class GroupAdminTransferRequest < ApplicationRecord
     now = Time.current
     update!(status:, processed_by: actor, processed_at: now, cancellation_reason:)
     event_type = automatically_cancelled? ? :automatically_cancelled : status
-    events.create!(event_type:, actor:, authority:, created_at: now)
+    event = events.create!(event_type:, actor:, authority:, created_at: now)
+    Notifications::GroupAdminTransferNotifier.schedule(event:)
     self
   end
 

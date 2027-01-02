@@ -1,8 +1,8 @@
 require "rails_helper"
 
 RSpec.describe "Classroom transfer notifications", type: :request do
-  let(:teacher) { create_user("Current Reader", teacher: true) }
-  let(:target) { create_user("Next Reader", teacher: true) }
+  let(:teacher) { create_user("Current Reader", teacher: true, default_avatar_index: 1) }
+  let(:target) { create_user("Next Reader", teacher: true, default_avatar_index: 2) }
   let(:admin) { create_user("Platform Operator", global_admin: true) }
   let(:other) { create_user("Other Reader", teacher: true) }
   let(:classroom) do
@@ -31,22 +31,32 @@ RSpec.describe "Classroom transfer notifications", type: :request do
     end
   end
 
-  def expect_classroom_thumbnail(card, name: classroom.name, system_branded: false)
+  def expect_classroom_thumbnail(card, name: classroom.name, person: nil, system_branded: false)
     message = card.at_css("a > p")
-    identities = message.css("[data-notification-identity]")
-    expect(identities.map { |identity| notification_text(identity) }).to eq([ name ])
-    identity = identities.first
-    expect(identity.at_css(".inline-block.align-middle > .size-6 [data-icon='users-round']")).to be_present
-    expect(identity.children.last).to be_text
-    expect(identity.children.last.text).to eq(name)
-    expect(message.css("img")).to be_empty
+    identities = message.css("[data-notification-identity]").group_by { |identity| notification_text(identity) }
+    expect(identities.keys).to contain_exactly(*[ name, person&.name ].compact)
+    classroom_identity = identities.fetch(name).sole
+    expect(classroom_identity.at_css(".inline-block.align-middle > .size-6 [data-icon='users-round']")).to be_present
+    expect(classroom_identity.children.last).to be_text
+    expect(classroom_identity.children.last.text).to eq(name)
+    if person
+      person_identity = identities.fetch(person.name).sole
+      thumbnail = person_identity.at_css(".inline-block.align-middle > img.size-6")
+      if person.avatar.attached?
+        expect(thumbnail["src"]).to eq(user_avatar_image_path(person, size: 128))
+      else
+        expect(thumbnail["src"]).to include(format("user_profile_%02d_128", person.default_avatar_index))
+      end
+      expect(person_identity.children.last.text).to eq(person.name)
+    else
+      expect(message.css("img")).to be_empty
+    end
 
     official_image = card.at_css("a > [data-notification-official-image]")
     if system_branded
       expect(official_image.at_css("img.size-6[src*='system_admin_128']")).to be_present
     else
-      expect(official_image.at_css(".size-6 [data-icon='users-round']")).to be_present
-      expect(official_image.at_css("img")).to be_nil
+      expect(official_image).to be_nil
     end
   end
 
@@ -58,12 +68,13 @@ RSpec.describe "Classroom transfer notifications", type: :request do
     I18n.with_locale(:ko) { get notifications_path }
     card = card_with("#{classroom.name}의 담당 교사 #{teacher.name} 선생님이 교실 인수를 요청했습니다.")
     expect(card.at_css("a")["href"]).to eq(classrooms_path)
-    expect_classroom_thumbnail(card)
+    expect_classroom_thumbnail(card, person: teacher)
     expect(card.text).to include(teacher.name)
     expect(card.text).not_to include(teacher.email)
     expect(card.at_css("[data-injected]")).to be_nil
     I18n.with_locale(:en) { get notifications_path }
-    expect_classroom_thumbnail(card_with("#{teacher.name}, the teacher of #{classroom.name}, asked you to take over the classroom."))
+    expect_classroom_thumbnail(card_with("#{teacher.name}, the teacher of #{classroom.name}, asked you to take over the classroom."),
+      person: teacher)
 
     patch accept_classroom_transfer_request_path(request)
     completed = notices(:classroom_transfer_completed).sole
@@ -73,24 +84,29 @@ RSpec.describe "Classroom transfer notifications", type: :request do
     get notifications_path
     card = card_with("#{target.name} 선생님이 #{classroom.name}을 인수했습니다.")
     expect(card.at_css("a")["href"]).to eq(classrooms_path)
-    expect_classroom_thumbnail(card)
+    expect_classroom_thumbnail(card, person: target)
     I18n.with_locale(:en) { get notifications_path }
-    expect_classroom_thumbnail(card_with("#{target.name} took over #{classroom.name}."))
+    expect_classroom_thumbnail(card_with("#{target.name} took over #{classroom.name}."), person: target)
     get edit_classroom_path(classroom)
     expect(response).to have_http_status(:not_found)
   end
 
   it "notifies only the administrator and previous teacher of a platform transfer and restores operations once" do
+    File.open(Rails.root.join("app/assets/images/avatars/user_profile_01_128.png")) do |file|
+      teacher.avatar.attach(io: file, filename: "previous-teacher-avatar.png", content_type: "image/png")
+    end
+    expect(teacher.reload.avatar).to be_attached
     classroom.suspend_operation!(actor: admin, reason: "Review")
     request = request_transfer(actor: admin, restore_on_acceptance: true)
     sign_in target
     get notifications_path
     card = card_with("시스템 관리자가 #{teacher.name} 선생님이 담당하는 #{classroom.name}의 인수를 요청했습니다.")
-    expect_classroom_thumbnail(card, system_branded: true)
+    expect_classroom_thumbnail(card, person: teacher, system_branded: true)
     expect(card.at_css("a")["href"]).to eq(classrooms_path)
     expect(card.text).not_to include(admin.name, admin.email)
     I18n.with_locale(:en) { get notifications_path }
-    expect_classroom_thumbnail(card_with("A system administrator asked you to take over #{classroom.name} from #{teacher.name}."), system_branded: true)
+    expect_classroom_thumbnail(card_with("A system administrator asked you to take over #{classroom.name} from #{teacher.name}."),
+      person: teacher, system_branded: true)
 
     patch accept_classroom_transfer_request_path(request)
     expect(response).to redirect_to(classroom_path(classroom))
@@ -106,24 +122,26 @@ RSpec.describe "Classroom transfer notifications", type: :request do
     get notifications_path
     card = card_with("#{target.name} 선생님이 #{classroom.name}을 인수했습니다.")
     expect(card.at_css("a")["href"]).to eq(admin_classroom_path(classroom))
-    expect_classroom_thumbnail(card, system_branded: true)
+    expect_classroom_thumbnail(card, person: target, system_branded: true)
     I18n.with_locale(:en) { get notifications_path }
-    expect_classroom_thumbnail(card_with("#{target.name} took over #{classroom.name}."), system_branded: true)
+    expect_classroom_thumbnail(card_with("#{target.name} took over #{classroom.name}."), person: target, system_branded: true)
 
     sign_in teacher
     get notifications_path
     card = card_with("#{classroom.name}의 담당 교사가 #{target.name} 선생님으로 변경되었습니다.")
     expect(card.at_css("a")["href"]).to eq(classrooms_path)
     expect(card.text).to include(target.name)
-    expect_classroom_thumbnail(card, system_branded: true)
+    expect_classroom_thumbnail(card, person: target, system_branded: true)
     I18n.with_locale(:en) { get notifications_path }
-    expect_classroom_thumbnail(card_with("#{target.name} became the new teacher of #{classroom.name}."), system_branded: true)
+    expect_classroom_thumbnail(card_with("#{target.name} became the new teacher of #{classroom.name}."), person: target, system_branded: true)
     get classroom_path(classroom)
     expect(response).to have_http_status(:not_found)
 
     classroom.reload.suspend_operation!(actor: admin, reason: "Later review")
     event = classroom.current_suspension_event
     expect(Notification.where(notifiable: event).sole.recipient).to eq(target)
+  ensure
+    teacher.avatar.blob.delete if teacher.avatar.attached?
   end
 
   it "notifies the requester of rejection and the target of direct cancellation" do
@@ -138,20 +156,20 @@ RSpec.describe "Classroom transfer notifications", type: :request do
     get notifications_path
     card = card_with("#{target.name} 선생님이 #{classroom.name}의 인계 요청을 거절했습니다.")
     expect(card.at_css("a")["href"]).to eq(edit_classroom_path(classroom))
-    expect_classroom_thumbnail(card)
+    expect_classroom_thumbnail(card, person: target)
     I18n.with_locale(:en) { get notifications_path }
-    expect_classroom_thumbnail(card_with("#{target.name} declined the transfer request for #{classroom.name}."))
+    expect_classroom_thumbnail(card_with("#{target.name} declined the transfer request for #{classroom.name}."), person: target)
     patch cancel_classroom_transfer_request_path(request)
     expect(notices(:classroom_transfer_cancelled).sole).to have_attributes(recipient: target, actor: teacher)
     expect(notices(:classroom_transfer_auto_cancelled)).to be_empty
 
     sign_in target
     get notifications_path
-    expect_classroom_thumbnail(card_with("#{teacher.name} 선생님이 #{classroom.name}의 인계 요청을 취소했습니다."))
+    expect_classroom_thumbnail(card_with("#{teacher.name} 선생님이 #{classroom.name}의 인계 요청을 취소했습니다."), person: teacher)
     I18n.with_locale(:en) { get notifications_path }
     card = card_with("#{teacher.name} cancelled the transfer request for #{classroom.name}.")
     expect(card.at_css("a")["href"]).to eq(classrooms_path)
-    expect_classroom_thumbnail(card)
+    expect_classroom_thumbnail(card, person: teacher)
   end
 
   it "uses the official administrator identity for direct platform cancellation" do
@@ -177,7 +195,7 @@ RSpec.describe "Classroom transfer notifications", type: :request do
     sign_in admin
     get notifications_path
     card = card_with("#{target.name} 선생님이 #{classroom.name}의 인계 요청을 거절했습니다.")
-    expect_classroom_thumbnail(card, system_branded: true)
+    expect_classroom_thumbnail(card, person: target, system_branded: true)
     expect(card.at_css("a")["href"]).to eq(admin_classroom_path(classroom))
   end
 
@@ -231,13 +249,13 @@ RSpec.describe "Classroom transfer notifications", type: :request do
     I18n.with_locale(:en) { get notifications_path }
     card = card_with("#{target.name} asked to restore operations at #{classroom.name}.")
     expect(card.at_css("a")["href"]).to eq(admin_classroom_path(classroom))
-    expect_classroom_thumbnail(card)
+    expect_classroom_thumbnail(card, person: target)
 
     admin.update_column(:global_admin, false)
     get notifications_path
     card = card_with("#{target.name} 선생님이 #{classroom.name}의 운영 복구를 요청했습니다.")
     expect(card.at_css("a")["href"]).to eq(notifications_path)
-    expect_classroom_thumbnail(card)
+    expect_classroom_thumbnail(card, person: target)
     admin.update_column(:global_admin, true)
 
     Users::ChangeTeacherQualification.new(target, actor: admin, action: :revoke,
