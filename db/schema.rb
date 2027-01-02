@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_01_000004) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_000005) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -251,13 +251,17 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_000004) do
     t.bigint "teacher_assignment_version"
     t.string "transfer_authority"
     t.bigint "transfer_request_id"
+    t.string "classroom_name"
+    t.bigint "suspension_event_id"
     t.index ["actor_id"], name: "index_classroom_lifecycle_events_on_actor_id"
     t.index ["classroom_id"], name: "index_classroom_lifecycle_events_on_classroom_id"
     t.index ["previous_teacher_id"], name: "index_classroom_lifecycle_events_on_previous_teacher_id"
+    t.index ["suspension_event_id"], name: "index_classroom_lifecycle_events_on_suspension_event_id", unique: true
     t.index ["teacher_id"], name: "index_classroom_lifecycle_events_on_teacher_id"
     t.index ["transfer_request_id", "event_type"], name: "index_classroom_lifecycle_events_on_request_and_type", unique: true
-    t.check_constraint "(event_type = ANY (ARRAY[0, 1, 2, 3, 4, 5, 6, 8, 9])) AND actor_id IS NOT NULL OR event_type = 7 AND actor_id IS NULL", name: "classroom_lifecycle_events_valid_actor"
-    t.check_constraint "(transfer_request_id IS NULL OR (event_type = ANY (ARRAY[8, 9]))) AND (event_type <> 9 OR transfer_request_id IS NOT NULL)", name: "classroom_lifecycle_events_transfer_request_type"
+    t.check_constraint "(event_type = 13) = (suspension_event_id IS NOT NULL)", name: "classroom_lifecycle_events_restoration_request_suspension"
+    t.check_constraint "(event_type = ANY (ARRAY[0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 13])) AND actor_id IS NOT NULL OR event_type = 7 AND actor_id IS NULL OR event_type = 12", name: "classroom_lifecycle_events_valid_actor"
+    t.check_constraint "(transfer_request_id IS NULL OR (event_type = ANY (ARRAY[8, 9, 10, 11, 12]))) AND ((event_type <> ALL (ARRAY[9, 10, 11, 12])) OR transfer_request_id IS NOT NULL)", name: "classroom_lifecycle_events_transfer_request_type"
     t.check_constraint "\nCASE\n    WHEN event_type = 8 THEN previous_teacher_id IS NOT NULL AND previous_teacher_id <> teacher_id AND previous_teacher_assignment_version IS NOT NULL AND previous_teacher_assignment_version > 0 AND teacher_assignment_version IS NOT NULL AND teacher_assignment_version = (previous_teacher_assignment_version + 1) AND transfer_authority IS NOT NULL AND (transfer_authority::text = 'platform'::text OR transfer_authority::text = 'classroom'::text AND actor_id = previous_teacher_id)\n    ELSE previous_teacher_id IS NULL AND previous_teacher_assignment_version IS NULL AND teacher_assignment_version IS NULL AND transfer_authority IS NULL\nEND", name: "classroom_lifecycle_events_valid_transfer"
   end
 
@@ -565,6 +569,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_000004) do
     t.index ["actor_student_id"], name: "index_notifications_on_actor_student_id"
     t.index ["notifiable_id", "recipient_id"], name: "index_notifications_on_announcement_recipient", unique: true, where: "(((notifiable_type)::text = 'Announcement'::text) AND (action = 37))"
     t.index ["notifiable_id", "recipient_id"], name: "index_notifications_on_classroom_automatic_closure_recipient", unique: true, where: "(((notifiable_type)::text = 'ClassroomLifecycleEvent'::text) AND (action = 45))"
+    t.index ["notifiable_id", "recipient_id"], name: "index_notifications_on_classroom_transfer_auto_cancel_recipient", unique: true, where: "(((notifiable_type)::text = 'ClassroomLifecycleEvent'::text) AND (action = 56))"
     t.index ["notifiable_type", "notifiable_id"], name: "index_notifications_on_notifiable"
     t.index ["recipient_id", "actor_id", "action", "notifiable_type", "notifiable_id"], name: "index_notifications_on_unique_event", unique: true
     t.index ["recipient_id", "read_at", "created_at"], name: "index_notifications_on_recipient_id_and_read_at_and_created_at"
@@ -573,7 +578,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_000004) do
     t.index ["recipient_student_id", "read_at", "created_at"], name: "index_notifications_on_student_recipient_and_read_at", where: "(recipient_student_id IS NOT NULL)"
     t.check_constraint "(recipient_id IS NULL OR actor_id IS NULL OR recipient_id <> actor_id OR notifiable_type::text = 'Announcement'::text AND action = 37) AND (recipient_student_id IS NULL OR actor_student_id IS NULL OR recipient_student_id <> actor_student_id)", name: "notifications_no_self_notification"
     t.check_constraint "(recipient_id IS NULL) <> (recipient_student_id IS NULL)", name: "notifications_one_recipient"
-    t.check_constraint "\nCASE\n    WHEN notifiable_type::text = 'ClassroomLifecycleEvent'::text AND action = 45 THEN actor_id IS NULL AND actor_student_id IS NULL\n    ELSE (actor_id IS NULL) <> (actor_student_id IS NULL)\nEND", name: "notifications_valid_actor"
+    t.check_constraint "\nCASE\n    WHEN notifiable_type::text = 'ClassroomLifecycleEvent'::text AND (action = ANY (ARRAY[45, 56])) THEN actor_id IS NULL AND actor_student_id IS NULL\n    ELSE (actor_id IS NULL) <> (actor_student_id IS NULL)\nEND", name: "notifications_valid_actor"
   end
 
   create_table "registration_invitations", force: :cascade do |t|
@@ -812,6 +817,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_000004) do
   add_foreign_key "classroom_jjaeks", "students", column: "target_student_id"
   add_foreign_key "classroom_jjaeks", "users"
   add_foreign_key "classroom_jjaeks", "users", column: "target_user_id"
+  add_foreign_key "classroom_lifecycle_events", "classroom_lifecycle_events", column: "suspension_event_id"
   add_foreign_key "classroom_lifecycle_events", "classroom_transfer_requests", column: "transfer_request_id"
   add_foreign_key "classroom_lifecycle_events", "classrooms"
   add_foreign_key "classroom_lifecycle_events", "users", column: "actor_id"

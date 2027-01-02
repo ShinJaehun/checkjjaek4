@@ -54,6 +54,8 @@ module NotificationsHelper
   end
 
   def classroom_lifecycle_notification_target_path(notification)
+    return classroom_transfer_notification_target_path(notification) if notification.classroom_transfer_workflow?
+
     classroom = notification.notifiable&.classroom
     if classroom
       return admin_classroom_path(classroom) if notification_policy_allows?(classroom, :admin_show?)
@@ -61,6 +63,35 @@ module NotificationsHelper
     end
 
     policy(Classroom).index? ? classrooms_path : root_path
+  end
+
+  def classroom_transfer_notification_event(notification)
+    return unless current_user && notification.recipient_id == current_user.id
+
+    event = notification.notifiable
+    event if event.is_a?(ClassroomLifecycleEvent)
+  end
+
+  def classroom_transfer_role_revoked?(notification, event)
+    notification.classroom_transfer_completed? && event.transfer_request&.authority_platform? &&
+      event.previous_teacher_id == notification.recipient_id
+  end
+
+  def classroom_transfer_notification_target_path(notification)
+    event = classroom_transfer_notification_event(notification)
+    classroom = event&.classroom
+    return notifications_path unless classroom
+
+    request = event.transfer_request
+    if request&.target_teacher_id != current_user.id && !classroom_transfer_role_revoked?(notification, event)
+      if notification.classroom_operation_restoration_requested? || request&.authority_platform?
+        return admin_classroom_path(classroom) if notification_policy_allows?(classroom, :admin_show?)
+      elsif notification_policy_allows?(classroom, :edit?)
+        return edit_classroom_path(classroom)
+      end
+    end
+
+    policy(Classroom).index? ? classrooms_path : notifications_path
   end
 
   def notification_policy_allows?(record, query, &check)

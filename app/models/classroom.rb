@@ -70,7 +70,7 @@ class Classroom < ApplicationRecord
   end
 
   def latest_lifecycle_change_id
-    lifecycle_events.where.not(event_type: :teacher_transfer_requested).maximum(:id)
+    lifecycle_events.operation_history.where.not(event_type: :teacher_transfer_requested).maximum(:id)
   end
 
   def record_event!(event_type:, actor:, detail: nil, cause: nil)
@@ -100,6 +100,20 @@ class Classroom < ApplicationRecord
       { operation_suspended_at: nil, operation_suspension_reason: nil, operation_restoration_requested_at: nil },
       event_type: :operation_restored, actor:, detail: reason, cause:
     )
+  end
+
+  # The caller holds the classroom lock and has authorized the request for this suspension.
+  def request_operation_restoration!(actor:, suspension:)
+    return if operation_restoration_requested_at?
+
+    now = Time.current
+    update!(operation_restoration_requested_at: now)
+    return if lifecycle_events.operation_restoration_requested.exists?(suspension_event: suspension)
+
+    event = lifecycle_events.operation_restoration_requested.create!(
+      teacher_id:, actor:, suspension_event: suspension, classroom_name: name, created_at: now
+    )
+    Notifications::ClassroomLifecycleNotifier.schedule(event:)
   end
 
   def close_operation!(actor:, reason:, cause: nil)

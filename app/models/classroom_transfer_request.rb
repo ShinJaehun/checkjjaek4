@@ -18,7 +18,18 @@ class ClassroomTransferRequest < ApplicationRecord
   # The caller holds the affected classroom locks within the condition-change transaction.
   def self.cancel_pending!(reason:, actor: nil)
     now = Time.current
-    pending.update_all(status: :cancelled, processed_by_id: actor&.id, processed_at: now, cancellation_reason: reason, updated_at: now)
+    pending.find_each do |request|
+      request.update!(status: :cancelled, processed_by: actor, processed_at: now, cancellation_reason: reason)
+      request.record_event!(:teacher_transfer_auto_cancelled, actor:, created_at: now)
+    end
+  end
+
+  def record_event!(event_type, actor:, teacher: previous_teacher, **attributes)
+    event = classroom.lifecycle_events.create!(
+      event_type:, actor:, teacher:, transfer_request: self, classroom_name: classroom.name, **attributes
+    )
+    Notifications::ClassroomLifecycleNotifier.schedule(event:)
+    event
   end
 
   private

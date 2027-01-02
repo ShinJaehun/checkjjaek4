@@ -32,14 +32,18 @@ module Classrooms
 
     def reject!
       with_pending_request(:reject?) do
-        request.update!(status: :rejected, processed_by: actor, processed_at: Time.current)
+        now = Time.current
+        request.update!(status: :rejected, processed_by: actor, processed_at: now)
+        request.record_event!(:teacher_transfer_rejected, actor:, created_at: now)
       end
       request
     end
 
     def cancel!
       with_pending_request(:cancel?) do
-        request.update!(status: :cancelled, processed_by: actor, processed_at: Time.current)
+        now = Time.current
+        request.update!(status: :cancelled, processed_by: actor, processed_at: now)
+        request.record_event!(:teacher_transfer_cancelled, actor:, created_at: now)
       end
       request
     end
@@ -77,11 +81,11 @@ module Classrooms
         teacher_id: request.target_teacher_id, teacher_assignment_version: new_version,
         operation_restoration_requested_at: nil, updated_at: now
       )
-      ClassroomLifecycleEvent.create!(
-        classroom:, event_type: :teacher_transferred, actor: request.requester, teacher: request.target_teacher,
+      request.record_event!(
+        :teacher_transferred, actor: request.requester, teacher: request.target_teacher,
         previous_teacher: request.previous_teacher, transfer_authority: request.authority,
         previous_teacher_assignment_version: previous_version, teacher_assignment_version: new_version,
-        transfer_request: request, created_at: now
+        created_at: now
       )
     end
 

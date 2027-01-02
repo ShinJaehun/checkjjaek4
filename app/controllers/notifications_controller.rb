@@ -31,6 +31,14 @@ class NotificationsController < Classrooms::PortalController
     group_notifiables = events + notifiables.grep(Announcement)
     preload_notification_associations(group_notifiables, :group)
     preload_notification_associations(notifiables.grep(ClassroomLifecycleEvent), :classroom)
+    transfer_events = @notifications.select(&:classroom_transfer_workflow?).filter_map(&:notifiable)
+    preload_notification_associations(transfer_events, :transfer_request)
+    transfer_requests = transfer_events.filter_map(&:transfer_request)
+    preload_notification_associations(transfer_requests, {
+      requester: { avatar_attachment: :blob },
+      previous_teacher: { avatar_attachment: :blob },
+      target_teacher: { avatar_attachment: :blob }
+    })
     actions = notifiables.grep(ModerationAction)
     targeted_actions = actions.select { |action| action.target_type.in?(%w[Group Jjaek Comment ClassroomJjaek ClassroomComment]) }
     preload_notification_associations(targeted_actions, :target)

@@ -141,13 +141,18 @@ RSpec.describe "Classroom transfer request management", type: :request do
   it "accepts once, removes the request card, and returns stale actions to an accessible list" do
     transfer = request_transfer
     sign_in target
-    expect { patch accept_classroom_transfer_request_path(transfer) }.not_to change(Notification, :count)
+    expect { patch accept_classroom_transfer_request_path(transfer) }.to change(Notification, :count).by(1)
     expect(response).to have_http_status(:see_other)
     expect(response).to redirect_to(classroom_path(classroom))
     follow_redirect!
     expect(response).to have_http_status(:ok)
     expect(transfer.reload).to have_attributes(status: "accepted", processed_by: target)
     expect(classroom.reload).to have_attributes(teacher: target, teacher_assignment_version: 2)
+    accepted_event = classroom.lifecycle_events.teacher_transferred.sole
+    expect(accepted_event.actor).to eq(teacher)
+    expect(Notification.where(notifiable: accepted_event).sole).to have_attributes(
+      action: "classroom_transfer_completed", recipient: teacher, actor: target
+    )
     get classrooms_path
     expect(page.at_css("#received-classroom-transfers")).to be_nil
 
@@ -163,6 +168,7 @@ RSpec.describe "Classroom transfer request management", type: :request do
     expect(response).to redirect_to(classrooms_path)
     expect(flash[:alert]).to eq(I18n.t("classrooms.transfer_requests.processed"))
     expect(classroom.reload.teacher_assignment_version).to eq(2)
+    expect(Notification.where(notifiable: accepted_event).count).to eq(1)
   end
 
   it "opens management after accepting a suspended classroom" do

@@ -42,4 +42,20 @@ RSpec.describe Notifications::ClassroomLifecycleNotifier do
 
     expect(Notification.where(notifiable: event)).to be_empty
   end
+
+  it "skips a suspended administrator and rechecks eligibility when restoration notice delivery is delayed" do
+    suspension = classroom.lifecycle_events.create!(teacher:, actor: admin, event_type: :operation_suspended, detail: "Review")
+    event = classroom.lifecycle_events.create!(teacher:, actor: teacher, event_type: :operation_restoration_requested,
+      suspension_event: suspension, classroom_name: classroom.name)
+
+    admin.update_column(:suspended_at, Time.current)
+    described_class.schedule(event:)
+    expect(@commit_callbacks).to be_empty
+
+    admin.update_column(:suspended_at, nil)
+    described_class.schedule(event:)
+    admin.update_column(:global_admin, false)
+    @commit_callbacks.fetch(0).call
+    expect(Notification.where(notifiable: event)).to be_empty
+  end
 end

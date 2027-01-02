@@ -136,7 +136,7 @@ RSpec.describe "Classroom transfers", type: :request do
     end
   end
 
-  it "creates only a pending request from the teacher confirmation and shows the audit after acceptance" do
+  it "creates a pending request and notifies the target from the teacher confirmation" do
     sign_in teacher
     get new_classroom_transfer_path(classroom), params: { target_teacher_id: replacement.id }
     expect(page.text).to include(I18n.t("classrooms.transfer.teacher_confirmation"),
@@ -145,7 +145,7 @@ RSpec.describe "Classroom transfers", type: :request do
 
     expect {
       post classroom_transfer_path(classroom), params: fields.merge(status: :accepted, processed_by_id: replacement.id)
-    }.not_to change(Notification, :count)
+    }.to change(Notification, :count).by(1)
     expect(response).to have_http_status(:see_other)
     expect(response).to redirect_to(edit_classroom_path(classroom))
     expect(flash[:notice]).to eq(I18n.t("classrooms.transfer.requested"))
@@ -153,6 +153,9 @@ RSpec.describe "Classroom transfers", type: :request do
     transfer_request = classroom.transfer_requests.sole
     expect(transfer_request).to have_attributes(status: "pending", requester: teacher, target_teacher: replacement, processed_by: nil)
     expect(classroom.lifecycle_events.teacher_transferred).to be_empty
+    expect(Notification.where(notifiable: classroom.lifecycle_events.teacher_transfer_requested.sole).sole).to have_attributes(
+      action: "classroom_transfer_requested", recipient: replacement, actor: teacher
+    )
     get edit_classroom_path(classroom)
     expect(response).to have_http_status(:ok)
     request_event = page.at_css("[data-classroom-event='teacher_transfer_requested']")

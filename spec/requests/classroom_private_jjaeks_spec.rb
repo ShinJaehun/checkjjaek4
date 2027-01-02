@@ -523,16 +523,22 @@ RSpec.describe "Private classroom Jjaeks and student profiles", type: :request d
     outgoing = student_post
     incoming = teacher_post
     comment = incoming.comments.create!(user: teacher, content: "Follow-up from the former assignment")
-    commit_callbacks = []
-    allow(ActiveRecord).to receive(:after_all_transactions_commit) { |&callback| commit_callbacks << callback }
+    private_commit_callbacks = []
+    allow(ActiveRecord).to receive(:after_all_transactions_commit) { |&callback| private_commit_callbacks << callback }
     Notification.schedule_classroom_private_content(outgoing)
     Notification.schedule_classroom_private_content(comment)
-    expect(commit_callbacks.size).to eq(2)
+    expect(private_commit_callbacks.size).to eq(2)
+    allow(ActiveRecord).to receive(:after_all_transactions_commit).and_call_original
 
     transfer_to(replacement)
     transfer_to(teacher)
 
-    expect { commit_callbacks.each(&:call) }.not_to change(Notification, :count)
+    expect(Notification.pluck(:action, :recipient_id)).to contain_exactly(
+      [ "classroom_transfer_requested", replacement.id ], [ "classroom_transfer_completed", teacher.id ],
+      [ "classroom_transfer_requested", teacher.id ], [ "classroom_transfer_completed", replacement.id ]
+    )
+    expect { private_commit_callbacks.each(&:call) }.not_to change(Notification, :count)
+    expect(Notification.where(notifiable: [ outgoing, comment ])).to be_empty
   end
 
   it "filters private posts before the first page and rechecks a borrowed Turbo cursor" do

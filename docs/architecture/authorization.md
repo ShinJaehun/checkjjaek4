@@ -486,6 +486,7 @@ CL-02의 Classroom 운영 권한은 `ClassroomPolicy`와 담당 교사·global a
 - `ClassroomPolicy#transfer?`와 `#transfer_to?`는 정상 운영 교실의 적격 담당 교사와 운영 정지 교실의 정상 활성 시스템 관리자에게 각각 인계 요청을 허용한다. 대상에게는 개설 신청과 같은 적격 계정·3개 한도 조건을 적용한다. `ClassroomTransferRequestPolicy`는 대상의 수락·거절과 요청자의 직접 취소를 대기 상태에서만 허용한다.
 - 기존 인계 선택·확인 및 제출은 담당 교사와 관리자별 교실 조회 범위에 `transfer?`를 적용한다. `ClassroomPolicy::TransferTargetScope`로 적격 대상을 조회하고, `Classrooms::RequestTransfer`가 요청을 생성한다. 실제 인계를 실행하는 `Classrooms::Transfer`는 대기 요청과 지정된 수락자를 요구한다. 관련 User를 ID 순으로 잠근 뒤 Classroom과 요청을 잠그고 요청 권한·담당 정보·대상 상태와 한도를 다시 확인한다.
 - `Classrooms::RequestTransfer`와 DB 제약은 운영 정지 교실의 관리자 요청에만 자동 운영 재개 옵션을 허용한다. 자동 재개 시 인계 요청자의 `restore_operation?` 권한도 수락 트랜잭션에서 검증한다. 정지 유지로 인계받은 적격 현재 담당 교사의 복구 요청은 User와 Classroom 잠금 아래 `request_operation_restoration?`로 확인하며 실제 복구는 시스템 관리자가 수행한다.
+- 인계 및 운영 복구 요청 알림은 본인 수신함에서 사건 당시 교실 이름을 표시한다. 대상과 이전 담당 교사는 접근 가능한 교실 목록으로, 요청자와 복구 알림을 받은 관리자는 현재 `edit?` 또는 `admin_show?`가 허용하는 기존 관리 화면으로 이동한다. 이 조건을 충족하지 못하면 열 수 있는 목록이나 알림함을 사용한다. 교실 피드·학생 정보·비공개 대화는 각 화면의 기존 policy를 적용한다.
 - 수락·거절·취소 PATCH는 `ClassroomTransferRequestPolicy::Scope`에서 정상 계정의 요청자 또는 대상 교사에게만 요청을 조회하고, 대기 상태와 조치별 권한을 확인한다. 요청 요약은 `/classrooms`의 받은 대기 요청 카드에 표시하며 교실 상세·피드·학생 명단·서재·독서 활동의 개별 정책은 독립적으로 적용한다. 요청 상세 GET 경로는 제공하지 않는다.
 
 CL-03 학생 관리에 CL-04에서 global admin의 명단 및 인증 정보 관리 권한을 추가했다.

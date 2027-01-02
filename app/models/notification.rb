@@ -51,7 +51,13 @@ class Notification < ApplicationRecord
     classroom_jjaek_hidden: 48,
     classroom_jjaek_restored: 49,
     classroom_comment_hidden: 50,
-    classroom_comment_restored: 51
+    classroom_comment_restored: 51,
+    classroom_transfer_requested: 52,
+    classroom_transfer_completed: 53,
+    classroom_transfer_rejected: 54,
+    classroom_transfer_cancelled: 55,
+    classroom_transfer_auto_cancelled: 56,
+    classroom_operation_restoration_requested: 57
   }, validate: true
 
   PERSONAL_INTERACTION_ACTIONS = %w[
@@ -242,6 +248,13 @@ class Notification < ApplicationRecord
     notifiable_type == "ClassroomLifecycleEvent"
   end
 
+  def classroom_transfer_workflow?
+    classroom_lifecycle? && action.in?(%w[
+      classroom_transfer_requested classroom_transfer_completed classroom_transfer_rejected
+      classroom_transfer_cancelled classroom_transfer_auto_cancelled classroom_operation_restoration_requested
+    ])
+  end
+
   def classroom_private_content?
     classroom_private_jjaek_created? || classroom_private_comment_created?
   end
@@ -254,10 +267,6 @@ class Notification < ApplicationRecord
     actor_student || actor
   end
 
-  def system_classroom_closure?
-    classroom_lifecycle? && classroom_automatically_closed?
-  end
-
   def show_actor_avatar?
     return group_opening_requested? || group_reactivation_requested? if group_lifecycle?
 
@@ -268,12 +277,16 @@ class Notification < ApplicationRecord
 
   private
 
+  def system_classroom_notification?
+    classroom_lifecycle? && (classroom_automatically_closed? || classroom_transfer_auto_cancelled?)
+  end
+
   def validate_participants
     if recipient.present? == recipient_student.present? || (recipient_id.present? && recipient_student_id.present?)
       errors.add(:recipient, :invalid)
     end
 
-    if system_classroom_closure?
+    if system_classroom_notification?
       errors.add(:actor, :invalid) if actor || actor_student || actor_id || actor_student_id
     elsif actor.present? == actor_student.present? || (actor_id.present? && actor_student_id.present?)
       errors.add(:actor, :invalid)

@@ -58,7 +58,13 @@ RSpec.describe Notification, type: :model do
       "classroom_jjaek_hidden" => 48,
       "classroom_jjaek_restored" => 49,
       "classroom_comment_hidden" => 50,
-      "classroom_comment_restored" => 51
+      "classroom_comment_restored" => 51,
+      "classroom_transfer_requested" => 52,
+      "classroom_transfer_completed" => 53,
+      "classroom_transfer_rejected" => 54,
+      "classroom_transfer_cancelled" => 55,
+      "classroom_transfer_auto_cancelled" => 56,
+      "classroom_operation_restoration_requested" => 57
     )
   end
 

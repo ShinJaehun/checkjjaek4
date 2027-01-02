@@ -54,6 +54,19 @@ module NotificationPresentationHelper
     end
   end
 
+  def classroom_transfer_notification_image(notification)
+    return unless notification.classroom_transfer_workflow?
+
+    event = classroom_transfer_notification_event(notification)
+    return unless event&.classroom_name.present?
+
+    if notification.classroom_transfer_auto_cancelled? || event.transfer_request&.authority_platform?
+      render "announcements/system_logo", image_class: "size-6 shrink-0 rounded-md object-contain"
+    else
+      notification_classroom_thumbnail
+    end
+  end
+
   private
 
   def comment_notification_message(notification)
@@ -131,6 +144,8 @@ module NotificationPresentationHelper
   end
 
   def classroom_lifecycle_notification_message(notification)
+    return classroom_transfer_notification_message(notification) if notification.classroom_transfer_workflow?
+
     event = readable_classroom_lifecycle_event(notification)
     return t("classrooms.notifications.unavailable") unless event
 
@@ -155,7 +170,39 @@ module NotificationPresentationHelper
     t("#{key}_html", **options)
   end
 
+  def classroom_transfer_notification_message(notification)
+    event = classroom_transfer_notification_event(notification)
+    return t("classrooms.notifications.unavailable") unless event&.classroom_name.present?
+
+    request = event.transfer_request
+    platform = request&.authority_platform?
+    key = if classroom_transfer_role_revoked?(notification, event)
+      "transfer_role_revoked"
+    else
+      notification.action.delete_prefix("classroom_")
+    end
+    options = { name: notification_classroom_identity(event.classroom, name: event.classroom_name) }
+
+    if platform && (notification.classroom_transfer_requested? || notification.classroom_transfer_cancelled?)
+      key += "_by_admin"
+      options[:authority] = t("classrooms.notifications.transfer_platform_name")
+    end
+
+    unless notification.classroom_transfer_auto_cancelled? || (platform && notification.classroom_transfer_cancelled?)
+      teacher = platform && notification.classroom_transfer_requested? ? request.previous_teacher : notification.actor
+      if teacher&.active_account?
+        options[:teacher] = user_display_name(teacher)
+      else
+        key += "_without_teacher"
+      end
+    end
+
+    t("classrooms.notifications.#{key}_html", **options)
+  end
+
   def classroom_lifecycle_notification_public_reason(notification)
+    return if notification.classroom_transfer_workflow?
+
     event = readable_classroom_lifecycle_event(notification)
     return unless event
 
@@ -226,7 +273,10 @@ module NotificationPresentationHelper
   end
 
   def notification_actor_identity(notification)
-    sender = notification.sender
+    notification_person_identity(notification.sender)
+  end
+
+  def notification_person_identity(sender)
     image_class = "size-6 shrink-0 rounded-full object-cover"
     if sender.is_a?(Student)
       name = sender.name
@@ -258,9 +308,12 @@ module NotificationPresentationHelper
     notification_identity(group.name, avatar)
   end
 
-  def notification_classroom_identity(classroom)
-    avatar = render "shared/profile_image_placeholder", image_class: "size-6", element: :span
-    notification_identity(classroom.name, avatar)
+  def notification_classroom_identity(classroom, name: classroom.name)
+    notification_identity(name, notification_classroom_thumbnail)
+  end
+
+  def notification_classroom_thumbnail
+    render "shared/profile_image_placeholder", image_class: "size-6", element: :span
   end
 
   def notification_system_identity(name)

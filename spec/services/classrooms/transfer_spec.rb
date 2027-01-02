@@ -25,6 +25,13 @@ RSpec.describe Classrooms::Transfer do
     described_class.new(transfer_request, actor:).call!
   end
 
+  def fail_after_saving_lifecycle_event
+    allow_any_instance_of(ClassroomLifecycleEvent).to receive(:save!).and_wrap_original do |save_event, **options, &block|
+      save_event.call(**options, &block)
+      raise ActiveRecord::RecordInvalid.new(save_event.receiver)
+    end
+  end
+
   it "changes only the assignment, preserving student authentication, discussions, library, and notifications" do
     student = classroom.students.create!(name: "Reader", student_number: 1,
                                          avatar_key: Student::AVATAR_KEYS.first, student_pin: "0123")
@@ -59,14 +66,16 @@ RSpec.describe Classrooms::Transfer do
       transfer_request:, created_at: classroom.updated_at
     )
     expect(transfer_request.reload).to have_attributes(status: "accepted", processed_by: replacement, processed_at: classroom.updated_at)
-    expect(Notification.where(notifiable: [ request_event, completion_event ])).to be_empty
+    expect(Notification.where(notifiable: request_event).sole).to have_attributes(
+      action: "classroom_transfer_requested", recipient: replacement, actor: teacher
+    )
+    expect(Notification.where(notifiable: completion_event).sole).to have_attributes(
+      action: "classroom_transfer_completed", recipient: teacher, actor: replacement
+    )
   end
 
   it "rolls back the request and its event when audit recording fails" do
-    allow(ClassroomLifecycleEvent).to receive(:create!).and_wrap_original do |create_event, *arguments|
-      create_event.call(*arguments)
-      raise ActiveRecord::RecordInvalid
-    end
+    fail_after_saving_lifecycle_event
 
     Classroom.transaction do
       expect { request_transfer }.to raise_error(ActiveRecord::RecordInvalid)
@@ -236,10 +245,7 @@ RSpec.describe Classrooms::Transfer do
 
   it "rolls back the assignment and audit row on failure even when the caller rescues inside a transaction" do
     transfer_request = request_transfer
-    allow(ClassroomLifecycleEvent).to receive(:create!).and_wrap_original do |create_event, *arguments|
-      create_event.call(*arguments)
-      raise ActiveRecord::RecordInvalid
-    end
+    fail_after_saving_lifecycle_event
 
     Classroom.transaction do
       expect { accept(transfer_request) }.to raise_error(ActiveRecord::RecordInvalid)

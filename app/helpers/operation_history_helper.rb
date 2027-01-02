@@ -8,6 +8,17 @@ module OperationHistoryHelper
     "reactivation_requested" => "reactivation_reason"
   }.freeze
 
+  CLASSROOM_TRANSFER_CANCELLATION_REASON_VISIBILITY = {
+    "classroom_closed" => :teacher,
+    "classroom_suspended" => :teacher,
+    "classroom_restored" => :teacher,
+    "target_qualification_revoked" => :admin,
+    "requester_qualification_revoked" => :admin,
+    "target_account_suspended" => :admin,
+    "target_account_withdrawn" => :admin,
+    "requester_admin_role_revoked" => :admin
+  }.freeze
+
   def group_operation_history_entries(lifecycle_events:, operation_actions:, show_internal_notes:)
     records = lifecycle_events.to_a + operation_actions.to_a
     ordered = records.sort_by do |record|
@@ -45,15 +56,15 @@ module OperationHistoryHelper
   end
 
   def classroom_operation_history_entries(classroom, admin_view:, show_application_description:)
-    classroom.lifecycle_events.includes(:actor, :teacher, :previous_teacher, transfer_request: :target_teacher)
+    classroom.lifecycle_events.includes(:actor, :teacher, :previous_teacher, transfer_request: [ :requester, :target_teacher ])
       .order(created_at: :desc, id: :desc).map do |event|
       classroom_operation_history_entry(event, admin_view:, show_application_description:)
     end
   end
 
   def classroom_operation_history_entry(event, admin_view:, show_application_description: false)
-    details = classroom_transfer_details(event)
-    detail = event.detail_label
+    details = classroom_transfer_details(event, admin_view:)
+    detail = event.detail_label unless event.teacher_transfer_auto_cancelled?
     if detail.present? && (!event.opening_requested? || show_application_description)
       label = if event.opening_requested?
         t("classrooms.fields.description")
@@ -167,36 +178,72 @@ module OperationHistoryHelper
   end
 
   def classroom_history_actor(event, admin_view:)
+    return t("classrooms.history.system") if event.teacher_transfer_auto_cancelled?
+
     actor = event.actor
     return t("classrooms.history.system") unless actor
+    return link_to actor.name, admin_user_path(actor), class: "hover:underline" if admin_view
 
-    link_to actor.name, admin_view ? admin_user_path(actor) : user_path(actor), class: "hover:underline"
+    if event.teacher_transfer_cancelled? && event.transfer_request.authority_platform?
+      return t("notifications.authorities.platform")
+    end
+    return actor.name unless actor.active_account? && policy(actor).show?
+
+    link_to actor.name, user_path(actor), class: "hover:underline"
   end
 
   def classroom_history_actor_role(event)
     return unless event.actor && (event.cause.nil? || event.operation_restored?)
 
     case event.event_type
-    when "opening_requested", "opening_cancelled", "operations_closed"
+    when "opening_requested", "opening_cancelled", "operations_closed", "operation_restoration_requested"
       :lead_teacher
     when "opening_approved", "opening_rejected", "operation_suspended", "operation_restored"
       :global_admin
     when "teacher_transferred"
       event.transfer_authority == "platform" ? :global_admin : :lead_teacher
-    when "teacher_transfer_requested"
+    when "teacher_transfer_requested", "teacher_transfer_cancelled"
       event.transfer_request.authority_platform? ? :global_admin : :lead_teacher
+    when "teacher_transfer_rejected"
+      :teacher
     end
   end
 
-  def classroom_transfer_details(event)
-    if event.teacher_transfer_requested?
-      return [ { key: "target_teacher", label: t("classrooms.transfer.target"), text: event.transfer_request.target_teacher.name } ]
+  def classroom_transfer_details(event, admin_view:)
+    case event.event_type
+    when "teacher_transfer_requested", "teacher_transfer_cancelled"
+      [ classroom_history_transfer_target(event.transfer_request) ]
+    when "teacher_transferred"
+      [
+        { key: "previous_teacher", label: t("classrooms.history.previous_teacher"), text: event.previous_teacher.name },
+        { key: "new_teacher", label: t("classrooms.history.new_teacher"), text: event.teacher.name }
+      ]
+    when "teacher_transfer_rejected"
+      [ classroom_history_transfer_requester(event.transfer_request, admin_view:) ]
+    when "teacher_transfer_auto_cancelled"
+      request = event.transfer_request
+      details = [ classroom_history_transfer_requester(request, admin_view:), classroom_history_transfer_target(request) ]
+      reason = request.cancellation_reason
+      visibility = CLASSROOM_TRANSFER_CANCELLATION_REASON_VISIBILITY[reason]
+      if visibility == :teacher || (visibility == :admin && admin_view)
+        details << { key: "cause", label: t("classrooms.history.cause"), text: t("classrooms.history.transfer_cancellation_causes.#{reason}") }
+      end
+      details
+    else
+      []
     end
-    return [] unless event.teacher_transferred?
+  end
 
-    [
-      { key: "previous_teacher", label: t("classrooms.history.previous_teacher"), text: event.previous_teacher.name },
-      { key: "new_teacher", label: t("classrooms.history.new_teacher"), text: event.teacher.name }
-    ]
+  def classroom_history_transfer_requester(request, admin_view:)
+    name = if request.authority_platform? && !admin_view
+      t("notifications.authorities.platform")
+    else
+      request.requester.name
+    end
+    { key: "requester", label: t("classrooms.history.requester"), text: name }
+  end
+
+  def classroom_history_transfer_target(request)
+    { key: "target_teacher", label: t("classrooms.transfer.target"), text: request.target_teacher.name }
   end
 end

@@ -35,8 +35,7 @@ module Classrooms
           request = classroom.transfer_requests.create!(requester: actor, previous_teacher:, target_teacher:,
             teacher_assignment_version: classroom.teacher_assignment_version,
             authority: classroom.operation_suspended? ? :platform : :classroom, restore_on_acceptance:)
-          ClassroomLifecycleEvent.create!(classroom:, teacher: previous_teacher, actor:, event_type: :teacher_transfer_requested,
-            transfer_request: request, created_at: request.created_at)
+          request.record_event!(:teacher_transfer_requested, actor:, created_at: request.created_at)
           request
         end
       end

@@ -5,11 +5,12 @@ module Classrooms
       User.with_relationship_locks(current_user) do
         classroom.with_lock do
           authorize classroom, :request_operation_restoration?
-          if classroom.teacher_assignment_version.to_s != params[:expected_teacher_assignment_version]
+          suspension = classroom.current_suspension_event
+          if !suspension || classroom.teacher_assignment_version.to_s != params[:expected_teacher_assignment_version]
             raise ChangeLifecycle::StaleAction
           end
 
-          classroom.update!(operation_restoration_requested_at: Time.current) unless classroom.operation_restoration_requested_at
+          classroom.request_operation_restoration!(actor: current_user, suspension:)
         end
       end
 
