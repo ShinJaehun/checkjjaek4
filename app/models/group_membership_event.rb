@@ -20,6 +20,7 @@ class GroupMembershipEvent < ApplicationRecord
   belongs_to :group
   belongs_to :user, inverse_of: :group_membership_events
   belongs_to :actor, class_name: "User", inverse_of: :performed_group_membership_events
+  belongs_to :admin_transfer_request, class_name: "GroupAdminTransferRequest", optional: true
 
   scope :recent, -> { order(created_at: :desc, id: :desc) }
   scope :participations, -> {

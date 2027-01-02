@@ -321,7 +321,8 @@ CL-01의 Teacher 자격 부여·회수, CL-02의 Classroom 개설·운영 생명
 - pending/inactive 동아리는 일반 발견과 새 가입·초대·글·댓글 작성에서 제외됨
 - inactive 동아리의 기존 active member는 과거 내부 콘텐츠를 읽을 수 있음
 - 단일 동아리 관리자는 내부적으로 `Group.group_admin_id`로 표현하며 항상 active membership을 가짐
-- active/inactive 동아리의 현재 관리자와 global admin은 다른 active member에게 관리자 권한을 원자적으로 이전하며, 권한 해제·부여를 `GroupMembershipEvent`로 함께 기록함
+- 운영 정지 상태가 아닌 active/inactive 동아리의 현재 관리자와 global admin은 다른 적격 active member에게 관리자 권한을 즉시 이전하며, 권한 해제·부여를 `GroupMembershipEvent`로 함께 기록함. [내부 관리자 수락 기반 인계](../specs/account_group_lifecycle.md#내부-관리자-수락-기반-인계-gr-transfer)는 승인된 후속 정책임.
+- GR-TRANSFER-C의 내부 인계 요청·처리 모델과 서비스는 동아리별 대기 한 건, 관리자 인계 버전, 명시적으로 연결된 감사 사건을 사용함. 사용자에게는 기존 즉시 이전 화면이 제공됨. 새 요청과 수락 화면은 GR-TRANSFER-D에서 연결하고, 이력 표시와 신규 알림은 후속 작업으로 진행함.
 - global admin의 admin Group inventory에는 종류와 lifecycle 상태에 관계없이 모든 Group이 포함되며 개설 거절·취소 필터도 제공함
 - global admin은 public/book_friends/private Jjaek과 접근 관계가 없는 Group Jjaek·Comment도 admin inventory와 단건 상세에서 운영 목적으로 조사할 수 있음
 - 특정 User 프로필에서는 global admin에게 해당 작성자의 모든 visibility Jjaek을 표시하지만 일반 Jjaek scope와 홈 feed scope는 넓히지 않음

@@ -26,6 +26,8 @@ module GroupMemberships
             public_reason:,
             internal_note:
           )
+          membership.group.admin_transfer_requests.where(target_id: membership.user_id)
+            .cancel_pending!(reason: :target_activity_suspended, actor:, authority: :group_admin)
           Notifications::ModerationNotifier.schedule(moderation_action: action, recipient_ids: [ membership.user_id ])
         end
       end

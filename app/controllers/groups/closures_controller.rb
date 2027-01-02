@@ -22,6 +22,7 @@ module Groups
           event_type: :operations_closed,
           detail: @closure_reason_input
         )
+        @group.admin_transfer_requests.cancel_pending!(reason: :group_operations_closed, actor: current_user, authority: :group_admin)
         Notifications::GroupLifecycleNotifier.schedule(event:, recipient_ids:)
         true
       end

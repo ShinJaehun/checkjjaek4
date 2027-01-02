@@ -31,8 +31,10 @@ module Users
 
     def call!
       User.transaction do
-        user.with_lock do
+        # Acquire the affected Group locks before anonymization can take a stronger User lock.
+        user.with_lock("FOR NO KEY UPDATE") do
           validate_withdrawal!
+          GroupAdminTransferRequest.cancel_pending_for_account!(user, actor: user, change: :withdrawn)
           cancel_pending_groups!
           cancel_pending_classrooms!
           anonymize_registration_invitations!
@@ -56,7 +58,7 @@ module Users
       raise InvalidPassword unless user.valid_password?(current_password)
       raise GlobalAdmin if user.global_admin?
 
-      @administered_groups = user.administered_groups.lock.to_a
+      @administered_groups = user.administered_groups.order(:id).lock.to_a
       active_groups = administered_groups.select(&:active?).map(&:name)
       raise ActiveGroupAdmin.new(active_groups) if active_groups.any?
 

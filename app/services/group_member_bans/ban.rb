@@ -27,6 +27,8 @@ module GroupMemberBans
         )
         GroupMembershipRemoval.where(group:, user: membership.user).delete_all
         membership.destroy!
+        group.admin_transfer_requests.where(target_id: membership.user_id)
+          .cancel_pending!(reason: :target_membership_banned, actor:, authority: :group_admin)
         Notifications::ModerationNotifier.schedule(moderation_action: action, recipient_ids: [ action.membership_user_id ])
         ban
       end

@@ -386,7 +386,7 @@ Library 안에서 볼 수 있는 책장:
 - `invited`는 비공개 동아리의 목록·상세·내부 Jjaek 접근 권한을 부여하지 않는다
 - 사용자는 자신의 pending 요청을 취소하거나 자신의 active 일반 membership에서 탈퇴할 수 있다
 - 현재 동아리 관리자 membership은 탈퇴·삭제할 수 없다
-- 동아리 관리자와 global admin은 active/inactive 상태에서 다른 active member에게 권한을 이전할 수 있고 pending 상태에서는 이전할 수 없다
+- 현재 동아리 관리자와 global admin은 운영 정지 상태가 아닌 active/inactive 동아리에서 다른 적격 active member에게 권한을 즉시 이전할 수 있다. pending 상태에서는 이전할 수 없다. [내부 관리자 수락 기반 인계](../specs/account_group_lifecycle.md#내부-관리자-수락-기반-인계-gr-transfer)의 요청·처리 권한은 승인된 후속 정책이다.
 - 이전 관리자는 일반 active member로 남아 기존 자발적 탈퇴 경로를 사용할 수 있다
 - 동아리 관리자만 이름과 소개를 수정할 수 있고 동아리 종류는 수정할 수 없다
 - 동아리 관리자만 active 일반 member를 직접 내보낼 수 있으며 관리자 membership은 대상이 될 수 없다

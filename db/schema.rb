@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_01_000005) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_02_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -370,6 +370,39 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_000005) do
     t.check_constraint "action = 0 AND global_admin_before = false AND global_admin_after = true OR action = 1 AND global_admin_before = true AND global_admin_after = false", name: "global_admin_role_changes_valid_transition"
   end
 
+  create_table "group_admin_transfer_events", force: :cascade do |t|
+    t.bigint "admin_transfer_request_id", null: false
+    t.bigint "actor_id", null: false
+    t.integer "event_type", null: false
+    t.string "authority", null: false
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_group_admin_transfer_events_on_actor_id"
+    t.index ["admin_transfer_request_id", "event_type"], name: "index_group_admin_transfer_events_on_request_and_type", unique: true
+    t.index ["admin_transfer_request_id"], name: "index_group_admin_transfer_events_on_final_event", unique: true, where: "(event_type <> 0)"
+    t.check_constraint "authority::text = ANY (ARRAY['group_admin'::character varying, 'member'::character varying, 'platform'::character varying]::text[])", name: "group_admin_transfer_events_valid_authority"
+    t.check_constraint "event_type = ANY (ARRAY[0, 1, 2, 3, 4])", name: "group_admin_transfer_events_valid_type"
+  end
+
+  create_table "group_admin_transfer_requests", force: :cascade do |t|
+    t.bigint "group_id", null: false
+    t.bigint "requester_id", null: false
+    t.bigint "target_id", null: false
+    t.bigint "admin_transfer_version", null: false
+    t.integer "status", default: 0, null: false
+    t.bigint "processed_by_id"
+    t.datetime "processed_at"
+    t.string "cancellation_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["group_id"], name: "index_group_admin_transfer_requests_on_group_id"
+    t.index ["group_id"], name: "index_group_admin_transfer_requests_on_pending_group", unique: true, where: "(status = 0)"
+    t.index ["processed_by_id"], name: "index_group_admin_transfer_requests_on_processed_by_id"
+    t.index ["requester_id"], name: "index_group_admin_transfer_requests_on_requester_id"
+    t.index ["target_id"], name: "index_group_admin_transfer_requests_on_target_id"
+    t.check_constraint "admin_transfer_version >= 0 AND requester_id <> target_id", name: "group_admin_transfer_requests_valid_assignment"
+    t.check_constraint "status = 0 AND processed_at IS NULL AND processed_by_id IS NULL AND cancellation_reason IS NULL OR (status = ANY (ARRAY[1, 2])) AND processed_at IS NOT NULL AND processed_by_id IS NOT NULL AND processed_by_id = target_id AND cancellation_reason IS NULL OR status = 3 AND processed_at IS NOT NULL AND processed_by_id IS NOT NULL AND (cancellation_reason IS NOT NULL OR processed_by_id = requester_id)", name: "group_admin_transfer_requests_valid_processing"
+  end
+
   create_table "group_lifecycle_events", force: :cascade do |t|
     t.bigint "group_id", null: false
     t.bigint "actor_id", null: false
@@ -409,7 +442,9 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_000005) do
     t.integer "event_type", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "admin_transfer_request_id"
     t.index ["actor_id"], name: "index_group_membership_events_on_actor_id"
+    t.index ["admin_transfer_request_id"], name: "index_group_membership_events_on_admin_transfer_request_id"
     t.index ["group_id", "created_at", "id"], name: "index_group_membership_events_on_group_and_time"
     t.index ["group_id"], name: "index_group_membership_events_on_group_id"
     t.index ["user_id"], name: "index_group_membership_events_on_user_id"
@@ -454,8 +489,10 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_000005) do
     t.datetime "closed_at"
     t.datetime "operation_suspended_at"
     t.string "brand_color"
+    t.bigint "admin_transfer_version", default: 0, null: false
     t.index ["group_admin_id"], name: "index_groups_on_group_admin_id"
     t.index ["lifecycle_status"], name: "index_groups_on_lifecycle_status"
+    t.check_constraint "admin_transfer_version >= 0", name: "groups_valid_admin_transfer_version"
     t.check_constraint "brand_color IS NULL OR (brand_color::text = ANY (ARRAY['stone'::character varying, 'red'::character varying, 'orange'::character varying, 'amber'::character varying, 'emerald'::character varying, 'teal'::character varying, 'blue'::character varying, 'violet'::character varying]::text[]))", name: "groups_brand_color_allowed"
   end
 
@@ -837,12 +874,19 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_000005) do
   add_foreign_key "follows", "users", column: "followee_id"
   add_foreign_key "follows", "users", column: "follower_id"
   add_foreign_key "global_admin_role_changes", "users"
+  add_foreign_key "group_admin_transfer_events", "group_admin_transfer_requests", column: "admin_transfer_request_id", on_delete: :cascade
+  add_foreign_key "group_admin_transfer_events", "users", column: "actor_id"
+  add_foreign_key "group_admin_transfer_requests", "groups"
+  add_foreign_key "group_admin_transfer_requests", "users", column: "processed_by_id"
+  add_foreign_key "group_admin_transfer_requests", "users", column: "requester_id"
+  add_foreign_key "group_admin_transfer_requests", "users", column: "target_id"
   add_foreign_key "group_lifecycle_events", "groups"
   add_foreign_key "group_lifecycle_events", "users", column: "actor_id"
   add_foreign_key "group_list_hidings", "groups"
   add_foreign_key "group_list_hidings", "users"
   add_foreign_key "group_member_bans", "groups"
   add_foreign_key "group_member_bans", "users"
+  add_foreign_key "group_membership_events", "group_admin_transfer_requests", column: "admin_transfer_request_id"
   add_foreign_key "group_membership_events", "groups"
   add_foreign_key "group_membership_events", "users"
   add_foreign_key "group_membership_events", "users", column: "actor_id"

@@ -18,6 +18,7 @@ module Groups
         recipient_ids = group.group_memberships.active.distinct.pluck(:user_id)
         group.update!(operation_suspended_at: Time.current)
         action = ModerationAction.create!(target: group, actor:, action_type: :suspend_group_operation, public_reason:, internal_note:)
+        group.admin_transfer_requests.cancel_pending!(reason: :group_operation_suspended, actor:, authority: :platform)
         Notifications::ModerationNotifier.schedule(moderation_action: action, recipient_ids:)
       end
       group

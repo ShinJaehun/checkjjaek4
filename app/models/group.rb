@@ -34,6 +34,7 @@ class Group < ApplicationRecord
   has_many :group_memberships, dependent: :destroy
   has_many :group_membership_removals, dependent: :destroy
   has_many :group_membership_events, dependent: :delete_all
+  has_many :admin_transfer_requests, class_name: "GroupAdminTransferRequest", dependent: :delete_all, inverse_of: :group
   has_many :group_member_bans, dependent: :destroy
   has_many :group_list_hidings, dependent: :delete_all
   has_many :active_group_memberships, -> { active }, class_name: "GroupMembership"
@@ -124,36 +125,59 @@ class Group < ApplicationRecord
     user&.active_account? && !user.global_admin? && user.id != group_admin_id
   end
 
+  def can_request_admin_transfer?(user)
+    active? && operation_active? && group_admin?(user) && user.moderation_status == :active
+  end
+
+  def eligible_internal_admin_transfer_target?(user, membership:)
+    eligible_admin_transfer_target?(user) && !user.suspended? && membership&.active? && membership.moderation_status_normal? &&
+      !member_banned?(user)
+  end
+
   def member_banned?(user)
     user.present? && group_member_bans.exists?(user:)
   end
 
   def transfer_admin_to!(new_admin, by:)
-    transaction do
-      user_ids = [ group_admin_id, new_admin&.id, by&.id ].compact
-      # Lock the users referenced by the transfer and its events before Group and membership rows.
-      users = User.where(id: user_ids).order(:id).lock("FOR NO KEY UPDATE").index_by(&:id)
-      with_lock do
-        # A concurrent transfer may have installed an admin outside the locked set.
-        previous_admin = users[group_admin_id]
-        actor = users[by&.id]
-        target = users[new_admin&.id]
-        target_membership = target && group_memberships.active.lock.find_by(user: target)
-        valid_transfer = previous_admin.present? && operation_active? && (active? || inactive?) &&
-          admin_transfer_actor?(actor) && eligible_admin_transfer_target?(target) &&
-          target_membership&.moderation_status_normal?
+    with_admin_transfer_locks(new_admin, by:) do |previous_admin, actor, target, target_membership|
+      valid_transfer = previous_admin.present? && operation_active? && (active? || inactive?) &&
+        admin_transfer_actor?(actor) && eligible_admin_transfer_target?(target) &&
+        target_membership&.moderation_status_normal?
 
-        unless valid_transfer
-          errors.add(:group_admin, :invalid_admin_transfer)
-          raise ActiveRecord::RecordInvalid.new(self)
+      unless valid_transfer
+        errors.add(:group_admin, :invalid_admin_transfer)
+        raise ActiveRecord::RecordInvalid.new(self)
+      end
+
+      admin_transfer_requests.cancel_pending!(reason: :admin_changed, actor:,
+        authority: actor.global_admin? ? :platform : :group_admin)
+      revoked_event, granted_event = record_admin_transfer!(target, previous_admin:, actor:)
+      Notifications::GroupLifecycleNotifier.schedule(event: revoked_event, recipient_ids: [ previous_admin.id ])
+      Notifications::GroupLifecycleNotifier.schedule(event: granted_event, recipient_ids: [ target.id ])
+      granted_event
+    end
+  end
+
+  def accept_admin_transfer!(request, by:)
+    unless request.is_a?(GroupAdminTransferRequest) && request.persisted? && request.group_id == id &&
+        by.is_a?(User) && by.persisted? && by.id == request.target_id
+      raise Pundit::NotAuthorizedError
+    end
+
+    with_admin_transfer_locks(request.target, by:) do |previous_admin, actor, target, target_membership|
+      request.with_lock do
+        unless request.pending? && request.requester_id == previous_admin&.id &&
+            request.admin_transfer_version == admin_transfer_version
+          raise GroupAdminTransferRequest::StaleAction
+        end
+        unless target && actor&.id == request.target_id && can_request_admin_transfer?(previous_admin) &&
+            eligible_internal_admin_transfer_target?(target, membership: target_membership)
+          raise Pundit::NotAuthorizedError
         end
 
-        update!(group_admin: target)
-        revoked_event = group_membership_events.create!(user: previous_admin, actor:, event_type: :admin_role_revoked)
-        granted_event = group_membership_events.create!(user: target, actor:, event_type: :admin_role_granted)
-        Notifications::GroupLifecycleNotifier.schedule(event: revoked_event, recipient_ids: [ previous_admin.id ])
-        Notifications::GroupLifecycleNotifier.schedule(event: granted_event, recipient_ids: [ target.id ])
-        granted_event
+        # Internal acceptance keeps the role audits and uses its own workflow for delivery.
+        record_admin_transfer!(target, previous_admin:, actor:, request:)
+        request.record_resolution!(:accepted, actor:, authority: :member)
       end
     end
   end
@@ -220,6 +244,31 @@ class Group < ApplicationRecord
 
   def admin_transfer_actor?(actor)
     actor&.active_account? && !actor.suspended? && (group_admin?(actor) || actor.global_admin?)
+  end
+
+  def with_admin_transfer_locks(new_admin, by:)
+    transaction(requires_new: true) do
+      user_ids = [ group_admin_id, new_admin&.id, by&.id ].compact
+      # Lock the users referenced by the transfer and its events before Group and membership rows.
+      users = User.where(id: user_ids).order(:id).lock("FOR NO KEY UPDATE").index_by(&:id)
+      with_lock do
+        # A concurrent transfer may have installed an admin outside the locked set.
+        previous_admin = users[group_admin_id]
+        actor = users[by&.id]
+        target = users[new_admin&.id]
+        target_membership = target && group_memberships.active.lock.find_by(user: target)
+        yield previous_admin, actor, target, target_membership
+      end
+    end
+  end
+
+  def record_admin_transfer!(target, previous_admin:, actor:, request: nil)
+    update!(group_admin: target, admin_transfer_version: admin_transfer_version + 1)
+    revoked_event = group_membership_events.create!(user: previous_admin, actor:, event_type: :admin_role_revoked,
+      admin_transfer_request: request)
+    granted_event = group_membership_events.create!(user: target, actor:, event_type: :admin_role_granted,
+      admin_transfer_request: request)
+    [ revoked_event, granted_event ]
   end
 
   def application_purpose_must_be_present_for_new_application

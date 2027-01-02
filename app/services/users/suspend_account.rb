@@ -12,10 +12,12 @@ module Users
 
     def call!
       User.transaction do
-        user.with_lock do
+        # Group actions holding a Group lock can still write foreign keys to this User.
+        user.with_lock("FOR NO KEY UPDATE") do
           raise InvalidState unless UserPolicy.new(actor, user).suspend?
           raise InvalidState unless User::SUSPENSION_REASONS.include?(public_reason)
 
+          GroupAdminTransferRequest.cancel_pending_for_account!(user, actor:, change: :suspended)
           user.update!(suspended_at: Time.current)
           action = ModerationAction.create!(
             target: user,

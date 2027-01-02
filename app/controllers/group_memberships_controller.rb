@@ -147,6 +147,8 @@ class GroupMembershipsController < ApplicationController
       removal.removed_by = current_user
       removal.save!
       @membership.destroy!
+      @group.admin_transfer_requests.where(target_id: event.user_id)
+        .cancel_pending!(reason: :target_membership_removed, actor: current_user, authority: :group_admin)
       Notifications::GroupMembershipNotifier.schedule(event:, recipient_ids: [ event.user_id ])
     end
 
@@ -164,7 +166,12 @@ class GroupMembershipsController < ApplicationController
       event = record_membership_event!(pending ? :join_request_cancelled : :left)
       admin_id = event.group.group_admin_id if pending
       @membership.destroy!
-      Notifications::GroupMembershipNotifier.schedule(event:, recipient_ids: [ admin_id ]) if pending
+      if pending
+        Notifications::GroupMembershipNotifier.schedule(event:, recipient_ids: [ admin_id ])
+      else
+        @group.admin_transfer_requests.where(target_id: event.user_id)
+          .cancel_pending!(reason: :target_membership_left, actor: current_user, authority: :member)
+      end
       pending
     end
 

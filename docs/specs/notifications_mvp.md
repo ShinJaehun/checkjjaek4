@@ -266,11 +266,10 @@ Group 이름과 목적지 확인에는 audit row의 `membership_group_id` attrib
 
 ## Group lifecycle Notification 정책 `(확정·구현)`
 
-아래 11개 사건의 recipient와 공개 범위는 확정한다. Notification은 기존
-`GroupLifecycleEvent` 또는 관리자 이전의 `GroupMembershipEvent`를 전달하는
-inbox record다. 두 관리자 이전 event를 새 generic transfer event로 합치거나
-새 schema를 만들지 않는다. 실제 actor는 event row와 `Notification.actor`에
-보존한다.
+아래 11개 사건의 현재 수신자와 공개 범위를 정의한다. Notification은 기존
+`GroupLifecycleEvent` 또는 즉시 관리자 이전의 `GroupMembershipEvent`를 전달한다.
+즉시 이전은 권한 해제와 부여 사건을 각각 보존하며 실제 actor는 event row와
+`Notification.actor`에 남긴다. 수락 기반 내부 인계의 목표는 [별도 절](#동아리-내부-관리자-인계-알림-gr-transfer)을 따른다.
 
 | event_type | notifiable | recipient | 사용자 메시지에 표시할 정보 |
 | --- | --- | --- | --- |
@@ -313,10 +312,10 @@ Notification 본문에 복사하지 않고, 권한이 있는 global admin이 현
 - `admin_role_revoked`: ‘동아리 이름에서 내 관리자 권한이 해제되었습니다.’
 - `admin_role_granted`: ‘동아리 이름에서 내게 관리자 권한이 부여되었습니다.’
 
-관리자 이전 event에는 authority snapshot이 없다. 표시 시점의 actor 역할이나
+현재 즉시 관리자 이전 event에는 authority snapshot이 없다. 표시 시점의 actor 역할이나
 `global_admin` 현재 값을 사용해 과거 조치의 authority를 추정하지 않는다.
 actor와 recipient가 같으면 관리자 이전에도 예외 없이 생성하지 않는다.
-따라서 이전 관리자가 직접 실행한 정상 이전에서는 새 관리자에게만 grant 알림을
+따라서 이전 관리자가 직접 실행하는 현재 즉시 이전에서는 새 관리자에게만 grant 알림을
 보내고, 별도 global admin이 실행한 recovery에서는 이전 관리자에게 revoke,
 새 관리자에게 grant 알림을 보낸다. recovery actor 자신은 수신자일 때 제외한다.
 
@@ -330,6 +329,23 @@ actor와 recipient가 같으면 관리자 이전에도 예외 없이 생성하�
 Notification 자체는 read/admin 권한을 부여하지 않는다.
 
 위 11개 사건은 실제 event row를 source로 commit 이후 Notification을 생성한다. 재운영 거절·철회는 신규 개설의 `rejected` / `cancelled`가 아니라 `inactive` 복귀 사건이며, 알림도 별도 action을 사용한다.
+
+### 동아리 내부 관리자 인계 알림 (GR-TRANSFER)
+
+[수락 기반 내부 인계](account_group_lifecycle.md#내부-관리자-수락-기반-인계-gr-transfer)에 적용할 승인된 목표 정책이다.
+
+| 사건 | 수신자 |
+| --- | --- |
+| 인계 요청 | 대상 회원 |
+| 인계 완료 | 이전 관리자 |
+| 인계 거절 | 요청자 |
+| 인계 취소 | 대상 회원 |
+| 인계 자동 취소 | 요청자와 대상 회원 |
+
+- 일반 인계 알림은 동아리 공식 아이덴티티를 사용하고 자동 취소는 책짹 공식 아이덴티티를 사용한다. 공용 알림 카드와 이름 앞의 24px 인라인 썸네일 구성을 활용한다. 동아리 이미지와 링크의 공개 범위는 현재 열람 권한을 따르며 기존 대체 표시와 안전한 목적지를 유지한다.
+- 실제 인계 사건을 알림의 근거로 삼아 커밋 이후에 전달한다. 기존 `group_admin_role_granted`와 `group_admin_role_revoked` 알림을 보존하고, 같은 인계의 같은 결과를 동일 수신자에게 중복 전달하지 않는다. 시스템 관리자의 즉시 이전에는 위 현재 알림 정책을 적용한다.
+- 신규 내부 인계는 요청·완료·거절·취소·자동 취소 전용 알림을 사용한다. 내부 인계 완료에서 기존 권한 부여·해제 이벤트는 감사용으로 보존한다. 해당 이벤트에 따른 기존 알림은 내부 인계 완료와 함께 전송하지 않는다.
+- 자동 취소는 실제 취소 원인을 발생시킨 조치자를 기준으로 자기 조치 알림을 제외한다. 탈퇴 계정에는 새 알림을 만들지 않는다. 공개 사유는 승인된 범주의 일반 설명만 사용한다. 신규 알림 유형과 전달은 GR-TRANSFER-F에서 구현한다.
 
 ---
 
